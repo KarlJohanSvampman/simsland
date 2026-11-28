@@ -48,11 +48,13 @@ def conv(cid, a, b, lines, tick, medium="in_person", topic="general"):
 
 karim, noor, lena = person("karim", "Karim"), person("noor", "Noor"), person("lena", "Lena")
 w = {"tick": 5000, "characters": {c["id"]: c for c in (karim, noor, lena)}}
-cv._archive_conversation(w, conv("c1", karim, noor, [("karim", '"How\'s the morning going, Noor?"')], 100))
-cv._archive_conversation(w, conv("c2", karim, noor, [("karim", '""How\'s the morning going, Noor?""')], 200))
+cv._archive_conversation(w, conv("c1", karim, noor, [("karim", '"How\'s the morning going, Noor?"'), ("noor", "Good!")], 100))
+cv._archive_conversation(w, conv("c2", karim, noor, [("karim", '""How\'s the morning going, Noor?""'), ("noor", "Same.")], 200))
 cv._archive_conversation(w, conv("c3", karim, noor, [("karim", '"""How\'s the morning going, Noor?"""'), ("noor", "Fine, thanks Dad.")], 300))
-cv._archive_conversation(w, conv("c4", karim, lena, [("karim", "Morning, love.")], 400))
-cv._archive_conversation(w, conv("c5", noor, karim, [("noor", "Dad, can we play?")], 500, medium="call"))
+cv._archive_conversation(w, conv("c4", karim, lena, [("karim", "Morning, love."), ("lena", "Morning.")], 400))
+cv._archive_conversation(w, conv("c5", noor, karim, [("noor", "Dad, can we play?"), ("karim", "After lunch.")], 500, medium="call"))
+lena["memories"] = []
+cv._archive_conversation(w, conv("c6", lena, karim, [("lena", "Karim, have you seen my keys?")], 600))
 
 log = karim["conversation_log"]
 with_noor = [e for e in log if {p["id"] for p in e["with"]} == {"noor"}]
@@ -64,6 +66,10 @@ check("... the medium is the conversation's own", with_noor[-1]["medium"] == "ca
 check("the other person has the same entries", len(noor["conversation_log"]) == 4)
 check("a different person is a different entry", len([e for e in log if {p["id"] for p in e["with"]} == {"lena"}]) == 1)
 check("each is in the archive once", len(w["conversation_archive"]) == 5)
+check("nobody answered: not kept as a conversation", not any(e["id"] == "c6" for e in lena["conversation_log"] + karim["conversation_log"])
+      and "c6" not in w["conversation_archive"])
+check("... a note in her memory that she wasn't answered", any("no answer" in m.get("text", "") and "keys" in m.get("text", "")
+      for m in lena["memories"]), lena["memories"])
 
 print()
 print("FAILED: " + ", ".join(failures) if failures else "ALL OK")

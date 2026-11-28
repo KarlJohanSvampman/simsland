@@ -625,6 +625,7 @@ class Feed:
             self._resync(str(exc))
             return 0
         self.applied_seq = seq
+        self.stats["last_frame_at"] = time.time()          # how fresh the replica is (GET /debug/ws_status)
         if frame.get("static_gen") != self.static_gen:
             self._resync("map changed")                 # the snapshot fetch brings the new map with it
         self._check_defs(frame.get("defs_mtime"))

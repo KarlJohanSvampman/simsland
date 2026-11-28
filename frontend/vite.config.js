@@ -67,7 +67,10 @@ export default defineConfig({
           resolve(__dirname, "llm_debug.html"),
 
         prompt_editor:
-          resolve(__dirname, "prompt_editor.html")
+          resolve(__dirname, "prompt_editor.html"),
+
+        ws_debug:
+          resolve(__dirname, "ws_debug.html")
       }
     }
   }
