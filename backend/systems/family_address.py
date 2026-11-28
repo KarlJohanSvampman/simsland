@@ -101,3 +101,43 @@ def fix_vocative(world, c, target_id, text):
     # closing: "..., Rebecca?" / "... Rebecca."
     text = re.sub(rf",\s*{n}(\W*)$", rf", {term}\g<1>", text, count=1)
     return text
+
+
+# ── a child's make-believe (the user, 2026-11-28: "one of the kids told of his weird imaginations and then they all
+# talk marshmallow treats since, as if it was all serious -- we need the parents to understand when a child is talking
+# about fantasies") ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+MAKE_BELIEVE_AGE = 11          # up to this age a child's stories are often pretend
+
+
+def tells_stories(c):
+    return (c or {}).get("age_group") in ("toddler", "child") and ((c or {}).get("age") or 0) <= MAKE_BELIEVE_AGE
+
+
+def make_believe_line(c, child):
+    """For an older person talking with a young child: take a kid's story as a story."""
+    if tells_stories(c) or not tells_stories(child):
+        return None
+    name = (child.get("name") or "the child").split(" ")[0]
+    age = child.get("age")
+    return (f"{name} is {age}: kids that age mix make-believe with real life. When {name} says something fanciful or "
+            f"made up -- monsters, magic, a pretend game, a 'deal' about treats -- it's {name}'s imagination: play along "
+            f"or gently set it straight, but don't treat it as fact, a real promise, or something to plan around.")
+
+
+def make_believe_lines(c, world):
+    """For each young child c is in a conversation with right now."""
+    chars = world.get("characters") or {}
+    out, seen = [], set()
+    for conv in (world.get("conversations") or {}).values():
+        if not conv.get("active") or c.get("id") not in (conv.get("participants") or []):
+            continue
+        for pid in conv.get("participants") or []:
+            if pid == c.get("id") or pid in seen:
+                continue
+            seen.add(pid)
+            line = make_believe_line(c, chars.get(pid) or {})
+            if line:
+                out.append(line)
+    return out
+

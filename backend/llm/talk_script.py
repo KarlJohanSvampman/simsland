@@ -339,6 +339,15 @@ def _act(c, other, world, replying_to=None):
     return None, None
 
 
+def _make_believe(a, b):
+    """A grown-up and a young child: the child's stories are stories (systems/family_address.py)."""
+    try:
+        from systems.family_address import make_believe_line
+        return [x for x in (make_believe_line(a, b), make_believe_line(b, a)) if x]
+    except Exception:                                     # noqa: BLE001
+        return []
+
+
 def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, place=None):
     """Plain data (JSON-safe) for write(): it runs on a worker and must not touch the world."""
     act, a_aim = _act(a, b, world)
@@ -353,6 +362,7 @@ def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, p
         "a": person(a, world, b), "b": person(b, world, a),
         "between": [_feelings(a, b, world), _feelings(b, a, world)] + _history(a, b, world),
         "a_aim": a_aim, "b_aim": b_aim, "act": act, "lines": [lo, hi],
+        "make_believe": _make_believe(a, b),
     }
 
 
@@ -382,6 +392,8 @@ def _prompt(req):
         parts.append(f"How {bf} is inclined to respond: {req['b_aim']}")
     if req.get("brief"):
         parts.append(f"{bf} only has a minute -- it stays short.")
+    for line in req.get("make_believe") or []:
+        parts.append(line)
     parts += ["", _STYLE.get(req["medium"], _STYLE["in_person"]), ""]
     if said:
         parts += ["Already said:", *said, ""]
