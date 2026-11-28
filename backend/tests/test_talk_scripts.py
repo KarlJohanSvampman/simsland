@@ -108,8 +108,24 @@ prompt = LT._prompt(req)
 check("A: both people in the request", "Rebecca Carter" in prompt and "Christopher Carter" in prompt)
 check("A: how they feel and what they're into", "feeling content" in prompt and "gardening" in prompt and "video games" in prompt, prompt[:600])
 check("A: what they are to each other, both ways", "Rebecca about Christopher" in prompt and "Christopher about Rebecca" in prompt)
-check("A: what's already been said, and to go on from there", "Already said:" in prompt and "Yeah, Mom?" in prompt and "Write the rest" in prompt)
+check("A: what's already been said, and to go on from there", "Already said:" in prompt and "Yeah, Mom?" in prompt and "Write ALL the rest" in prompt)
 check("A: the kid talks like a kid / calls her Mom", "Mom" in prompt, prompt)
+# family worked out through a parent (live: Pamela called her grandfather "Dad")
+g = person("g", "Daniel Martinez", age=68, age_group="elderly", sex="male")
+m = person("m", "Rachel Martinez")
+p = person("p", "Pamela Martinez", age=15, age_group="teen", sex="female",
+           traits=["organized", "cognition_logical", "exercise_consistent", "cognition_balanced"])
+g["relationships"]["m"] = {"kinship": "parent"}
+p["relationships"]["m"] = {"kinship": "child"}
+wf = {"tick": 1, "characters": {"g": g, "m": m, "p": p}, "conversations": {}, "definitions": {}, "social_issues": {}}
+check("A: a grandparent nobody wrote down is worked out", LT.kin(wf, p, g) == "grandchild" and LT.kin(wf, g, p) == "grandparent")
+pr = LT._prompt(LT.build_request(wf, p, g, "in_person", opener="Hey.", ack="Hm?"))
+check("A: ...and said, with what she calls him", "Pamela is Daniel's grandchild" in pr and "'Grandpa'" in pr, pr[:900])
+check("A: internal trait tags aren't personality", "cognition" not in pr and "organized" in pr)
+req1 = dict(req, attempt=0)
+LT.run_llm_call = lambda coro, priority=None: (coro.close(), "Rebecca [request]: Clean your room.")[1]
+check("A: a one-line answer is retried...", LT.write(req1) is None)
+check("A: ...and taken on the last try", len(LT.write(dict(req, attempt=2)) or []) == 1)
 lines = LT.parse(req, "Rebecca [request]: Your room. Clean it before dinner.\nChristopher [refuse]: But I'm playing!\nRebecca: Fine, ten minutes.")
 check("A: read back with acts (guessed when missing)", [l["act"] for l in lines] == ["request", "refuse", "smalltalk"], lines)
 

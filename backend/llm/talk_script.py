@@ -63,12 +63,17 @@ _STANDING = [(60, "they think the world of them"), (25, "they think well of them
              (-50, "they think poorly of them"), (-999, "they can't stand them")]
 
 
+_INTERNAL_TRAIT = re.compile(r"^(cognition|exercise|diet|sleep)_|_(balanced|consistent)$")
+
+
 def _traits(c):
+    """Personality traits as words -- not the internal tags ("cognition_logical", "exercise_consistent")."""
     try:
         from systems.personality_profile import effective_traits
-        return list(effective_traits(c))[:8]
+        found = list(effective_traits(c))
     except Exception:                                     # noqa: BLE001
-        return list(c.get("traits") or [])[:8]
+        found = list(c.get("traits") or [])
+    return [t for t in found if not _INTERNAL_TRAIT.search(str(t))][:8]
 
 
 def _doing(c, world):
@@ -139,11 +144,28 @@ def _reputation(c):
     return ", ".join(bits) or None
 
 
+def _third(text):
+    """'your attention' -> 'their attention': the character's own prompt lines are written to them."""
+    t = re.sub(r"\byou're\b", "they're", str(text or ""), flags=re.I)
+    t = re.sub(r"\byours\b", "theirs", t, flags=re.I)
+    t = re.sub(r"\byour\b", "their", t, flags=re.I)
+    t = re.sub(r"\byourself\b", "themselves", t, flags=re.I)
+    return re.sub(r"\byou\b", "they", t, flags=re.I)
+
+
+def _short(text, n=130):
+    t = str(text or "").strip()
+    if len(t) <= n:
+        return t
+    cut = t[:n].rsplit(" ", 1)[0].rstrip(",;:-(")
+    return cut + "..."
+
+
 def _top_intention(c):
     for i in sorted(c.get("active_intentions") or [], key=lambda i: -_n(i.get("priority"))):
         r = str(i.get("reason") or i.get("type") or "").replace("_", " ").strip()
         if r:
-            return r[:110]
+            return _short(_third(r))
     return None
 
 
@@ -183,19 +205,65 @@ def person(c, world, other):
         term = next((t for pid, t, kind in parents(c, world) if pid == other.get("id") and t and not kind), None)
         if term:
             lines.append(f"{_first(other)} is their {'mom' if term == 'Mom' else 'dad'}: calls them '{term}', never by first name.")
+        elif kin(world, c, other) == "grandchild":
+            g = {"female": "Grandma", "male": "Grandpa"}.get(other.get("sex"))
+            if g:
+                lines.append(f"{_first(other)} is their {g.lower()}: calls them '{g}'.")
     except Exception:                                     # noqa: BLE001
         pass
     return lines
 
 
-def _feelings(c, other):
+def _label(world, a_id, b_id):
+    """What a is to b, said anywhere: a's own relationship entry, the family record, or b's entry turned round."""
+    chars = world.get("characters") or {}
+    a, b = chars.get(a_id) or {}, chars.get(b_id) or {}
+    lab = ((a.get("relationships") or {}).get(b_id) or {}).get("kinship")
+    fams = list((world.get("families") or {}).values())
+    for f in fams:
+        lab = lab or (f.get("relations") or {}).get(f"{a_id}:{b_id}")
+    if lab:
+        return lab
+    other = ((b.get("relationships") or {}).get(a_id) or {}).get("kinship")
+    for f in fams:
+        other = other or (f.get("relations") or {}).get(f"{b_id}:{a_id}")
+    if other:
+        try:
+            from systems.family import INVERSE
+            return INVERSE.get(other, other)
+        except Exception:                                 # noqa: BLE001
+            return None
+    return None
+
+
+def kin(world, a, b):
+    """What a is to b in the family, worked out through a parent when nobody wrote it down (live 2026-11-28: Pamela,
+    15, called her grandfather "Dad" -- nothing said how they were related)."""
+    lab = _label(world, a.get("id"), b.get("id"))
+    if lab:
+        return lab
+    for mid in (world.get("characters") or {}):
+        if mid in (a.get("id"), b.get("id")):
+            continue
+        x, y = _label(world, a.get("id"), mid), _label(world, mid, b.get("id"))
+        if x == "parent" and y == "parent":
+            return "grandparent"
+        if x == "child" and y == "child":
+            return "grandchild"
+        if x == "child" and y == "parent":
+            return "sibling"
+    return None
+
+
+def _feelings(c, other, world=None):
     rel = (c.get("relationships") or {}).get(other.get("id")) or {}
     bits = []
-    kin = rel.get("kinship")
-    labels = [str(l).replace("_", " ") for l in rel.get("labels") or [] if l != kin]
-    if kin:
-        bits.append(f"{_first(c)} is {_first(other)}'s {str(kin).replace('_', ' ')}"
-                    if kin not in ("spouse",) else f"married to {_first(other)}")
+    kin_ = kin(world, c, other) if world is not None else None
+    k = kin_ or rel.get("kinship")
+    labels = [str(l).replace("_", " ") for l in rel.get("labels") or [] if l != k]
+    if k:
+        bits.append(f"{_first(c)} is {_first(other)}'s {str(k).replace('_', ' ')}"
+                    if k not in ("spouse",) else f"married to {_first(other)}")
     if labels:
         bits.append(", ".join(labels))
     fr, tr, rs = _n(rel.get("friendship")), _n(rel.get("trust")), _n(rel.get("respect"))
@@ -283,7 +351,7 @@ def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, p
         "a_id": a["id"], "a_name": a.get("name") or a["id"], "b_id": b["id"], "b_name": b.get("name") or b["id"],
         "medium": medium, "place": place, "opener": opener, "ack": ack, "brief": brief,
         "a": person(a, world, b), "b": person(b, world, a),
-        "between": [_feelings(a, b), _feelings(b, a)] + _history(a, b, world),
+        "between": [_feelings(a, b, world), _feelings(b, a, world)] + _history(a, b, world),
         "a_aim": a_aim, "b_aim": b_aim, "act": act, "lines": [lo, hi],
     }
 
@@ -317,7 +385,7 @@ def _prompt(req):
     parts += ["", _STYLE.get(req["medium"], _STYLE["in_person"]), ""]
     if said:
         parts += ["Already said:", *said, ""]
-        parts.append(f"Write the rest of it: about {lo} to {hi} more lines, until it ends naturally (a goodbye, a decision, "
+        parts.append(f"Write ALL the rest of it -- at least {lo} more lines, up to {hi}, both of them speaking -- until it ends naturally (a goodbye, a decision, "
                      f"someone leaving, or it trailing off). Carry on from exactly where it is: the next line answers the "
                      f"last thing said, and it's between these two only -- don't repeat what's already said.")
     else:
@@ -338,10 +406,11 @@ def _prompt(req):
 
 
 async def _generate(req):
+    take = f" (take {req['attempt'] + 1})" if req.get("attempt") else ""     # a retry isn't the same prompt (no cached answer)
     messages = [
         {"role": "system", "content": "You write realistic, coherent conversations between two characters in a life "
                                       "simulation, true to who they are and how they feel. Reply only with the lines, "
-                                      "one per turn, as 'Name [act]: line'."},
+                                      "one per turn, as 'Name [act]: line'." + take},
         {"role": "user", "content": _prompt(req)},
     ]
     result = await call_llm_safe(messages, char_id=None, max_tokens=70 * req["lines"][1] + 200)
@@ -401,10 +470,13 @@ def _same(a, b):
 
 
 def write(req):
-    """Blocking; runs on a bg_llm worker. [{"speaker": "a"|"b", "line", "act"}] -- None when the model gave nothing usable."""
+    """Blocking; runs on a bg_llm worker. [{"speaker": "a"|"b", "line", "act"}] -- None when the model gave nothing usable.
+    A one-line answer (live: the model often stopped after one) is only taken on the last try."""
     from llm.llm_gate import gate_failed
     text = run_llm_call(_generate(req), priority=PRIORITY_BACKGROUND)
     if not text or gate_failed(text):
         return None
     lines = parse(req, text)
+    if len(lines) < 2 and req.get("attempt", 0) < 2:
+        return None
     return lines if len(lines) >= MIN_LINES else None
