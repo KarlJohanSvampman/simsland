@@ -319,8 +319,16 @@ def apply_speech(c, world, speech):
         # real, specific excuse instead.
         if is_new_conversation:
             from systems.conversation_interest import check_conversation_interest, planned_length_ticks, SEATING_SUGGESTION_CHANCE
-            accepted, engagement, excuse = check_conversation_interest(
-                listener, world, topic_for_interest, c["id"])
+            _first_answer = None
+            if _script_this and medium != "call":         # told what was said: their first answer answers it
+                from systems.conversation_interest import check_and_answer
+                accepted, engagement, _said_back = check_and_answer(
+                    listener, world, topic_for_interest, c["id"], said=utterance)
+                excuse = None if accepted else _said_back
+                _first_answer = _said_back if accepted else None
+            else:
+                accepted, engagement, excuse = check_conversation_interest(
+                    listener, world, topic_for_interest, c["id"])
             if not accepted and _script_this and medium in ("text", "email"):
                 _no_script = True        # a text left unanswered: it arrives, nothing is written, nobody is told why
                 from systems.talk_scripts import alert as _alert
@@ -413,7 +421,7 @@ def apply_speech(c, world, speech):
 
         if _script_this and not _no_script:
             _talk.start(world, conv, c, listener, medium, opener=utterance, engagement=engagement,
-                        opener_said=not _defer_opener)
+                        opener_said=not _defer_opener, first_answer=_first_answer)
             _script_started = True
 
     # =====================================================

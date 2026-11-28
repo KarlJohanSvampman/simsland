@@ -56,6 +56,19 @@ def _relationship_line(listener, other_id):
 
 
 def check_conversation_interest(listener, world, topic, initiator_id):
+    accepted, engagement, text = check_and_answer(listener, world, topic, initiator_id)
+    return accepted, engagement, (None if accepted else text)
+
+
+def check_and_answer(listener, world, topic, initiator_id, said=None):
+    """check_conversation_interest(), told what was actually said, and giving the listener's first answer either way:
+    (accepted, engagement, what they say back) -- their reply when they'll talk, the excuse when they won't. Used for
+    a conversation written as a whole (systems/talk_scripts.py): live 2026-11-28 the first answer was a stock "Yeah?
+    Make it quick" right after a whole request, as if the request had never been made."""
+    return _check(listener, world, topic, initiator_id, said)
+
+
+def _check(listener, world, topic, initiator_id, said=None):
     """Returns (accepted: bool, engagement: str, excuse: str|None).
     `engagement` is the choice: "engage_fully"/"engage_briefly" when accepted (feeds planned_length_ticks()),
     "decline_busy"/"decline_uninterested" when not; `excuse` is the listener's own reason, said instead, when declining.
@@ -72,15 +85,20 @@ def check_conversation_interest(listener, world, topic, initiator_id):
     n = declined_recently(listener, initiator_id, world)
     history = (f" You have already turned {who.split(' ')[0]} down {n} time{'s' if n != 1 else ''} today."
                if n else "")
+    what = (f"{who} says to you: \"{str(said).strip()[:300]}\"" if said else
+            f"{who} wants to talk to you about \"{topic}\".")
     prompt = (
         f"You are {listener.get('name', 'someone')}. Traits: {', '.join(listener.get('traits') or []) or 'none listed'}.\n"
-        f"{who} wants to talk to you about \"{topic}\". You are currently {busy}. "
+        f"{what} You are currently {busy}. "
         f"They are {_relationship_line(listener, initiator_id)}.{history}\n\n"
         "Most people stop and answer someone they know, at least briefly -- even busy, they say what they're in the "
         "middle of. Only turn them down for a real reason, and say what it is.\n\n"
         "Reply with exactly two lines:\n"
         "CHOICE: engage_fully | engage_briefly | decline_busy | decline_uninterested\n"
-        "REASON: what you say to them, in your own words (one short sentence; for a decline, the real reason)"
+        + ("REASON: what you say back to them right now, in your own words -- one short sentence that answers what they "
+           "said (if you'll talk), or the real reason you won't"
+           if said else
+           "REASON: what you say to them, in your own words (one short sentence; for a decline, the real reason)")
     )
     choice, reason = _ask(listener, world, prompt)
     if choice is None:
@@ -89,7 +107,7 @@ def check_conversation_interest(listener, world, topic, initiator_id):
         return False, choice, reason or f"Sorry, I'm right in the middle of {busy} -- can we talk later?"
     if choice == "decline_uninterested":
         return False, choice, reason or "I'd rather not get into that right now, honestly."
-    return True, choice, None
+    return True, choice, (reason if said else None)
 
 
 _CHOICES = ("engage_fully", "engage_briefly", "decline_busy", "decline_uninterested")
