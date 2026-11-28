@@ -9,12 +9,13 @@
         agreed to do for them, the rules they can hold the others to, what they can do if it's broken), and the
         breaches on record.
 
-Read-only, from the saved world (db.load_world) like api/conversation_trace.py.
+Read-only, from the live world in place (db.read_world): no copy -- the tabs poll these, and a snapshot of the world
+costs seconds on the gateway.
 """
 
 from fastapi import APIRouter, HTTPException
 
-from db import load_world
+from db import read_world
 
 router = APIRouter(prefix="/admin/social", tags=["social"])
 
@@ -115,7 +116,12 @@ def _summary(world, k):
 
 @router.get("/contracts")
 def contracts(char_id: str = None, scope: str = "mine", sim_id: str = "default"):
-    world = load_world(sim_id)
+    # read in place, no copy of the world: a snapshot costs seconds on the gateway, and the tabs poll this
+    with read_world(sim_id) as world:
+        return _list_contracts(world, char_id=char_id, scope=scope)
+
+
+def _list_contracts(world, char_id, scope):
     rows = []
     for k in _contracts(world):
         if scope != "all" and char_id and char_id not in (k.get("parties") or []):
@@ -127,7 +133,12 @@ def contracts(char_id: str = None, scope: str = "mine", sim_id: str = "default")
 
 @router.get("/contract/{kid}")
 def contract(kid: str, sim_id: str = "default"):
-    world = load_world(sim_id)
+    # read in place, no copy of the world: a snapshot costs seconds on the gateway, and the tabs poll this
+    with read_world(sim_id) as world:
+        return _one_contract(world, kid=kid)
+
+
+def _one_contract(world, kid):
     k = next((x for x in _contracts(world) if x["id"] == kid), None)
     if not k:
         raise HTTPException(404, f"no agreement '{kid}'")

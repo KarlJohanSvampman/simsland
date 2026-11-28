@@ -11,7 +11,7 @@
 //                      it was for, and what came of it -- ads found, what was learned, applied for, bought, sent.
 // =========================================================
 
-const REFRESH_MS = 8000;
+const REFRESH_MS = 15000;
 let _view = "messages";
 let _last = { id: null, at: 0, rows: [] };
 
