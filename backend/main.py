@@ -243,11 +243,11 @@ def _in_place():
     return world_state.hold() if world_state.REPLICA_MODE else contextlib.nullcontext()
 
 
-def _build_full_snapshot(world, definitions, cx, cy, zoom):
-    """Full world slice for a given viewport — sent on first connect."""
+def _build_full_snapshot(world, definitions, cx, cy, zoom, selected_id=None):
+    """Full world slice for a given viewport — sent on first connect. Everyone but the selected character light."""
     radius = _view_radius(zoom)
     with _in_place():
-        return get_view(sim_id=SIM_ID, cx=cx, cy=cy, zoom=zoom)
+        return get_view(sim_id=SIM_ID, cx=cx, cy=cy, zoom=zoom, light_except=selected_id)
 
 
 def _character_patches(world: dict, visible_chars: dict, selected_id, sent: dict) -> dict:
@@ -266,13 +266,16 @@ def _character_patches(world: dict, visible_chars: dict, selected_id, sent: dict
     for cid, c in visible_chars.items():
         have = sent.get(cid)
         digests = ev.char_digests(c, tick, fresh_cold=(cid == selected_id))
+        from core.client_view import HEAVY_KEYS
+        light = cid != selected_id                    # inspector-only fields: for the selected character only
         if have is None:
             # conversation_log goes as summaries: the full transcript is fetched when its modal opens (core/client_view.py)
             from core.client_view import client_character
-            out[cid] = client_character(c, _NOT_SENT_CHAR_KEYS)
-            sent[cid] = digests
+            out[cid] = client_character(c, _NOT_SENT_CHAR_KEYS, light=light)
+            sent[cid] = {k: d for k, d in digests.items() if not (light and k in HEAVY_KEYS)}
             continue
-        changed = [k for k, d in digests.items() if have.get(k) != d and k not in _NOT_SENT_CHAR_KEYS]
+        changed = [k for k, d in digests.items() if have.get(k) != d and k not in _NOT_SENT_CHAR_KEYS
+                   and not (light and k in HEAVY_KEYS)]
         deleted = [k for k in have if k not in digests]
         if not changed and not deleted:
             continue
@@ -622,7 +625,7 @@ async def _broadcast(world, dirty):
         zoom = client.get("zoom", 2)
         try:
             if client.get("needs_full"):
-                payload = _build_full_snapshot(world, world.get("definitions"), cx, cy, zoom)
+                payload = _build_full_snapshot(world, world.get("definitions"), cx, cy, zoom, client.get("selected_id"))
                 payload["type"] = "snapshot"
                 # what this client now has of each character: the baseline later deltas
                 # are patched against (core/entity_versions.py)

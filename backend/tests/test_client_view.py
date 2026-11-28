@@ -43,5 +43,14 @@ ev.load_world = lambda sim_id: {"characters": {"r": c}, "conversations": {}}
 full = ev.get_conversation("conv_1", participants="r")
 check("the modal's fetch finds the entry by its id, with every line", full.get("ok") and len(full.get("lines") or []) == 11, full.get("error"))
 
+# a character the page hasn't selected goes light: no inspector-only bulk (live: 1.6 MB a character)
+from core.client_view import client_character, HEAVY_KEYS
+big = {"id": "z", "name": "Z", "x": 1, "y": 2, "activity": {"type": "cook"}, "long_term_memory": ["x" * 1000],
+       "memories": [{"text": "m"}], "issue_log": [1], "current_speech": {"utterance": "hi"}, "phone_alerts": [{"kind": "text"}]}
+light = client_character(big, light=True)
+check("light: inspector-only fields left out", not ({"long_term_memory", "memories", "issue_log"} & set(light)))
+check("light: what the 3D view needs is still there", {"x", "y", "activity", "current_speech", "phone_alerts"} <= set(light))
+check("whole: everything", {"long_term_memory", "memories", "issue_log"} <= set(client_character(big)))
+
 print("all passed" if not failures else f"FAILED: {len(failures)}")
 sys.exit(1 if failures else 0)

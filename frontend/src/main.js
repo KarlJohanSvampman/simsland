@@ -8611,6 +8611,17 @@ async function _applyDelta(delta) {
   await _applyState(_worldState);
 }
 
+// Reconnect now (the WS light, when clicked while red): drop the current socket and start again.
+window.__wsReconnect = () => {
+  const H = window.__wsHealth || {};
+  if (H.reconnectTimer) clearTimeout(H.reconnectTimer);
+  H.backoff = 1000;
+  const old = _wsRef;
+  _wsRef = null;
+  try { old && old.close(); } catch { /* already closed */ }
+  connectWS();
+};
+
 function connectWS() {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);   // same origin, proxied by nginx (and vite in dev)
   _wsRef = ws;
@@ -8664,7 +8675,9 @@ function connectWS() {
   // The sim ticks every second and something is always moving or changing, so a connection that has gone quiet for
   // WS_STALE_MS is a dead one the browser hasn't noticed (or one the server stopped feeding): reconnect, which starts
   // again from a fresh snapshot -- instead of the page silently freezing until a manual refresh.
-  const WS_STALE_MS = 8000;
+  // 20 s (was 8): a full snapshot can take several seconds to build and send, and closing the socket while it's on its
+  // way only asks for another one -- live 2026-11-28 pages kept reconnecting and the server kept building snapshots.
+  const WS_STALE_MS = 20000;
   const staleTimer = setInterval(() => {
     if (ws.readyState === WebSocket.OPEN && Date.now() - ws._lastMessageAt > WS_STALE_MS) {
       console.warn("[ws] no updates for", WS_STALE_MS / 1000, "s -- reconnecting");
@@ -8676,8 +8689,11 @@ function connectWS() {
     clearInterval(staleTimer);
     if (_wsRef === ws) H.state = "closed";
     if (_wsRef !== ws) return;           // an older socket closing after a newer one took over
-    // Reconnect after 2 s
-    setTimeout(connectWS, 2000);
+    // Reconnect: after 2 s, then backing off (4, 8, 15 s) while connections keep failing before any update arrives;
+    // reset once one does. The WS light reconnects at once when clicked while red (src/wsHealth.js).
+    const failed = !H.lastAt || H.lastAt < (H.openedAt || 0);
+    H.backoff = failed ? Math.min(15000, (H.backoff || 1000) * 2) : 2000;
+    H.reconnectTimer = setTimeout(connectWS, H.backoff);
   };
 
   // Report viewport when camera moves (throttled, not on every frame of a

@@ -198,7 +198,7 @@ function render() {
   card("cConn", open ? "open" : ws && ws.readyState === WebSocket.CONNECTING ? "connecting" : "closed",
        `${openedAt && open ? "for " + ago(Math.round(now - openedAt)) : ""}${reconnects ? " · " + reconnects + " reconnects" : ""}`);
   const age = lastAt == null ? null : Math.round(now - lastAt);
-  card("cLast", ago(age), age == null ? "nothing yet" : age > 8000 ? "the game page reconnects after 8 s of silence" : "");
+  card("cLast", ago(age), age == null ? "nothing yet" : age > 20000 ? "the game page reconnects after 20 s of silence" : "");
   const lag = coreTick != null && lastTick != null ? coreTick - lastTick : null;
   card("cTick", `${lastTick ?? "—"} / ${coreTick ?? "—"}`, lag == null ? "" : lag <= 2 ? "up to date" : `${lag} ticks behind`);
   card("cRate", `${(recent.length / 10).toFixed(1)} / s`, `${kb(recent.reduce((a, r) => a + r[1], 0) / 10)}/s now · ${msgs} msgs, ${kb(bytes)} in all`);
@@ -206,7 +206,7 @@ function render() {
   const v = $("verdict");
   if (!open) { v.className = "bad"; v.textContent = "not connected"; }
   else if (age == null) { v.className = "warn"; v.textContent = "waiting for the first update…"; }
-  else if (age > 8000) { v.className = "bad"; v.textContent = `silent for ${ago(age)}`; }
+  else if (age > 20000) { v.className = "bad"; v.textContent = `silent for ${ago(age)}`; }
   else if (lag != null && lag > 10) { v.className = "warn"; v.textContent = `${lag} ticks behind the sim`; }
   else if (age > 3000) { v.className = "warn"; v.textContent = `slow: last update ${ago(age)} ago`; }
   else { v.className = "ok"; v.textContent = "healthy -- up to date"; }

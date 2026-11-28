@@ -1,8 +1,9 @@
 // =========================================================
 // WS LIGHT (next to the status light) -- is the live feed healthy and is what's on screen up to date? Green: updates
 // arriving and shown; amber: slow (no update for 3 s), or what's shown is behind what's arrived (still applying), or
-// the feed is behind the sim; red: no connection, or silent for 8 s (the page reconnects by itself then). Hover for the
-// numbers; click to open the live-feed debug page (ws_debug.html). Reads window.__wsHealth, kept by main.js::connectWS.
+// the feed is behind the sim; red: no connection, or silent for 20 s (the page reconnects by itself then, backing off
+// while it keeps failing). Hover for the numbers. Click: while red, reconnect now; otherwise open the live-feed debug
+// page (ws_debug.html). Reads window.__wsHealth, kept by main.js::connectWS.
 // =========================================================
 
 let coreTick = null;
@@ -28,7 +29,10 @@ function mount() {
   const el = document.createElement("div");
   el.id = "wsHealth";
   el.innerHTML = "<i></i><span>WS</span>";
-  el.addEventListener("click", () => window.open("/ws_debug.html", "_blank"));
+  el.addEventListener("click", (e) => {
+    if (el.classList.contains("bad") && window.__wsReconnect && !e.shiftKey) window.__wsReconnect();
+    else window.open("/ws_debug.html", "_blank");
+  });
   document.body.appendChild(el);
   return el;
 }
@@ -44,8 +48,8 @@ function render() {
   let cls = "ok", why = "live -- up to date";
   if (H.state !== "open") { cls = "bad"; why = H.state === "connecting" ? "connecting…" : "not connected (reconnecting)"; }
   else if (age == null) { cls = "warn"; why = "waiting for the first update"; }
-  else if (age > 8000) { cls = "bad"; why = `silent for ${(age / 1000).toFixed(0)} s`; }
-  else if (age > 3000) { cls = "warn"; why = `slow: last update ${(age / 1000).toFixed(1)} s ago`; }
+  else if (age > 20000) { cls = "bad"; why = `silent for ${(age / 1000).toFixed(0)} s`; }
+  else if (age > 4000) { cls = "warn"; why = `slow: last update ${(age / 1000).toFixed(1)} s ago`; }
   else if (behindShown > 5) { cls = "warn"; why = `the page is ${behindShown} ticks behind what it received (still drawing)`; }
   else if (behindSim != null && behindSim > 10) { cls = "warn"; why = `${behindSim} ticks behind the sim`; }
   el.className = cls;
@@ -53,7 +57,7 @@ function render() {
     `received tick ${H.lastTick ?? "—"}, shown ${H.appliedTick ?? "—"}, sim ${coreTick ?? "—"}`,
     `last message ${age == null ? "—" : (age / 1000).toFixed(1) + " s ago"} (${H.lastType || "—"})`,
     `${Math.max(0, H.reconnects || 0)} reconnects · ${((H.bytes || 0) / 1048576).toFixed(1)} MB received`,
-    "click: live-feed debug page"].join("\n");
+    cls === "bad" ? "click: reconnect now (shift-click: debug page)" : "click: live-feed debug page"].join("\n");
   // sit left of the sound button / status light
   const left = document.getElementById("phoneSoundToggle") || document.getElementById("ollamaStatus");
   if (left) {

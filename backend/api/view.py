@@ -52,8 +52,12 @@ def get_view(
 
     cy: int,
 
-    zoom: int = 2
+    zoom: int = 2,
+
+    light_except=False
 ):
+    """light_except: False -- every character whole (the REST view); otherwise every character but that one (the one
+    the page has selected; None: nobody) is sent light (core/client_view.py::HEAVY_KEYS) -- the websocket snapshot."""
 
     # =====================================
     # LOAD WORLD
@@ -101,7 +105,7 @@ def get_view(
     from core.client_view import client_character    # conversation_log as summaries (core/client_view.py)
     characters = {
 
-        cid: client_character(c)
+        cid: client_character(c, light=(light_except is not False and cid != light_except))
 
         for cid, c in world.get(
             "characters",
