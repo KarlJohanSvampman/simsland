@@ -15,7 +15,7 @@ Key changes vs. original:
     removed (redundant LLM cost, and a second silent data-loss path).
 """
 
-import asyncio, os, json, traceback, time, threading
+import asyncio, contextlib, os, json, traceback, time, threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -231,10 +231,20 @@ def _untracked(fn):
 
 
 @_untracked
+def _in_place():
+    """On a gateway the replica world only changes on the event-loop thread (replica_loop: pump, then broadcast), so a
+    broadcast or a websocket message handled there can read it in place. load_world() otherwise renders and parses a
+    full copy -- live 2026-11-28 that took 2-4 s, on the event loop, for every client that needed a snapshot: pages
+    reconnecting every 8 s each queued another, the gateway stopped answering anything, and the map never loaded."""
+    from core import world_state
+    return world_state.hold() if world_state.REPLICA_MODE else contextlib.nullcontext()
+
+
 def _build_full_snapshot(world, definitions, cx, cy, zoom):
     """Full world slice for a given viewport — sent on first connect."""
     radius = _view_radius(zoom)
-    return get_view(sim_id=SIM_ID, cx=cx, cy=cy, zoom=zoom)
+    with _in_place():
+        return get_view(sim_id=SIM_ID, cx=cx, cy=cy, zoom=zoom)
 
 
 def _character_patches(world: dict, visible_chars: dict, selected_id, sent: dict) -> dict:
@@ -803,14 +813,13 @@ async def ws_endpoint(ws: WebSocket):
                 selected_id = msg.get("character_id")
                 client["selected_id"] = selected_id
                 if selected_id:
-                    world = load_world(SIM_ID)
-                    c = world.get("characters", {}).get(selected_id)
-                    if c:
-                        await ws.send_json({
-                            "type": "delta",
-                            "characters": {selected_id: c},
-                            "tick": world.get("tick", 0),
-                        })
+                    with _in_place():                # see _in_place(): no copy of the world on the event loop
+                        world = load_world(SIM_ID)
+                        c = world.get("characters", {}).get(selected_id)
+                        text = json.dumps({"type": "delta", "characters": {selected_id: c},
+                                           "tick": world.get("tick", 0)}, default=str) if c else None
+                    if text:
+                        await ws.send_text(text)
 
     except WebSocketDisconnect:
         if client in _clients:
