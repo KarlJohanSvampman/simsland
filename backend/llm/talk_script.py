@@ -19,7 +19,7 @@ import re
 from llm.llm_client import call_llm_safe
 from llm.llm_gate import run_llm_call, PRIORITY_BACKGROUND
 
-MIN_LINES = 2           # fewer new lines than this and the answer is not used
+MIN_LINES = 1           # fewer new lines than this and the answer is not used
 MAX_LINES = 16
 
 _MEDIUM = {
@@ -178,12 +178,11 @@ def person(c, world, other):
     prof = ((world.get("definitions") or {}).get("developmental_profile_registry") or {}).get(c.get("age_group"))
     if prof and prof.get("description"):
         lines.append("A " + str(c.get("age_group")) + ": talks and thinks like one -- not like a small adult.")
-    try:
+    try:                                                  # talking to their own parent: "Mom", never "Rebecca"
         from systems.family_address import parents
-        names = {(world.get("characters") or {}).get(pid, {}).get("name", "").split(" ")[0]: term
-                 for pid, term, kind in parents(c, world) if term and not kind}
-        if names:
-            lines.append("Calls " + ", ".join(f"{n} '{t}'" for n, t in names.items() if n) + " -- never by first name.")
+        term = next((t for pid, t, kind in parents(c, world) if pid == other.get("id") and t and not kind), None)
+        if term:
+            lines.append(f"{_first(other)} is their {'mom' if term == 'Mom' else 'dad'}: calls them '{term}', never by first name.")
     except Exception:                                     # noqa: BLE001
         pass
     return lines
@@ -319,7 +318,8 @@ def _prompt(req):
     if said:
         parts += ["Already said:", *said, ""]
         parts.append(f"Write the rest of it: about {lo} to {hi} more lines, until it ends naturally (a goodbye, a decision, "
-                     f"someone leaving, or it trailing off). Don't repeat what's already said.")
+                     f"someone leaving, or it trailing off). Carry on from exactly where it is: the next line answers the "
+                     f"last thing said, and it's between these two only -- don't repeat what's already said.")
     else:
         parts.append(f"Write the whole conversation from {af}'s first line: about {lo} to {hi} lines, until it ends "
                      f"naturally.")

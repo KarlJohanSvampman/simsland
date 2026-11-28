@@ -175,11 +175,11 @@ def ack_line(world, a, b, medium, engagement=None):
     else:
         options = ([f"Hey! What's up?", f"Oh, hi {name}!", f"Yeah, {name}?"] if w >= 30 else
                    ["What?", "What is it?", "Yes?"] if w <= -20 else ["Yeah?", f"Hi {name}.", "Hm?"])
-    line = random.choice(options)
-    if engagement == "engage_briefly":
-        line = line.rstrip("?!. ") + (" -- quickly, I'm in the middle of something." if medium != "call"
-                                      else " -- I can't talk long.")
-    return line
+    if engagement == "engage_briefly":                    # will talk, but not for long
+        options = ([f"Hi {name} -- I can't talk long.", "Hello? I've only got a minute."] if medium == "call" else
+                   ["Yeah? Make it quick, I'm in the middle of something.", f"{name}, I've only got a minute -- what is it?",
+                    "Mm? Go on, I'm a bit busy."])
+    return random.choice(options)
 
 
 # ── starting ────────────────────────────────────────────────────────────────────────────────────────────────────────

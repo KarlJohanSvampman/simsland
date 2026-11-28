@@ -6,7 +6,7 @@
 // character is selected, and at most every REFRESH_MS while it stays open.
 // =========================================================
 
-const REFRESH_MS = 10000;
+const REFRESH_MS = 20000;
 let _scope = "mine";            // "mine" | "all"
 let _lastFetch = { id: null, scope: null, at: 0 };
 let _rows = [];

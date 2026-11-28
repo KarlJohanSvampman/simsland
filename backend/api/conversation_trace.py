@@ -9,7 +9,7 @@ for one going on in person -- whether the others are really within sight and ear
 
 from fastapi import APIRouter, HTTPException
 
-from db import load_world
+from db import read_world
 
 router = APIRouter(prefix="/admin/convtrace", tags=["convtrace"])
 
@@ -49,7 +49,12 @@ def _script_state(world, conv):
 
 @router.get("/{char_id}")
 def convtrace(char_id: str, sim_id: str = "default", limit: int = 40):
-    world = load_world(sim_id)
+    # read in place, no copy of the world: a snapshot costs seconds on the gateway, and the tabs poll this
+    with read_world(sim_id) as world:
+        return _convtrace(world, char_id=char_id, limit=limit)
+
+
+def _convtrace(world, char_id, limit):
     chars = world.get("characters") or {}
     c = chars.get(char_id)
     if not c:

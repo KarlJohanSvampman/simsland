@@ -97,7 +97,8 @@ c.update(x=1, y=1, conversation_log=[{"id": "old1", "participants": ["x", "y"], 
 w2 = {"tick": 5000, "characters": {"x": c, "y": y}, "conversations": {}, "buildings": [], "props": []}
 conv = create_conversation(w2, ["x", "y"])
 add_message(w2, conv, "x", "Nice weather", "smalltalk", "general", 4990)
-ct.load_world = lambda sim_id="default": w2
+from contextlib import contextmanager as _cm
+ct.read_world = _cm(lambda sim_id="default": iter([w2]))
 out = ct.convtrace("x")
 rows = out["conversations"]
 check("conversations: the one going on first, then finished ones, newest first",

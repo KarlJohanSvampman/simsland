@@ -60,7 +60,8 @@ conv = create_conversation(w, ["c1", "k"])
 add_message(w, conv, "k", "Hello there", "greet", "general", 490)
 give(kath, w, conv["id"], 490, "Hello there", verdict="dislike", comment="she'd say hi")
 import api.conversation_trace as ct
-ct.load_world = lambda sim_id="default": w
+from contextlib import contextmanager as _cm
+ct.read_world = _cm(lambda sim_id="default": iter([w]))
 rows = ct.convtrace("c1")["conversations"]
 ln = rows[0]["lines"][0]
 check("the conversation timeline shows the note on the line", ln.get("feedback", {}).get("verdict") == "dislike" and ln["feedback"]["comment"] == "she'd say hi", str(ln))

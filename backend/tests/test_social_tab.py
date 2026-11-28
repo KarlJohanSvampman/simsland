@@ -119,9 +119,13 @@ w["social_contracts"]["k1"]["violation_records"] = [{"responsible_party": "p", "
 w["social_contracts"]["k2"] = {"id": "k2", "parties": ["p", "x"], "state": "terminated", "status": "cancelled",
                                "terms": [{"id": "term_1", "responsible_party": "p", "obligation": "feed the cat"}]}
 import types
-sys.modules.setdefault("db", types.SimpleNamespace(load_world=lambda sim_id="default": w))   # no database needed
+from contextlib import contextmanager
+@contextmanager
+def _read(sim_id="default"):
+    yield w
+sys.modules.setdefault("db", types.SimpleNamespace(load_world=lambda sim_id="default": w, read_world=_read))   # no database
 import api.social as S
-S.load_world = lambda sim_id="default": w
+S.read_world = _read
 mine = S.contracts(char_id="d")["contracts"]
 check("D: Daniel's list: just his agreement", [k["id"] for k in mine] == ["k1"] and mine[0]["in_force"], mine)
 every = S.contracts(char_id="d", scope="all")["contracts"]
