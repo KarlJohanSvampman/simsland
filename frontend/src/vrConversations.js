@@ -71,7 +71,7 @@ function setup(ctx) {
     if (p.fetching) return;
     p.fetching = true;
     try {
-      const r = await fetch(`/admin/convtrace/${encodeURIComponent(p.charId)}?limit=60`);
+      const r = await fetch(`/admin/convtrace/${encodeURIComponent(p.charId)}?limit=60&reach=1`);
       if (r.ok) {
         const j = await r.json();
         p.tick = j.tick; p.name = j.name; p.convs = j.conversations || [];
