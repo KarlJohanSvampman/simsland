@@ -41,6 +41,7 @@ CONVERSATION_MODE=scripted (default) | turns (the old line-by-line way); a world
 
 import os
 import random
+import re
 
 from core import scheduler as _scheduler
 
@@ -175,6 +176,9 @@ def ack_line(world, a, b, medium, engagement=None):
     else:
         options = ([f"Hey! What's up?", f"Oh, hi {name}!", f"Yeah, {name}?"] if w >= 30 else
                    ["What?", "What is it?", "Yes?"] if w <= -20 else ["Yeah?", f"Hi {name}.", "Hm?"])
+    if b.get("age_group") in ("child", "toddler"):        # a kid answers like a kid, busy or not
+        return random.choice([f"Yeah, {name}?", "What?", f"{name}?", "Yeah?"] if medium != "call" else
+                             [f"Hi {name}!", "Hello?"])
     if engagement == "engage_briefly":                    # will talk, but not for long
         options = ([f"Hi {name} -- I can't talk long.", "Hello? I've only got a minute."] if medium == "call" else
                    ["Yeah? Make it quick, I'm in the middle of something.", f"{name}, I've only got a minute -- what is it?",
@@ -188,7 +192,7 @@ def _place(world, a):
     try:
         from systems.room_assignment import room_at
         r = room_at(world, a.get("x", 0), a.get("y", 0))
-        return str(r).split(":")[-1].replace("_", " ") if r else "outside"
+        return re.sub(r"[\s_]*\d+$", "", str(r).split(":")[-1]).replace("_", " ") if r else "outside"   # "kitchen_0"
     except Exception:                                     # noqa: BLE001
         return None
 
@@ -278,6 +282,7 @@ def _missed(world, a, b, excuse):
 def _submit(entry):
     from systems import bg_llm
     from llm.talk_script import write
+    entry["req"]["attempt"] = entry["attempt"]
     bg_llm.submit(f"talk:{entry['conv_id']}:{entry['attempt']}", write, entry["req"])
 
 
