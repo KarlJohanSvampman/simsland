@@ -165,6 +165,22 @@ check("B: after the last line it ends ('finished')", ended and ended[-1] == (con
 check("B: the queues are empty, the script gone", not w.get("speech_queue") and not w.get("talk_scripts"))
 check("B: just after, not a new one yet", T.just_finished(w, "a", "b"))
 
+# B2: their first answer answers what was said (not a stock "Yeah?")
+w, a, b = mk_world()
+conv = mk_conv(w)
+conv["history"].append({"speaker": "a", "utterance": "Chris, your room is a mess -- clean it before dinner.", "tick": w["tick"]})
+e = T.start(w, conv, a, b, "in_person", opener="Chris, your room is a mess -- clean it before dinner.",
+            first_answer="REASON: Aw, Mom, can I finish this level first?")
+run(w, 4)
+check("B2: his first answer is his own answer to it", said(conv)[-1] == ("b", "Aw, Mom, can I finish this level first?"), said(conv))
+check("B2: ...and the script is written to follow it", "can I finish this level first" in e["req"]["ack"])
+w, a, b = mk_world()
+conv = mk_conv(w, "text")
+conv["history"].append({"speaker": "a", "utterance": "Can you pick up milk?", "tick": w["tick"]})
+e = T.start(w, conv, a, b, "text", opener="Can you pick up milk?", first_answer="sure, which one?")
+check("B2: a text's first answer waits until he looks", e["read_due"] and e["next_due"] > e["read_due"] and not conv["history"][1:], e)
+SCRIPTS.pop(conv["id"], None)
+
 # C
 ended.clear()
 w, a, b = mk_world()

@@ -188,6 +188,11 @@ def ack_line(world, a, b, medium, engagement=None):
 
 # ── starting ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+def _clean_answer(text):
+    t = re.sub(r"^\s*(REASON|ANSWER|REPLY)\s*:\s*", "", str(text or ""), flags=re.I).strip().strip('"').strip()
+    return t[:300] or "Yeah?"
+
+
 def _place(world, a):
     try:
         from systems.room_assignment import room_at
@@ -210,14 +215,22 @@ def _occupy_talk(world, c, other, activity, expected_ticks):
         print(f"[talk_scripts] occupy {activity}: {exc!r}")
 
 
-def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=True):
-    """a started a conversation with b and b will talk: b's first answer, and the rest is written. Returns the entry."""
+def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=True, first_answer=None):
+    """a started a conversation with b and b will talk: b's first answer, and the rest is written. Returns the entry.
+    first_answer: b's own answer to what a said, when there is one (systems/conversation_interest.py::check_and_answer)
+    -- otherwise a stock one (ack_line), which only fits a greeting or a call being picked up."""
     have = active_between(world, a["id"], b["id"])
     if have:
         return have
     from llm.talk_script import build_request
     tick = world.get("tick", 0)
-    ack = ack_line(world, a, b, medium, engagement) if medium in ("in_person", "call") else None
+    ack = None
+    if medium == "call":
+        ack = ack_line(world, a, b, medium, engagement)                # picking up: "Hello?"
+    elif first_answer:
+        ack = _clean_answer(first_answer)                              # their own answer to what was said
+    elif medium == "in_person":
+        ack = ack_line(world, a, b, medium, engagement)
     entry = {"conv_id": conv["id"], "medium": medium, "participants": [a["id"], b["id"]], "a": a["id"], "b": b["id"],
              "status": "writing", "attempt": 0, "requested_tick": tick, "engagement": engagement,
              "next_seq": 0, "next_due": None, "read_due": None, "last_tick": tick, "total": None, "waits": 0,
@@ -245,6 +258,11 @@ def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=T
         _occupy_talk(world, b, a, "socialize", 900)
     else:                                                              # a text / email: waits until they look
         alert(world, b, "email" if medium == "email" else "text", a["id"], opener, conv["id"])
+        if ack:                                                        # their first answer, when they look
+            Q.push(world, b["id"], conv["id"], seq, a["id"], ack, "answer", medium, kind="ack")
+            seq += 1
+            entry["next_seq"] = 0
+            _schedule_next(world, entry)
     entry["queued"] = seq
     _dirty(world, a["id"], b["id"])
     _submit(entry)
