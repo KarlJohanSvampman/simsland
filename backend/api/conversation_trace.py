@@ -3,7 +3,7 @@
 recent first: the ones going on now (world["conversations"]) and the finished ones they keep (c["conversation_log"],
 systems/conversation_archive.py). Each: who, how (in person / call / text), when it started and ended (None while
 it's going on) and why it ended, subject / tone / topic, every line said (tick, who, the words, speech act), and --
-for one going on in person -- whether the others are really within sight and earshot now
+for one going on in person, when asked (reach=1) -- whether the others are really within sight and earshot now
 (systems/conversation_reach.py).
 """
 
@@ -48,10 +48,34 @@ def _script_state(world, conv):
 
 
 @router.get("/{char_id}")
-def convtrace(char_id: str, sim_id: str = "default", limit: int = 40):
-    # read in place, no copy of the world: a snapshot costs seconds on the gateway, and the tabs poll this
+def convtrace(char_id: str, sim_id: str = "default", limit: int = 40, reach: bool = False):
+    """reach=1: for a conversation going on in person, whether they can really see and hear each other now (the VR
+    view). That needs the map, so it's worked out on a copy of the world, outside the lock -- live 2026-11-28, done on
+    the live world under read_world() it hung the gateway. Everything else is read in place: a copy costs seconds."""
     with read_world(sim_id) as world:
-        return _convtrace(world, char_id=char_id, limit=limit)
+        out = _convtrace(world, char_id=char_id, limit=limit)
+    if reach and any(r.get("medium") == "in_person" and r.get("active") for r in out["conversations"]):
+        from db import load_world
+        _add_reach(load_world(sim_id), char_id, out)
+    return out
+
+
+def _add_reach(world, char_id, out):
+    from systems.conversation_reach import check_pair
+    chars = world.get("characters") or {}
+    c = chars.get(char_id)
+    if not c:
+        return
+    for row in out["conversations"]:
+        conv = (world.get("conversations") or {}).get(row["id"])
+        if not row.get("active") or row.get("medium") != "in_person" or not conv:
+            continue
+        row["reach_now"] = {}
+        for oid in conv.get("participants") or []:
+            if oid != char_id and oid in chars and chars[oid].get("x") is not None:
+                r = check_pair(world, c, chars[oid])
+                row["reach_now"][chars[oid].get("name") or oid] = {"ok": r["ok"], "issues": r["issues"],
+                                                                  "distance": r["distance"]}
 
 
 def _convtrace(world, char_id, limit):
@@ -67,14 +91,7 @@ def _convtrace(world, char_id, limit):
         lines = _lines(conv.get("history"), names, chars, conv["id"])
         if not lines and not _script_state(world, conv):
             continue
-        reach = None
-        if (conv.get("medium") or "in_person") == "in_person":
-            from systems.conversation_reach import check_pair
-            reach = {}
-            for oid in conv["participants"]:
-                if oid != char_id and oid in chars and chars[oid].get("x") is not None:
-                    r = check_pair(world, c, chars[oid])
-                    reach[names.get(oid, oid)] = {"ok": r["ok"], "issues": r["issues"], "distance": r["distance"]}
+        reach = None                                     # filled in by _add_reach() when asked for
         rows.append({"id": conv["id"], "active": True, "medium": conv.get("medium", "in_person"),
                      "with": [names.get(p, p) for p in conv["participants"] if p != char_id],
                      "started_tick": conv.get("started_at"), "ended_tick": None, "end_reason": None,

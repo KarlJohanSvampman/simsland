@@ -99,7 +99,9 @@ conv = create_conversation(w2, ["x", "y"])
 add_message(w2, conv, "x", "Nice weather", "smalltalk", "general", 4990)
 from contextlib import contextmanager as _cm
 ct.read_world = _cm(lambda sim_id="default": iter([w2]))
-out = ct.convtrace("x")
+import db as _db
+_db.load_world = lambda sim_id="default": w2                     # reach=1 works on a copy
+out = ct.convtrace("x", reach=True)
 rows = out["conversations"]
 check("conversations: the one going on first, then finished ones, newest first",
       rows[0]["active"] and rows[0]["ended_tick"] is None and rows[1]["id"] == "old1" and rows[1]["end_reason"] == "settled", str(rows)[:300])
