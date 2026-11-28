@@ -1,8 +1,8 @@
 // =========================================================
 // WS LIGHT (next to the status light) -- is the live feed healthy and is what's on screen up to date? Green: updates
 // arriving and shown; amber: slow (no update for 3 s), or what's shown is behind what's arrived (still applying), or
-// the feed is behind the sim; red: no connection, or silent for 20 s (the page reconnects by itself then, backing off
-// while it keeps failing). Hover for the numbers. Click: while red, reconnect now; otherwise open the live-feed debug
+// the feed is behind the sim; red: no connection, or silent for 6 s (the page reconnects by itself then, straight away,
+// and tries again if a connection isn't open within 5 s). Hover for the numbers. Click: while red, reconnect now; otherwise open the live-feed debug
 // page (ws_debug.html). Reads window.__wsHealth, kept by main.js::connectWS.
 // =========================================================
 
@@ -48,8 +48,8 @@ function render() {
   let cls = "ok", why = "live -- up to date";
   if (H.state !== "open") { cls = "bad"; why = H.state === "connecting" ? "connecting…" : "not connected (reconnecting)"; }
   else if (age == null) { cls = "warn"; why = "waiting for the first update"; }
-  else if (age > 20000) { cls = "bad"; why = `silent for ${(age / 1000).toFixed(0)} s`; }
-  else if (age > 4000) { cls = "warn"; why = `slow: last update ${(age / 1000).toFixed(1)} s ago`; }
+  else if (age > 6000) { cls = "bad"; why = `silent for ${(age / 1000).toFixed(0)} s`; }
+  else if (age > 3000) { cls = "warn"; why = `slow: last update ${(age / 1000).toFixed(1)} s ago`; }
   else if (behindShown > 5) { cls = "warn"; why = `the page is ${behindShown} ticks behind what it received (still drawing)`; }
   else if (behindSim != null && behindSim > 10) { cls = "warn"; why = `${behindSim} ticks behind the sim`; }
   el.className = cls;

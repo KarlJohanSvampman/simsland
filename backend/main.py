@@ -627,6 +627,8 @@ async def _broadcast(world, dirty):
             if client.get("needs_full"):
                 payload = _build_full_snapshot(world, world.get("definitions"), cx, cy, zoom, client.get("selected_id"))
                 payload["type"] = "snapshot"
+                if client.get("has_defs"):
+                    payload.pop("definitions", None)   # ~1 MB the page already has (it says so: "has_defs")
                 # what this client now has of each character: the baseline later deltas
                 # are patched against (core/entity_versions.py)
                 from core import entity_versions as _ev
@@ -821,6 +823,7 @@ async def ws_endpoint(ws: WebSocket):
                 continue
 
             if msg.get("type") == "viewport":
+                client["has_defs"] = bool(msg.get("has_defs"))      # a page that reconnects already has them
                 new_cx   = int(msg.get("cx",   client["cx"]))
                 new_cy   = int(msg.get("cy",   client["cy"]))
                 new_zoom = int(msg.get("zoom", client["zoom"]))
