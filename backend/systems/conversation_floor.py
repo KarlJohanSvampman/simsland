@@ -154,7 +154,8 @@ def reply_window(kind, words):
 
 def _managed(conv):
     return (conv.get("medium", "in_person") in ("in_person", "call")
-            and len(conv.get("participants", [])) == 2)
+            and len(conv.get("participants", [])) == 2
+            and not conv.get("scripted"))              # played out from a script (systems/talk_scripts.py)
 
 
 def on_message(world, conv, speaker_id, utterance, speech_act, tick):

@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { renderMovementTab, updateRouteOverlay } from "./movementLog.js";
 import { renderArgumentsTab, openArgumentModal, renderStandingTab, openStandingModal } from "./socialTabs.js";
 import { showSocial } from "./agreementsTab.js";
+import { showComms } from "./commsTab.js";
+import { updatePhoneAlerts } from "./phoneAlerts.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls }
 from "three/examples/jsm/controls/OrbitControls.js";
@@ -5337,6 +5339,9 @@ function renderCharacterInspector(id){
   // Social (src/agreementsTab.js): fetched when shown, on another character, and at most every 10 s while open
   const socialEl = document.getElementById("viewerSocialTab");
   if(socialEl && !socialEl.classList.contains("hidden")) showSocial(socialEl, c.id, _socialCtx());
+  // Comms (src/commsTab.js): calls, texts and emails, and the phone / computer log
+  const commsEl = document.getElementById("viewerCommsTab");
+  if(commsEl && !commsEl.classList.contains("hidden")) showComms(commsEl, c, _socialCtx());
 }
 
 // What the Arguments / Standing tabs (socialTabs.js) need from here.
@@ -7761,6 +7766,7 @@ const VIEWER_TAB_PANELS = {
   arguments:     "viewerArgumentsTab",
   standing:      "viewerStandingTab",
   social:        "viewerSocialTab",
+  comms:         "viewerCommsTab",
   persona:       "viewerPersonaTab",
 };
 
@@ -7774,6 +7780,10 @@ document.getElementById("viewerTabs")?.addEventListener("click", (e) => {
   }
   if(tab === "persona") showPersona(document.getElementById("viewerPersonaTab"), selectedCharacterId);
   if(tab === "social") showSocial(document.getElementById("viewerSocialTab"), selectedCharacterId, _socialCtx(), true);
+  if(tab === "comms"){
+    const cc = _worldState.characters?.[selectedCharacterId];
+    if(cc) showComms(document.getElementById("viewerCommsTab"), cc, _socialCtx(), true);
+  }
 });
 
 // =========================================================
@@ -8534,6 +8544,7 @@ async function _applyState(state) {
   updateFloorplanWalls(state);
   await updateCharacters(state);
   updateSpeechBubbles(state);
+  updatePhoneAlerts(state, sims, CSS2DObject, selectedCharacterId);   // ringing phones, unread texts (src/phoneAlerts.js)
   _logCharacterEvents(state);
   updateOrgasmMeters(state);
   updateThoughtBubbles(state);

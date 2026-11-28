@@ -198,6 +198,8 @@ def tick_conversations(world, convs):
     for conv in convs:
         if not conv.get("active") or conv.get("medium", "in_person") not in ("in_person", "call"):
             continue
+        if conv.get("scripted"):                       # systems/talk_scripts.py ends it (left / finished)
+            continue
         if conv.get("outcome") and t >= conv.get("resolved_tick", t) + CLOSE_GRACE_TICKS:
             end(world, conv, "resolved")
         elif _someone_left(world, conv):

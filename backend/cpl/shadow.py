@@ -127,6 +127,8 @@ def _envelope(conv, speaker_id, recipients, utterance, speech_act, ts, requires)
 def on_line(world, legacy, speaker_id, utterance, speech_act):
     if not active(world) or not legacy or not legacy.get("id"):
         return
+    if legacy.get("scripted"):                 # written as a whole, played out by systems/talk_scripts.py: no turns to run
+        return
     try:
         _on_line(world, legacy, speaker_id, utterance, speech_act)
     except Exception as exc:                       # the shadow must never break the real path

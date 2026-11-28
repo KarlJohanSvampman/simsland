@@ -10,9 +10,15 @@ it is, in words, from the action itself and whatever the activity found:
 
 and c["screen_log"] keeps the last SCREEN_LOG_KEPT. The inspector shows it while that activity is going on
 (frontend/src/main.js); the last few are listed under it.
+
+Each log entry also keeps what came of it (the user, 2026-11-28: "a log of activities on phone or computer, each should
+be openable to show details like results, what was found, what was learned, applied for something or just browsing
+job market or e-shops"): entry["results"] = {"summary", "items": [...], "learned", "outcome", ...} read off the activity
+right after the action (results()), "id", "action", "with", and "ended_tick" once that activity finishes
+(on_activity_finished).
 """
 
-SCREEN_LOG_KEPT = 12
+SCREEN_LOG_KEPT = 30
 
 # action type -> (device, app)
 APPS = {
@@ -170,10 +176,136 @@ def after_route(c, world, action):
     if reason:
         entry["in_their_words"] = reason[:160]
     c["screen"] = entry
+    if t in ("phone_check", "phone_read_text", "computer_check_email", "phone_answer"):
+        try:                                              # looked at the phone: what was waiting on it is seen
+            from systems.talk_scripts import seen_on_phone
+            seen_on_phone(world, c, email="email" in t)
+        except Exception:                                 # noqa: BLE001
+            pass
     log = c.setdefault("screen_log", [])
-    log.append({k: entry[k] for k in ("device", "app", "what", "since_tick")})
+    rec = {k: entry[k] for k in ("device", "app", "what", "since_tick")}
+    rec.update(id=f"scr{world.get('tick', 0)}_{len(log)}", action=t, activity=entry["activity"])
+    who = action.get("target_id") or action.get("target")
+    if isinstance(who, str) and who in (world.get("characters") or {}):
+        rec["with"] = who
+    if entry.get("in_their_words"):
+        rec["in_their_words"] = entry["in_their_words"]
+    try:
+        res = results(c, world, action)
+        if res:
+            rec["results"] = res
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[screen_activity] results: {exc!r}")
+    log.append(rec)
     del log[:-SCREEN_LOG_KEPT]
     return entry
+
+
+def _money(v):
+    try:
+        return f"${float(v):,.2f}"
+    except (TypeError, ValueError):
+        return None
+
+
+def results(c, world, action):
+    """What came of it, from the activity the action just started (and what it changed): {"summary", "items",
+    "learned", "outcome", ...} -- or None when there's nothing to show beyond what they did."""
+    t = action.get("type")
+    act = c.get("activity") or {}
+    out = {}
+    if t == "computer_job_search":
+        jobs = act.get("job_listings") or []
+        out["summary"] = f"{len(jobs)} job ads"
+        out["items"] = [" -- ".join(x for x in (
+            j.get("title"), str(j.get("company_id") or "").replace("_", " ") or None,
+            (_money(j.get("hourly_wage")) + "/h") if _money(j.get("hourly_wage")) else None,
+            j.get("work_mode"), (f"needs {j['degree_required']}" if j.get("degree_required") not in (None, "", "none") else None))
+            if x) for j in jobs[:10] if isinstance(j, dict)]
+    elif t == "computer_apply_for_job":
+        jid = action.get("job_id") or action.get("target")
+        job = next((j for j in world.get("job_listings") or [] if j.get("id") == jid), None)
+        if job:
+            out["applied_for"] = f"{job.get('title')} at {str(job.get('company_id') or '').replace('_', ' ')}"
+        app = c.get("job_application") or {}
+        if app.get("job_id") == jid:
+            out["outcome"] = "invited to the next stage: " + str((app.get("stages") or ["interview"])[0]).replace("_", " ")
+        elif jid:
+            mem = next((m.get("text") for m in reversed(c.get("memories") or []) if "Applied for" in str(m.get("text"))), None)
+            out["outcome"] = mem or "not taken further"
+    elif t == "computer_wiki_research":
+        out["looked_up"] = act.get("research_keyword") or action.get("keyword")
+        if act.get("research_result"):
+            out["learned"] = act["research_result"]
+        else:
+            k = next((k for k in reversed(c.get("knowledge") or []) if k.get("topic") == out.get("looked_up")), None)
+            if k:
+                out["learned"] = str(k.get("summary") or "")[:300]
+    elif t in ("computer_news", "browse_news"):
+        if act.get("headlines"):
+            out["items"] = list(act["headlines"])[:8]
+            out["summary"] = f"{len(out['items'])} headlines"
+    elif t in ("browse_second_hand_marketplace", "browse_darknet_market"):
+        ls = act.get("marketplace_listings") or act.get("darknet_listings") or []
+        out["summary"] = f"{len(ls)} listings"
+        out["items"] = [" -- ".join(x for x in (l.get("title") or l.get("name") or l.get("template_id"),
+                                               _money(l.get("asking_price") or l.get("price"))) if x)
+                        for l in ls[:10] if isinstance(l, dict)]
+    elif t in ("computer_order_item", "computer_order_service", "buy_prop_item_second_hand", "order_darknet_listing"):
+        r = act.get("order_result") or act.get("purchase") or {}
+        what = action.get("detail") or action.get("target_description") or r.get("template_id") or action.get("target")
+        out["bought"] = str(what).replace("_", " ") if what else None
+        if isinstance(r, dict) and r:
+            out["outcome"] = ("ordered" + (f" -- {_money(r.get('price') or r.get('cost'))}" if _money(r.get('price') or r.get('cost')) else "")
+                              + (f", arriving {r['eta']}" if r.get("eta") else "")) if r.get("success", True) else f"failed: {r.get('error')}"
+    elif t == "sell_prop_item_second_hand":
+        l = act.get("listing") or {}
+        if l:
+            out["listed"] = f"{l.get('title') or l.get('template_id')} for {_money(l.get('asking_price')) or '?'}"
+    elif t in ("computer_buy_stock", "computer_sell_stock", "computer_check_stock_value", "computer_list_stocks"):
+        sp = act.get("stock_price") or {}
+        if sp:
+            out["outcome"] = f"{sp.get('ticker')} at {_money(sp.get('price'))}"
+        if act.get("stock_list"):
+            out["items"] = [f"{s.get('ticker')}: {_money(s.get('price'))}" for s in act["stock_list"][:10] if isinstance(s, dict)]
+    elif t in ("computer_check_email",):
+        threads = act.get("email_threads") or []
+        out["summary"] = f"{len(threads)} email threads, {act.get('unread_email_count') or 0} waiting for an answer"
+        out["items"] = [f"{t2.get('with_name') or t2.get('with') or ''}: {t2.get('topic') or ''}" for t2 in threads[:8]]
+    elif t in ("computer_send_email", "computer_respond_email"):
+        out["sent"] = {"to": action.get("to") or action.get("target"), "subject": action.get("subject"),
+                       "body": str(action.get("body") or action.get("message") or "")[:400]}
+    elif t in ("phone_send_text", "text"):
+        out["sent"] = {"to": action.get("target_id") or action.get("target"), "body": str(action.get("message") or "")[:400]}
+    elif t == "phone_check":
+        r = act.get("phone_check_result") or {}
+        if r:
+            out["outcome"] = f"{r.get('missed_calls', 0)} missed calls, {r.get('unread_messages', 0)} unread messages"
+    elif t in ("post_social_media", "comment_on_social_post"):
+        out["posted"] = str(action.get("content") or action.get("text") or action.get("message") or "")[:300]
+    elif t == "computer_window_shopping":
+        what = action.get("detail") or action.get("target_description")
+        out["outcome"] = f"just browsing{(' for ' + str(what)) if what else ''} -- nothing bought"
+    elif t == "write_refine_resume":
+        out["outcome"] = f"CV quality now {round(float(c.get('resume_quality') or 0) * 100)}%"
+    if act.get("research_result") and "learned" not in out:
+        out["learned"] = act["research_result"]
+    out = {k: v for k, v in out.items() if v not in (None, "", [], {})}
+    return out or None
+
+
+def on_activity_finished(data, world):
+    """The phone / computer activity is over: when, on its log entry."""
+    c = (world.get("characters") or {}).get((data or {}).get("character_id"))
+    if not c or not c.get("screen_log"):
+        return
+    last = c["screen_log"][-1]
+    if last.get("activity") == data.get("activity_type") and not last.get("ended_tick"):
+        last["ended_tick"] = world.get("tick", 0)
+
+
+from core.event_bus import subscribe as _subscribe       # noqa: E402
+_subscribe("activity_finished", on_activity_finished)
 
 
 def current(c):

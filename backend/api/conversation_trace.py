@@ -30,6 +30,23 @@ def _lines(raw, names, chars=None, conv_id=None):
     return out
 
 
+def _script_state(world, conv):
+    """A conversation being played out from a script (systems/talk_scripts.py): where it's at."""
+    e = (world.get("talk_scripts") or {}).get(conv.get("id"))
+    if not e:
+        return None
+    from systems import speech_queue
+    t = world.get("tick", 0)
+    names = {k: (v.get("name") or k) for k, v in (world.get("characters") or {}).items()}
+    upcoming = sorted((i for q in (world.get("speech_queue") or {}).values() for i in q if i.get("conv_id") == conv["id"]),
+                      key=lambda i: i.get("seq", 0))
+    return {"status": e.get("status"), "medium": e.get("medium"), "queued": speech_queue.count(world, conv["id"]),
+            "upcoming": [{"speaker_name": names.get(i["speaker"], i["speaker"]), "utterance": i.get("text"),
+                          "speech_act": i.get("act")} for i in upcoming],
+            "said": e.get("next_seq", 0), "next_in_s": (e["next_due"] - t) if e.get("next_due") is not None else None,
+            "read_in_s": (e["read_due"] - t) if e.get("read_due") is not None else None}
+
+
 @router.get("/{char_id}")
 def convtrace(char_id: str, sim_id: str = "default", limit: int = 40):
     world = load_world(sim_id)
@@ -43,7 +60,7 @@ def convtrace(char_id: str, sim_id: str = "default", limit: int = 40):
         if not conv.get("active") or char_id not in (conv.get("participants") or []) or conv.get("_archived"):
             continue
         lines = _lines(conv.get("history"), names, chars, conv["id"])
-        if not lines:
+        if not lines and not _script_state(world, conv):
             continue
         reach = None
         if (conv.get("medium") or "in_person") == "in_person":
@@ -57,7 +74,8 @@ def convtrace(char_id: str, sim_id: str = "default", limit: int = 40):
                      "with": [names.get(p, p) for p in conv["participants"] if p != char_id],
                      "started_tick": conv.get("started_at"), "ended_tick": None, "end_reason": None,
                      "subject": conv.get("subject"), "topic": conv.get("topic"), "tone": conv.get("tone"),
-                     "type": conv.get("conversation_type"), "lines": lines, "reach_now": reach})
+                     "type": conv.get("conversation_type"), "lines": lines, "reach_now": reach,
+                     "script": _script_state(world, conv)})
         seen.add(conv["id"])
     for e in reversed(c.get("conversation_log") or []):
         cid = e.get("id") or e.get("conv_id")
