@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Live feed (WebSocket)</title>
+<style>
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+html,body { width:100%; height:100%; overflow:hidden; background:#1a1e24; color:#ccc; font-family:Arial,sans-serif; font-size:12px; }
+#topbar { height:40px; background:#22272e; border-bottom:1px solid #3a3f48; display:flex; align-items:center; gap:8px; padding:0 12px; }
+#topbar h1 { font-size:14px; color:#adf; margin-right:6px; white-space:nowrap; }
+.btn { padding:4px 10px; background:#2d3440; border:1px solid #444; color:#ccc; border-radius:4px; cursor:pointer; font-size:12px; }
+.btn:hover { background:#3a4254; }
+label { display:flex; align-items:center; gap:4px; color:#aaa; cursor:pointer; }
+#verdict { margin-left:auto; font-weight:bold; padding:4px 10px; border-radius:4px; white-space:nowrap; }
+.ok { background:#1d3b26; color:#7ee08f; } .warn { background:#3d3418; color:#f0c75e; } .bad { background:#432022; color:#ff8a8a; }
+#main { display:flex; height:calc(100% - 40px); }
+#left { flex:1.3; min-width:0; display:flex; flex-direction:column; border-right:1px solid #3a3f48; }
+#cards { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; padding:8px 10px; border-bottom:1px solid #3a3f48; background:#1e232a; }
+.card { background:#232a33; border:1px solid #333a44; border-radius:5px; padding:6px 8px; }
+.card .k { color:#789; font-size:11px; } .card .v { color:#def; font-size:15px; margin-top:2px; font-variant-numeric:tabular-nums; }
+.card .s { color:#9ab; font-size:11px; margin-top:2px; }
+#listWrap { flex:1; overflow:auto; }
+table { border-collapse:collapse; width:100%; }
+th { position:sticky; top:0; background:#262c35; color:#9ab; text-align:left; padding:4px 6px; font-weight:normal; border-bottom:1px solid #3a3f48; }
+td { padding:3px 6px; border-bottom:1px solid #262b33; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px; }
+tr.row { cursor:pointer; } tr.row:hover td { background:#232a33; } tr.sel td { background:#1a3a52 !important; }
+tr.out td { color:#9cf; } tr.snapshot td { color:#f0c75e; } tr.heartbeat td { color:#777; } tr.event td { color:#f99; }
+.num { text-align:right; font-variant-numeric:tabular-nums; }
+#right { flex:1; min-width:0; display:flex; flex-direction:column; }
+#server { padding:8px 10px; border-bottom:1px solid #3a3f48; max-height:55%; overflow:auto; }
+#server h2, #detail h2 { font-size:13px; color:#adf; margin:2px 0 6px; }
+#server table td, #server table th { font-size:11px; }
+#detail { flex:1; overflow:auto; padding:8px 10px; }
+pre { white-space:pre-wrap; word-break:break-all; color:#cde; font-size:11px; background:#161a1f; border:1px solid #2a3038; border-radius:4px; padding:6px; }
+.muted { color:#789; }
+</style>
+</head>
+<body>
+<div id="topbar">
+  <h1>Live feed</h1>
+  <button class="btn" id="reconnect">Reconnect</button>
+  <button class="btn" id="clear">Clear log</button>
+  <label><input type="checkbox" id="hideHb" checked> hide heartbeats</label>
+  <label><input type="checkbox" id="pause"> pause log</label>
+  <span class="muted">Its own connection, the same as the game page's -- plus what the server says about every page connected to it.</span>
+  <span id="verdict" class="warn">connecting…</span>
+</div>
+<div id="main">
+  <div id="left">
+    <div id="cards">
+      <div class="card"><div class="k">Connection</div><div class="v" id="cConn">—</div><div class="s" id="cConnS"></div></div>
+      <div class="card"><div class="k">Last message</div><div class="v" id="cLast">—</div><div class="s" id="cLastS"></div></div>
+      <div class="card"><div class="k">Tick on this feed / in the sim</div><div class="v" id="cTick">—</div><div class="s" id="cTickS"></div></div>
+      <div class="card"><div class="k">Messages / data</div><div class="v" id="cRate">—</div><div class="s" id="cRateS"></div></div>
+      <div class="card"><div class="k">Sim speed</div><div class="v" id="cTps">—</div><div class="s" id="cTpsS"></div></div>
+      <div class="card"><div class="k">A tick takes (avg / max)</div><div class="v" id="cTickMs">—</div><div class="s" id="cTickMsS"></div></div>
+      <div class="card"><div class="k">Gateway replica</div><div class="v" id="cRep">—</div><div class="s" id="cRepS"></div></div>
+      <div class="card"><div class="k">First snapshot</div><div class="v" id="cSnap">—</div><div class="s" id="cSnapS"></div></div>
+    </div>
+    <div id="listWrap"><table><thead><tr>
+      <th>time</th><th>dir</th><th>type</th><th class="num">tick</th><th class="num">size</th><th class="num">gap</th><th>what</th>
+    </tr></thead><tbody id="rows"></tbody></table></div>
+  </div>
+  <div id="right">
+    <div id="server"><h2>Server</h2><div id="serverBody" class="muted">loading…</div></div>
+    <div id="detail"><h2>Message</h2><div class="muted">Click a row to see it (big messages are cut to 20 000 characters).</div></div>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const kb = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? (n / 1024).toFixed(1) + " KB" : n + " B";
+const ago = (ms) => ms == null ? "—" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+const log = [];               // {t, dir, type, tick, size, gap, what, raw}
+let ws = null, openedAt = null, lastAt = null, lastTick = null, coreTick = null, msgs = 0, bytes = 0, snapAt = null;
+let reconnects = 0, selected = null;
+const recent = [];            // [t, size] for the rate over the last 10 s
+
+function connect() {
+  if (ws) { try { ws.onclose = null; ws.close(); } catch {} }
+  const started = performance.now();
+  openedAt = null; snapAt = null; lastAt = null;
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  add({ dir: "·", type: "connecting", what: ws.url, event: true });
+  ws.onopen = () => {
+    openedAt = performance.now();
+    add({ dir: "·", type: "open", what: `opened in ${Math.round(openedAt - started)} ms`, event: true });
+    send({ type: "viewport", cx: 0, cy: 0, zoom: 2 });
+  };
+  ws.onmessage = (e) => {
+    const now = performance.now();
+    const gap = lastAt == null ? null : Math.round(now - lastAt);
+    lastAt = now; msgs++; bytes += e.data.length; recent.push([now, e.data.length]);
+    let m = {};
+    try { m = JSON.parse(e.data); } catch {}
+    if (m.tick != null) lastTick = m.tick;
+    if (m.type === "snapshot" && snapAt == null && openedAt) snapAt = now - openedAt;
+    const chars = m.characters ? Object.keys(m.characters).length : 0;
+    const what = m.type === "heartbeat" ? "nothing in view changed" :
+      [chars && `${chars} character${chars > 1 ? "s" : ""}${m.characters ? ": " + Object.values(m.characters).slice(0, 4).map(c => (c.name || c.id || "").split(" ")[0] || (c.__patch__ ? "patch" : "")).join(", ") : ""}`,
+       m.props && `${(Array.isArray(m.props) ? m.props.length : Object.keys(m.props).length)} props`,
+       m.tiles && `${m.tiles.length} tiles`, m.placed_items && `${Object.keys(m.placed_items).length} items`,
+       m.responders && `${m.responders.length} responders`].filter(Boolean).join(" · ") || Object.keys(m).slice(0, 8).join(", ");
+    add({ dir: "↓", type: m.type || "state", tick: m.tick, size: e.data.length, gap, what, raw: e.data });
+  };
+  ws.onclose = (e) => {
+    add({ dir: "·", type: "closed", what: `code ${e.code}${e.reason ? " " + e.reason : ""} -- reconnecting in 2 s`, event: true });
+    reconnects++;
+    setTimeout(connect, 2000);
+  };
+  ws.onerror = () => add({ dir: "·", type: "error", what: "socket error", event: true });
+}
+
+function send(obj) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    const raw = JSON.stringify(obj);
+    ws.send(raw);
+    add({ dir: "↑", type: obj.type, size: raw.length, what: raw, raw, out: true });
+  }
+}
+
+function add(row) {
+  row.t = new Date();
+  if ($("pause").checked && !row.event) return;
+  log.push(row);
+  if (log.length > 500) log.shift();
+  if (row.type === "heartbeat" && $("hideHb").checked) return;
+  const tr = document.createElement("tr");
+  tr.className = "row " + (row.out ? "out " : "") + (row.event ? "event " : "") + (row.type || "");
+  tr.innerHTML = `<td>${row.t.toLocaleTimeString()}</td><td>${row.dir}</td><td>${esc(row.type)}</td>
+    <td class="num">${row.tick ?? ""}</td><td class="num">${row.size ? kb(row.size) : ""}</td>
+    <td class="num">${row.gap != null ? ago(row.gap) : ""}</td><td>${esc(row.what)}</td>`;
+  tr.onclick = () => { document.querySelectorAll("tr.sel").forEach(x => x.classList.remove("sel")); tr.classList.add("sel"); show(row); };
+  const body = $("rows");
+  body.insertBefore(tr, body.firstChild);
+  while (body.children.length > 400) body.removeChild(body.lastChild);
+}
+
+function show(row) {
+  let txt = row.raw || "";
+  try { txt = JSON.stringify(JSON.parse(txt), null, 1); } catch {}
+  if (txt.length > 20000) txt = txt.slice(0, 20000) + "\n… (cut)";
+  $("detail").innerHTML = `<h2>${esc(row.dir)} ${esc(row.type)} ${row.tick != null ? "· tick " + row.tick : ""} ${row.size ? "· " + kb(row.size) : ""}</h2><pre>${esc(txt)}</pre>`;
+}
+
+function card(id, v, s) { $(id).textContent = v; $(id + "S").textContent = s || ""; }
+
+async function getJSON(url, ms = 5000) {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), ms);
+  const t0 = performance.now();
+  try {
+    const r = await fetch(url, { signal: c.signal, cache: "no-store" });
+    return { ok: r.ok, status: r.status, ms: Math.round(performance.now() - t0), json: r.ok ? await r.json() : null };
+  } catch (e) {
+    return { ok: false, status: e.name === "AbortError" ? "timeout" : "error", ms: Math.round(performance.now() - t0) };
+  } finally { clearTimeout(t); }
+}
+
+async function pollServer() {
+  const [st, loop, hz] = await Promise.all([getJSON("/debug/ws_status"), getJSON("/debug/loop_stats"), getJSON("/healthz?ws_debug=1")]);
+  let html = "";
+  if (hz.ok) html += `<div>Gateway answers in <b>${hz.ms} ms</b> (healthz)</div>`;
+  else html += `<div class="bad" style="display:inline-block;padding:2px 6px">Gateway health check: ${esc(hz.status)} after ${hz.ms} ms</div>`;
+  if (loop.ok && loop.json) {
+    coreTick = loop.json.tick;
+    const sm = loop.json.summary || {};
+    card("cTps", sm.ticks_per_s != null ? `${sm.ticks_per_s} / s` : "—", "1.0 = real time");
+    const parts = ["wait_s", "prepare_s", "step_s", "publish_s", "persist_s", "broadcast_s", "sleep_s"]
+      .filter(k => sm[k]).map(k => `${k.replace("_s", "")} ${Math.round(sm[k].avg * 1000)}`);
+    const run = sm.run_s;
+    card("cTickMs", run ? `${Math.round(run.avg * 1000)} / ${Math.round(run.max * 1000)} ms` : "—", parts.join(" · ") + (parts.length ? " ms" : ""));
+  } else {
+    card("cTps", "?", `core: ${loop.status}`);
+  }
+  if (st.ok && st.json) {
+    const s = st.json;
+    const rep = s.replica || {};
+    card("cRep", rep.tick != null ? `tick ${rep.tick}` : "—", `${rep.ready ? "synced" : "not synced"} · last frame ${rep.last_frame_ago_s ?? "?"} s ago · ${rep.resyncs ?? 0} resyncs · gateway ${s.gateway || ""}`);
+    const b = (s.broadcasts && s.broadcasts.summary) || {};
+    html += `<div class="muted" style="margin:4px 0">This gateway (${esc(s.gateway)}): broadcasting takes ${b.broadcast_s ? Math.round(b.broadcast_s.avg * 1000) + " ms avg, " + Math.round(b.broadcast_s.max * 1000) + " ms max" : "?"}.
+      Pages connected to the other gateway aren't listed here.</div>`;
+    html += `<table><thead><tr><th>page</th><th>connected</th><th>last sent</th><th>type</th><th class="num">tick</th><th class="num">msgs</th><th class="num">sent</th><th class="num">snapshots</th><th>needs full</th><th>selected</th></tr></thead><tbody>` +
+      s.clients.map(c => `<tr><td>#${c.id}</td><td>${c.connected_s} s</td><td>${c.last_sent_ago_s ?? "—"} s ago</td><td>${esc(c.last_type)}</td>
+        <td class="num">${c.last_tick ?? ""}</td><td class="num">${c.msgs}</td><td class="num">${kb(c.bytes)}</td><td class="num">${c.snapshots}</td>
+        <td>${c.needs_full ? "yes" : ""}</td><td>${esc(c.selected_id || "")}</td></tr>`).join("") + `</tbody></table>`;
+    if (!s.clients.length) html += `<div class="muted">No pages connected to this gateway right now.</div>`;
+  } else {
+    html += `<div class="bad" style="display:inline-block;padding:2px 6px;margin-top:4px">ws_status: ${esc(st.status)} after ${st.ms} ms</div>`;
+  }
+  $("serverBody").innerHTML = html;
+}
+
+function render() {
+  const now = performance.now();
+  while (recent.length && now - recent[0][0] > 10000) recent.shift();
+  const open = ws && ws.readyState === WebSocket.OPEN;
+  card("cConn", open ? "open" : ws && ws.readyState === WebSocket.CONNECTING ? "connecting" : "closed",
+       `${openedAt && open ? "for " + ago(Math.round(now - openedAt)) : ""}${reconnects ? " · " + reconnects + " reconnects" : ""}`);
+  const age = lastAt == null ? null : Math.round(now - lastAt);
+  card("cLast", ago(age), age == null ? "nothing yet" : age > 8000 ? "the game page reconnects after 8 s of silence" : "");
+  const lag = coreTick != null && lastTick != null ? coreTick - lastTick : null;
+  card("cTick", `${lastTick ?? "—"} / ${coreTick ?? "—"}`, lag == null ? "" : lag <= 2 ? "up to date" : `${lag} ticks behind`);
+  card("cRate", `${(recent.length / 10).toFixed(1)} / s`, `${kb(recent.reduce((a, r) => a + r[1], 0) / 10)}/s now · ${msgs} msgs, ${kb(bytes)} in all`);
+  card("cSnap", snapAt != null ? ago(Math.round(snapAt)) : "—", "from connecting to the first full map");
+  const v = $("verdict");
+  if (!open) { v.className = "bad"; v.textContent = "not connected"; }
+  else if (age == null) { v.className = "warn"; v.textContent = "waiting for the first update…"; }
+  else if (age > 8000) { v.className = "bad"; v.textContent = `silent for ${ago(age)}`; }
+  else if (lag != null && lag > 10) { v.className = "warn"; v.textContent = `${lag} ticks behind the sim`; }
+  else if (age > 3000) { v.className = "warn"; v.textContent = `slow: last update ${ago(age)} ago`; }
+  else { v.className = "ok"; v.textContent = "healthy -- up to date"; }
+}
+
+$("reconnect").onclick = () => connect();
+$("clear").onclick = () => { log.length = 0; $("rows").innerHTML = ""; };
+connect();
+pollServer();
+setInterval(pollServer, 3000);
+setInterval(render, 500);
+</script>
+</body>
+</html>

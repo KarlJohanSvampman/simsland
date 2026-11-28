@@ -5,6 +5,7 @@ import { renderArgumentsTab, openArgumentModal, renderStandingTab, openStandingM
 import { showSocial } from "./agreementsTab.js";
 import { showComms } from "./commsTab.js";
 import { updatePhoneAlerts } from "./phoneAlerts.js";
+import "./wsHealth.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls }
 from "three/examples/jsm/controls/OrbitControls.js";
@@ -8614,7 +8615,13 @@ function connectWS() {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);   // same origin, proxied by nginx (and vite in dev)
   _wsRef = ws;
 
+  const H = window.__wsHealth = Object.assign(window.__wsHealth || { reconnects: -1 }, {
+    state: "connecting", openedAt: null, lastAt: null, lastTick: null, appliedTick: null, lastType: null,
+  });
+  H.reconnects += 1;
   ws.onopen = () => {
+    H.state = "open";
+    H.openedAt = Date.now();
     _sendViewport(ws);
     // A reconnect gets a brand new server-side client record with no
     // selection remembered -- re-assert it (own no-op if nothing selected).
@@ -8630,8 +8637,11 @@ function connectWS() {
   ws.onmessage = (e) => {
     ws._lastMessageAt = Date.now();
     const msg = JSON.parse(e.data);
+    H.lastAt = Date.now(); H.lastType = msg.type; H.bytes = (H.bytes || 0) + e.data.length;
+    if (msg.tick != null) H.lastTick = msg.tick;
     if (msg.type === "heartbeat") {     // nothing in view changed this tick; the connection is alive
       if (_worldState && msg.tick != null) _worldState.tick = msg.tick;
+      if (msg.tick != null) H.appliedTick = msg.tick;
       return;
     }
     _applying = _applying.then(async () => {
@@ -8647,6 +8657,7 @@ function connectWS() {
         _worldState = msg;
         await _applyState(msg);
       }
+      if (msg.tick != null) H.appliedTick = msg.tick;     // shown on the page now (src/wsHealth.js)
     }).catch((err) => console.error("[ws] applying an update failed", err));
   };
 
@@ -8663,6 +8674,7 @@ function connectWS() {
 
   ws.onclose = () => {
     clearInterval(staleTimer);
+    if (_wsRef === ws) H.state = "closed";
     if (_wsRef !== ws) return;           // an older socket closing after a newer one took over
     // Reconnect after 2 s
     setTimeout(connectWS, 2000);

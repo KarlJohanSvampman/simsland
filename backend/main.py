@@ -58,6 +58,7 @@ from api.llm_debug import router as llm_debug_router
 from api.prompt_templates import router as prompt_templates_router
 from api.memory_trace import router as memory_trace_router
 from api.conversation_trace import router as conversation_trace_router
+from api.ws_debug import router as ws_debug_router
 from api.social import router as social_router
 from api.dialogue_feedback import router as dialogue_feedback_router
 from api.personal_rules import router as personal_rules_router
@@ -107,6 +108,7 @@ app.include_router(llm_debug_router)
 app.include_router(prompt_templates_router)
 app.include_router(memory_trace_router)
 app.include_router(conversation_trace_router)
+app.include_router(ws_debug_router)
 app.include_router(social_router)
 app.include_router(dialogue_feedback_router)
 app.include_router(personal_rules_router)
@@ -195,6 +197,7 @@ if _commands.ROLE == "api":
 # =========================================================
 
 _clients: list[dict] = []
+_client_seq = 0
 
 
 def _view_radius(zoom: int) -> int:
@@ -476,6 +479,7 @@ def _run_tick_and_persist(sim_id: str) -> tuple[dict, dict]:
         init_market_catalog(world)
 
         _maybe_resync_clock_to_real_time(world)
+        _t_ready = time.perf_counter()
 
         from core import tick_state
         from systems.directors_cut import is_stopped
@@ -485,6 +489,7 @@ def _run_tick_and_persist(sim_id: str) -> tuple[dict, dict]:
                 _tick_world(world, sim_id)
             finally:
                 tick_state.leave()
+        _t_ticked = time.perf_counter()
 
         # Collect what changed this tick -- must happen before anything serialises the world,
         # since it pops world["_dirty"] (raw Python sets, not JSON-serialisable) out of the tree.
@@ -502,6 +507,8 @@ def _run_tick_and_persist(sim_id: str) -> tuple[dict, dict]:
         world_state.after_tick(sim_id, world)
         _t_end = time.perf_counter()
         _tick_watch["started"] = None
+        _tick_timing.update(tick=world.get("tick"), wait_s=_t_held - _t_wait, prepare_s=_t_ready - _t_held,
+                            step_s=_t_ticked - _t_ready, publish_s=_t_persist - _t_ticked, persist_s=_t_end - _t_persist)
         if _t_end - _t_held > SLOW_TICK_LOG_SECONDS:
             print(f"[tick] tick {world['tick']} held the world lock {_t_end - _t_held:.1f}s "
                   f"(waited {_t_held - _t_wait:.1f}s for it; tick {_t_persist - _t_held:.1f}s, "
@@ -554,6 +561,8 @@ def _run_tick_entity_locked(sim_id, t_wait):
         world_state.after_tick(sim_id, world)
         t_end = time.perf_counter()
     _tick_watch["started"] = None
+    _tick_timing.update(tick=world.get("tick"), wait_s=t_held - t_wait, prepare_s=0.0, step_s=t_persist - t_held,
+                        publish_s=0.0, persist_s=t_end - t_persist)
     if t_end - t_held > SLOW_TICK_LOG_SECONDS:
         print(f"[tick] tick {world['tick']} took {t_end - t_held:.1f}s (waited {t_held - t_wait:.1f}s to start; "
               f"step {t_persist - t_held:.1f}s, publish+persist {t_end - t_persist:.1f}s)", flush=True)
@@ -562,6 +571,12 @@ def _run_tick_entity_locked(sim_id, t_wait):
 
 SLOW_TICK_LOG_SECONDS = 2.0
 _tick_watch = {"thread": None, "started": None, "reported": 0.0}
+
+# Where each loop iteration's time went (GET /debug/loop_stats, frontend/ws_debug.html): waiting for the world lock,
+# the ensure_* passes, the tick's own step, publishing to the gateways, persisting, broadcasting, sleeping.
+import collections as _collections
+_tick_timing = {}
+_loop_stats = _collections.deque(maxlen=120)
 
 
 def _tick_watchdog():
@@ -630,7 +645,14 @@ async def _broadcast(world, dirty):
             # connection (main.js reconnects after a few seconds of silence)
             payload = {"type": "heartbeat", "tick": world.get("tick", 0)}
         try:
-            await ws.send_json(payload)
+            text = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
+            await ws.send_text(text)
+            client["msgs"] = client.get("msgs", 0) + 1
+            client["bytes"] = client.get("bytes", 0) + len(text)
+            client["last_type"] = payload.get("type") or "state"
+            client["snapshots"] = client.get("snapshots", 0) + (payload.get("type") == "snapshot")
+            client["last_sent_at"] = time.time()
+            client["last_tick"] = payload.get("tick", world.get("tick"))
         except Exception as exc:
             print(f"[ws] dropping a client: sending failed ({exc!r})", flush=True)
             dead.append(client)
@@ -661,10 +683,14 @@ async def loop():
     while True:
         _t_start = time.perf_counter()
         try:
+            _tick_timing.clear()
             world, dirty = await asyncio.get_event_loop().run_in_executor(
                 _tick_executor, _run_tick_and_persist, SIM_ID
             )
+            _t_ran = time.perf_counter()
             await _broadcast(world, dirty)
+            _loop_stats.append(dict(_tick_timing, at=time.time(), run_s=_t_ran - _t_start,
+                                    broadcast_s=time.perf_counter() - _t_ran))
         except Exception:
             # This loop is a single long-lived background task that nothing
             # supervises or restarts — an unhandled exception here (e.g. the
@@ -686,6 +712,8 @@ async def loop():
         # period + work long -- live (2026-11-25) ~1.3 s a tick at 1x, the sim falling ever further behind real time.
         # A short minimum still lets the event loop serve requests between back-to-back ticks.
         _left = TICK_RATE_SECONDS / time_scale - (time.perf_counter() - _t_start)
+        if _loop_stats:
+            _loop_stats[-1]["sleep_s"] = max(MIN_TICK_GAP_SECONDS, _left)
         await asyncio.sleep(max(MIN_TICK_GAP_SECONDS, _left))
 
 
@@ -731,7 +759,10 @@ async def replica_loop(feed):
                     client["needs_full"] = True
             world = world_state.replica_entry(SIM_ID).world
             dirty = replication.collect_dirty(world, feed.take_dirty())
+            _t_b = time.perf_counter()
             await _broadcast(world, dirty)
+            _loop_stats.append({"at": time.time(), "tick": world.get("tick"), "broadcast_s": time.perf_counter() - _t_b,
+                                "clients": len(_clients), "chars_changed": len(dirty.get("chars") or {})})
         except Exception:
             traceback.print_exc()
 
@@ -768,12 +799,19 @@ async def startup():
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
     await ws.accept()
-    client = {"ws": ws, "cx": 0, "cy": 0, "zoom": 2, "needs_full": True, "selected_id": None}
+    global _client_seq
+    _client_seq += 1
+    client = {"ws": ws, "cx": 0, "cy": 0, "zoom": 2, "needs_full": True, "selected_id": None,
+              # for GET /debug/ws_status (frontend/ws_debug.html)
+              "id": _client_seq, "connected_at": time.time(), "msgs": 0, "bytes": 0, "snapshots": 0,
+              "last_type": None, "last_sent_at": None, "last_tick": None, "received": 0, "last_received_at": None}
     _clients.append(client)
 
     try:
         while True:
             raw = await ws.receive_text()
+            client["received"] += 1
+            client["last_received_at"] = time.time()
             try:
                 msg = json.loads(raw)
             except Exception:

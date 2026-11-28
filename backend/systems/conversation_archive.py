@@ -52,6 +52,19 @@ def archive(world, conv):
     participants = [p for p in conv.get("participants") or [] if p in chars]
     if not lines or len(participants) < 2:
         return None
+    if len({l.get("speaker") for l in lines}) == 1:
+        # Nobody answered (the user, 2026-11-28: "when we don't get a response on the initial conversation request,
+        # don't include those one-liner conversations under conversations -- just make a note you were ignored in
+        # memory"). Counted for conversation health, not kept as a conversation.
+        try:
+            from systems.conversation_health import note
+            note(world, {"id": conv["id"], "participants": participants, "lines": lines,
+                         "initiator": lines[0].get("speaker"), "medium": conv.get("medium", "in_person"),
+                         "end_reason": conv.get("end_reason")})
+        except Exception as exc:                   # noqa: BLE001
+            print(f"[conversation_archive] health: {exc!r}")
+        note_unanswered(world, conv, lines, participants)
+        return None
     entry = {
         "id": conv["id"], "participants": participants,
         "names": {p: chars[p].get("name") for p in participants},
@@ -88,6 +101,30 @@ def archive(world, conv):
     from core.flow import wake_duty
     wake_duty(world, "convtags")
     return entry
+
+
+def note_unanswered(world, conv, lines, participants):
+    """What the one who spoke remembers of it: that they weren't answered (the memory the first line wrote, rewritten;
+    or a new one)."""
+    chars = world.get("characters") or {}
+    who = lines[0].get("speaker")
+    c = chars.get(who)
+    if not c:
+        return None
+    others = [p for p in participants if p != who]
+    names = " and ".join((chars.get(p) or {}).get("name", p).split(" ")[0] for p in others) or "them"
+    said = str(lines[0].get("utterance") or "").strip()
+    said = said if len(said) <= 120 else said[:117].rsplit(" ", 1)[0] + "..."
+    how = {"call": "called", "text": "texted", "email": "emailed"}.get(conv.get("medium"), "said to")
+    text = (f"I {how} {names}" + (f': "{said}"' if said else "") + f" -- {'no answer' if len(lines) == 1 else 'they never answered'}.")
+    mem = next((m for m in reversed(c.get("memories") or []) if m.get("conv_id") == conv.get("id")), None)
+    if mem is not None:
+        mem["text"] = text
+        mem["tags"] = list(dict.fromkeys(list(mem.get("tags") or []) + ["ignored"]))
+        return mem
+    from brain.memory import store_memory
+    return store_memory(c, text, 0.4, ["conversation", "ignored"], tick=world.get("tick", 0), people=others,
+                        conv_id=conv.get("id"))
 
 
 def unarchive(world, conv_id):
