@@ -1,0 +1,569 @@
+"""
+systems/talk_scripts.py -- conversations written as a whole, then played out line by line (the user, 2026-11-28):
+
+    "I want the AI to generate the whole conversations once initiated, with both people's state of mind and interests,
+    and their standing and reputation, and relationship ... both in person, over phone, and sms / apps / internet. The
+    initiating party must get an initial response / acknowledgement, and if they're too busy or otherwise won't talk
+    then don't generate any conversation. Each line is then assigned to a queue on each person involved and shown after
+    a delay." -- and for texts and other messages "this delay ought to be random and sometimes longer; it should not
+    block the sim from doing other things."
+
+How it goes:
+
+  1. Someone starts talking to someone (systems/action_router.py::apply_speech, or a call with nothing said yet:
+     initiate()). Whether the other will talk at all is decided first, as before (systems/conversation_interest.py) --
+     no, and there's no conversation: the usual excuse in person, a missed call / voicemail on the phone, a text left
+     unanswered.
+  2. Yes: the acknowledgement comes at once -- in person a quick "Yeah?" (start()), on the phone it rings first and
+     then "Hello?"; a text has none, its answer comes when they check their phone. Meanwhile ONE model call
+     (llm/talk_script.py, off the tick thread through systems/bg_llm) writes the rest of the conversation from
+     everything about the two of them.
+  3. Every line goes on its speaker's speech queue (systems/speech_queue.py) and is said in order, each after a delay:
+     speaking time in person and on the phone; for texts and emails the time until the other person looks at their
+     phone (random, sometimes long, longer while they're busy, never while they sleep) plus typing time. Nobody is held
+     up meanwhile: they keep doing whatever they're doing. Each line said goes through everything a line does
+     (deliver(): the conversation, memories, relationship, analysis -- cpl/adapters/line_effects.py).
+  4. In person, if they're no longer within talking distance when a line is due, the rest is dropped and the
+     conversation ends ("left"); a call drops if one of them falls asleep, goes off-grid or loses their phone. After the
+     last line it ends ("finished") and is read as usual (agreements, topics, tags: social/discourse.py,
+     systems/conversation_archive.py).
+  5. If no usable script comes back (three tries, or too long), it carries on the old way: the next person is woken to
+     answer for themselves.
+
+While one runs, the two don't talk to each other on their own (apply_speech drops it: the script speaks for them), and
+the old turn-taking -- the floor, CPL's turn requests and timeouts, the idle timer -- leaves it alone (conv["scripted"]).
+
+Incoming calls ring, texts and emails wait unread, missed calls are left: c["phone_ringing"] and c["phone_alerts"]
+(alert(), clear_alerts()) -- the view shows them above the person and plays a sound (frontend/src/main.js).
+
+CONVERSATION_MODE=scripted (default) | turns (the old line-by-line way); a world can override it: world["conversation_mode"].
+"""
+
+import os
+import random
+
+from core import scheduler as _scheduler
+
+OWNER = "talk_scripts"
+MODE = os.getenv("CONVERSATION_MODE", "scripted").lower()
+SCRIPTED_MEDIUMS = ("in_person", "call", "text", "email")
+
+MAX_ATTEMPTS = 3
+WRITE_WAIT_TICKS = {"in_person": 240, "call": 240, "text": 3 * 3600, "email": 6 * 3600}
+LEAVE_GRACE = 2                    # a line due while they're out of earshot waits this many times (3 s each) first
+COOLDOWN_TICKS = 120               # just finished talking: a new line to the same person isn't a new conversation yet
+ALERTS_KEPT = 20
+ALERT_TTL_TICKS = 6 * 3600
+
+
+def enabled(world):
+    m = (world or {}).get("conversation_mode") or MODE
+    return m == "scripted"
+
+
+def _scripts(world):
+    return world.setdefault("talk_scripts", {})
+
+
+def _stats(world):
+    return world.setdefault("_talk_stats", {"started": 0, "written": 0, "lines": 0, "finished": 0, "cut_short": 0,
+                                            "fell_back": 0, "declined": 0})
+
+
+def _first(c):
+    return ((c or {}).get("name") or "someone").split(" ")[0]
+
+
+def _dirty(world, *ids):
+    """Sent to the view this tick (a character whose agent didn't run isn't otherwise)."""
+    try:
+        from sim_loop import _mark_dirty
+        _mark_dirty(world, char_ids=[i for i in ids if i])
+    except Exception:                                     # noqa: BLE001
+        pass
+
+
+def active_between(world, a_id, b_id):
+    for e in (world.get("talk_scripts") or {}).values():
+        if set(e.get("participants") or []) == {a_id, b_id}:
+            return e
+    return None
+
+
+def active_for(world, char_id):
+    return [e for e in (world.get("talk_scripts") or {}).values() if char_id in (e.get("participants") or [])]
+
+
+def just_finished(world, a_id, b_id):
+    t = ((world.get("_talk_recent") or {}).get("|".join(sorted([a_id, b_id]))))
+    return t is not None and world.get("tick", 0) - t < COOLDOWN_TICKS
+
+
+def holds(conv, world):
+    """The old turn-taking leaves this conversation alone: it's being played out from a script."""
+    return bool(conv and conv.get("scripted") and conv.get("id") in (world.get("talk_scripts") or {}))
+
+
+# ── phone notifications ─────────────────────────────────────────────────────────────────────────────────────────────
+
+def alert(world, c, kind, frm=None, text=None, conv_id=None):
+    """Something on their phone wants attention: kind "call" | "text" | "email" | "missed_call" | "voicemail" |
+    "notification"."""
+    if not c:
+        return None
+    tick = world.get("tick", 0)
+    a = {"id": f"al{tick}_{len(c.get('phone_alerts') or [])}", "kind": kind, "from": frm,
+         "from_name": _first((world.get("characters") or {}).get(frm)) if frm else None,
+         "text": str(text or "")[:140], "tick": tick, "conv_id": conv_id}
+    alerts = c.setdefault("phone_alerts", [])
+    alerts.append(a)
+    del alerts[:-ALERTS_KEPT]
+    _dirty(world, c.get("id"))
+    return a
+
+
+def clear_alerts(c, conv_id=None, kinds=None):
+    if not c or not c.get("phone_alerts"):
+        return
+    c["phone_alerts"] = [a for a in c["phone_alerts"]
+                         if not ((conv_id is None or a.get("conv_id") == conv_id) and (kinds is None or a.get("kind") in kinds))]
+
+
+def seen_on_phone(world, c, email=False):
+    """They looked at their phone (or email): missed calls, notifications and messages nobody's answering are seen. A
+    message whose answer is being written stays until they answer it."""
+    if not c or not c.get("phone_alerts"):
+        return
+    live = set((world.get("talk_scripts") or {}).keys())
+    kinds = ("email",) if email else ("missed_call", "voicemail", "notification", "text")
+    c["phone_alerts"] = [a for a in c["phone_alerts"] if not (a.get("kind") in kinds and a.get("conv_id") not in live)]
+
+
+def expire_alerts(world, c):
+    t = world.get("tick", 0)
+    if c.get("phone_alerts"):
+        c["phone_alerts"] = [a for a in c["phone_alerts"] if t - (a.get("tick") or t) < ALERT_TTL_TICKS]
+
+
+# ── the first answer ────────────────────────────────────────────────────────────────────────────────────────────────
+
+def _warmth(b, a_id):
+    rel = (b.get("relationships") or {}).get(a_id) or {}
+    n = lambda k: float(rel.get(k) or 0)
+    return (n("friendship") + n("trust")) / 2 - (n("hostility") + n("resentment")) / 2
+
+
+def _calls_them(world, b, a):
+    """What b calls a: "Mom" / "Dad" for a kid's parent, else a's first name."""
+    try:
+        from systems.family_address import parents
+        for pid, term, kind in parents(b, world):
+            if pid == a.get("id") and term and not kind:
+                return term
+    except Exception:                                     # noqa: BLE001
+        pass
+    return _first(a)
+
+
+def ack_line(world, a, b, medium, engagement=None):
+    """b's first answer to a, at once -- what the script is then written to follow."""
+    name = _calls_them(world, b, a)
+    w = _warmth(b, a.get("id"))
+    if medium == "call":
+        options = ([f"Hey {name}!", f"Hi {name}, what's up?"] if w >= 30 else
+                   [f"{name}. What is it?", "Yeah?"] if w <= -20 else ["Hello?", f"Hi {name}."])
+    else:
+        options = ([f"Hey! What's up?", f"Oh, hi {name}!", f"Yeah, {name}?"] if w >= 30 else
+                   ["What?", "What is it?", "Yes?"] if w <= -20 else ["Yeah?", f"Hi {name}.", "Hm?"])
+    line = random.choice(options)
+    if engagement == "engage_briefly":
+        line = line.rstrip("?!. ") + (" -- quickly, I'm in the middle of something." if medium != "call"
+                                      else " -- I can't talk long.")
+    return line
+
+
+# ── starting ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def _place(world, a):
+    try:
+        from systems.room_assignment import room_at
+        r = room_at(world, a.get("x", 0), a.get("y", 0))
+        return str(r).split(":")[-1].replace("_", " ") if r else "outside"
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
+def _occupy_talk(world, c, other, activity, expected_ticks):
+    try:
+        from systems.action_router import _scaffold
+        from systems.occupancy import occupy
+        act = c.get("activity") or {}
+        if act.get("type") in ("socialize", "speak", "phone_call") and act.get("target_id") == other["id"]:
+            return
+        c["activity"] = occupy(c, world, _scaffold(c, world, activity, target_id=other["id"], interaction=activity,
+                                                   duration=expected_ticks))
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[talk_scripts] occupy {activity}: {exc!r}")
+
+
+def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=True):
+    """a started a conversation with b and b will talk: b's first answer, and the rest is written. Returns the entry."""
+    have = active_between(world, a["id"], b["id"])
+    if have:
+        return have
+    from llm.talk_script import build_request
+    tick = world.get("tick", 0)
+    ack = ack_line(world, a, b, medium, engagement) if medium in ("in_person", "call") else None
+    entry = {"conv_id": conv["id"], "medium": medium, "participants": [a["id"], b["id"]], "a": a["id"], "b": b["id"],
+             "status": "writing", "attempt": 0, "requested_tick": tick, "engagement": engagement,
+             "next_seq": 0, "next_due": None, "read_due": None, "last_tick": tick, "total": None, "waits": 0,
+             "opener": opener, "ack": ack}
+    entry["req"] = build_request(world, a, b, medium, opener, ack, engagement, _place(world, a) if medium == "in_person" else None)
+    _scripts(world)[conv["id"]] = entry
+    conv["scripted"] = True
+    _stats(world)["started"] += 1
+    from systems import speech_queue as Q
+    seq = 0
+    if medium == "call":
+        b["phone_ringing"] = {"from": a["id"], "from_name": _first(a), "since_tick": tick, "conv_id": conv["id"]}
+        Q.push(world, b["id"], conv["id"], seq, a["id"], ack, "greet", medium, kind="ack")
+        entry["next_due"] = tick + random.randint(4, 14)               # it rings first
+        seq += 1
+        if opener and not opener_said:                                 # what the caller says once it's picked up
+            Q.push(world, a["id"], conv["id"], seq, b["id"], opener, "smalltalk", medium)
+            seq += 1
+        _occupy_talk(world, a, b, "phone_call", 900)
+    elif medium == "in_person":
+        Q.push(world, b["id"], conv["id"], seq, a["id"], ack, "greet", medium, kind="ack")
+        entry["next_due"] = tick + random.randint(1, 3)
+        seq += 1
+        _occupy_talk(world, a, b, "socialize", 900)
+        _occupy_talk(world, b, a, "socialize", 900)
+    else:                                                              # a text / email: waits until they look
+        alert(world, b, "email" if medium == "email" else "text", a["id"], opener, conv["id"])
+    entry["queued"] = seq
+    _dirty(world, a["id"], b["id"])
+    _submit(entry)
+    return entry
+
+
+def initiate(world, a, b, medium="call"):
+    """A call with nothing said yet (systems/action_router.py::_route_phone_call): will they pick up? Then as start(),
+    with the caller's own first words written too. Returns the entry, or None (no answer: a missed call)."""
+    if active_between(world, a["id"], b["id"]):
+        return None
+    from brain.conversations import get_or_create_conversation
+    from cpl import participants as _parts
+    if medium == "call" and not _parts.channel_open(world, b, "call"):
+        _missed(world, a, b, None)
+        return None
+    from systems.conversation_interest import check_conversation_interest
+    accepted, engagement, excuse = check_conversation_interest(b, world, "general", a["id"])
+    if not accepted:
+        _missed(world, a, b, excuse)
+        _stats(world)["declined"] += 1
+        return None
+    conv = get_or_create_conversation(world, [a["id"], b["id"]], topic="general", medium=medium)
+    return start(world, conv, a, b, medium, opener=None, engagement=engagement)
+
+
+def _missed(world, a, b, excuse):
+    from systems.inbox import get_character_inbox, add_message as add_inbox_message
+    tick = world.get("tick", 0)
+    add_inbox_message(get_character_inbox(b), "voicemail", a["id"], b["id"], "", tick,
+                      metadata={"missed_call": True, "decline_reason": excuse})
+    alert(world, b, "missed_call", a["id"], None)
+
+
+def _submit(entry):
+    from systems import bg_llm
+    from llm.talk_script import write
+    bg_llm.submit(f"talk:{entry['conv_id']}:{entry['attempt']}", write, entry["req"])
+
+
+# ── the script comes back ───────────────────────────────────────────────────────────────────────────────────────────
+
+def _collect(world, entry):
+    from systems import bg_llm
+    from systems import speech_queue as Q
+    key = f"talk:{entry['conv_id']}:{entry['attempt']}"
+    _submit(entry)                                        # no-op while it's running; re-sent after a restart
+    ready, lines = bg_llm.take(key)
+    if not ready:
+        if world.get("tick", 0) - entry["requested_tick"] > WRITE_WAIT_TICKS.get(entry["medium"], 240):
+            _fall_back(world, entry, "took too long")
+        return
+    if not lines:
+        entry["attempt"] += 1
+        if entry["attempt"] >= MAX_ATTEMPTS:
+            _fall_back(world, entry, "nothing usable")
+        return
+    ids = {"a": entry["a"], "b": entry["b"]}
+    seq = entry.get("queued", 0)
+    for ln in lines:
+        speaker = ids.get(ln.get("speaker")) or entry["a"]
+        other = entry["b"] if speaker == entry["a"] else entry["a"]
+        Q.push(world, speaker, entry["conv_id"], seq, other, ln.get("line") or "...", ln.get("act") or "smalltalk",
+               entry["medium"])
+        seq += 1
+    entry["total"] = seq
+    entry["status"] = "playing"
+    _stats(world)["written"] += 1
+    if entry.get("next_due") is None:
+        _schedule_next(world, entry)
+
+
+def _fall_back(world, entry, why):
+    """No script: the conversation carries on the old way -- whoever's turn it is is woken to answer for themselves."""
+    from systems import speech_queue as Q
+    print(f"[talk_scripts] {entry['conv_id']}: no script ({why}); carrying on line by line")
+    _stats(world)["fell_back"] += 1
+    conv = (world.get("conversations") or {}).get(entry["conv_id"])
+    _scripts(world).pop(entry["conv_id"], None)
+    Q.drop_conversation(world, entry["conv_id"])
+    chars = world.get("characters") or {}
+    for pid in entry["participants"]:
+        (chars.get(pid) or {}).pop("phone_ringing", None)
+    if not conv or not conv.get("active"):
+        return
+    conv["scripted"] = False
+    hist = conv.get("history") or []
+    if not hist:
+        return
+    last = hist[-1]
+    listener = next((p for p in entry["participants"] if p != last.get("speaker")), None)
+    speaker = chars.get(last.get("speaker"))
+    if listener and speaker:
+        from core.event_bus import emit
+        emit("heard_speech", {"listener_id": listener, "speaker_id": speaker["id"],
+                              "speaker_name": speaker.get("name") or speaker["id"], "utterance": last.get("utterance")})
+
+
+# ── timing ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def _words(text):
+    return len(str(text or "").split())
+
+
+def speak_delay(prev_text):
+    """In person / on the phone: the time the last line took to say, and a breath."""
+    return max(2, int(1.0 + 0.35 * _words(prev_text) + random.uniform(0, 1.5)))
+
+
+def check_delay(world, reader, medium):
+    """Texts / emails: how long until they look at it -- random, sometimes long, longer while they're busy."""
+    r = random.random()
+    if medium == "email":
+        minutes = (random.uniform(10, 60) if r < 0.4 else random.uniform(60, 240) if r < 0.8 else random.uniform(240, 720))
+    else:
+        minutes = (random.uniform(0.3, 4) if r < 0.55 else random.uniform(4, 20) if r < 0.8 else
+                   random.uniform(20, 90) if r < 0.95 else random.uniform(90, 300))
+    act = ((reader or {}).get("activity") or {}).get("type") or ""
+    if (reader or {}).get("off_grid") or act in ("work", "work_shift", "school", "attend_school", "exercise", "shower"):
+        minutes *= 2
+    return int(minutes * 60)
+
+
+def type_delay(text, medium):
+    if medium == "email":
+        return int(60 + 4 * _words(text) + random.uniform(0, 120))
+    return int(5 + 1.5 * _words(text) + random.uniform(0, 20))
+
+
+def _schedule_next(world, entry):
+    """When the next line is said, from the one just said."""
+    from systems import speech_queue as Q
+    item = Q.find(world, entry["conv_id"], entry["next_seq"])
+    if item is None:
+        entry["next_due"] = None
+        return
+    tick = world.get("tick", 0)
+    medium = entry["medium"]
+    conv = (world.get("conversations") or {}).get(entry["conv_id"]) or {}
+    hist = conv.get("history") or []
+    prev = hist[-1] if hist else {}
+    if medium in ("text", "email"):
+        reply = prev.get("speaker") != item["speaker"]
+        reader = (world.get("characters") or {}).get(item["speaker"])
+        if reply:
+            entry["read_due"] = tick + check_delay(world, reader, medium)
+            entry["next_due"] = entry["read_due"] + type_delay(item["text"], medium)
+        else:                                             # another one straight after their own
+            entry["read_due"] = None
+            entry["next_due"] = tick + type_delay(item["text"], medium) // 2
+    else:
+        entry["next_due"] = tick + speak_delay(prev.get("utterance"))
+
+
+# ── playing it out ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+def _gone(c):
+    return (c is None or c.get("alive") is False or c.get("off_grid") or c.get("jailed")
+            or (c.get("activity") or {}).get("type") == "sleep")
+
+
+def _can_still_talk(world, entry, speaker, listener):
+    """'ok' | 'wait' | 'left' | 'dropped'."""
+    medium = entry["medium"]
+    if medium == "in_person":
+        if _gone(speaker) or _gone(listener):
+            return "left"
+        try:
+            from systems.conversation_reach import check_pair
+            if not check_pair(world, speaker, listener).get("heard"):
+                return "wait" if entry["waits"] < LEAVE_GRACE else "left"
+        except Exception:                                 # noqa: BLE001
+            pass
+        return "ok"
+    if medium == "call":
+        if _gone(speaker) or _gone(listener):
+            return "dropped"
+        return "ok"
+    # texts / emails: asleep -> later
+    if (speaker.get("activity") or {}).get("type") == "sleep":
+        return "wait"
+    return "ok"
+
+
+def say(world, entry, item, conv, speaker, listener):
+    """One line said: through the conversation and everything a delivered line does (cpl/adapters/line_effects.py)."""
+    from brain.conversations import add_message
+    tick = world.get("tick", 0)
+    medium = entry["medium"]
+    text, act = item["text"], item.get("act") or "smalltalk"
+    topic = conv.get("topic") or "general"
+    if medium in ("in_person", "call"):
+        from systems.action_router import SPEECH_BUBBLE_TICKS
+        speaker["current_speech"] = {"utterance": text, "speech_act": act, "topic": topic, "target": listener["id"],
+                                     "volume": "medium", "medium": medium,
+                                     "expires_at_tick": tick + max(SPEECH_BUBBLE_TICKS, speak_delay(text) + 2)}
+    log = speaker.setdefault("speech_log", [])
+    log.append({"tick": tick, "utterance": text, "target": listener["id"]})
+    del log[:-20]
+    from core.event_bus import emit
+    emit("speech_spoken", {"character_id": speaker["id"], "utterance": text, "target_id": listener["id"],
+                           "speech_act": act, "x": speaker.get("x"), "y": speaker.get("y"),
+                           "building_id": speaker.get("building_id"), "medium": medium, "scripted": True})
+    add_message(world, conv, speaker["id"], text, act, topic, tick)
+    hist = conv.get("history") or []
+    if hist and hist[-1].get("speaker") == speaker["id"]:
+        hist[-1]["scripted"] = True
+        hist[-1]["medium"] = medium
+    try:
+        from systems.catch_up import on_line as _catch_up_line
+        _catch_up_line(world, speaker, listener, topic=None, act=None)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[talk_scripts] catch-up: {exc!r}")
+    if medium in ("text", "email"):
+        from systems.inbox import get_character_inbox, add_message as add_inbox_message
+        add_inbox_message(get_character_inbox(listener), medium, speaker["id"], listener["id"], text, tick,
+                          metadata={"conv_id": conv["id"]})
+        alert(world, listener, medium, speaker["id"], text, conv["id"])
+    import cpl.adapters.line_effects  # noqa: F401 -- registers them
+    from cpl.adapters.events import deliver
+    deliver(world, {"speaker": speaker, "listener": listener, "conv": conv, "utterance": text, "speech_act": act,
+                    "topic": topic, "tick": tick, "medium": medium, "volume": "medium",
+                    "speech": {"utterance": text, "speech_act": act, "topic": topic, "medium": medium, "scripted": True},
+                    "conversation_type": conv.get("conversation_type"), "target_id": listener["id"]})
+    _stats(world)["lines"] += 1
+    _dirty(world, speaker["id"], listener["id"])
+
+
+def _finish(world, entry, reason):
+    from systems import speech_queue as Q
+    dropped = Q.drop_conversation(world, entry["conv_id"])
+    _scripts(world).pop(entry["conv_id"], None)
+    st = _stats(world)
+    st["cut_short" if dropped else "finished"] += 1
+    chars = world.get("characters") or {}
+    world.setdefault("_talk_recent", {})["|".join(sorted(entry["participants"]))] = world.get("tick", 0)
+    _dirty(world, *entry["participants"])
+    for pid in entry["participants"]:
+        c = chars.get(pid)
+        if not c:
+            continue
+        c.pop("phone_ringing", None)
+        act = c.get("activity") or {}
+        if entry["medium"] == "call" and act.get("type") == "phone_call" and act.get("target_id") in entry["participants"]:
+            c["activity"] = None
+    conv = (world.get("conversations") or {}).get(entry["conv_id"])
+    if conv is not None:
+        conv["script_end"] = {"reason": reason, "lines": entry.get("next_seq", 0), "dropped": dropped}
+        if conv.get("active"):
+            from systems.conversation_outcome import end
+            end(world, conv, reason)
+
+
+def _step(world, entry):
+    from systems import speech_queue as Q
+    tick = world.get("tick", 0)
+    chars = world.get("characters") or {}
+    conv = (world.get("conversations") or {}).get(entry["conv_id"])
+    if not conv or not conv.get("active"):
+        Q.drop_conversation(world, entry["conv_id"])
+        _scripts(world).pop(entry["conv_id"], None)
+        return
+    if entry.get("read_due") is not None and tick >= entry["read_due"]:
+        reader = chars.get((Q.find(world, entry["conv_id"], entry["next_seq"]) or {}).get("speaker"))
+        clear_alerts(reader, conv_id=entry["conv_id"])    # they've looked at it
+        _dirty(world, (reader or {}).get("id"))
+        entry["read_due"] = None
+    if entry.get("next_due") is None or tick < entry["next_due"]:
+        return
+    item = Q.find(world, entry["conv_id"], entry["next_seq"])
+    if item is None:
+        if entry["status"] == "playing":
+            _finish(world, entry, "finished")
+        return                                            # still being written
+    speaker, listener = chars.get(item["speaker"]), chars.get(item["to"])
+    if not speaker or not listener:
+        _finish(world, entry, "participant_gone")
+        return
+    ok = _can_still_talk(world, entry, speaker, listener)
+    if ok == "wait":
+        entry["waits"] += 1
+        entry["next_due"] = tick + (3 if entry["medium"] == "in_person" else 600)
+        return
+    if ok in ("left", "dropped"):
+        _finish(world, entry, "left" if ok == "left" else "call_dropped")
+        return
+    entry["waits"] = 0
+    if item.get("kind") == "ack" and entry["medium"] == "call":
+        speaker.pop("phone_ringing", None)               # picked up
+        _occupy_talk(world, speaker, listener, "phone_call", 900)
+    Q.remove(world, item)
+    say(world, entry, item, conv, speaker, listener)
+    if entry["medium"] in ("text", "email"):
+        clear_alerts(speaker, conv_id=entry["conv_id"])  # answering means they've read it
+    entry["next_seq"] += 1
+    entry["last_tick"] = tick
+    entry["next_due"] = None
+    _schedule_next(world, entry)
+    if entry.get("next_due") is None and entry["status"] == "playing" and Q.count(world, entry["conv_id"]) == 0:
+        _finish(world, entry, "finished")
+
+
+def tick(world, timer_entry=None):
+    """Every couple of seconds: scripts collected, due lines said."""
+    for c in (world.get("characters") or {}).values():
+        if c.get("phone_alerts"):
+            expire_alerts(world, c)
+    scripts = world.get("talk_scripts")
+    if not scripts:
+        return
+    for conv_id in list(scripts):
+        entry = scripts.get(conv_id)
+        if not entry:
+            continue
+        try:
+            if entry["status"] == "writing":
+                _collect(world, entry)
+            if conv_id in scripts:
+                _step(world, entry)
+        except Exception as exc:                          # noqa: BLE001
+            import traceback
+            traceback.print_exc()
+            print(f"[talk_scripts] {conv_id}: {exc!r}")
+
+
+_scheduler.register_recurring(OWNER, tick, 2, offset=1)

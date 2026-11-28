@@ -306,6 +306,8 @@ def like_post(c, world, post_id):
         if author and author["id"] != c["id"]:
             from systems.validation import receive_validation, BASE_VALIDATION_POINTS
             receive_validation(author, world, points=BASE_VALIDATION_POINTS * 0.5, source="like")
+            from systems.talk_scripts import alert            # a notification on their phone
+            alert(world, author, "notification", c["id"], f"liked your post: {str(post.get('text') or '')[:60]}")
     view_post(c, world, post_id)
     return True
 
@@ -334,6 +336,8 @@ def comment_on_post(c, world, post_id, text):
     if author and author["id"] != c["id"]:
         from systems.validation import receive_validation, BASE_VALIDATION_POINTS
         receive_validation(author, world, points=BASE_VALIDATION_POINTS, source="comment")
+        from systems.talk_scripts import alert
+        alert(world, author, "notification", c["id"], f"commented: {str(text or '')[:80]}")
     view_post(c, world, post_id)
     return comment
 

@@ -1216,6 +1216,11 @@ IDLE_TIMEOUT_SECONDS = 300     # a conversation nobody has added to for this lon
                                # opened a new one)
 
 
+def _scripted_hold(conv, world):
+    from systems.talk_scripts import holds
+    return holds(conv, world)
+
+
 def _on_idle(world, entry):
     """A conversation's idle timer ran out (add_message re-arms it on every line)."""
     conv = (world.get("conversations") or {}).get(entry.get("key"))
@@ -1223,6 +1228,9 @@ def _on_idle(world, entry):
         return
     if world.get("tick", 0) - (conv.get("last_update") or 0) < IDLE_TIMEOUT_SECONDS:
         return                              # a line came in through a path that did not re-arm the timer
+    from systems.talk_scripts import holds
+    if holds(conv, world):
+        return                              # still being played out (a text can take hours to answer)
     from systems.conversation_floor import _end
     _end(world, conv, "idle")
 
@@ -1265,7 +1273,7 @@ def cleanup_conversations(
             >
 
             timeout
-        ):
+        ) and not _scripted_hold(conv, world):
 
             conv["active"] = False
             _archive_conversation(world, conv)

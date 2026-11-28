@@ -339,8 +339,10 @@ def build_active_conversations(c, world):
             "medium":             conv.get("medium", "in_person"),
             "my_goal":            my_goal.get("label") if my_goal else None,
             "libido_hint":        libido_hint,
-            "your_turn":       conv.get("turn_owner") == c["id"],
-            "floor_note":      _floor_note(c, conv, world),
+            # played out from a script (systems/talk_scripts.py): what they say is already written -- not their turn
+            "your_turn":       conv.get("turn_owner") == c["id"] and not conv.get("scripted"),
+            "floor_note":      ("The conversation is under way -- you don't need to say anything to them yourself."
+                                if conv.get("scripted") else _floor_note(c, conv, world)),
             "recent_messages": [
                 {
                     "speaker": _speaker_label(m.get("speaker")),

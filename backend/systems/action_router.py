@@ -125,6 +125,18 @@ def apply_speech(c, world, speech):
     except Exception as exc:                          # noqa: BLE001
         print(f"[action_router] family address: {exc!r}")
 
+    # A conversation written as a whole (systems/talk_scripts.py): while one runs, the script speaks for both of them --
+    # nothing they say to each other on their own is said; just after one ends, not a new one yet.
+    from systems import talk_scripts as _talk
+    _scripted = _talk.enabled(world) and bool(target_id) and speech.get("medium", "in_person") in _talk.SCRIPTED_MEDIUMS
+    _no_script = _script_started = False
+    if _scripted and _talk.active_between(world, c["id"], target_id):
+        return
+    if _scripted and _talk.just_finished(world, c["id"], target_id):
+        from brain.conversations import find_conversation as _find_conv
+        if not _find_conv(world, [c["id"], target_id]):
+            return
+
     # Said once: the same line to the same person again is dropped (systems/speech_repeat.py) -- unless it is an answer.
     # Someone holding the floor of a live conversation with this person is being waited on: "Okay!" or "Yeah!" said twice
     # in half an hour is ordinary talk, and dropping it made the other person's wait run out -- the conversation ended
@@ -256,6 +268,7 @@ def apply_speech(c, world, speech):
                 get_character_inbox(listener), "voicemail", c["id"], target_id,
                 utterance, tick, metadata={"topic": topic, "missed_call": True},
             )
+            _talk.alert(world, listener, "missed_call", c["id"], utterance)     # shown on their phone (and above them)
             return
 
     if listener:
@@ -276,8 +289,14 @@ def apply_speech(c, world, speech):
         # just not reply, so gating at send time buys nothing a real
         # reply-or-don't already covers.
         from brain.conversations import _recently_ended
-        is_new_conversation = medium in ("in_person", "call") and not find_conversation(world, [c["id"], target_id]) \
-            and not _recently_ended(world, [c["id"], target_id])
+        # Scripted (systems/talk_scripts.py): any new conversation -- in person, a call, a text, an email -- is asked first
+        # and then written as a whole.
+        _script_this = _scripted and medium in _talk.SCRIPTED_MEDIUMS and not find_conversation(world, [c["id"], target_id])
+        _defer_opener = _script_this and medium == "call"       # said once they pick up, after their "Hello?"
+        _no_script = False
+        is_new_conversation = _script_this or (
+            medium in ("in_person", "call") and not find_conversation(world, [c["id"], target_id])
+            and not _recently_ended(world, [c["id"], target_id]))
 
         # Still waiting on an answer from someone else: don't open a second conversation in the same minute (a line
         # to somebody new while your question hangs is you not waiting for the reply).
@@ -302,7 +321,11 @@ def apply_speech(c, world, speech):
             from systems.conversation_interest import check_conversation_interest, planned_length_ticks, SEATING_SUGGESTION_CHANCE
             accepted, engagement, excuse = check_conversation_interest(
                 listener, world, topic_for_interest, c["id"])
-            if not accepted:
+            if not accepted and _script_this and medium in ("text", "email"):
+                _no_script = True        # a text left unanswered: it arrives, nothing is written, nobody is told why
+                from systems.talk_scripts import alert as _alert
+                _alert(world, listener, medium, c["id"], utterance)
+            elif not accepted:
                 # remembered, compared with last time, followed up ("what are you busy with?") -- systems/rejection.py
                 from systems.rejection import on_rejected
                 on_rejected(world, c, listener, excuse, "busy" if engagement == "decline_busy" else "uninterested")
@@ -321,6 +344,7 @@ def apply_speech(c, world, speech):
                         utterance, tick, metadata={"topic": topic, "missed_call": True,
                                                     "decline_reason": excuse},
                     )
+                    _talk.alert(world, listener, "missed_call", c["id"], utterance)
                 else:
                     from systems.incidental_speech import fire_incidental
                     fire_incidental(listener, "decline", excuse, world, target_id=c["id"])
@@ -352,39 +376,45 @@ def apply_speech(c, world, speech):
         if conversation_type:
             conv["conversation_type"] = conversation_type
 
-        if speech.get("cpl"):
-            c["_cpl_turn"] = speech["cpl"]                  # read by cpl/shadow.py::on_line as the line is added
-        add_message(
-            world, conv, c["id"], utterance, speech_act,
-            topic or conv.get("topic", "general"), tick
-        )
-        c.pop("_cpl_turn", None)
-        _last = (conv.get("history") or [{}])[-1]
-        if speech.get("conv_act") and _last.get("speaker") == c["id"]:
-            _last["conv_act"] = speech["conv_act"]          # what the other answers to (systems/conversation_acts.py)
-            _last["conv_topic"] = speech.get("topic")
-        if _last.get("speaker") == c["id"]:
-            try:                                             # an echo? agreed to an offer? (systems/conversation_loops.py)
-                from systems.conversation_loops import on_line as _loops_line
-                _loops_line(world, conv, c["id"], utterance, speech.get("conv_act"),
-                            speech.get("topic") if speech.get("conv_act") else None)
-            except Exception as exc:                      # noqa: BLE001
-                print(f"[action_router] conversation loops: {exc!r}")
-        try:                                                 # they've talked now; the act's topic is remembered
-            from systems.catch_up import on_line as _catch_up_line
-            _catch_up_line(world, c, listener, topic=speech.get("topic") if speech.get("conv_act") else None,
-                           act=speech.get("conv_act"))
-        except Exception as exc:                          # noqa: BLE001
-            print(f"[action_router] catch-up: {exc!r}")
+        if not _defer_opener:
+            if speech.get("cpl"):
+                c["_cpl_turn"] = speech["cpl"]                  # read by cpl/shadow.py::on_line as the line is added
+            add_message(
+                world, conv, c["id"], utterance, speech_act,
+                topic or conv.get("topic", "general"), tick
+            )
+            c.pop("_cpl_turn", None)
+            _last = (conv.get("history") or [{}])[-1]
+            if speech.get("conv_act") and _last.get("speaker") == c["id"]:
+                _last["conv_act"] = speech["conv_act"]          # what the other answers to (systems/conversation_acts.py)
+                _last["conv_topic"] = speech.get("topic")
+            if _last.get("speaker") == c["id"]:
+                try:                                             # an echo? agreed to an offer? (systems/conversation_loops.py)
+                    from systems.conversation_loops import on_line as _loops_line
+                    _loops_line(world, conv, c["id"], utterance, speech.get("conv_act"),
+                                speech.get("topic") if speech.get("conv_act") else None)
+                except Exception as exc:                      # noqa: BLE001
+                    print(f"[action_router] conversation loops: {exc!r}")
+            try:                                                 # they've talked now; the act's topic is remembered
+                from systems.catch_up import on_line as _catch_up_line
+                _catch_up_line(world, c, listener, topic=speech.get("topic") if speech.get("conv_act") else None,
+                               act=speech.get("conv_act"))
+            except Exception as exc:                          # noqa: BLE001
+                print(f"[action_router] catch-up: {exc!r}")
 
-        # What the line does once it reaches them -- subject and social reading, pattern concern, the impact ledger,
-        # memory acknowledgement, dialogue memory, reactions, the relationship, analysis and reflections: subscribers
-        # to a delivered line, run here in that order (cpl/adapters/line_effects.py).
-        import cpl.adapters.line_effects  # noqa: F401 -- registers them
-        from cpl.adapters.events import deliver
-        deliver(world, {"speaker": c, "listener": listener, "conv": conv, "utterance": utterance,
-                        "speech_act": speech_act, "topic": topic, "tick": tick, "medium": medium, "volume": volume,
-                        "speech": speech, "conversation_type": conversation_type, "target_id": target_id})
+            # What the line does once it reaches them -- subject and social reading, pattern concern, the impact ledger,
+            # memory acknowledgement, dialogue memory, reactions, the relationship, analysis and reflections: subscribers
+            # to a delivered line, run here in that order (cpl/adapters/line_effects.py).
+            import cpl.adapters.line_effects  # noqa: F401 -- registers them
+            from cpl.adapters.events import deliver
+            deliver(world, {"speaker": c, "listener": listener, "conv": conv, "utterance": utterance,
+                            "speech_act": speech_act, "topic": topic, "tick": tick, "medium": medium, "volume": volume,
+                            "speech": speech, "conversation_type": conversation_type, "target_id": target_id})
+
+        if _script_this and not _no_script:
+            _talk.start(world, conv, c, listener, medium, opener=utterance, engagement=engagement,
+                        opener_said=not _defer_opener)
+            _script_started = True
 
     # =====================================================
     # WAKE LISTENERS — see brain/cognition_scheduler.py. A directed line
@@ -404,7 +434,7 @@ def apply_speech(c, world, speech):
     # =====================================================
     from core.event_bus import emit
 
-    if listener:
+    if listener and not _script_started and not _no_script:     # a scripted conversation answers from its script
         emit("heard_speech", {
             "listener_id": listener["id"], "speaker_id": c["id"],
             "speaker_name": c.get("name") or c["id"], "utterance": utterance,
@@ -2417,6 +2447,9 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
         definitions = world.get("definitions", {})
 
     # Always apply speech first so it displays even if action fails
+    if speech and (action or {}).get("type") in ("phone_call", "call") and not speech.get("medium"):
+        speech["medium"] = "call"                        # what they say with a call is said on the call
+        speech.setdefault("target", action.get("target_id") or action.get("target"))
     if speech:
         apply_speech(c, world, speech)
 
@@ -4927,6 +4960,10 @@ def _route_phone_call(c, world, action):
             if goal and goal["type"] in _PURPOSEFUL_CALL_GOALS:
                 conv["small_talk_turns_required"] = _random.randint(*SMALL_TALK_TURNS_RANGE)
             _prime_call_topic_pool(conv, c, listener, world)
+            # A call with nothing said yet (systems/talk_scripts.py): does it get picked up -- then it's written whole
+            from systems import talk_scripts as _talk
+            if _talk.enabled(world) and not conv.get("history") and not _talk.active_between(world, c["id"], target_id):
+                _talk.initiate(world, c, listener, "call")
 
 
 def _prime_call_topic_pool(conv, caller, listener, world):

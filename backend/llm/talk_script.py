@@ -1,0 +1,410 @@
+"""
+llm/talk_script.py -- one model call writes the whole conversation (the user, 2026-11-28: "I want the AI to generate the
+whole conversations once initiated, with both people's state of mind and interests, and their standing and reputation,
+and relationship -- this way we should get coherent conversations").
+
+    build_request(world, a, b, medium, opener, ack, engagement)   plain data, on the tick thread
+    write(req)                                                     blocking, on a bg_llm worker: [{"speaker", "line"}]
+
+The request carries everything the writer needs about both people -- who they are, how they are right now and why,
+what they care about, how they talk, what they are to each other (both ways), their standing and reputation, history
+between them, what they agreed, what's unresolved, what they've talked about lately -- plus why the conversation was
+started (the initiator's conversation act, systems/conversation_acts.py) and the lines already said (the opener, and
+the other person's first answer). The writer continues from there to a natural end. systems/talk_scripts.py plays it
+back, line by line, through each person's speech queue (systems/speech_queue.py).
+"""
+
+import re
+
+from llm.llm_client import call_llm_safe
+from llm.llm_gate import run_llm_call, PRIORITY_BACKGROUND
+
+MIN_LINES = 2           # fewer new lines than this and the answer is not used
+MAX_LINES = 16
+
+_MEDIUM = {
+    "in_person": "face to face",
+    "call": "a phone call",
+    "text": "text messages (SMS / a messaging app)",
+    "email": "emails",
+}
+_STYLE = {
+    "in_person": "Spoken lines: natural, the way people really talk, interruptions and short answers are fine.",
+    "call": "A phone call: spoken lines, phone manners (no one can see the other). It ends with a goodbye / hanging up.",
+    "text": ("Text messages: short, informal, the way people really text -- a few words to a couple of sentences each. "
+             "Someone can send two or three in a row. No stage directions."),
+    "email": "Emails: a few sentences each, a greeting and a sign-off where it fits. Usually 2-4 emails in total.",
+}
+
+
+# ── what the writer is told about each person ────────────────────────────────────────────────────────────────────────
+
+def _n(v):
+    try:
+        return float(v or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _first(c):
+    return (c.get("name") or "someone").split(" ")[0]
+
+
+def _band(v, words):
+    """-100..100 (or 0..100) -> a word."""
+    for floor, w in words:
+        if v >= floor:
+            return w
+    return words[-1][1]
+
+
+_FEEL = [(60, "very high"), (25, "high"), (-25, "middling"), (-60, "low"), (-999, "very low")]
+_STANDING = [(60, "they think the world of them"), (25, "they think well of them"), (-20, "neutral"),
+             (-50, "they think poorly of them"), (-999, "they can't stand them")]
+
+
+def _traits(c):
+    try:
+        from systems.personality_profile import effective_traits
+        return list(effective_traits(c))[:8]
+    except Exception:                                     # noqa: BLE001
+        return list(c.get("traits") or [])[:8]
+
+
+def _doing(c, world):
+    act = c.get("activity") or {}
+    t = act.get("type")
+    if not t:
+        return "nothing in particular"
+    try:
+        from systems.screen_activity import current
+        s = current(c)
+        if s:
+            return f"{t.replace('_', ' ')} ({s.get('what')})"
+    except Exception:                                     # noqa: BLE001
+        pass
+    return t.replace("_", " ")
+
+
+def _job(c):
+    j = c.get("job")
+    if isinstance(j, dict) and (j.get("title") or j.get("name")):
+        return str(j.get("title") or j.get("name"))
+    if c.get("retired"):
+        return "retired"
+    if c.get("age_group") in ("child", "teen"):
+        return "at school" if c.get("school_id") else None
+    return "out of work" if c.get("employed") is False else None
+
+
+def _needs(c):
+    """Pressing bodily needs (c["body"], 0-100, high = urgent)."""
+    out = []
+    body = c.get("body") or {}
+    for k, label, at in (("hunger", "hungry", 70), ("fatigue", "tired", 75), ("bladder", "needs the bathroom", 75),
+                         ("pain", "in pain", 50)):
+        v = body.get(k)
+        if isinstance(v, (int, float)) and v >= at:
+            out.append(label)
+    return out
+
+
+def _mood(c, world):
+    feel = c.get("emotion") or "calm"
+    temp = _n(c.get("emotional_temperature"))
+    why = ""
+    try:
+        from brain.emotion import explain
+        why = explain(c, world) if temp >= 50 else ""
+    except Exception:                                     # noqa: BLE001
+        pass
+    stress = _n(c.get("stress"))
+    out = feel + (f" -- {why}" if why else "")
+    if stress >= 60:
+        out += "; stressed"
+    return out
+
+
+def _reputation(c):
+    rep = c.get("reputation") or {}
+    bits = []
+    if isinstance(rep, dict):
+        g = rep.get("global") if rep.get("global") is not None else rep.get("community")
+        if g is not None:
+            g = _n(g)
+            bits.append("well thought of around town" if g >= 0.65 else "poorly thought of around town" if g <= 0.35
+                        else "an ordinary reputation")
+        if _n(rep.get("notoriety")) >= 0.4:
+            bits.append("has a certain notoriety")
+    return ", ".join(bits) or None
+
+
+def _top_intention(c):
+    for i in sorted(c.get("active_intentions") or [], key=lambda i: -_n(i.get("priority"))):
+        r = str(i.get("reason") or i.get("type") or "").replace("_", " ").strip()
+        if r:
+            return r[:110]
+    return None
+
+
+def person(c, world, other):
+    """A few lines about c for the writer."""
+    lines = []
+    age = c.get("age")
+    who = f"{c.get('name')}" + (f", {age}" if age is not None else "") + (f" ({c.get('age_group')})" if c.get("age_group") else "")
+    job = _job(c)
+    lines.append(who + (f", {job}" if job else ""))
+    t = _traits(c)
+    if t:
+        lines.append("Personality: " + ", ".join(str(x).replace("_", " ") for x in t))
+    lines.append("Right now: " + _doing(c, world) + "; feeling " + _mood(c, world)
+                 + (f"; {', '.join(_needs(c))}" if _needs(c) else ""))
+    hobbies = [h.replace("_", " ") for h in (c.get("hobbies") or [])][:5]
+    if hobbies:
+        lines.append("Into: " + ", ".join(hobbies))
+    rep = _reputation(c)
+    if rep:
+        lines.append("Reputation: " + rep)
+    want = _top_intention(c)
+    if want:
+        lines.append("On their mind: " + want)
+    try:
+        from systems.voice import describe
+        v = describe(c).replace("How you talk:", "How they talk:")
+        v = re.sub(r"\byou're\b", "they're", re.sub(r"\byour\b", "their", re.sub(r"\byou\b", "they", v)))
+        lines.append(v)
+    except Exception:                                     # noqa: BLE001
+        pass
+    prof = ((world.get("definitions") or {}).get("developmental_profile_registry") or {}).get(c.get("age_group"))
+    if prof and prof.get("description"):
+        lines.append("A " + str(c.get("age_group")) + ": talks and thinks like one -- not like a small adult.")
+    try:
+        from systems.family_address import parents
+        names = {(world.get("characters") or {}).get(pid, {}).get("name", "").split(" ")[0]: term
+                 for pid, term, kind in parents(c, world) if term and not kind}
+        if names:
+            lines.append("Calls " + ", ".join(f"{n} '{t}'" for n, t in names.items() if n) + " -- never by first name.")
+    except Exception:                                     # noqa: BLE001
+        pass
+    return lines
+
+
+def _feelings(c, other):
+    rel = (c.get("relationships") or {}).get(other.get("id")) or {}
+    bits = []
+    kin = rel.get("kinship")
+    labels = [str(l).replace("_", " ") for l in rel.get("labels") or [] if l != kin]
+    if kin:
+        bits.append(f"{_first(c)} is {_first(other)}'s {str(kin).replace('_', ' ')}"
+                    if kin not in ("spouse",) else f"married to {_first(other)}")
+    if labels:
+        bits.append(", ".join(labels))
+    fr, tr, rs = _n(rel.get("friendship")), _n(rel.get("trust")), _n(rel.get("respect"))
+    bits.append(f"friendship {_band(fr, _FEEL)}, trust {_band(tr, _FEEL)}, respect {_band(rs, _FEEL)}")
+    att = max(_n(rel.get("attraction")), _n(rel.get("romantic_interest")))
+    if att >= 30:
+        bits.append("attracted to them")
+    host = _n(rel.get("hostility")) + _n(rel.get("resentment"))
+    if host >= 30:
+        bits.append("resentful" if host < 70 else "openly hostile")
+    st = rel.get("standing")
+    if isinstance(st, dict) and st.get("score") is not None:
+        bits.append(_band(_n(st.get("score")), _STANDING))
+    return f"{_first(c)} about {_first(other)}: " + "; ".join(bits)
+
+
+def _history(a, b, world):
+    out = []
+    try:
+        from systems.conversation_acts import _grievance, _open_issue, _common, _opinion_clash
+        for x, y in ((a, b), (b, a)):
+            w, what = _grievance(x, y.get("id"), world)
+            if w >= 5 and what:
+                out.append(f"{_first(x)} holds a grudge against {_first(y)} about {what}")
+        heat, issue = _open_issue(a, b.get("id"), world)
+        if issue:
+            out.append(f"Unresolved between them: {issue}")
+        common = _common(a, b)
+        if common:
+            out.append("In common: " + ", ".join(common))
+        clash = _opinion_clash(a, b)
+        if clash:
+            out.append(f"They see {clash} differently")
+    except Exception:                                     # noqa: BLE001
+        pass
+    try:
+        from systems.catch_up import recent_topics
+        recent = recent_topics(a, b.get("id"))
+        if recent:
+            out.append("Talked about lately: " + "; ".join(recent[:4]))
+    except Exception:                                     # noqa: BLE001
+        pass
+    agreed = []
+    for ag in a.get("agreements") or []:
+        if b.get("id") in (ag.get("with") or []) and ag.get("status") != "lapsed":
+            who = _first(a) if ag.get("mine") else _first(b)
+            agreed.append(f"{who}: {ag.get('obligation')} ({ag.get('status')})")
+    if agreed:
+        out.append("What they've agreed: " + "; ".join(agreed[:4]))
+    return out
+
+
+def _act(c, other, world, replying_to=None):
+    """What c is going for with other (systems/conversation_acts.py) -- answering `replying_to`: the best of the ways
+    to answer that act."""
+    try:
+        from systems.conversation_acts import pick, score, RESPONSES, LABEL, HOW
+        if replying_to in RESPONSES:
+            scored = score(c, other, world, replying_to)
+            options = {a: v for a, v in scored.items() if a in RESPONSES[replying_to]}
+            if options:
+                act = max(options, key=lambda a: options[a][0])
+                _sc, topic, why = options[act]
+                about = f" about {topic}" if topic and topic != "what they just said" else ""
+                return act, f"{LABEL[act]}{about} -- {why}. {HOW[act]}"
+            return None, None
+        p = pick(c, other, world)
+        if p:
+            about = f" about {p['topic']}" if p.get("topic") else ""
+            return p["act"], f"{p['label']}{about} -- {p['why']}. {p['how']}"
+    except Exception:                                     # noqa: BLE001
+        pass
+    return None, None
+
+
+def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, place=None):
+    """Plain data (JSON-safe) for write(): it runs on a worker and must not touch the world."""
+    act, a_aim = _act(a, b, world)
+    _b_act, b_aim = _act(b, a, world, replying_to=act)
+    brief = engagement == "engage_briefly"
+    lo, hi = {"in_person": (5, 12), "call": (6, 14), "text": (4, 12), "email": (2, 4)}.get(medium, (5, 12))
+    if brief:
+        hi = max(lo, hi // 2)
+    return {
+        "a_id": a["id"], "a_name": a.get("name") or a["id"], "b_id": b["id"], "b_name": b.get("name") or b["id"],
+        "medium": medium, "place": place, "opener": opener, "ack": ack, "brief": brief,
+        "a": person(a, world, b), "b": person(b, world, a),
+        "between": [_feelings(a, b), _feelings(b, a)] + _history(a, b, world),
+        "a_aim": a_aim, "b_aim": b_aim, "act": act, "lines": [lo, hi],
+    }
+
+
+def _prompt(req):
+    a, b = req["a_name"], req["b_name"]
+    af, bf = a.split(" ")[0], b.split(" ")[0]
+    said = []
+    if req.get("opener"):
+        said.append(f"{a}: {req['opener']}")
+    if req.get("ack"):
+        said.append(f"{b}: {req['ack']}")
+    lo, hi = req["lines"]
+    where = f" ({req['place']})" if req.get("place") and req["medium"] == "in_person" else ""
+    parts = [
+        f"A conversation between {a} and {b}, {_MEDIUM.get(req['medium'], 'face to face')}{where}. {af} started it.",
+        "",
+        f"{a}:", *["  " + x for x in req["a"]],
+        "",
+        f"{b}:", *["  " + x for x in req["b"]],
+        "",
+        "Between them:", *["  " + x for x in req["between"]],
+        "",
+    ]
+    if req.get("a_aim"):
+        parts.append(f"What {af} is going for: {req['a_aim']}")
+    if req.get("b_aim"):
+        parts.append(f"How {bf} is inclined to respond: {req['b_aim']}")
+    if req.get("brief"):
+        parts.append(f"{bf} only has a minute -- it stays short.")
+    parts += ["", _STYLE.get(req["medium"], _STYLE["in_person"]), ""]
+    if said:
+        parts += ["Already said:", *said, ""]
+        parts.append(f"Write the rest of it: about {lo} to {hi} more lines, until it ends naturally (a goodbye, a decision, "
+                     f"someone leaving, or it trailing off). Don't repeat what's already said.")
+    else:
+        parts.append(f"Write the whole conversation from {af}'s first line: about {lo} to {hi} lines, until it ends "
+                     f"naturally.")
+    parts += [
+        "Make it coherent and specific to these two people: each speaks in their own voice, from how they feel right now "
+        "and what they are to each other; they talk about the actual thing, answer what was said, and the conversation "
+        "goes somewhere -- no one restates or confirms the same point twice. If they agree on something concrete "
+        "(who does what, when), say it plainly once.",
+        "",
+        "Reply with one line per turn in exactly this form, and nothing else -- the word in brackets is what the line "
+        f"does, one of: {', '.join(ACTS)}:",
+        f"{a} [act]: what they say",
+        f"{b} [act]: what they say",
+    ]
+    return "\n".join(parts)
+
+
+async def _generate(req):
+    messages = [
+        {"role": "system", "content": "You write realistic, coherent conversations between two characters in a life "
+                                      "simulation, true to who they are and how they feel. Reply only with the lines, "
+                                      "one per turn, as 'Name [act]: line'."},
+        {"role": "user", "content": _prompt(req)},
+    ]
+    result = await call_llm_safe(messages, char_id=None, max_tokens=70 * req["lines"][1] + 200)
+    if isinstance(result, dict) and result.get("error"):
+        return None
+    text = result.get("text", "") if isinstance(result, dict) else result
+    return text if isinstance(text, str) and text.strip() else None
+
+
+ACTS = ["smalltalk", "question", "answer", "request", "suggest", "agree", "refuse", "compliment", "thank", "apology",
+        "comfort", "supportive", "flirt", "joke", "argue", "accuse", "challenge", "insult", "dismissive", "goodbye"]
+_LINE = re.compile(r"^[\s>*_#\-\d.)]*([^:\[\n]{1,40}?)[\s*_]*(?:\[\s*([a-z_ ]{2,20})\s*\])?[\s*_]*:\s*(.+)$", re.I)
+_GUESS = [(re.compile(r"\b(sorry|apologi[sz]e|my bad)\b", re.I), "apology"),
+          (re.compile(r"\b(thanks|thank you|appreciate it)\b", re.I), "thank"),
+          (re.compile(r"\b(bye|see you|talk later|good ?night|gotta go)\b", re.I), "goodbye"),
+          (re.compile(r"\?\s*$"), "question")]
+
+
+def guess_act(line):
+    """A line's act when the model didn't say."""
+    for pat, act in _GUESS:
+        if pat.search(line or ""):
+            return act
+    return "smalltalk"
+_STAGE = re.compile(r"^\s*[\(\[\*][^)\]*]*[\)\]\*]\s*")
+
+
+def parse(req, text):
+    """'Name [act]: line' -> [{"speaker": "a" | "b", "line": str, "act": str}]. First names and full names both count; a line naming
+    neither is skipped; stage directions in brackets are dropped; a reply cut off mid-way keeps what came before."""
+    if not isinstance(text, str):
+        return []
+    names = {}
+    for key, full in (("a", req["a_name"]), ("b", req["b_name"])):
+        names[full.lower()] = key
+        names[full.split(" ")[0].lower()] = key
+    out = []
+    for raw in text.strip().split("\n"):
+        m = _LINE.match(raw.strip())
+        if not m:
+            continue
+        who = names.get(m.group(1).strip().strip("*_\"'").lower())
+        line = _STAGE.sub("", m.group(3).strip().strip("*_")).strip().strip('"').strip()
+        act = (m.group(2) or "").strip().lower().replace(" ", "_")
+        if who and line and len(line) > 1:
+            out.append({"speaker": who, "line": line[:400], "act": act if act in ACTS else guess_act(line)})
+    # the lines already said, if the model wrote them again
+    said = [x for x in (req.get("opener"), req.get("ack")) if x]
+    while out and said and any(_same(out[0]["line"], s) for s in said):
+        out.pop(0)
+    return out[:MAX_LINES]
+
+
+def _same(a, b):
+    norm = lambda s: re.sub(r"[^a-z ]", "", str(s or "").lower()).strip()
+    return norm(a) == norm(b)
+
+
+def write(req):
+    """Blocking; runs on a bg_llm worker. [{"speaker": "a"|"b", "line", "act"}] -- None when the model gave nothing usable."""
+    from llm.llm_gate import gate_failed
+    text = run_llm_call(_generate(req), priority=PRIORITY_BACKGROUND)
+    if not text or gate_failed(text):
+        return None
+    lines = parse(req, text)
+    return lines if len(lines) >= MIN_LINES else None
