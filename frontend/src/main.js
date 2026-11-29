@@ -8651,6 +8651,7 @@ function connectWS() {
     const msg = JSON.parse(e.data);
     H.lastAt = Date.now(); H.lastType = msg.type; H.bytes = (H.bytes || 0) + e.data.length;
     if (msg.tick != null) H.lastTick = msg.tick;
+    if (msg.health) { H.health = msg.health; H.healthAt = Date.now(); }   // the server's own view, on the feed itself
     if (msg.type === "heartbeat") {     // nothing in view changed this tick; the connection is alive
       if (_worldState && msg.tick != null) _worldState.tick = msg.tick;
       if (msg.tick != null) H.appliedTick = msg.tick;

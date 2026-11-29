@@ -6,14 +6,8 @@
 // page (ws_debug.html). Reads window.__wsHealth, kept by main.js::connectWS.
 // =========================================================
 
-let coreTick = null;
-
-async function pollSim() {
-  try {
-    const r = await fetch("/debug/loop_stats", { cache: "no-store" });
-    if (r.ok) coreTick = (await r.json()).tick;
-  } catch { /* the light says what it can */ }
-}
+// Everything comes over the connection itself (main.js keeps window.__wsHealth; the server adds a "health" object to a
+// message every 5 s) -- no polling of the gateway.
 
 function mount() {
   const style = document.createElement("style");
@@ -44,17 +38,18 @@ function render() {
   const now = Date.now();
   const age = H.lastAt ? now - H.lastAt : null;
   const behindShown = H.lastTick != null && H.appliedTick != null ? H.lastTick - H.appliedTick : 0;
-  const behindSim = coreTick != null && H.lastTick != null ? coreTick - H.lastTick : null;
+  const hl = H.health || {};
+  const stale = hl.replica_age_s != null && hl.replica_age_s > 5;
   let cls = "ok", why = "live -- up to date";
   if (H.state !== "open") { cls = "bad"; why = H.state === "connecting" ? "connecting…" : "not connected (reconnecting)"; }
   else if (age == null) { cls = "warn"; why = "waiting for the first update"; }
   else if (age > 6000) { cls = "bad"; why = `silent for ${(age / 1000).toFixed(0)} s`; }
   else if (age > 3000) { cls = "warn"; why = `slow: last update ${(age / 1000).toFixed(1)} s ago`; }
   else if (behindShown > 5) { cls = "warn"; why = `the page is ${behindShown} ticks behind what it received (still drawing)`; }
-  else if (behindSim != null && behindSim > 10) { cls = "warn"; why = `${behindSim} ticks behind the sim`; }
+  else if (stale) { cls = "warn"; why = `the sim hasn't sent the server anything for ${hl.replica_age_s} s`; }
   el.className = cls;
   el.title = [why,
-    `received tick ${H.lastTick ?? "—"}, shown ${H.appliedTick ?? "—"}, sim ${coreTick ?? "—"}`,
+    `received tick ${H.lastTick ?? "—"}, shown ${H.appliedTick ?? "—"}` + (hl.tps != null ? ` · sim ${hl.tps} ticks/s` : ""),
     `last message ${age == null ? "—" : (age / 1000).toFixed(1) + " s ago"} (${H.lastType || "—"})`,
     `${Math.max(0, H.reconnects || 0)} reconnects · ${((H.bytes || 0) / 1048576).toFixed(1)} MB received`,
     cls === "bad" ? "click: reconnect now (shift-click: debug page)" : "click: live-feed debug page"].join("\n");
@@ -66,7 +61,5 @@ function render() {
   }
 }
 
-pollSim();
-setInterval(pollSim, 5000);
 setInterval(render, 1000);
 render();

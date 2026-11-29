@@ -608,6 +608,32 @@ _NOT_SENT_CHAR_KEYS = frozenset({"spotted", "last_seen", "_room_tile", "_in_buil
                                  "_stuck_last_pos", "_daily_observations"})
 
 
+HEALTH_EVERY_S = 5
+
+
+def _feed_health(world):
+    """How the feed is doing, carried on the websocket itself every HEALTH_EVERY_S (the WS light and ws_debug.html read
+    it -- no polling of the gateway): how fast the sim is running, how fresh this gateway's copy of the world is, how
+    long broadcasting takes, how many pages are connected."""
+    import socket
+    rows = list(_loop_stats)[-30:]
+    out = {"gateway": socket.gethostname(), "clients": len(_clients), "tick": world.get("tick")}
+    ticks = [(r["at"], r["tick"]) for r in rows if isinstance(r.get("tick"), (int, float))]
+    if len(ticks) > 1 and ticks[-1][0] > ticks[0][0]:
+        out["tps"] = round((ticks[-1][1] - ticks[0][1]) / (ticks[-1][0] - ticks[0][0]), 2)
+    b = [r["broadcast_s"] for r in rows if isinstance(r.get("broadcast_s"), (int, float))]
+    if b:
+        out["broadcast_ms"] = {"avg": round(1000 * sum(b) / len(b)), "max": round(1000 * max(b))}
+    try:
+        from core import replication
+        feed = replication.current_feed
+        if feed is not None and feed.stats.get("last_frame_at"):
+            out["replica_age_s"] = round(time.time() - feed.stats["last_frame_at"], 1)
+    except Exception:                                    # noqa: BLE001
+        pass
+    return out
+
+
 async def _broadcast(world, dirty):
     """Send each connected client its snapshot or delta for this tick.
 
@@ -618,6 +644,7 @@ async def _broadcast(world, dirty):
       - sending failing (the client went away, or the socket is broken) closes the socket and drops the client, so a
         page that is still there reconnects (main.js does, after 2 s) and starts again from a snapshot."""
     dead = []
+    health = None
     for client in _clients:
         ws   = client["ws"]
         cx   = client.get("cx", 0)
@@ -649,6 +676,10 @@ async def _broadcast(world, dirty):
             # nothing in view changed: still say the world is alive, so the page can tell a quiet world from a dead
             # connection (main.js reconnects after a few seconds of silence)
             payload = {"type": "heartbeat", "tick": world.get("tick", 0)}
+        now = time.time()
+        if now - client.get("health_at", 0) >= HEALTH_EVERY_S:
+            payload["health"] = health if health is not None else (health := _feed_health(world))
+            client["health_at"] = now
         try:
             text = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
             await ws.send_text(text)
