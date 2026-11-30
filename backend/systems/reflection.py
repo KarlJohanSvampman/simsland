@@ -58,6 +58,7 @@ def process_reflections(
     ensure_reflections(c)
 
     now = world["tick"]
+    _collect_jobs(c, world)
 
     remaining = []
 
@@ -91,6 +92,97 @@ def process_reflections(
         from core.tick_schedule import TICK_RATE_SECONDS
         agent_wake.wake_at(c, world, now_ts(world) + (min(r["scheduled_tick"] for r in remaining) - now) * TICK_RATE_SECONDS,
                            "reflection")
+    if c.get("_reflection_jobs"):       # an answer being written: look again in a little while
+        from brain import agent_wake
+        from core.clock import now_ts
+        agent_wake.wake_at(c, world, now_ts(world) + JOB_RECHECK_S, "reflection")
+
+
+# =========================================================
+# THE MODEL CALL, OFF THE TICK (live 2026-11-28: each reflection held the tick for ~3 s -- run_llm_call() on the tick
+# gives up after 3 s, and a reflection takes 20+ s on the local model, so it stalled the whole simulation and then came
+# to nothing). Now the request goes to systems/bg_llm with plain data, and the answer is applied when it's back.
+# =========================================================
+
+JOB_RECHECK_S = 20
+JOB_MAX_AGE_TICKS = 2 * 3600
+
+
+def _submit(job):
+    from systems import bg_llm
+    fn = write_social_reflection if job["kind"] == "social" else write_opinion
+    bg_llm.submit(job["key"], fn, job["req"])
+
+
+def _collect_jobs(c, world):
+    jobs = c.get("_reflection_jobs") or []
+    if not jobs:
+        return
+    from systems import bg_llm
+    keep = []
+    for job in jobs:
+        if world.get("tick", 0) - job.get("tick", 0) > JOB_MAX_AGE_TICKS:
+            continue
+        _submit(job)                    # no-op while running; sent again after a restart
+        ready, data = bg_llm.take(job["key"])
+        if not ready:
+            keep.append(job)
+            continue
+        try:
+            if job["kind"] == "social":
+                from llm.cognition_jobs import apply_social_interpretation
+                apply_social_interpretation(c, job["target_id"], data, job.get("tick"))
+            else:
+                _apply_opinion(c, world, job["req"]["topic"], data)
+        except Exception as exc:        # noqa: BLE001
+            print(f"[reflection] applying {job['kind']}: {exc!r}")
+    if keep:
+        c["_reflection_jobs"] = keep
+    else:
+        c.pop("_reflection_jobs", None)
+
+
+def _queue(c, world, kind, key_part, req, target_id=None):
+    tick = world.get("tick", 0)
+    job = {"key": f"refl:{c['id']}:{kind}:{key_part}:{tick}", "kind": kind, "req": req, "tick": tick,
+           "target_id": target_id}
+    c.setdefault("_reflection_jobs", []).append(job)
+    del c["_reflection_jobs"][:-6]
+    _submit(job)
+
+
+def _person(c):
+    return {"id": c.get("id"), "name": c.get("name"), "traits": list(c.get("traits") or []), "emotion": c.get("emotion"),
+            "values": c.get("values")}
+
+
+def write_social_reflection(req):
+    """Blocking; on a bg_llm worker, with plain data only."""
+    from llm.social_interpretation import generate_social_interpretation
+    observer = dict(req["observer"], llm_session={"history": []})
+    out = run_llm_call(generate_social_interpretation(observer, req["target"], req["context"]),
+                       priority=PRIORITY_BACKGROUND)
+    return out if isinstance(out, dict) and not out.get("error") else None
+
+
+def write_opinion(req):
+    """Blocking; on a bg_llm worker, with plain data only."""
+    from llm.opinion_formation import generate_opinion
+    out = run_llm_call(generate_opinion(req["person"], req["topic"], req["context"], {}, {"history": []}),
+                       priority=PRIORITY_BACKGROUND)
+    return out if isinstance(out, dict) and not out.get("error") else None
+
+
+def _apply_opinion(c, world, topic, result):
+    from brain.opinions import update_opinion, get_current_opinion
+    if not result or get_current_opinion(c, topic) is not None:
+        return
+    update_opinion(
+        c, topic,
+        result.get("stance", 0), result.get("confidence", 0.3),
+        result.get("reasoning", ""), result.get("relevant_values", []),
+        world.get("tick", 0),
+    )
 
 # =========================================================
 # HANDLE REFLECTION
@@ -210,25 +302,11 @@ def handle_reflection(
     # resolves, which also keeps the resulting social-model mutation
     # on the same thread/timing as the rest of this character's tick,
     # avoiding a race with other characters' worker threads.
-    run_llm_call(
-
-        queue_social_reflection(
-
-            observer=c,
-
-            target=target,
-
-            context={
-
-                "observations":
-                    observations,
-
-                "tick":
-                    world["tick"]
-            }
-        ),
-        priority=PRIORITY_BACKGROUND
-    )
+    _queue(c, world, "social", target_id, {
+        "observer": _person(c), "target": _person(target),
+        "context": {"observations": [{"text": o.get("text"), "emotional_weight": o.get("emotional_weight", 0)}
+                                     for o in observations if isinstance(o, dict)], "tick": world["tick"]},
+    }, target_id=target_id)
 
 # =========================================================
 # HANDLE OPINION REFLECTION (systems/action_router.py::apply_speech's
@@ -250,20 +328,8 @@ def _handle_opinion_reflection(c, world, reflection):
     if get_current_opinion(c, topic) is not None:
         return  # formed in the meantime (e.g. duplicate scheduling) -- skip
 
-    session = c.setdefault("llm_session", {"history": []})
     context = {"reason": reflection.get("reason", ""), "prior_stance": None}
-
-    result = run_llm_call(generate_opinion(c, topic, context, world, session), priority=PRIORITY_BACKGROUND)
-    from llm.llm_gate import gate_failed
-    if not result or gate_failed(result):
-        return
-
-    update_opinion(
-        c, topic,
-        result.get("stance", 0), result.get("confidence", 0.3),
-        result.get("reasoning", ""), result.get("relevant_values", []),
-        world.get("tick", 0),
-    )
+    _queue(c, world, "opinion", str(topic)[:40], {"person": _person(c), "topic": topic, "context": context})
 
 
 from brain.memory import (

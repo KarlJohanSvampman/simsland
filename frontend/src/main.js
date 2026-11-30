@@ -8470,7 +8470,8 @@ let _viewport = { cx: 0, cy: 0, zoom: 2 };
 
 function _sendViewport(ws) {
   if (ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({ type: "viewport", ..._viewport }));
+    // has_defs: we already have the definitions (a reconnect) -- the snapshot is sent without them (~1 MB)
+    ws.send(JSON.stringify({ type: "viewport", ..._viewport, has_defs: !!(definitions && Object.keys(definitions).length) }));
   }
 }
 
@@ -8611,6 +8612,16 @@ async function _applyDelta(delta) {
   await _applyState(_worldState);
 }
 
+// Reconnect now (the WS light, when clicked while red): drop the current socket and start again.
+window.__wsReconnect = () => {
+  const H = window.__wsHealth || {};
+  if (H.reconnectTimer) clearTimeout(H.reconnectTimer);
+  const old = _wsRef;
+  _wsRef = null;
+  try { old && old.close(); } catch { /* already closed */ }
+  connectWS();
+};
+
 function connectWS() {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);   // same origin, proxied by nginx (and vite in dev)
   _wsRef = ws;
@@ -8620,6 +8631,7 @@ function connectWS() {
   });
   H.reconnects += 1;
   ws.onopen = () => {
+    ws._lastMessageAt = Date.now();      // the 6 s of silence count from here
     H.state = "open";
     H.openedAt = Date.now();
     _sendViewport(ws);
@@ -8639,6 +8651,7 @@ function connectWS() {
     const msg = JSON.parse(e.data);
     H.lastAt = Date.now(); H.lastType = msg.type; H.bytes = (H.bytes || 0) + e.data.length;
     if (msg.tick != null) H.lastTick = msg.tick;
+    if (msg.health) { H.health = msg.health; H.healthAt = Date.now(); }   // the server's own view, on the feed itself
     if (msg.type === "heartbeat") {     // nothing in view changed this tick; the connection is alive
       if (_worldState && msg.tick != null) _worldState.tick = msg.tick;
       if (msg.tick != null) H.appliedTick = msg.tick;
@@ -8646,6 +8659,7 @@ function connectWS() {
     }
     _applying = _applying.then(async () => {
       if (msg.type === "snapshot") {
+        if (!msg.definitions && definitions) msg.definitions = definitions;   // sent without them: we had them
         // Full state for this viewport — store and apply
         _worldState = msg;
         await _applyState(msg);
@@ -8664,20 +8678,31 @@ function connectWS() {
   // The sim ticks every second and something is always moving or changing, so a connection that has gone quiet for
   // WS_STALE_MS is a dead one the browser hasn't noticed (or one the server stopped feeding): reconnect, which starts
   // again from a fresh snapshot -- instead of the page silently freezing until a manual refresh.
-  const WS_STALE_MS = 8000;
+  // The server sends something every tick (a heartbeat when nothing in view changed), so silence means the connection
+  // is dead: reconnect straight away (the user, 2026-11-28: "as soon as it's not responding, reconnect right away, never
+  // wait more than 5 s on the connect call, then try the same thing again"). A snapshot is small now (characters the
+  // page hasn't selected go light, definitions aren't re-sent), so starting again is cheap.
+  const WS_STALE_MS = 6000;           // open, but nothing for this long
+  const WS_CONNECT_MS = 5000;         // not open after this long
+  const connectTimer = setTimeout(() => {
+    if (ws.readyState !== WebSocket.OPEN) {
+      console.warn("[ws] not connected after", WS_CONNECT_MS / 1000, "s -- trying again");
+      ws.close();
+    }
+  }, WS_CONNECT_MS);
   const staleTimer = setInterval(() => {
     if (ws.readyState === WebSocket.OPEN && Date.now() - ws._lastMessageAt > WS_STALE_MS) {
       console.warn("[ws] no updates for", WS_STALE_MS / 1000, "s -- reconnecting");
       ws.close();
     }
-  }, 2000);
+  }, 1000);
 
   ws.onclose = () => {
     clearInterval(staleTimer);
+    clearTimeout(connectTimer);
     if (_wsRef === ws) H.state = "closed";
     if (_wsRef !== ws) return;           // an older socket closing after a newer one took over
-    // Reconnect after 2 s
-    setTimeout(connectWS, 2000);
+    H.reconnectTimer = setTimeout(connectWS, 250);   // straight away, every time
   };
 
   // Report viewport when camera moves (throttled, not on every frame of a

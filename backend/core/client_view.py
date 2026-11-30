@@ -41,5 +41,23 @@ def client_value(key, value):
     return value
 
 
-def client_character(c, skip=()):
+# Read by the Inspector only -- the selected character's -- and together the bulk of a character: live 2026-11-28 a
+# first snapshot with four characters in view was 7.5 MB, 6.4 MB of it characters (long_term_memory alone 2.3 MB), and
+# a page that took long enough to get it reconnected and asked again. Sent for the selected character (the "select"
+# message sends it whole); left out for everyone else -- the 3D view doesn't use them.
+def _heavy_keys():
+    from core.entity_versions import COLD_KEYS
+    return frozenset(COLD_KEYS) | {
+        "issue_log", "confrontation_log", "examine_llm_sessions", "worry_cases", "move_log", "social_models",
+        "inbox", "knowledge", "fight_log", "screen_log", "llm_session", "habits", "activity_trace", "_reflection_jobs",
+        "pending_reflections", "seen_events", "_seen_headlines", "agreements", "walkouts"}
+
+
+HEAVY_KEYS = _heavy_keys()
+
+
+def client_character(c, skip=(), light=False):
+    """light: without HEAVY_KEYS (a character the page hasn't selected)."""
+    if light:
+        skip = set(skip) | HEAVY_KEYS
     return {k: client_value(k, v) for k, v in c.items() if k not in skip}

@@ -40,6 +40,16 @@ async def queue_social_reflection(
     if isinstance(data, str):
         return None
 
+    return apply_social_interpretation(observer, target["id"], data, context.get("tick"))
+
+
+def apply_social_interpretation(observer, target_id, data, tick=None):
+    """What a social reflection concluded (llm/social_interpretation.py), applied to the observer's model of target_id."""
+    if not isinstance(data, dict) or data.get("error"):
+        return None
+    context = {"tick": tick}
+    target = {"id": target_id}
+
     model = ensure_social_model(
 
         observer,

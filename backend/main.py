@@ -243,11 +243,11 @@ def _in_place():
     return world_state.hold() if world_state.REPLICA_MODE else contextlib.nullcontext()
 
 
-def _build_full_snapshot(world, definitions, cx, cy, zoom):
-    """Full world slice for a given viewport — sent on first connect."""
+def _build_full_snapshot(world, definitions, cx, cy, zoom, selected_id=None):
+    """Full world slice for a given viewport — sent on first connect. Everyone but the selected character light."""
     radius = _view_radius(zoom)
     with _in_place():
-        return get_view(sim_id=SIM_ID, cx=cx, cy=cy, zoom=zoom)
+        return get_view(sim_id=SIM_ID, cx=cx, cy=cy, zoom=zoom, light_except=selected_id)
 
 
 def _character_patches(world: dict, visible_chars: dict, selected_id, sent: dict) -> dict:
@@ -266,13 +266,16 @@ def _character_patches(world: dict, visible_chars: dict, selected_id, sent: dict
     for cid, c in visible_chars.items():
         have = sent.get(cid)
         digests = ev.char_digests(c, tick, fresh_cold=(cid == selected_id))
+        from core.client_view import HEAVY_KEYS
+        light = cid != selected_id                    # inspector-only fields: for the selected character only
         if have is None:
             # conversation_log goes as summaries: the full transcript is fetched when its modal opens (core/client_view.py)
             from core.client_view import client_character
-            out[cid] = client_character(c, _NOT_SENT_CHAR_KEYS)
-            sent[cid] = digests
+            out[cid] = client_character(c, _NOT_SENT_CHAR_KEYS, light=light)
+            sent[cid] = {k: d for k, d in digests.items() if not (light and k in HEAVY_KEYS)}
             continue
-        changed = [k for k, d in digests.items() if have.get(k) != d and k not in _NOT_SENT_CHAR_KEYS]
+        changed = [k for k, d in digests.items() if have.get(k) != d and k not in _NOT_SENT_CHAR_KEYS
+                   and not (light and k in HEAVY_KEYS)]
         deleted = [k for k in have if k not in digests]
         if not changed and not deleted:
             continue
@@ -605,6 +608,32 @@ _NOT_SENT_CHAR_KEYS = frozenset({"spotted", "last_seen", "_room_tile", "_in_buil
                                  "_stuck_last_pos", "_daily_observations"})
 
 
+HEALTH_EVERY_S = 5
+
+
+def _feed_health(world):
+    """How the feed is doing, carried on the websocket itself every HEALTH_EVERY_S (the WS light and ws_debug.html read
+    it -- no polling of the gateway): how fast the sim is running, how fresh this gateway's copy of the world is, how
+    long broadcasting takes, how many pages are connected."""
+    import socket
+    rows = list(_loop_stats)[-30:]
+    out = {"gateway": socket.gethostname(), "clients": len(_clients), "tick": world.get("tick")}
+    ticks = [(r["at"], r["tick"]) for r in rows if isinstance(r.get("tick"), (int, float))]
+    if len(ticks) > 1 and ticks[-1][0] > ticks[0][0]:
+        out["tps"] = round((ticks[-1][1] - ticks[0][1]) / (ticks[-1][0] - ticks[0][0]), 2)
+    b = [r["broadcast_s"] for r in rows if isinstance(r.get("broadcast_s"), (int, float))]
+    if b:
+        out["broadcast_ms"] = {"avg": round(1000 * sum(b) / len(b)), "max": round(1000 * max(b))}
+    try:
+        from core import replication
+        feed = replication.current_feed
+        if feed is not None and feed.stats.get("last_frame_at"):
+            out["replica_age_s"] = round(time.time() - feed.stats["last_frame_at"], 1)
+    except Exception:                                    # noqa: BLE001
+        pass
+    return out
+
+
 async def _broadcast(world, dirty):
     """Send each connected client its snapshot or delta for this tick.
 
@@ -615,6 +644,7 @@ async def _broadcast(world, dirty):
       - sending failing (the client went away, or the socket is broken) closes the socket and drops the client, so a
         page that is still there reconnects (main.js does, after 2 s) and starts again from a snapshot."""
     dead = []
+    health = None
     for client in _clients:
         ws   = client["ws"]
         cx   = client.get("cx", 0)
@@ -622,8 +652,10 @@ async def _broadcast(world, dirty):
         zoom = client.get("zoom", 2)
         try:
             if client.get("needs_full"):
-                payload = _build_full_snapshot(world, world.get("definitions"), cx, cy, zoom)
+                payload = _build_full_snapshot(world, world.get("definitions"), cx, cy, zoom, client.get("selected_id"))
                 payload["type"] = "snapshot"
+                if client.get("has_defs"):
+                    payload.pop("definitions", None)   # ~1 MB the page already has (it says so: "has_defs")
                 # what this client now has of each character: the baseline later deltas
                 # are patched against (core/entity_versions.py)
                 from core import entity_versions as _ev
@@ -644,6 +676,10 @@ async def _broadcast(world, dirty):
             # nothing in view changed: still say the world is alive, so the page can tell a quiet world from a dead
             # connection (main.js reconnects after a few seconds of silence)
             payload = {"type": "heartbeat", "tick": world.get("tick", 0)}
+        now = time.time()
+        if now - client.get("health_at", 0) >= HEALTH_EVERY_S:
+            payload["health"] = health if health is not None else (health := _feed_health(world))
+            client["health_at"] = now
         try:
             text = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
             await ws.send_text(text)
@@ -818,6 +854,7 @@ async def ws_endpoint(ws: WebSocket):
                 continue
 
             if msg.get("type") == "viewport":
+                client["has_defs"] = bool(msg.get("has_defs"))      # a page that reconnects already has them
                 new_cx   = int(msg.get("cx",   client["cx"]))
                 new_cy   = int(msg.get("cy",   client["cy"]))
                 new_zoom = int(msg.get("zoom", client["zoom"]))
