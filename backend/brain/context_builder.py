@@ -1838,6 +1838,12 @@ def _sec_family_address(c, world):
     return " ".join(prompt_lines(c, world)) or None
 
 
+def _sec_make_believe(c, world):
+    """Talking with a young child: their made-up stories are stories (systems/family_address.py)."""
+    from systems.family_address import make_believe_lines
+    return " ".join(make_believe_lines(c, world)) or None
+
+
 def _sec_agreements(c, world):
     # what they agreed to do, what others agreed to do for them, and rules agreed on (systems/agreements.py)
     from systems.agreements import prompt_lines
@@ -2556,6 +2562,7 @@ NARRATIVE_SECTIONS = [
     ("walkout",               "core", _sec_walkout),
     ("agreements",            "core", _sec_agreements),
     ("family_address",        "core", _sec_family_address),
+    ("make_believe",          "core", _sec_make_believe),
     ("child_cognition",       "core", _sec_child_cognition),
     ("concern_raised",        "core", _sec_concern_raised),
     ("body",                  "core", _sec_body),

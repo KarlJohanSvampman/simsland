@@ -65,6 +65,15 @@ for tid, said, want in cases:
     check(f"C: {said!r} -> {want!r}", got == want, got)
 check("C: an adult's line is left alone", F.fix_vocative(world, dad, "r", "Rebecca, dinner's ready.") == "Rebecca, dinner's ready.")
 
+# D: a young child's make-believe
+young = {"id": "y", "name": "Alexander Carter", "age": 6, "age_group": "child"}
+line = F.make_believe_line(mom, young)
+check("D: a grown-up talking with a 6-year-old is told stories are stories", line and "imagination" in line and "Alexander is 6" in line, line)
+check("D: not for the child himself, nor about a teen", F.make_believe_line(young, mom) is None and F.make_believe_line(mom, pam) is None)
+world["characters"]["y"] = young
+world["conversations"] = {"c": {"active": True, "participants": ["r", "y"]}}
+check("D: ...while they're talking", len(F.make_believe_lines(mom, world)) == 1)
+
 print()
 print("ALL PASSED" if not failures else f"{len(failures)} FAILED: {failures}")
 sys.exit(1 if failures else 0)
