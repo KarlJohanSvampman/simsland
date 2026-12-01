@@ -1964,34 +1964,54 @@ const CLOTHING_SLOT_BONES = {
 // Returns array of attached THREE objects for later removal.
 // =========================================================
 
+// The clothing mesh for this character's base body: models[<base>] (saved by the clothing fitter,
+// clothing_fitter.html -- one skinned GLB per base body) or the template's single .model.
+function clothingModelFor(characterModel, clothingTemplate) {
+    const base = characterModel?.userData?.baseModel;
+    const models = clothingTemplate.models || {};
+    return (base && models[base]) || clothingTemplate.model || null;
+}
+
+// The meshbank key of a character's model ref (a key, or a mesh path) -- what the fitter saves under.
+function baseModelKey(modelRef) {
+    if (!modelRef) return null;
+    if (meshbank?.[modelRef]) return modelRef;
+    const hit = Object.entries(meshbank || {}).find(([, a]) => a?.mesh === modelRef);
+    if (hit) return hit[0];
+    return String(modelRef).split("/").pop().replace(/\.[a-z0-9]+$/i, "");
+}
+
 async function attachClothing(characterModel, slot, clothingTemplate, characterRoot) {
-    if (!clothingTemplate || !clothingTemplate.model) return [];
+    if (!clothingTemplate) return [];
+    const modelPath = clothingModelFor(characterModel, clothingTemplate);
+    if (!modelPath) return [];
 
     const boneNames = CLOTHING_SLOT_BONES[slot] || [];
     const attached  = [];
 
-    const loaded = await loadModelCached(clothingTemplate.model);
+    const loaded = await loadModelCached(modelPath);
 
     // -- Shared skeleton mode (shirts, pants, jackets) --
+    // The fitter weights the clothing to the base body's own skeleton and gives it the body's bind matrix, so it is
+    // bound to THIS character's bones, matched by name, and follows them exactly as the body does.
     if (clothingTemplate.shared_skeleton) {
         const clothingScene = loaded.scene.clone(true);
-
-        // Collect the character's skeleton
-        let skeleton = null;
-        characterModel.traverse(n => {
-            if (n.isSkinnedMesh && n.skeleton) skeleton = n.skeleton;
-        });
-
-        if (skeleton) {
-            clothingScene.traverse(n => {
-                if (n.isSkinnedMesh) {
-                    n.skeleton = skeleton;
-                    n.bindMatrix.copy(characterModel.matrixWorld);
-                    n.bindMatrixInverse.copy(characterModel.matrixWorld).invert();
-                }
-            });
+        const byName = {};
+        characterModel.traverse(n => { if (n.isBone) byName[n.name] = n; });
+        const skinned = [];
+        clothingScene.traverse(n => { if (n.isSkinnedMesh) skinned.push(n); });
+        for (const n of skinned) {
+            const bones = n.skeleton.bones.map(b => byName[b.name]);
+            if (bones.some(b => !b)) {
+                console.warn("Clothing: bones missing on this character:", modelPath,
+                             n.skeleton.bones.filter(b => !byName[b.name]).map(b => b.name).slice(0, 5));
+                n.visible = false;
+                continue;
+            }
+            n.bind(new THREE.Skeleton(bones, n.skeleton.boneInverses.map(m => m.clone())), n.bindMatrix.clone());
+            n.frustumCulled = false;
+            n.castShadow = true;
         }
-
         characterRoot.add(clothingScene);
         attached.push(clothingScene);
         return attached;
@@ -4102,6 +4122,8 @@ const loaded =
 
     name: c.name
   };
+  model.userData.baseModel = baseModelKey(character?.model);   // which fitted clothing mesh it wears
+
 
   model.visible = !_isCharacterHidden(c);
   model.userData.ignoreRaycast = _isCharacterHidden(c);

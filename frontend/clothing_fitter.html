@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clothing Fitter</title>
+<style>
+  :root {
+    --bg: #0d1117; --bg2: #161b22; --bg3: #21262d; --border: #30363d; --text: #c9d1d9; --dim: #8b949e;
+    --accent: #58a6ff; --good: #3fb950; --warn: #d29922; --bad: #f85149;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --mono: "Cascadia Code", "Fira Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { background: var(--bg); color: var(--text); font: 13px/1.45 var(--sans); display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--bg2); }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  header h1 span { color: var(--accent); }
+  header nav { margin-left: auto; display: flex; gap: 6px; }
+  main { flex: 1; min-height: 0; display: flex; }
+  aside { width: 330px; border-right: 1px solid var(--border); overflow-y: auto; padding: 10px 12px 40px; background: var(--bg2); }
+  #view { flex: 1; position: relative; min-width: 0; }
+  #view canvas { display: block; }
+  #hud { position: absolute; left: 10px; bottom: 10px; font: 12px var(--mono); color: var(--dim); pointer-events: none; }
+  #mode { position: absolute; left: 10px; top: 10px; font: 600 12px var(--mono); padding: 3px 9px; border-radius: 999px; background: var(--bg3); }
+  #mode.result { background: rgba(63,185,80,.18); color: var(--good); }
+  section { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px 10px; margin-bottom: 10px; background: var(--bg); }
+  section h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); display: flex; justify-content: space-between; align-items: center; }
+  label.f { display: grid; grid-template-columns: 70px 1fr; gap: 8px; align-items: center; margin-bottom: 6px; color: var(--dim); }
+  .axis { display: grid; grid-template-columns: 18px 1fr 74px; gap: 6px; align-items: center; margin-bottom: 4px; }
+  .axis b { font: 600 12px var(--mono); }
+  .axis b.x { color: #ff7b72; } .axis b.y { color: #7ee787; } .axis b.z { color: #79c0ff; } .axis b.u { color: var(--text); }
+  input, select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font: inherit; width: 100%; }
+  input[type=range] { padding: 0; accent-color: var(--accent); }
+  input[type=number] { font-family: var(--mono); font-size: 12px; }
+  input[type=checkbox] { width: auto; }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { background: var(--bg3); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  button.small { padding: 1px 7px; font-size: 11px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+  .checks { display: flex; gap: 12px; flex-wrap: wrap; color: var(--dim); }
+  .checks label { display: flex; gap: 5px; align-items: center; }
+  #status { font: 12px var(--mono); color: var(--dim); white-space: pre-wrap; margin-top: 6px; min-height: 1.4em; }
+  #status.err { color: var(--bad); } #status.ok { color: var(--good); }
+  .hint { color: var(--dim); font-size: 12px; margin: 4px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Clothing <span>Fitter</span></h1>
+  <span class="hint">Fit a clothing mesh on a base body, weight it to the skeleton, save it.</span>
+  <nav>
+    <button onclick="location='/'">Viewer</button>
+    <button onclick="location='/meshbank.html'">Meshbank</button>
+    <button onclick="location='/definitions.html'">Definitions</button>
+  </nav>
+</header>
+<main>
+  <aside>
+    <section>
+      <h3>Body &amp; clothing</h3>
+      <label class="f">Base body <select id="base"></select></label>
+      <label class="f">Clothing <select id="source"></select></label>
+      <div class="row">
+        <button id="importBtn">Import mesh…</button>
+        <input id="importFiles" type="file" multiple accept=".glb,.gltf,.obj,.fbx,.mtl,.png,.jpg,.jpeg,.tga,.bin" hidden>
+        <span class="hint">.obj (+ .mtl, textures), .glb, .fbx</span>
+      </div>
+    </section>
+
+    <section>
+      <h3>Fit <span><button class="small" id="loadFit">Load saved</button> <button class="small" id="resetFit">Reset</button></span></h3>
+      <div class="hint" style="margin:0 0 4px">Offset (m)</div>
+      <div id="offset"></div>
+      <div class="hint" style="margin:6px 0 4px">Rotation (°)</div>
+      <div id="rotation"></div>
+      <div class="hint" style="margin:6px 0 4px">Scale</div>
+      <div id="scale"></div>
+      <div class="hint" style="margin:6px 0 4px">Inflate (cm) -- pushes it out along its surface, against the body poking through</div>
+      <div id="inflate"></div>
+      <div class="checks" style="margin-top:6px">
+        <label><input type="checkbox" id="showBody" checked> body</label>
+        <label><input type="checkbox" id="xray"> x-ray body</label>
+        <label><input type="checkbox" id="wire"> wireframe</label>
+      </div>
+    </section>
+
+    <section>
+      <h3>Weighting</h3>
+      <label class="f">Neighbours <input type="number" id="k" value="4" min="1" max="12" step="1"></label>
+      <label class="f">Smoothing <input type="number" id="smooth" value="2" min="0" max="20" step="1"></label>
+      <div class="hint">Each clothing vertex takes the skin weights of the nearest body vertices (blended by distance), then is smoothed with its neighbours.</div>
+      <div class="row">
+        <button class="primary" id="weigh">Compute weights</button>
+        <button id="backToFit" disabled>Back to fitting</button>
+      </div>
+      <label class="f" style="margin-top:8px">Show bone <select id="showBone"><option value="">(textures)</option></select></label>
+    </section>
+
+    <section>
+      <h3>Test</h3>
+      <label class="f">Animation <select id="anim"><option value="">rest pose</option></select></label>
+      <label class="f">Bend <input type="range" id="bend" min="0" max="1" step="0.01" value="0"></label>
+      <div class="hint">Bend lowers the arms and bends the knees and elbows, to see how it moves.</div>
+    </section>
+
+    <section>
+      <h3>Save</h3>
+      <label class="f">Item <input id="item" placeholder="boot_jeans"></label>
+      <label class="f">Template <select id="template"><option value="">(don't link)</option></select></label>
+      <div class="hint">Saved as resources/items/clothing/skinned/&lt;body&gt;/&lt;item&gt;.glb; a linked item template wears it on that body.</div>
+      <div class="row"><button class="primary" id="save" disabled>Save skinned GLB</button></div>
+      <div id="status"></div>
+    </section>
+  </aside>
+  <div id="view"><div id="mode">fitting</div><div id="hud"></div></div>
+</main>
+<script type="module" src="/src/clothing_fitter.js"></script>
+</body>
+</html>

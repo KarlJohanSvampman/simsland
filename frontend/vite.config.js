@@ -70,7 +70,10 @@ export default defineConfig({
           resolve(__dirname, "prompt_editor.html"),
 
         ws_debug:
-          resolve(__dirname, "ws_debug.html")
+          resolve(__dirname, "ws_debug.html"),
+
+        clothing_fitter:
+          resolve(__dirname, "clothing_fitter.html")
       }
     }
   }

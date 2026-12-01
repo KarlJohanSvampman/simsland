@@ -40,6 +40,7 @@ from api.assets  import router as assets_router
 from api.editor  import router as editor_router
 from api.props   import router as props_router
 from api.meshbank  import router as meshbank_router
+from api.clothing_fitter import router as clothing_fitter_router
 from api.animbank  import router as animbank_router
 from api.view      import router as view_router
 from api.debug     import router as debug_router
@@ -90,6 +91,7 @@ app.include_router(view_router)
 app.include_router(assets_router, prefix="/api")
 app.include_router(props_router,  prefix="/api")
 app.include_router(meshbank_router, prefix="/api")
+app.include_router(clothing_fitter_router, prefix="/api")
 app.include_router(animbank_router,  prefix="/api")
 app.include_router(editor_router,   prefix="/api/editor")
 app.include_router(debug_router)
