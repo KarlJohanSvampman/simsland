@@ -363,19 +363,20 @@ def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, p
         "between": [_feelings(a, b, world), _feelings(b, a, world)] + _history(a, b, world),
         "a_aim": a_aim, "b_aim": b_aim, "act": act, "lines": [lo, hi],
         "make_believe": _make_believe(a, b),
-        **_plans(world, a, b),
+        **_plans(world, a, b, medium),
     }
 
 
-def _plans(world, a, b):
-    """Why each of them is in this conversation, the moves they lean toward, what it's about and how deep it goes
-    (systems/conversation_motivation.py, conversation_moves.py, conversation_topics.py) -- plain data."""
+def _plans(world, a, b, medium="in_person"):
+    """Why each of them is in this conversation, the moves they lean toward, what they keep back and what they might
+    be reminded of, what it's about, where their threads got to and how deep it goes
+    (systems/conversation_motivation.py, conversation_moves.py, conversation_topics.py, conversation_threads.py,
+    conversation_disclosure.py, conversation_associations.py) -- plain data."""
     try:
         from systems.conversation_motivation import for_partner
         from systems.conversation_moves import move_plan, target_depth
         from systems import conversation_registry as REG
         out = {}
-        topic_id = subject = None
         entry = ((a.get("_conv_acts") or {}).get(b.get("id")) or {})
         topic_id, subject = entry.get("topic_id"), entry.get("subject")
         for key, me, other in (("a", a, b), ("b", b, a)):
@@ -385,19 +386,49 @@ def _plans(world, a, b):
             out[f"{key}_plan"] = {"intention": want.get("intention"), "wants": spec.get("wants"),
                                   "reason": want.get("reason"), "subject": want.get("subject"),
                                   "default": bool(want.get("default")), "moves": plan["moves"],
-                                  "avoid": plan.get("avoid") or [], "wont_mention": plan.get("wont_mention")}
+                                  "avoid": plan.get("avoid") or []}
         if not topic_id:
             from systems.conversation_topics import pick
             hit = pick(a, b, world, intention=out["a_plan"]["intention"], prefer=None)
             if hit:
                 topic_id, subject = hit.get("topic"), hit.get("subject")
         out["topic"] = {"id": topic_id, "label": (REG.topics().get(topic_id) or {}).get("label"), "subject": subject}
-        out["depth"] = target_depth(a, b, world, out["a_plan"]["intention"], topic_id)
+        out["depth"] = target_depth(a, b, world, out["a_plan"]["intention"], topic_id, medium=medium)
         out["moves_list"] = list(REG.moves().keys())
+        _keep_back_and_reminders(world, a, b, out, topic_id, subject)
+        try:
+            from systems.conversation_threads import brief as _threads_brief
+            out["threads"] = _threads_brief(world, a, b)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[talk_script] threads: {exc!r}")
         return out
     except Exception as exc:                              # noqa: BLE001
         print(f"[talk_script] plans: {exc!r}")
         return {}
+
+
+def _keep_back_and_reminders(world, a, b, out, topic_id, subject):
+    from systems.conversation_disclosure import plan as keep_back
+    from systems.conversation_associations import reminded_of
+    for key, me, other in (("a", a, b), ("b", b, a)):
+        plan = out[f"{key}_plan"]
+        try:
+            kb = keep_back(me, other, world, out.get("depth") or 1)
+            plan["wont_mention"] = kb["wont_mention"]
+            plan["cover"] = kb["cover"]
+            plan["might_confide"] = kb["might_confide"]
+            if kb["might_confide"] and "disclose" not in plan["moves"]:
+                plan["moves"] = (plan["moves"][:3] + ["disclose"])
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[talk_script] disclosure: {exc!r}")
+        try:
+            r = reminded_of(me, other, world, topic_id, subject)
+            if r:
+                plan["reminded_of"] = r
+                if r["move"] not in plan["moves"]:
+                    plan["moves"] = plan["moves"][:3] + [r["move"]]
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[talk_script] associations: {exc!r}")
 
 
 def _prompt(req):
@@ -435,13 +466,30 @@ def _prompt(req):
             line = f"{name} leans toward: {', '.join(plan['moves'])}"
             if plan.get("avoid"):
                 line += f"; less likely to {', '.join(plan['avoid'])}"
-            if plan.get("wont_mention"):
-                line += f"; won't bring up {plan['wont_mention']}"
             parts.append(line + ".")
+        wm = plan.get("wont_mention")
+        if wm:
+            wm = [wm] if isinstance(wm, str) else wm
+            parts.append(f"What {name} keeps to themselves (never says it, steers away if it comes close): "
+                         + "; ".join(wm) + ".")
+        if plan.get("cover"):
+            parts.append(f"If it comes up, {name} sticks to their story: " + "; ".join(plan["cover"]) + ".")
+        if plan.get("might_confide"):
+            parts.append(f"If it gets personal enough, {name} might open up about {plan['might_confide']} -- "
+                         f"hesitantly, and only if it feels safe.")
+        r = plan.get("reminded_of")
+        if r:
+            if r.get("move") == "redirect" and r.get("person"):
+                parts.append(f"Something in it may remind {name} of {r['person']} ({r['text']}) -- they might bring "
+                             f"them up (\"that reminds me...\") if there's an opening.")
+            else:
+                parts.append(f"Something in it may remind {name} of {r['text']} -- they might relate it, if it fits.")
     topic = req.get("topic") or {}
     if topic.get("subject") or topic.get("label"):
         parts.append(f"What it's about: {topic.get('subject') or topic.get('label')}"
                      + (f" ({topic['label']})" if topic.get("label") and topic.get("subject") else "") + ".")
+    if req.get("threads"):
+        parts.append("Where things they've talked about before stand: " + "; ".join(req["threads"]) + ".")
     if req.get("depth"):
         from systems.conversation_moves import DEPTH_WORDS
         parts.append(f"How deep it goes: {DEPTH_WORDS.get(req['depth'], '')} -- it can shift, lighter or deeper, "

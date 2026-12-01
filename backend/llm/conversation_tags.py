@@ -40,6 +40,7 @@ STANDING_KINDS = ("kept_promise", "broke_promise", "competence", "incompetence",
                   "hypocrisy", "insult", "ridicule", "provocation", "bullying", "threat", "lied", "agreement",
                   "reconciliation", "dismissed_me", "listened", "helped")
 STANCES = ("favourable", "opposed", "neutral", "uncertain")
+THREAD_STATES = ("introduced", "ongoing", "awaiting_response", "resolved", "abandoned")
 SIDES = ("initiator", "target", "neutral", "mediator")
 
 _SYSTEM = ("You read transcripts of conversations between people in a life simulation and describe, for the "
@@ -58,6 +59,9 @@ def _ctx_block(ctx):
                      f"\"{x['problem']}\" with {x['target']} ({x['type']})")
     for k in ctx.get("contracts") or []:
         lines.append(f"- agreement {k['id']}: {k.get('title')} -- terms: {'; '.join(t for t in k['terms'] if t)}")
+    for t in ctx.get("threads") or []:
+        whose = f"{t['whose']}'s " if t.get("whose") else ""
+        lines.append(f"- thread {t['id']}: {whose}{t['subject']} ({t['state'].replace('_', ' ')})")
     for r in ctx.get("rumours") or []:
         lines.append(f"- rumour {r['id']} going round about {r['about']}: {r['claim']}")
     if ctx.get("structured"):
@@ -115,7 +119,23 @@ Describe it. STRICT JSON with exactly these keys:
        "tone": <-2 (damning) .. 2 (glowing)>, "rumour": <true if hearsay or speculation>,
        "same_as": <the id of a rumour on record if it's that one, else null>}}, [] if nobody else was talked about>,
   "told_about_themselves": <a rumour on record told to the very person it's about: [{{"rumour_id": <id>,
-     "told_by": <name>}}], or []>}}
+     "told_by": <name>}}], or []>,
+  "threads": <ongoing matters in their lives this conversation opened, followed up or closed (a promotion they're
+     waiting on, a sick parent, a trip being planned) -- not passing chat; [] if none. Each:
+     {{"same_as": <the id of a thread on record if it's that one, else null>, "subject": <3-8 words>,
+       "whose": <whose matter it is (a name), or null if it's both of theirs>,
+       "topic": <one of the topic ids below, or null>,
+       "state": <where it stands now, one of: introduced (first mentioned), ongoing (talked about again),
+                 awaiting_response (a question about it was left open), resolved (it came to an end),
+                 abandoned (dropped without an ending)>,
+       "open_question": <if awaiting_response: {{"asked_by": <name>, "question": <a few words>}}, else null>,
+       "weight": <0..1: how much it matters to them>}}>,
+  "depth_reached": <how personal it got at its deepest: 1 surface, 2 personal, 3 meaningful>,
+  "disclosures": <personal things someone revealed that they'd usually keep to themselves:
+     [{{"by": <name>, "to": <name>, "what": <a few words>}}], or []>,
+  "shared_interests": <interests or tastes they found out they share, a few words each, or []>}}
+
+Topic ids: {", ".join(ctx.get("topic_ids") or []) or "(none)"}
 """
     messages = [{"role": "system", "content": _SYSTEM}, {"role": "user", "content": prompt}]
     result = await call_llm_safe(messages, session={"history": []}, char_id=None)
@@ -225,7 +245,39 @@ def _clean(data, earlier_ids, ctx):
     told = [{"rumour_id": t["rumour_id"], "told_by": _s(t.get("told_by"), 60)}
             for t in data.get("told_about_themselves") or [] if isinstance(t, dict) and t.get("rumour_id") in rumour_ids]
 
-    return {"subject": subject, "opening": opening if opening in OPENINGS else "small_talk", "tags": tags,
+    names = set()
+    for nm in ctx.get("names") or []:
+        names |= {str(nm).lower(), str(nm).split(" ")[0].lower()}
+    topic_ids = set(ctx.get("topic_ids") or [])
+    threads = []
+    thread_ids = {t["id"] for t in ctx.get("threads") or []}
+    for t in data.get("threads") or []:
+        if not isinstance(t, dict):
+            continue
+        same = t.get("same_as") if t.get("same_as") in thread_ids else None
+        subj = _s(t.get("subject"), 90)
+        if not same and not subj:
+            continue
+        st = str(t.get("state") or "").lower()
+        q = t.get("open_question")
+        q = {"asked_by": _s(q.get("asked_by"), 60), "question": _s(q.get("question"), 120)} \
+            if isinstance(q, dict) and _s(q.get("question"), 120) else None
+        threads.append({"same_as": same, "subject": subj, "whose": _s(t.get("whose"), 60),
+                        "topic": t.get("topic") if t.get("topic") in topic_ids else None,
+                        "state": st if st in THREAD_STATES else "ongoing", "open_question": q,
+                        "weight": _f(t.get("weight"))})
+    try:
+        depth = max(1, min(3, int(data.get("depth_reached") or 1)))
+    except (TypeError, ValueError):
+        depth = 1
+    disclosures = [{"by": _s(d.get("by"), 60), "to": _s(d.get("to"), 60), "what": _s(d.get("what"), 120)}
+                   for d in data.get("disclosures") or []
+                   if isinstance(d, dict) and _s(d.get("what"), 120) and _s(d.get("by"), 60)
+                   and (not names or str(d.get("by")).lower() in names)][:3]
+    shared = [_s(x, 40) for x in data.get("shared_interests") or [] if _s(x, 40)][:3]
+
+    return {"threads": threads[:4], "depth_reached": depth, "disclosures": disclosures, "shared_interests": shared,
+            "subject": subject, "opening": opening if opening in OPENINGS else "small_talk", "tags": tags,
             "interaction_tags": itags, "tone": tone if tone in TONES else "neutral",
             "relates_to": data.get("relates_to") if data.get("relates_to") in earlier_ids else None,
             "issues": issues[:4], "confrontation": conf, "agreement": ag, "violations": violations[:4],

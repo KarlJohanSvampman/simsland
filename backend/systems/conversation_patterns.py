@@ -8,7 +8,8 @@ and the script writer get the filled examples as seeds and write the line in the
     pick(c, other, world, intention, act, topic_hit)  -> {"pattern", "tones", "seeds": [str], "intention", "act"} | None
 
 Variables: {name} {first} {address} {time_of_day} {weekday} {weather} {place} {subject} {event} {when} {hobby} {job}
-{school} {recall} {recall_long} {recall_shared} {last_talk}. An example with one that can't be filled is dropped; a
+{school} {recall} {recall_long} {recall_shared} {last_talk} {thread} (a thread they're coming back to;
+conditions has_thread, thread_state). An example with one that can't be filled is dropped; a
 pattern with none left is skipped. {recall}: by the pattern's keywords when it has them, else by the topic's tag
 (memories are tagged with topics when written -- systems/conversation_topics.py::tag_text).
 """
@@ -60,6 +61,9 @@ def variables(c, other, world, topic_hit=None, pattern=None):
     for k in ("subject", "event", "when", "hobby"):
         if hit.get(k):
             v[k] = hit[k]
+    if hit.get("thread_id"):                              # a thread they're coming back to (conversation_threads.py)
+        v["thread"] = hit.get("subject")
+        v["thread_state"] = hit.get("thread_state")
     if "hobby" not in v:
         shared = sorted(set(c.get("hobbies") or []) & set(other.get("hobbies") or [])) or sorted(c.get("hobbies") or [])
         if shared:
@@ -103,6 +107,10 @@ def _ok(p, c, other, v, topic_id):
                      ("has_recall_long", "recall_long"), ("has_recall_shared", "recall_shared"), ("has_hobby", "hobby")):
         if when.get(key) and var not in v:
             return False
+    if when.get("has_thread") and "thread" not in v:
+        return False
+    if when.get("thread_state") and v.get("thread_state") not in when["thread_state"]:
+        return False
     if when.get("listener_has") and not other.get(when["listener_has"]):
         return False
     age_o, age_c = other.get("age") or 30, c.get("age") or 30
@@ -126,7 +134,9 @@ def pick(c, other, world, intention, act=None, topic_hit=None, rng=None):
     pool = [p for p in REG.patterns() if p.get("intention") == intention]
     rng.shuffle(pool)
     # the act and the exact topic first, then the intention's patterns that fit at all
-    pool.sort(key=lambda p: (0 if act and p.get("act") == act else 1,
+    threaded = bool((topic_hit or {}).get("thread_id"))
+    pool.sort(key=lambda p: (0 if threaded and (p.get("when") or {}).get("has_thread") else 1,
+                             0 if act and p.get("act") == act else 1,
                              0 if topic_id in (p.get("topics") or []) else 1))
     for p in pool:
         v = variables(c, other, world, topic_hit, p)

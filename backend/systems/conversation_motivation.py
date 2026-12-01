@@ -278,6 +278,26 @@ def refresh(c, world):
                                 i.get("reason") or "you could use a hand", subject=str(i.get("type") or "").replace("_", " "))
             break
 
+    # threads: a question they never got an answer to, or news of their own they haven't passed on
+    # (systems/conversation_threads.py)
+    try:
+        from systems.conversation_threads import of as _threads_of
+        for oid, t in list(_threads_of(world, c.get("id"), ("awaiting_response", "developing"))):
+            if oid not in chars:
+                continue
+            strength = 0.35 + 0.45 * _n(t.get("weight"))
+            first = chars[oid].get("name", "them").split(" ")[0]
+            if t["state"] == "awaiting_response" and (t.get("open_question") or {}).get("asked_by") == c.get("id"):
+                raise_intention(c, world, "catch_up", oid, strength, f"you never heard from {first} how {t['subject']} "
+                                f"turned out", topic=t.get("topic"), subject=t["subject"])
+            elif t["state"] == "developing" and t.get("whose") == c.get("id"):
+                kind = "share_excitement" if t.get("news_good") else \
+                    ("confide" if _warmth(c, oid) >= 0.45 else "catch_up")
+                raise_intention(c, world, kind, oid, strength, f"there's news about {t['subject']} you haven't told "
+                                f"{first}", topic=t.get("topic"), subject=t["subject"])
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[motivation] threads: {exc!r}")
+
     # personality: wanting attention, wanting to share opinions, wanting to get to know people
     if traits & {"validation_seeking", "attention_seeking", "narcissistic", "dramatic"}:
         raise_intention(c, world, "get_attention", None, 0.3, "you'd like someone to notice you")

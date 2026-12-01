@@ -79,6 +79,9 @@ def archive(world, conv):
         "issue_ids": list(conv.get("related_issue_ids") or []),
         "confrontation_id": conv.get("related_confrontation_id"), "contract_ids": [],
         "status": "completed",
+        # why each of them was in it, the topic, depth, moves and what it changed (talk_scripts.py, the doc's plan)
+        **({"plan": dict(conv["plan"]), "consequences": list(conv["plan"].get("consequences") or [])}
+           if isinstance(conv.get("plan"), dict) else {}),
     }
     store = world.setdefault("conversation_archive", {})
     store[entry["id"]] = entry
@@ -228,6 +231,11 @@ def apply_tags(world, entry, tags):
     entry["tags"] = tags
     from social.discourse import after
     after(world, entry, tags)
+    try:                                       # threads, depth, confidences, shared interests
+        from systems.conversation_consequences import after_reading
+        after_reading(world, entry, tags)
+    except Exception as exc:                   # noqa: BLE001
+        print(f"[conversation_archive] consequences: {exc!r}")
     try:                                       # what it was about, into each pair's topic memory (systems/catch_up.py)
         from systems.catch_up import on_conversation_read
         on_conversation_read(world, entry)

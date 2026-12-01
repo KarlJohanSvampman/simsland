@@ -56,6 +56,7 @@ import systems.wardrobe  # noqa: F401 -- clothes: dressed awake, pyjamas asleep,
 import systems.screen_activity  # noqa: F401 -- what's on their phone / computer, and what came of it
 import systems.personal_space  # noqa: F401 -- nobody stands on top of anybody (every 2 sim-seconds)
 import systems.conversation_motivation  # noqa: F401 -- why characters want to talk to whom (every 10 sim-minutes)
+import systems.conversation_threads  # noqa: F401 -- registers the thread fading job
 import systems.leisure  # noqa: F401 -- lessons, groups and teams; anyone not yet planned this week (hourly)
 import systems.privacy  # noqa: F401 -- bathroom / bedroom doors locked from inside for private things (every 2 sim-seconds)
 import systems.talk_scripts  # noqa: F401 -- whole conversations written at once, said line by line (every 2 sim-seconds)

@@ -1,5 +1,5 @@
 {
- "_doc": "Opener patterns (systems/conversation_patterns.py): seeds for the first line, never said word for word -- the AI gets the intention, the context, the pattern and its filled examples and writes the line in the character's voice. intention / act: what it serves; topics: topic ids or * for any; when: conditions (has_subject, has_event, has_recall, has_recall_long, has_recall_shared, has_hobby, listener_has, listener_age_max, speaker_age_min/max, partner); keywords: memory search words ({recall} by keyword); without them {recall} uses the topic tags memories get when written. An example with a variable that can't be filled is dropped; a pattern with none left is skipped.",
+ "_doc": "Opener patterns (systems/conversation_patterns.py): seeds for the first line, never said word for word -- the AI gets the intention, the context, the pattern and its filled examples and writes the line in the character's voice. intention / act: what it serves; topics: topic ids or * for any; when: conditions (has_subject, has_event, has_recall, has_recall_long, has_recall_shared, has_hobby, listener_has, listener_age_max, speaker_age_min/max, partner, has_thread, thread_state); keywords: memory search words ({recall} by keyword); without them {recall} uses the topic tags memories get when written. An example with a variable that can't be filled is dropped; a pattern with none left is skipped.",
  "patterns": [
   {
    "id": "ask_about_the_day",
@@ -1886,6 +1886,144 @@
    ],
    "when": {
     "has_subject": true
+   }
+  },
+  {
+   "id": "thread_any_news",
+   "intention": "catch_up",
+   "act": "inquiry",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "friendly",
+    "curious"
+   ],
+   "examples": [
+    "Any news about {thread}?",
+    "So what happened with {thread}?",
+    "Did anything come of {thread}?"
+   ],
+   "when": {
+    "has_thread": true,
+    "thread_state": [
+     "introduced",
+     "ongoing"
+    ]
+   }
+  },
+  {
+   "id": "thread_never_told_me",
+   "intention": "catch_up",
+   "act": "inquiry",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "teasing",
+    "curious"
+   ],
+   "examples": [
+    "You never told me how {thread} went!",
+    "Hey, I'm still waiting to hear about {thread}.",
+    "So? {thread} -- how did it go?"
+   ],
+   "when": {
+    "has_thread": true,
+    "thread_state": [
+     "awaiting_response"
+    ]
+   }
+  },
+  {
+   "id": "thread_good_news",
+   "intention": "share_excitement",
+   "act": "share",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "excited"
+   ],
+   "examples": [
+    "Remember {thread}? Guess what!",
+    "You'll never guess what happened with {thread}.",
+    "Okay, news on {thread}!"
+   ],
+   "when": {
+    "has_thread": true,
+    "thread_state": [
+     "developing"
+    ]
+   }
+  },
+  {
+   "id": "thread_bad_turn",
+   "intention": "confide",
+   "act": "share",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "serious",
+    "quiet"
+   ],
+   "examples": [
+    "You know {thread}? It's gotten worse.",
+    "Can I tell you something about {thread}?",
+    "I didn't want to say before, but {thread}..."
+   ],
+   "when": {
+    "has_thread": true,
+    "thread_state": [
+     "developing"
+    ]
+   }
+  },
+  {
+   "id": "thread_still_worried",
+   "intention": "seek_reassurance",
+   "act": "share",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "anxious"
+   ],
+   "examples": [
+    "I keep thinking about {thread}.",
+    "Still no news on {thread}. I'm getting nervous.",
+    "{thread} is still on my mind."
+   ],
+   "when": {
+    "has_thread": true,
+    "thread_state": [
+     "ongoing",
+     "awaiting_response",
+     "developing"
+    ]
+   }
+  },
+  {
+   "id": "thread_update_unasked",
+   "intention": "catch_up",
+   "act": "share",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "casual"
+   ],
+   "examples": [
+    "Oh, about {thread} -- there's been some news.",
+    "Quick update on {thread}.",
+    "So, {thread}: you won't believe this."
+   ],
+   "when": {
+    "has_thread": true,
+    "thread_state": [
+     "developing"
+    ]
    }
   }
  ]
