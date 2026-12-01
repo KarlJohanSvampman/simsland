@@ -2525,10 +2525,10 @@ def complete_activity(
     elif activity_type in ("clean_floors", "dust_and_wipe"):
 
         from systems.task_process import start_process, resolve_stages
-        from systems.chores import zone_key_for_character, surface_count_in_zone
+        from systems.chores import zone_to_clean, surface_count_in_zone
 
         household = world["households"].get(c.get("household_id"))
-        zone_key = zone_key_for_character(c)
+        zone_key = zone_to_clean(world, c, c.pop("_chore_zone", None))
 
         if household and zone_key:
             chore = (world.get("definitions") or {}).get("chore_templates", {}).get(activity_type)

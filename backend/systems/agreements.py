@@ -146,6 +146,15 @@ def parse_time(obligation, term=None):
             "label": ", ".join(x for x in (day_label, part_label) if x)}
 
 
+# a single occasion, not a routine: "clean the living room tomorrow", "one day this week", "the next day". These were read
+# as daily -- every "fine, I'll do it tomorrow" became a chore for every day from then on, missed (a broken agreement, a
+# grievance, another argument, another agreement...) whenever a day went by without it.
+ONE_OFF = re.compile(r"\b(tomorrow|today|tonight|the next day|next (week|time|weekend)|one day|some ?day|this "
+                     r"(week|weekend|afternoon|evening|morning)|later|soon|as soon as|right away|asap|first thing|"
+                     r"once)\b", re.I)
+_ROOMS = ("living room", "kitchen", "bathroom", "bedroom", "dining room", "laundry", "garage", "corridor", "hallway",
+          "yard", "garden", "toilet", "restroom")
+
 ONCE_LAPSE_TICKS = 2 * 86400     # a one-off not done in two days is let go
 
 
@@ -159,6 +168,8 @@ def classify(obligation):
         return "rule", None, []
     if daily or weekly:
         return "task", ("daily" if daily else "weekly"), acts
+    if acts and ONE_OFF.search(text):
+        return "once", "once", acts        # done by doing it, once
     if ONCE.search(text):
         return "once", "once", []          # "make a schedule", "talk it over": done by talking it through
     if acts:
@@ -172,6 +183,15 @@ def _cadence_for(kind, cadence, when):
     if kind != "task" or not when or not when.get("weekdays"):
         return cadence
     return "weekly" if len(when["weekdays"]) == 1 else "daily"
+
+
+def chore_key(obligation, acts):
+    """What a chore term is about, for spotting the same chore agreed over and over in different words ("clean the
+    living room", "clean living room", "handle the living room", "Living room"): the room it names, else the first
+    activity that keeps it."""
+    low = str(obligation or "").lower()
+    room = next((r for r in _ROOMS if r in low), None)
+    return room or (acts[0] if acts else _norm(obligation))
 
 
 def _norm(text):
@@ -217,14 +237,20 @@ def sync(world):
             when = parse_time(ob, t) if kind != "rule" else None
             for p in parties:
                 mine = p == who
-                # the same promise in two agreements (agreed again later): one entry, the newest agreement
-                dup = next((key for key, v in want.items() if key[0] == p and v["responsible"] == who
-                            and _norm(v["obligation"]) == _norm(ob) and set(v["with"]) == {o for o in parties if o != p}), None)
+                # the same promise in two agreements (agreed again later): one entry, the newest agreement. A chore is
+                # the same chore whoever else it was agreed with and however it was worded (live, 2026-12-01: 13-18
+                # cleaning tasks per person, near-duplicates from one argument after another, each one missed and
+                # reported as broken on its own)
+                ck = chore_key(ob, acts) if kind in ("task", "once") and acts else None
+                dup = next((key for key, v in want.items() if key[0] == p and v["responsible"] == who and (
+                            (ck is not None and v.get("_chore") == ck and v["kind"] in ("task", "once")) or
+                            (_norm(v["obligation"]) == _norm(ob)
+                             and set(v["with"]) == {o for o in parties if o != p}))), None)
                 if dup:
                     if (k.get("created_tick") or 0) < (want[dup].get("_created") or 0):
                         continue
                     want.pop(dup)
-                want[(p, k["id"], t.get("id"))] = {"_created": k.get("created_tick") or 0,
+                want[(p, k["id"], t.get("id"))] = {"_created": k.get("created_tick") or 0, "_chore": ck,
                     "contract_id": k["id"], "term_id": t.get("id"), "title": k.get("title") or "an agreement",
                     "with": [o for o in parties if o != p], "responsible": who, "mine": mine, "obligation": ob[:120],
                     "kind": kind, "cadence": _cadence_for(kind, cadence, when), "activities": acts, "time": when,
@@ -236,7 +262,7 @@ def sync(world):
         mine_now = {key[1:]: v for key, v in want.items() if key[0] == cid}
         out = []
         for key, spec in mine_now.items():
-            spec = {k2: v for k2, v in spec.items() if k2 != "_created"}
+            spec = {k2: v for k2, v in spec.items() if k2 not in ("_created", "_chore")}
             a = have.get(key)
             if a is None:
                 a = dict(spec, status="pending", kept=0, missed=0, last_kept_tick=None, since_tick=world.get("tick", 0),
@@ -388,9 +414,57 @@ def _kept_recently(world, a):
         86400 if a.get("cadence") == "daily" else 7 * 86400)
 
 
+_CLEANING_ACTS = {"dust_and_wipe", "clean", "vacuum", "clean_floors"}
+ALREADY_CLEAN_AT = 80.0
+
+
+def _already_clean(world, c, a):
+    """A cleaning chore whose room is clean anyway (just cleaned by somebody, or never got dirty): nothing to do."""
+    ob = (a.get("obligation") or "").lower()
+    if not set(a.get("activities") or []) & _CLEANING_ACTS or "dish" in ob or "laundry" in ob:
+        return False
+    household = (world.get("households") or {}).get(c.get("household_id")) or {}
+    home = household.get("home_id")
+    if not home:
+        return False
+    from systems.chores import home_zones, get_room_cleanliness, recently_cleaned
+    zones = home_zones(world, home)
+    room = next((r for r in _ROOMS if r in (a.get("obligation") or "").lower()), None)
+    if room:
+        named = {z for z in zones if room.replace(" ", "_") in str(z).lower()}
+        zones = named or zones
+    return bool(zones) and all(recently_cleaned(world, z) or get_room_cleanliness(world, z) >= ALREADY_CLEAN_AT
+                               for z in zones)
+
+
+def excuse_clean_rooms(world):
+    """A cleaning task due today whose room is already clean counts as done for today -- no one has to clean a clean
+    room just because they agreed to clean it daily, and not doing it isn't a broken promise (the user, 2026-12-01:
+    "once cleaned it shouldn't need to be cleaned again right away")."""
+    for c in (world.get("characters") or {}).values():
+        for a in c.get("agreements") or []:
+            if not (a.get("mine") and a.get("kind") in ("task", "once") and a.get("expectation_id")):
+                continue
+            if a.get("status") in ("done", "lapsed"):
+                continue
+            if a.get("kind") == "task" and a.get("_kept_key") == _period_key(world, a):
+                continue
+            if not _already_clean(world, c, a):
+                continue
+            try:
+                from systems.expectations import satisfy_expectation
+                satisfy_expectation(c, a["expectation_id"], world)
+            except Exception as exc:                      # noqa: BLE001
+                print(f"[agreements] excuse: {exc!r}")
+            a["_kept_key"] = _period_key(world, a)
+            a["status"] = "done" if a.get("kind") == "once" else "kept"
+            a["how"] = "it was already clean"
+
+
 def sweep(world, entry=None):
     try:
         sync(world)
+        excuse_clean_rooms(world)
         check_missed(world)
     except Exception as exc:                              # noqa: BLE001
         print(f"[agreements] sweep: {exc!r}")

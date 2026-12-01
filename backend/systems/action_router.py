@@ -1290,8 +1290,8 @@ def _route_load_dishwasher(c, world, action):
 # plays out afterward via task_process.py's background progression once
 # complete_activity()'s hand-off fires, same as laundry/dishes above.
 def _route_clean_floors(c, world, action):
-    from systems.chores import clean_floors_ready, zone_key_for_character
-    if not clean_floors_ready(c, world, zone_key_for_character(c)):
+    from systems.chores import clean_floors_ready, zone_to_clean
+    if not clean_floors_ready(c, world, zone_to_clean(world, c, c.get("_chore_zone"))):
         return
     from systems.activities import start_activity
     start_activity(c, world, "clean_floors")

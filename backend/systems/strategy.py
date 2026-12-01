@@ -156,7 +156,10 @@ def resolve_strategy(
             from brain.intentions import remove_intention
             remove_intention(c, "clean_zone")
             return None
-        return chore_activity_for_zone(world, c, zone_key)
+        act = chore_activity_for_zone(world, c, zone_key)
+        if act in ("clean_floors", "dust_and_wipe") and zone_key:
+            c["_chore_zone"] = zone_key     # the chore cleans THIS room, not just wherever they stand (chores.zone_to_clean)
+        return act
 
     if t in ("water_plants", "weed_plants", "harvest_plants", "redecorate_room"):
         return t
