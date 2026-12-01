@@ -5600,20 +5600,56 @@ function renderOffgridTab(c){
   if(!el) return;
   const list = [...(c.offgrid_summaries || [])].sort((a, b) => (b.end_tick || 0) - (a.end_tick || 0));
   _offgridShown = list;
-  if(!list.length){ el.innerHTML = _section("Off-Grid (0)", _empty("No time away from the grid yet.")); return; }
+  const leisure = _renderLeisureSection(c);
+  if(!list.length){ el.innerHTML = leisure + _section("Off-Grid (0)", _empty("No time away from the grid yet.")); return; }
   const cards = list.map((s, i) => {
     const mins = s.duration_minutes || 0;
     const dur = mins >= 120 ? `${Math.round(mins / 60)} h` : `${mins} min`;
     const n = Object.keys(s.key_events || {}).length;
+    const travel = s.distance_km ? ` · ${s.distance_km} km away` : "";
     return `
     <div class="viewerCard viewerCardClickable" data-offgrid-index="${i}">
-      <div style="opacity:.6">${_escapeHTML(s.start_clock || "")} → ${_escapeHTML(s.end_clock || "")} · ${dur}</div>
-      <div><b>${_escapeHTML(s.label || s.reason || "Away")}</b> <span style="opacity:.5">(${n} key event${n === 1 ? "" : "s"})</span></div>
+      <div style="opacity:.6">${_escapeHTML(s.start_clock || "")} → ${_escapeHTML(s.end_clock || "")} · ${dur}${travel}</div>
+      <div>${_ogKindBadge(s.kind)} <b>${_escapeHTML(s.label || s.reason || "Away")}</b> <span style="opacity:.5">(${n} key event${n === 1 ? "" : "s"})</span></div>
       <div style="opacity:.75">${_escapeHTML(String(s.description || "").slice(0, 140))}</div>
       <a href="#" style="opacity:.7;font-size:.85em">details</a>
     </div>`;
   }).join("");
-  el.innerHTML = _section(`Off-Grid (${list.length})`, cards);
+  el.innerHTML = leisure + _section(`Off-Grid (${list.length})`, cards);
+}
+
+// what kind of trip (systems/offgrid_roster.py): a leisure activity is told apart from a generic errand
+const _OG_KINDS = {
+  work: ["Work", "#4a7bd0"], school: ["School", "#4aa0d0"], leisure: ["Leisure", "#3fae6a"], watching: ["Watching", "#3fae6a"],
+  errand: ["Errand", "#888"], appointment: ["Appointment", "#c08a3e"], stay: ["Stay", "#8a6fc0"],
+};
+function _ogKindBadge(kind){
+  const k = _OG_KINDS[kind];
+  if(!k) return "";
+  return `<span style="font-size:.75em;padding:1px 6px;border-radius:8px;background:${k[1]};color:#fff;opacity:.9">${k[0]}</span>`;
+}
+
+// lessons, groups and teams this character belongs to, and this week's sessions (systems/leisure.py)
+function _renderLeisureSection(c){
+  const ms = c.leisure_activities || [];
+  const plans = (c.dated_plans || []).filter(p => ["leisure_activity", "attend_event", "ask_for_ride"].includes(p.activity))
+    .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  if(!ms.length && !plans.length) return "";
+  const day = d => { try { return new Date(d + "T12:00:00").toLocaleDateString(undefined, {weekday: "short"}); } catch(e){ return d; } };
+  const rows = ms.map(m => {
+    const mine = plans.filter(p => (p.leisure || {}).membership_id === m.id);
+    const when = mine.map(p => `${day(p.date)} ${p.start}–${p.end}${(p.leisure || {}).kind === "event" ? " ★" : ""}`).join(", ");
+    const where = [m.group_name, m.distance_km != null ? `${m.distance_km} km` : null].filter(Boolean).join(" · ");
+    return `<div class="viewerCard">
+      <div>${_ogKindBadge("leisure")} <b>${_escapeHTML(m.label || m.template)}</b> <span style="opacity:.55">${_escapeHTML(m.format || "")}</span></div>
+      <div style="opacity:.7">${_escapeHTML(where)} · attended ${m.sessions_attended || 0}, missed ${m.sessions_missed || 0}</div>
+      <div style="opacity:.85">${when ? "This week: " + _escapeHTML(when) : "<span style='opacity:.6'>Nothing this week</span>"}</div>
+    </div>`;
+  }).join("");
+  const others = plans.filter(p => p.activity !== "leisure_activity").map(p =>
+    `<div class="viewerCard"><div>${_ogKindBadge(p.activity === "attend_event" ? "watching" : "errand")} <b>${_escapeHTML(p.label || p.activity)}</b></div>
+      <div style="opacity:.7">${day(p.date)} ${p.start}–${p.end}</div></div>`).join("");
+  return _section(`Leisure (${ms.length})`, rows + others);
 }
 
 document.getElementById("viewerOffgridTab")?.addEventListener("click", (e) => {
@@ -6741,6 +6777,12 @@ const SCHEDULE_ACTIVITY_COLORS = {
   leisure:  "#c95ec9",
   hygiene:  "#5ecbc9",
   chore:    "#a0a0a0",
+  school:   "#4aa0d0",
+  homework: "#7f8fe0",
+  work_from_home: "#d0a050",
+  leisure_activity: "#3fae6a",
+  attend_event: "#8fd36a",
+  ask_for_ride: "#d07a4a",
 };
 const SCHEDULE_DEFAULT_COLOR = "#888";
 
@@ -6960,7 +7002,7 @@ function _renderScheduleWeek(week){
   const rows = SCHEDULE_WEEKDAYS.map(day => {
     const segments = _scheduleBarSegments(week[day]);
     const bar = segments.map(seg => `
-      <div class="scheduleBlock" title="${seg.activity} ${seg.start}-${seg.end}"
+      <div class="scheduleBlock" title="${_escapeHTML(seg.label || seg.activity)} ${seg.start}-${seg.end}"
            style="left:${seg.left}%; width:${seg.width}%; background:${_scheduleColorFor(seg.activity)};"></div>
     `).join("");
     return `
@@ -6980,7 +7022,7 @@ function _renderScheduleWeek(week){
 function _renderScheduleDayDetail(day, blocks){
   const segments = _scheduleBarSegments(blocks);
   const bar = segments.map(seg => `
-    <div class="scheduleBlock" title="${seg.activity} ${seg.start}-${seg.end}"
+    <div class="scheduleBlock" title="${_escapeHTML(seg.label || seg.activity)} ${seg.start}-${seg.end}"
          style="left:${seg.left}%; width:${seg.width}%; background:${_scheduleColorFor(seg.activity)};"></div>
   `).join("");
 
@@ -7004,7 +7046,7 @@ function _renderScheduleDayDetail(day, blocks){
     <div class="scheduleDetailRow">
       <div class="scheduleDetailSwatch" style="background:${_scheduleColorFor(b.activity)};"></div>
       <div class="scheduleDetailTime">${b.start}–${b.end}</div>
-      <div>${(b.activity || "").replace(/_/g, " ")}${b.source ? ` <span style="opacity:.5">(${b.source})</span>` : ""}${completed ? ' <span title="Already happened today">✓</span>' : ""}</div>
+      <div>${_escapeHTML(b.label || (b.activity || "").replace(/_/g, " "))}${b.source ? ` <span style="opacity:.5">(${b.source})</span>` : ""}${completed ? ' <span title="Already happened today">✓</span>' : ""}</div>
     </div>
   `;
   }).join("") || _empty("No blocks scheduled this day.");

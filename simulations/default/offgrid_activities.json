@@ -1,0 +1,1145 @@
+{
+ "_doc": "Every kind of trip off the map (systems/offgrid_roster.py). kind: work | school | errand | leisure | appointment | stay. distance_km: [min, max] one-way, picked once per character/membership; travel time both ways is added to the trip (systems/offgrid_roster.py::travel_minutes). key_events: [title, share of the session, note] -- the trip's summary is divided up by these, with the travel at either end. Leisure entries (kind leisure) are what a character can sign up for: lessons (format private), or groups and teams (format group/team) with shared sessions; days, hours [earliest start, latest end], session_minutes [min, max] and sessions_per_week [min, max] decide the week's sessions, generated at the start of each week. public_event: a performance or match others can come and watch -- chance_per_week, minutes, days, hours, label; the members tell their household and friends, who may put it in their own plans.",
+ "activities": {
+  "work": {
+   "kind": "work",
+   "label": "Work",
+   "distance_km": [
+    2,
+    15
+   ]
+  },
+  "school": {
+   "kind": "school",
+   "label": "School",
+   "distance_km": [
+    0.5,
+    4
+   ]
+  },
+  "shopping": {
+   "kind": "errand",
+   "label": "Shopping",
+   "distance_km": [
+    1,
+    6
+   ],
+   "key_events": [
+    [
+     "Browsing the shops",
+     0.55,
+     "Wandered through the shops."
+    ],
+    [
+     "Picking things out",
+     0.3,
+     "Decided what to get."
+    ],
+    [
+     "Checkout",
+     0.15,
+     "Paid and packed up."
+    ]
+   ]
+  },
+  "cafe": {
+   "kind": "errand",
+   "label": "Cafe",
+   "distance_km": [
+    0.5,
+    3
+   ],
+   "key_events": [
+    [
+     "Ordering",
+     0.12,
+     "Queued and ordered."
+    ],
+    [
+     "Sitting with a drink",
+     0.76,
+     "Took a table and stayed a while."
+    ],
+    [
+     "Heading out",
+     0.12,
+     "Finished up and left."
+    ]
+   ]
+  },
+  "gym": {
+   "kind": "errand",
+   "label": "Gym",
+   "distance_km": [
+    1,
+    5
+   ],
+   "key_events": [
+    [
+     "Warm-up",
+     0.15,
+     "Got changed and warmed up."
+    ],
+    [
+     "Workout",
+     0.6,
+     "The main session."
+    ],
+    [
+     "Cool-down and shower",
+     0.25,
+     "Stretched, showered and got dressed."
+    ]
+   ]
+  },
+  "leisure": {
+   "kind": "errand",
+   "label": "Leisure outing",
+   "distance_km": [
+    1,
+    8
+   ],
+   "key_events": [
+    [
+     "Out and about",
+     1.0,
+     "Spent the time out."
+    ]
+   ]
+  },
+  "pharmacy": {
+   "kind": "errand",
+   "label": "Pharmacy",
+   "distance_km": [
+    0.5,
+    3
+   ],
+   "key_events": [
+    [
+     "Queueing",
+     0.5,
+     "Waited at the counter."
+    ],
+    [
+     "Collecting the prescription",
+     0.5,
+     "Picked up what was needed."
+    ]
+   ]
+  },
+  "doctor": {
+   "kind": "appointment",
+   "label": "Doctor's visit",
+   "distance_km": [
+    1,
+    6
+   ],
+   "key_events": [
+    [
+     "Waiting room",
+     0.45,
+     "Waited to be seen."
+    ],
+    [
+     "Consultation",
+     0.45,
+     "Saw the doctor."
+    ],
+    [
+     "Pharmacy and paperwork",
+     0.1,
+     "Sorted the paperwork."
+    ]
+   ]
+  },
+  "hospital": {
+   "kind": "appointment",
+   "label": "Hospital",
+   "distance_km": [
+    3,
+    15
+   ],
+   "key_events": [
+    [
+     "Admission",
+     0.2,
+     "Checked in."
+    ],
+    [
+     "Treatment",
+     0.6,
+     "Seen and treated."
+    ],
+    [
+     "Discharge",
+     0.2,
+     "Discharged."
+    ]
+   ]
+  },
+  "interview": {
+   "kind": "appointment",
+   "label": "Job interview",
+   "distance_km": [
+    2,
+    15
+   ],
+   "key_events": [
+    [
+     "Waiting in reception",
+     0.25,
+     "Waited to be called in."
+    ],
+    [
+     "The interview",
+     0.65,
+     "Answered their questions."
+    ],
+    [
+     "Wrapping up",
+     0.1,
+     "Thanked them and left."
+    ]
+   ]
+  },
+  "sign_contract": {
+   "kind": "appointment",
+   "label": "Signing a contract",
+   "distance_km": [
+    2,
+    15
+   ]
+  },
+  "driving_lesson": {
+   "kind": "appointment",
+   "label": "Driving lesson",
+   "distance_km": [
+    1,
+    5
+   ]
+  },
+  "driving_test": {
+   "kind": "appointment",
+   "label": "Driving test",
+   "distance_km": [
+    2,
+    10
+   ]
+  },
+  "temporary_separation": {
+   "kind": "stay",
+   "label": "Staying away from home"
+  },
+  "language_lessons": {
+   "kind": "leisure",
+   "format": "private",
+   "label": "Language lessons",
+   "category": "learning",
+   "ages": [
+    8,
+    90
+   ],
+   "traits": [
+    "ambitious",
+    "curious"
+   ],
+   "hobbies": [],
+   "days": [
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday"
+   ],
+   "hours": [
+    16,
+    21
+   ],
+   "session_minutes": [
+    45,
+    60
+   ],
+   "sessions_per_week": [
+    1,
+    2
+   ],
+   "distance_km": [
+    0.5,
+    6
+   ],
+   "cost_per_session": 30,
+   "skill": "languages",
+   "variants": [
+    "Spanish",
+    "French",
+    "German",
+    "Italian",
+    "Japanese",
+    "Mandarin"
+   ],
+   "key_events": [
+    [
+     "Lesson",
+     0.85,
+     "Worked through vocabulary and conversation with the teacher."
+    ],
+    [
+     "Homework set",
+     0.15,
+     "Got exercises to do before next time."
+    ]
+   ]
+  },
+  "piano_lessons": {
+   "kind": "leisure",
+   "format": "private",
+   "label": "Piano lessons",
+   "category": "music",
+   "ages": [
+    6,
+    80
+   ],
+   "hobbies": [
+    "piano"
+   ],
+   "traits": [
+    "creative"
+   ],
+   "days": [
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday"
+   ],
+   "hours": [
+    15,
+    20
+   ],
+   "session_minutes": [
+    30,
+    60
+   ],
+   "sessions_per_week": [
+    1,
+    1
+   ],
+   "distance_km": [
+    0.3,
+    5
+   ],
+   "cost_per_session": 35,
+   "skill": "piano",
+   "key_events": [
+    [
+     "Scales and warm-up",
+     0.2,
+     "Played through scales."
+    ],
+    [
+     "The pieces",
+     0.65,
+     "Worked on this week's pieces with the teacher."
+    ],
+    [
+     "Next week's practice",
+     0.15,
+     "Got told what to practise."
+    ]
+   ]
+  },
+  "guitar_lessons": {
+   "kind": "leisure",
+   "format": "private",
+   "label": "Guitar lessons",
+   "category": "music",
+   "ages": [
+    8,
+    80
+   ],
+   "hobbies": [
+    "guitar",
+    "bass_guitar"
+   ],
+   "traits": [
+    "creative"
+   ],
+   "days": [
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "saturday"
+   ],
+   "hours": [
+    15,
+    21
+   ],
+   "session_minutes": [
+    30,
+    60
+   ],
+   "sessions_per_week": [
+    1,
+    1
+   ],
+   "distance_km": [
+    0.3,
+    5
+   ],
+   "cost_per_session": 30,
+   "skill": "guitar",
+   "key_events": [
+    [
+     "Tuning up",
+     0.1,
+     "Tuned up and warmed the fingers."
+    ],
+    [
+     "Chords and songs",
+     0.75,
+     "Worked on chords and a song with the teacher."
+    ],
+    [
+     "Practice plan",
+     0.15,
+     "Got told what to practise."
+    ]
+   ]
+  },
+  "violin_lessons": {
+   "kind": "leisure",
+   "format": "private",
+   "label": "Violin lessons",
+   "category": "music",
+   "ages": [
+    6,
+    70
+   ],
+   "hobbies": [
+    "violin"
+   ],
+   "traits": [
+    "disciplined"
+   ],
+   "days": [
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "saturday"
+   ],
+   "hours": [
+    15,
+    20
+   ],
+   "session_minutes": [
+    30,
+    45
+   ],
+   "sessions_per_week": [
+    1,
+    1
+   ],
+   "distance_km": [
+    0.5,
+    6
+   ],
+   "cost_per_session": 35,
+   "skill": "violin",
+   "key_events": [
+    [
+     "Bowing exercises",
+     0.25,
+     "Bowing and posture."
+    ],
+    [
+     "The piece",
+     0.75,
+     "Played through the piece, bar by bar."
+    ]
+   ]
+  },
+  "swimming_lessons": {
+   "kind": "leisure",
+   "format": "group",
+   "label": "Swimming lessons",
+   "category": "sport",
+   "ages": [
+    5,
+    12
+   ],
+   "hobbies": [
+    "swimming"
+   ],
+   "days": [
+    "tuesday",
+    "thursday",
+    "saturday"
+   ],
+   "hours": [
+    15,
+    19
+   ],
+   "session_minutes": [
+    45,
+    45
+   ],
+   "sessions_per_week": [
+    1,
+    1
+   ],
+   "distance_km": [
+    1,
+    6
+   ],
+   "cost_per_session": 15,
+   "skill": "swimming",
+   "group_size": [
+    6,
+    12
+   ],
+   "key_events": [
+    [
+     "Changing",
+     0.15,
+     "Changed and showered."
+    ],
+    [
+     "In the pool",
+     0.7,
+     "Drills and lengths with the instructor."
+    ],
+    [
+     "Drying off",
+     0.15,
+     "Showered and dressed."
+    ]
+   ]
+  },
+  "soccer_team": {
+   "kind": "leisure",
+   "format": "team",
+   "label": "Soccer team",
+   "category": "sport",
+   "sport": "soccer",
+   "ages": [
+    6,
+    45
+   ],
+   "hobbies": [
+    "football_soccer"
+   ],
+   "traits": [
+    "competitive",
+    "playful"
+   ],
+   "days": [
+    "monday",
+    "wednesday",
+    "thursday"
+   ],
+   "hours": [
+    16,
+    21
+   ],
+   "session_minutes": [
+    75,
+    90
+   ],
+   "sessions_per_week": [
+    1,
+    2
+   ],
+   "distance_km": [
+    0.5,
+    8
+   ],
+   "cost_per_session": 5,
+   "skill": "soccer",
+   "group_size": [
+    12,
+    18
+   ],
+   "group_names": [
+    "Harborview Juniors",
+    "Elmwood Kickers",
+    "Southgate Strikers",
+    "Maple Ridge FC",
+    "Fairview Rovers"
+   ],
+   "public_event": {
+    "label": "Match",
+    "chance_per_week": 0.6,
+    "minutes": [
+     90,
+     120
+    ],
+    "days": [
+     "saturday",
+     "sunday"
+    ],
+    "hours": [
+     10,
+     17
+    ]
+   },
+   "key_events": [
+    [
+     "Warm-up",
+     0.15,
+     "Jogging and stretches."
+    ],
+    [
+     "Drills",
+     0.4,
+     "Passing and shooting drills."
+    ],
+    [
+     "Practice game",
+     0.45,
+     "A scrimmage to finish."
+    ]
+   ]
+  },
+  "basketball_team": {
+   "kind": "leisure",
+   "format": "team",
+   "label": "Basketball team",
+   "category": "sport",
+   "sport": "basketball",
+   "ages": [
+    9,
+    45
+   ],
+   "hobbies": [
+    "basketball"
+   ],
+   "traits": [
+    "competitive"
+   ],
+   "days": [
+    "tuesday",
+    "thursday"
+   ],
+   "hours": [
+    16,
+    21
+   ],
+   "session_minutes": [
+    75,
+    90
+   ],
+   "sessions_per_week": [
+    1,
+    2
+   ],
+   "distance_km": [
+    0.5,
+    8
+   ],
+   "cost_per_session": 5,
+   "skill": "basketball",
+   "group_size": [
+    10,
+    14
+   ],
+   "group_names": [
+    "Downtown Hoops",
+    "Lakeside Juniors",
+    "Old Mill Dribblers"
+   ],
+   "public_event": {
+    "label": "Game",
+    "chance_per_week": 0.5,
+    "minutes": [
+     75,
+     105
+    ],
+    "days": [
+     "saturday",
+     "sunday"
+    ],
+    "hours": [
+     10,
+     18
+    ]
+   },
+   "key_events": [
+    [
+     "Warm-up",
+     0.15,
+     "Layups and stretches."
+    ],
+    [
+     "Drills",
+     0.45,
+     "Dribbling, passing, set plays."
+    ],
+    [
+     "Scrimmage",
+     0.4,
+     "Played it out."
+    ]
+   ]
+  },
+  "theater_group": {
+   "kind": "leisure",
+   "format": "group",
+   "label": "Theater group",
+   "category": "performing_arts",
+   "ages": [
+    10,
+    90
+   ],
+   "hobbies": [
+    "theater",
+    "movie_making"
+   ],
+   "traits": [
+    "charismatic",
+    "creative"
+   ],
+   "days": [
+    "monday",
+    "wednesday",
+    "friday"
+   ],
+   "hours": [
+    17,
+    22
+   ],
+   "session_minutes": [
+    120,
+    150
+   ],
+   "sessions_per_week": [
+    1,
+    2
+   ],
+   "distance_km": [
+    1,
+    10
+   ],
+   "cost_per_session": 5,
+   "skill": "acting",
+   "group_size": [
+    8,
+    16
+   ],
+   "group_names": [
+    "The Lantern Players",
+    "Riverside Community Theater",
+    "Old Town Stage Company"
+   ],
+   "public_event": {
+    "label": "Performance",
+    "chance_per_week": 0.15,
+    "minutes": [
+     120,
+     150
+    ],
+    "days": [
+     "friday",
+     "saturday"
+    ],
+    "hours": [
+     18,
+     22
+    ]
+   },
+   "key_events": [
+    [
+     "Warm-up",
+     0.15,
+     "Voice and movement warm-up."
+    ],
+    [
+     "Scene work",
+     0.6,
+     "Rehearsed scenes with the director."
+    ],
+    [
+     "Notes",
+     0.25,
+     "Went through notes and blocking."
+    ]
+   ]
+  },
+  "band": {
+   "kind": "leisure",
+   "format": "group",
+   "label": "Band",
+   "category": "music",
+   "ages": [
+    13,
+    70
+   ],
+   "hobbies": [
+    "guitar",
+    "bass_guitar",
+    "drums",
+    "singing_karaoke",
+    "piano"
+   ],
+   "traits": [
+    "charismatic",
+    "creative"
+   ],
+   "days": [
+    "tuesday",
+    "thursday",
+    "friday",
+    "sunday"
+   ],
+   "hours": [
+    17,
+    23
+   ],
+   "session_minutes": [
+    120,
+    180
+   ],
+   "sessions_per_week": [
+    1,
+    2
+   ],
+   "distance_km": [
+    1,
+    12
+   ],
+   "cost_per_session": 0,
+   "skill": "music",
+   "group_size": [
+    3,
+    5
+   ],
+   "group_names": [
+    "Static Bloom",
+    "The Late Shift",
+    "Paper Moons",
+    "Low Tide Radio",
+    "Crooked Fences"
+   ],
+   "public_event": {
+    "label": "Gig",
+    "chance_per_week": 0.2,
+    "minutes": [
+     90,
+     150
+    ],
+    "days": [
+     "friday",
+     "saturday"
+    ],
+    "hours": [
+     19,
+     23
+    ]
+   },
+   "key_events": [
+    [
+     "Setting up",
+     0.15,
+     "Hauled gear and set up."
+    ],
+    [
+     "Rehearsal",
+     0.7,
+     "Ran the set and worked on a new song."
+    ],
+    [
+     "Packing up",
+     0.15,
+     "Packed up the gear."
+    ]
+   ]
+  },
+  "choir": {
+   "kind": "leisure",
+   "format": "group",
+   "label": "Choir",
+   "category": "music",
+   "ages": [
+    8,
+    90
+   ],
+   "hobbies": [
+    "singing_karaoke",
+    "opera",
+    "music_events"
+   ],
+   "traits": [
+    "cooperative"
+   ],
+   "days": [
+    "monday",
+    "wednesday",
+    "thursday"
+   ],
+   "hours": [
+    17,
+    21
+   ],
+   "session_minutes": [
+    90,
+    120
+   ],
+   "sessions_per_week": [
+    1,
+    1
+   ],
+   "distance_km": [
+    0.5,
+    8
+   ],
+   "cost_per_session": 3,
+   "skill": "singing",
+   "group_size": [
+    12,
+    30
+   ],
+   "group_names": [
+    "Harbor Voices",
+    "St. Cecilia Community Choir",
+    "Elmwood Singers"
+   ],
+   "public_event": {
+    "label": "Concert",
+    "chance_per_week": 0.12,
+    "minutes": [
+     90,
+     120
+    ],
+    "days": [
+     "saturday",
+     "sunday"
+    ],
+    "hours": [
+     15,
+     20
+    ]
+   },
+   "key_events": [
+    [
+     "Vocal warm-up",
+     0.2,
+     "Breathing and scales."
+    ],
+    [
+     "Rehearsal",
+     0.8,
+     "Worked through the pieces section by section."
+    ]
+   ]
+  },
+  "martial_arts": {
+   "kind": "leisure",
+   "format": "group",
+   "label": "Martial arts class",
+   "category": "sport",
+   "ages": [
+    6,
+    60
+   ],
+   "hobbies": [
+    "martial_arts",
+    "boxing"
+   ],
+   "traits": [
+    "competitive",
+    "disciplined"
+   ],
+   "days": [
+    "monday",
+    "wednesday",
+    "friday"
+   ],
+   "hours": [
+    16,
+    21
+   ],
+   "session_minutes": [
+    60,
+    75
+   ],
+   "sessions_per_week": [
+    1,
+    2
+   ],
+   "distance_km": [
+    0.5,
+    6
+   ],
+   "cost_per_session": 12,
+   "skill": "martial_arts",
+   "group_size": [
+    8,
+    20
+   ],
+   "group_names": [
+    "Iron Lotus Dojo",
+    "Riverside Karate Club"
+   ],
+   "key_events": [
+    [
+     "Warm-up",
+     0.2,
+     "Stretching and conditioning."
+    ],
+    [
+     "Techniques",
+     0.5,
+     "Forms and techniques."
+    ],
+    [
+     "Sparring",
+     0.3,
+     "Paired up and sparred."
+    ]
+   ]
+  },
+  "dance_class": {
+   "kind": "leisure",
+   "format": "group",
+   "label": "Dance class",
+   "category": "performing_arts",
+   "ages": [
+    5,
+    70
+   ],
+   "hobbies": [
+    "dance_fitness"
+   ],
+   "traits": [
+    "charismatic",
+    "playful"
+   ],
+   "days": [
+    "tuesday",
+    "thursday",
+    "saturday"
+   ],
+   "hours": [
+    15,
+    21
+   ],
+   "session_minutes": [
+    60,
+    90
+   ],
+   "sessions_per_week": [
+    1,
+    2
+   ],
+   "distance_km": [
+    0.5,
+    7
+   ],
+   "cost_per_session": 12,
+   "skill": "dance",
+   "group_size": [
+    8,
+    20
+   ],
+   "group_names": [
+    "Studio Pulse",
+    "Step Up Dance School"
+   ],
+   "public_event": {
+    "label": "Recital",
+    "chance_per_week": 0.08,
+    "minutes": [
+     90,
+     120
+    ],
+    "days": [
+     "saturday",
+     "sunday"
+    ],
+    "hours": [
+     14,
+     19
+    ]
+   },
+   "key_events": [
+    [
+     "Warm-up",
+     0.2,
+     "Stretches."
+    ],
+    [
+     "Choreography",
+     0.65,
+     "Learned and drilled the routine."
+    ],
+    [
+     "Run-through",
+     0.15,
+     "Ran the whole routine."
+    ]
+   ]
+  },
+  "chess_club": {
+   "kind": "leisure",
+   "format": "group",
+   "label": "Chess club",
+   "category": "learning",
+   "ages": [
+    8,
+    95
+   ],
+   "hobbies": [
+    "boardgames",
+    "quiz_games"
+   ],
+   "traits": [
+    "curious",
+    "observant",
+    "rational"
+   ],
+   "days": [
+    "tuesday",
+    "wednesday",
+    "thursday"
+   ],
+   "hours": [
+    17,
+    22
+   ],
+   "session_minutes": [
+    90,
+    150
+   ],
+   "sessions_per_week": [
+    1,
+    1
+   ],
+   "distance_km": [
+    0.5,
+    6
+   ],
+   "cost_per_session": 2,
+   "skill": "chess",
+   "group_size": [
+    6,
+    20
+   ],
+   "group_names": [
+    "Elmwood Chess Club",
+    "Knight's Table"
+   ],
+   "key_events": [
+    [
+     "Openings study",
+     0.25,
+     "Went over an opening together."
+    ],
+    [
+     "Games",
+     0.75,
+     "Played a few rated games."
+    ]
+   ]
+  }
+ }
+}

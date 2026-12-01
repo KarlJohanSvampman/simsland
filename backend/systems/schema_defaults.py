@@ -680,6 +680,10 @@ def ensure_character_defaults(c, world=None):
         list(c.get("traits", [])) + list(c.get("personality_traits", []))
     )
 
+    # A schoolchild has their school books (homework needs them -- systems/evening_tasks.py)
+    from systems.evening_tasks import ensure_school_books
+    ensure_school_books(c, world)
+
     if c.get("redecorate_threshold_days") is None:
         from systems.refurnishing import random_redecorate_threshold_days
         c["redecorate_threshold_days"] = random_redecorate_threshold_days()

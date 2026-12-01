@@ -7864,6 +7864,23 @@
         "document"
       ]
     },
+    "school_books": {
+      "name": "School books",
+      "category": "books_media",
+      "object_type": "school_books",
+      "size": 1,
+      "base_price": 40,
+      "stackable": false,
+      "consumable": false,
+      "content_category": "textbook",
+      "icon": "books_media",
+      "tags": [
+        "school",
+        "homework",
+        "reading",
+        "document"
+      ]
+    },
     "magazine": {
       "name": "Magazine",
       "category": "books_media",

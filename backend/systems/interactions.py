@@ -100,6 +100,52 @@ def _ask_permission_to_use(c, world, prop):
     return random.random() < (0.3 + min(0.5, familiarity))
 
 
+# Some activities ask for a kind of spot no prop has under that name (live: no prop offers "desk" or "computer", so
+# studying, paying bills, looking for a job and homework could never start): what to use instead, in order -- a free
+# one at home. TABLE is a chair at a table (a dining chair, a desk chair: not the sofa or an armchair);
+# TABLE_IF_LAPTOP the same, for someone with a laptop of their own (work from home needs a computer).
+TABLE, TABLE_IF_LAPTOP = "@table", "@table_if_laptop"
+INTERACTION_FALLBACKS = {
+    "desk":     ("computer_use", "use_computer", TABLE),
+    "computer": ("computer_use", "use_computer", TABLE_IF_LAPTOP),
+}
+
+
+def _is_table_chair(prop):
+    t = str(prop.get("template") or "").lower()
+    return ("chair" in t and "arm" not in t) or "stool" in t or "bench" in t
+
+
+def find_table_chair(c, world):
+    """The nearest free chair at a table in the building they're in (their home's, or no one's)."""
+    from systems.props import prop_distance, owner_household_id
+    best, best_d = None, None
+    for p in world.get("props") or []:
+        if p.get("building_id") != c.get("building_id") or p.get("carried_by") or not _is_table_chair(p):
+            continue
+        owner = owner_household_id(world, p)
+        if owner and owner != c.get("household_id"):
+            continue
+        a = next((a for a in p.get("anchors") or [] if a.get("interaction") == "sit" and not a.get("occupied_by")), None)
+        if not a:
+            continue
+        d = prop_distance(c, p)
+        if best_d is None or d < best_d:
+            best, best_d = (p, a), d
+    return best
+
+
+def _fallback_spot(c, world, alt_name):
+    if alt_name in (TABLE, TABLE_IF_LAPTOP):
+        if alt_name == TABLE_IF_LAPTOP:
+            from systems.personal_items import has_computer
+            if not has_computer(c, world):
+                return None, None
+        return find_table_chair(c, world), "sit"
+    from systems.props import find_nearest_household_anchor
+    return find_nearest_household_anchor(c, world, alt_name, c.get("household_id")), alt_name
+
+
 def begin_interaction(c, world, interaction_name):
 
     # Confirmed live bug (real player report: "Brian ended up in
@@ -110,12 +156,29 @@ def begin_interaction(c, world, interaction_name):
     # let in (see _ask_permission_to_use above) rather than presuming
     # it's fine to just walk in and use it.
     from systems.props import find_nearest_household_anchor
-    result = find_nearest_household_anchor(c, world, interaction_name, c.get("household_id"))
-    used_other_household = False
+    result, used_other_household = None, False
+    override = c.pop("_spot_override", None)     # a spot already picked for this (a private one for a work call)
+    if override and (len(override) < 3 or override[2] in (None, interaction_name)):
+        from systems.props import get_prop_by_id
+        p = get_prop_by_id(world, override[0])
+        a = next((a for a in (p or {}).get("anchors") or [] if a.get("name") == override[1]), None)
+        if p and a and not a.get("occupied_by"):
+            result = (p, a)
+    if not result:
+        result = find_nearest_household_anchor(c, world, interaction_name, c.get("household_id"))
 
     if not result:
         result = find_nearest_anchor(c, world, interaction_name)
         used_other_household = True
+
+    if not result and interaction_name in INTERACTION_FALLBACKS:
+        # nothing under that name anywhere: a free one of the fallbacks, at home
+        result, used_other_household = None, False
+        for alt_name in INTERACTION_FALLBACKS[interaction_name]:
+            found, as_name = _fallback_spot(c, world, alt_name)
+            if found:
+                result, interaction_name = found, as_name
+                break
 
     if not result:
         return None

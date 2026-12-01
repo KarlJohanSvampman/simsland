@@ -37,6 +37,12 @@ def on_week(data, world):
         S.adjust_for_household(c, world)
         S.reset_weekly_counts(c)
         S.distribute_lt_needs(c, world=world)  # no-op if already distributed
+    # this week's lessons, practices, matches and gigs, and who's coming to watch (systems/leisure.py)
+    try:
+        from systems.leisure import plan_week
+        plan_week(world, force=True)
+    except Exception as exc:                  # noqa: BLE001
+        print(f"[leisure] weekly plan: {exc!r}")
     S.tick_exercise(world)
     S.tick_pregnancy(world)   # weekly fitness decay + streak tracking
     S.tick_baby_weekly(world)

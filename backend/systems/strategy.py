@@ -144,6 +144,13 @@ def resolve_strategy(
     # random floor/surface chore for the flagged zone.
     # =====================================================
 
+    # planned for tonight after school or work (systems/evening_tasks.py)
+    if t == "homework":
+        return "do_homework"
+    if t == "work_from_home":
+        from systems.evening_tasks import choose_wfh_activity
+        return choose_wfh_activity(c, world)      # now and then a call first, somewhere private
+
     if t == "clean_zone":
 
         from systems.chores import chore_activity_for_zone, get_room_cleanliness
