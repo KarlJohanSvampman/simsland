@@ -122,11 +122,13 @@ def _random_skills(defs, job=None):
 # nagging, a parent judging a child's room by the PARENT's own threshold).
 def cleanliness_threshold_for_traits(traits):
     tr = set(traits or [])
+    # A zone below the threshold bothers them -- so a LOW threshold tolerates more mess. These were the wrong way round
+    # (lazy 65, organized 25): the lazy and careless were the fussiest people in the house.
     threshold = 40
     if "lazy" in tr or "careless" in tr:
-        threshold = 65
-    if "organized" in tr:
         threshold = 25
+    if "organized" in tr:
+        threshold = 60
     return threshold
 
 

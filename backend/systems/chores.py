@@ -30,6 +30,13 @@ CLEAN_CHORE_RESTORE = {
     "laundry_load":         10.0,
 }
 
+# A finished floor / surface clean leaves the room at least this clean -- whatever it started at. Before (live,
+# 2026-12-01) a room at 0 came out at 45 after clean_floors, still under a fussy character's threshold, so the same
+# room was "dirty" again the moment the chore ended and got cleaned (and argued about) over and over.
+CLEANED_AT_LEAST = 90.0
+# ...and nobody sees it as dirty for this long after it was cleaned (a spill or two doesn't undo a fresh clean).
+CLEAN_GRACE_TICKS = 6 * 3600
+
 # Zones containing a prop whose template/category matches one of these
 # keywords get tackled first when a character has several below-threshold
 # zones to pick from -- matches the user's own stated priority (bathroom
@@ -110,6 +117,58 @@ def adjust_room_cleanliness(world, zone_key, delta):
     store[zone_key] = max(CLEANLINESS_MIN, min(CLEANLINESS_MAX, current + delta))
 
 
+def mark_zone_cleaned(world, zone_key, restore):
+    """A floor / surface chore finished in zone_key: up by restore, to at least CLEANED_AT_LEAST, and remembered as
+    just cleaned (see recently_cleaned)."""
+    if not zone_key:
+        return
+    store = world.setdefault("room_cleanliness", {})
+    current = store.get(zone_key, CLEANLINESS_MAX)
+    store[zone_key] = min(CLEANLINESS_MAX, max(CLEANED_AT_LEAST, current + restore))
+    world.setdefault("room_cleaned_tick", {})[zone_key] = world.get("tick", 0)
+
+
+def recently_cleaned(world, zone_key):
+    at = (world.get("room_cleaned_tick") or {}).get(zone_key)
+    return at is not None and world.get("tick", 0) - at < CLEAN_GRACE_TICKS
+
+
+def home_zones(world, building_id):
+    """Every cleanliness zone in a building (its rooms, or the building itself when it has none)."""
+    zones = set()
+    for prop in world.get("props", []):
+        if prop.get("building_id") != building_id:
+            continue
+        zk = zone_key_for_prop(prop)
+        if zk:
+            zones.add(zk)
+    for zk in (world.get("room_cleanliness") or {}):
+        if zk == building_id or str(zk).startswith(f"{building_id}:"):
+            zones.add(zk)
+    if not zones and building_id:
+        zones.add(building_id)
+    return zones
+
+
+def zone_to_clean(world, c, wanted=None):
+    """Which zone a floor / surface chore this character starts actually cleans: the zone they set out to clean
+    (the clean_zone intention's), if it's in the building they're in; else the dirtiest zone there; else where they
+    stand. Before (live, 2026-12-01) it was always where they stood -- someone bothered by the living room at 0 went
+    and dusted wherever they happened to be (the kitchen, already 99), the living room never got any cleaner, and they
+    were bothered by it again 30 seconds later, every 30 seconds, for days."""
+    here = zone_key_for_character(c)
+    building_id = c.get("building_id")
+    if not building_id:
+        return here
+    zones = home_zones(world, building_id)
+    if wanted and wanted in zones:
+        return wanted
+    dirtiest = min(zones, key=lambda zk: (get_room_cleanliness(world, zk), zk != here), default=None)
+    if dirtiest is not None and get_room_cleanliness(world, dirtiest) < CLEANLINESS_MAX:
+        return dirtiest
+    return here
+
+
 def tick_room_cleanliness_decay(world):
     """Passive ambient dirtying, called on a slow cadence. Zones nobody's
     ever touched stay implicitly at CLEANLINESS_MAX (get_room_cleanliness's
@@ -146,18 +205,10 @@ def worst_zone_below_threshold(world, c):
     if not building_id:
         return None
 
-    zones = set()
-    for prop in world.get("props", []):
-        if prop.get("building_id") != building_id:
-            continue
-        zk = zone_key_for_prop(prop)
-        if zk:
-            zones.add(zk)
-    if not zones:
-        zones.add(building_id)
-
     candidates = []
-    for zk in zones:
+    for zk in home_zones(world, building_id):
+        if recently_cleaned(world, zk):
+            continue                    # just cleaned: not dirty yet, whatever a spill did since
         level = get_room_cleanliness(world, zk)
         if level < threshold:
             candidates.append((zk, level, zone_priority_weight(world, zk)))

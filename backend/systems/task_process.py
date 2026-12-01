@@ -293,11 +293,11 @@ register_process_type("dishes_manual", on_complete=_dishes_on_complete)
 # =========================================================
 
 def _cleaning_on_complete(household, process, world):
-    from systems.chores import adjust_room_cleanliness, CLEAN_CHORE_RESTORE
+    from systems.chores import mark_zone_cleaned, CLEAN_CHORE_RESTORE
 
     zone_key = process.get("zone_key")
     if zone_key:
-        adjust_room_cleanliness(world, zone_key, CLEAN_CHORE_RESTORE.get(process["template_id"], 30.0))
+        mark_zone_cleaned(world, zone_key, CLEAN_CHORE_RESTORE.get(process["template_id"], 30.0))
 
 
 register_process_type("floors", on_complete=_cleaning_on_complete)

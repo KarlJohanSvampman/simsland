@@ -674,11 +674,11 @@ def ensure_character_defaults(c, world=None):
 
     c.setdefault("government_debt", 0.0)
 
-    if c.get("cleanliness_threshold") is None:
-        from systems.character_gen import cleanliness_threshold_for_traits
-        c["cleanliness_threshold"] = cleanliness_threshold_for_traits(
-            list(c.get("traits", [])) + list(c.get("personality_traits", []))
-        )
+    # derived from traits only -- worked out again on every load (the old values were inverted; see character_gen)
+    from systems.character_gen import cleanliness_threshold_for_traits
+    c["cleanliness_threshold"] = cleanliness_threshold_for_traits(
+        list(c.get("traits", [])) + list(c.get("personality_traits", []))
+    )
 
     if c.get("redecorate_threshold_days") is None:
         from systems.refurnishing import random_redecorate_threshold_days
