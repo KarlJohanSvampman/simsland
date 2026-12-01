@@ -181,7 +181,14 @@ def context_for_reader(world, entry):
     for p in ps:
         rumours += [{"id": r["id"], "about": name(world, r["subject_id"]), "claim": r["claim"]}
                     for r in R.known_by(world, p)][:6]
-    return {"issues": list(issues.values())[:8],
+    try:                                       # conversational threads and the topic registry
+        from systems.conversation_threads import for_reader as _threads
+        from systems import conversation_registry as _REG
+        threads, topic_ids = _threads(world, ps), sorted(_REG.topics())
+    except Exception:                          # noqa: BLE001
+        threads, topic_ids = [], []
+    return {"issues": list(issues.values())[:8], "threads": threads, "topic_ids": topic_ids,
+            "names": list((entry.get("names") or {}).values()),
             "confrontation": {"id": conf["id"], "type": conf["confrontation_type"], "problem": conf["problem_statement"],
                               "initiator": name(world, conf["initiator_id"]),
                               "target": name(world, conf["primary_target_id"])} if conf else None,

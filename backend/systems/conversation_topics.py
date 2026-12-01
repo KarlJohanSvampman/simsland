@@ -568,6 +568,44 @@ def candidates(c, other, world, intention=None, act=None):
         if not hit:
             continue
         out.append({"topic": tid, "label": t.get("label"), "weight": round(w, 2), **hit})
+    if other:
+        out += _thread_candidates(c, other, world, want, act, level)
+    return out
+
+
+_THREAD_PULL = {"awaiting_response": 4.0, "developing": 4.0, "ongoing": 2.0, "introduced": 2.5}
+
+
+def _thread_candidates(c, other, world, want, act, level):
+    """Live threads between them (systems/conversation_threads.py) are things they come back to: a question left
+    open, news not yet passed on, something mentioned last time."""
+    from systems import conversation_registry as R
+    try:
+        from systems.conversation_threads import between
+    except Exception:                                     # noqa: BLE001
+        return []
+    out = []
+    for th in between(world, c.get("id"), other.get("id"))[:4]:
+        st, whose = th.get("state"), th.get("whose")
+        if st == "developing" and whose != c.get("id"):
+            continue                                      # their news isn't c's to bring up
+        q = th.get("open_question") or {}
+        if st == "awaiting_response" and q.get("asked_by") not in (c.get("id"), None):
+            continue
+        tid = th.get("topic")
+        if tid not in REG.topics():
+            tid = "daily_life.the_day" if whose else "people.between_us"
+        t = REG.topics().get(tid) or {}
+        if int(t.get("sensitivity", 0)) > level or _cooled(c, other.get("id"), tid, t, world):
+            continue
+        types = {R.act_of(k) for k in (t.get("types") or {})}
+        if act and types and act not in types and act not in ("inquiry", "share", "smalltalk"):
+            continue
+        w = _THREAD_PULL.get(st, 1.0) + 3.0 * float(th.get("weight") or 0)
+        if want and tid in (want.get("topics") or []):
+            w += 1.0
+        out.append({"topic": tid, "label": t.get("label"), "weight": round(w, 2), "subject": th["subject"],
+                    "thread_id": th["id"], "thread_state": st, "source": "thread"})
     return out
 
 

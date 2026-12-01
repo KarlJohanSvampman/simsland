@@ -66,16 +66,41 @@ def move_plan(c, other, world, intention=None, rng=None):
     ranked = sorted(MOVES, key=lambda m: (-score[m] - rng.random() * 0.5, m))
     moves = [m for m in ranked if score[m] > 0][:4] or ranked[:3]
     avoid = [m for m in MOVES if score[m] < -0.5][:3]
-    secrets = [s for s in (c.get("secrets") or []) if isinstance(s, (str, dict))]
-    plan = {"intention": intention, "moves": moves, "avoid": avoid}
-    if secrets:
-        plan["wont_mention"] = "their secrets"
-    return plan
+    return {"intention": intention, "moves": moves, "avoid": avoid}       # what they keep back: conversation_disclosure.py
 
 
-def target_depth(a, b, world, intention=None, topic=None, rng=None):
+def depth_history(a, b_id):
+    """How deep a and b have gone before (note_depth()): {"last", "max", "deep", "disclosed"}."""
+    return ((a.get("relationships") or {}).get(b_id) or {}).get("conv_depth") or {}
+
+
+def note_depth(a, b, reached, disclosed=0):
+    """A conversation between them reached this depth (the reader's reading, llm/conversation_tags.py)."""
+    for x, y in ((a, b), (b, a)):
+        rel = (x.setdefault("relationships", {})).setdefault(y["id"], {})
+        h = rel.setdefault("conv_depth", {"last": 1, "max": 1, "deep": 0, "disclosed": 0})
+        h["last"] = int(reached)
+        h["max"] = max(int(h.get("max") or 1), int(reached))
+        if reached >= 3:
+            h["deep"] = int(h.get("deep") or 0) + 1
+        h["disclosed"] = int(h.get("disclosed") or 0) + int(disclosed)
+
+
+def _company(a, b, world):
+    """Anyone else within earshot of a face-to-face talk."""
+    near = 0
+    for p in ((a.get("perception") or {}).get("visible_people") or []):
+        pid = p.get("id") if isinstance(p, dict) else p
+        dist = p.get("distance", 0) if isinstance(p, dict) else 0
+        if pid and pid != b.get("id") and (dist or 0) <= 6:
+            near += 1
+    return near
+
+
+def target_depth(a, b, world, intention=None, topic=None, rng=None, medium="in_person"):
     """1 surface, 2 personal, 3 meaningful -- from how close they are, the intention and the topic, how they feel,
-    whether they're alone, and a small push either way (sometimes people keep it light; sometimes it turns personal)."""
+    how deep they've gone before (and what they've told each other), whether they're alone, their personalities, and a
+    small push either way (sometimes people keep it light; sometimes it turns personal)."""
     spec = REG.intentions().get(intention) or {}
     base = int(spec.get("depth", 1))
     rel = (a.get("relationships") or {}).get(b.get("id")) or {}
@@ -87,6 +112,13 @@ def target_depth(a, b, world, intention=None, topic=None, rng=None):
         d += 1 if close else 0
     if _traits(a) & {"shy", "reserved", "introverted", "aloof"}:
         d -= 1
+    hist = depth_history(a, b.get("id"))
+    if base >= 2 and (int(hist.get("deep") or 0) >= 1 or int(hist.get("disclosed") or 0) >= 2):
+        d += 1                                            # they've been there before; it's easier the next time
+    elif base >= 2 and hist and int(hist.get("max") or 1) == 1 and not close:
+        d -= 1                                            # they only ever keep it light
+    if medium == "in_person" and d >= 2 and _company(a, b, world) >= 1:
+        d -= 1                                            # not with other people listening
     rng = rng or random.Random(f"{a.get('id')}:{b.get('id')}:{int(world.get('tick', 0)) // 600}:depth")
     r = rng.random()
     if r < 0.12:

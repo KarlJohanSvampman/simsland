@@ -55,6 +55,31 @@ def _relationship_line(listener, other_id):
     return closeness + (f" ({', '.join(labels)})" if labels else "")
 
 
+def _on_your_mind(listener, initiator, world):
+    """The listener's own reasons to talk to them (systems/conversation_motivation.py, conversation_threads.py):
+    something they've been wanting from this person, a question left open between them."""
+    if not initiator.get("id"):
+        return ""
+    bits = []
+    try:
+        from systems.conversation_motivation import intentions_of
+        from systems import conversation_registry as REG
+        mine = [i for i in intentions_of(listener) if i.get("target_id") == initiator["id"] and i.get("strength", 0) >= 0.3]
+        if mine:
+            wants = (REG.intentions().get(mine[0]["intention"]) or {}).get("wants")
+            if wants:
+                bits.append(f" You've been wanting to {wants} with them.")
+    except Exception:                                     # noqa: BLE001
+        pass
+    try:
+        from systems.conversation_threads import between
+        for t in between(world, listener.get("id"), initiator["id"], ("awaiting_response", "developing"))[:1]:
+            bits.append(f" There's {t['subject']} still open between you.")
+    except Exception:                                     # noqa: BLE001
+        pass
+    return "".join(bits)
+
+
 def check_conversation_interest(listener, world, topic, initiator_id):
     accepted, engagement, text = check_and_answer(listener, world, topic, initiator_id)
     return accepted, engagement, (None if accepted else text)
@@ -85,6 +110,7 @@ def _check(listener, world, topic, initiator_id, said=None):
     n = declined_recently(listener, initiator_id, world)
     history = (f" You have already turned {who.split(' ')[0]} down {n} time{'s' if n != 1 else ''} today."
                if n else "")
+    history += _on_your_mind(listener, initiator, world)
     what = (f"{who} says to you: \"{str(said).strip()[:300]}\"" if said else
             f"{who} wants to talk to you about \"{topic}\".")
     prompt = (

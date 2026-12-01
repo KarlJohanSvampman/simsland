@@ -331,8 +331,8 @@ def _collect(world, entry):
     seq = entry.get("queued", 0)
     conv = (world.get("conversations") or {}).get(entry["conv_id"])
     if conv is not None and isinstance(conv.get("plan"), dict):
-        conv["plan"]["moves_used"] = [{"speaker": ids.get(ln.get("speaker")), "move": ln.get("move"), "act": ln.get("act")}
-                                      for ln in lines if ln.get("move")]
+        conv["plan"]["moves_used"] = [{"seq": seq + i, "speaker": ids.get(ln.get("speaker")), "move": ln.get("move"),
+                                       "act": ln.get("act")} for i, ln in enumerate(lines)]
     for ln in lines:
         speaker = ids.get(ln.get("speaker")) or entry["a"]
         other = entry["b"] if speaker == entry["a"] else entry["a"]
@@ -529,26 +529,36 @@ def _finish(world, entry, reason):
 
 
 def _close_plan(world, conv, entry, chars):
-    """The conversation served their intentions and touched its topic: the intentions are mostly spent, and the pair
-    won't come back to the topic before its cooldown (systems/conversation_motivation.py, conversation_topics.py)."""
+    """The conversation served their intentions and touched its topic: the intentions are mostly spent (unless what
+    someone wanted was refused or brushed off), the pair won't come back to the topic before its cooldown, and the
+    moves said have their effect (systems/conversation_motivation.py, conversation_topics.py,
+    conversation_consequences.py)."""
     plan = conv.get("plan")
     if not isinstance(plan, dict) or not entry.get("next_seq"):
         return
+    a, b = chars.get(entry["a"]), chars.get(entry["b"])
+    said = [m for m in plan.get("moves_used") or [] if (m.get("seq") or 0) < entry["next_seq"]]
+    plan["moves_used"] = said
     try:
         from systems.conversation_motivation import acted_on
         from systems.conversation_topics import note_talked
-        a, b = chars.get(entry["a"]), chars.get(entry["b"])
+        from systems.conversation_consequences import wanted_met
         topic_id = (plan.get("topic") or {}).get("id")
         for me, other, side in ((a, b, "speaker"), (b, a, "listener")):
             if not me or not other:
                 continue
             want = (plan.get(side) or {}).get("intention")
-            if want and not (plan.get(side) or {}).get("default"):
+            if want and not (plan.get(side) or {}).get("default") and wanted_met(said, me["id"], other["id"]):
                 acted_on(me, world, want, other["id"])
             if topic_id:
                 note_talked(me, other["id"], topic_id, world)
     except Exception as exc:                              # noqa: BLE001
         print(f"[talk_scripts] plan: {exc!r}")
+    try:
+        from systems.conversation_consequences import from_moves
+        plan["consequences"] = from_moves(world, conv, a, b, said)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[talk_scripts] consequences: {exc!r}")
 
 
 def _step(world, entry):
