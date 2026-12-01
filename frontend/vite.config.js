@@ -73,7 +73,10 @@ export default defineConfig({
           resolve(__dirname, "ws_debug.html"),
 
         clothing_fitter:
-          resolve(__dirname, "clothing_fitter.html")
+          resolve(__dirname, "clothing_fitter.html"),
+
+        conversations:
+          resolve(__dirname, "conversations.html")
       }
     }
   }
