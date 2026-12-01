@@ -268,7 +268,8 @@ def porn_alone_at_home(c, world):
     if _home_props(c, world, ("computer_use", "use_computer")):
         return True
     home = _home_ids(c, world)
-    return any(p.get("building_id") in home and "tv" in (p.get("template") or "") for p in world.get("props") or [])
+    from systems.props import get_prop_tags
+    return any(p.get("building_id") in home and "tv" in set(get_prop_tags(world, p)) for p in world.get("props") or [])
 
 
 @resolver("partner_available")

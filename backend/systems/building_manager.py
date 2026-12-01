@@ -302,3 +302,10 @@ def build_world_geometry(
     world["runtime_buildings"] = (
         world_buildings
     )
+    # Every home has a TV: the living room, and the bedroom in about half of them (systems/home_tv.py) -- once per
+    # building, after its own furniture is in.
+    try:
+        from systems.home_tv import ensure_home_tvs
+        ensure_home_tvs(world)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[home_tv] {exc!r}")
