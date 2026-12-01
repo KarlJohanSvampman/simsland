@@ -238,6 +238,12 @@ def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=T
     entry["req"] = build_request(world, a, b, medium, opener, ack, engagement, _place(world, a) if medium == "in_person" else None)
     _scripts(world)[conv["id"]] = entry
     conv["scripted"] = True
+    req = entry["req"]
+    if req.get("a_plan") or req.get("topic"):
+        # why each of them is in it, what it's about, how deep -- kept with the conversation (the doc's "plan")
+        conv["plan"] = {"speaker": dict(req.get("a_plan") or {}, id=a["id"]),
+                        "listener": dict(req.get("b_plan") or {}, id=b["id"]),
+                        "topic": req.get("topic"), "depth": {"target": req.get("depth")}, "moves_used": []}
     _stats(world)["started"] += 1
     from systems import speech_queue as Q
     seq = 0
@@ -323,6 +329,10 @@ def _collect(world, entry):
         return
     ids = {"a": entry["a"], "b": entry["b"]}
     seq = entry.get("queued", 0)
+    conv = (world.get("conversations") or {}).get(entry["conv_id"])
+    if conv is not None and isinstance(conv.get("plan"), dict):
+        conv["plan"]["moves_used"] = [{"speaker": ids.get(ln.get("speaker")), "move": ln.get("move"), "act": ln.get("act")}
+                                      for ln in lines if ln.get("move")]
     for ln in lines:
         speaker = ids.get(ln.get("speaker")) or entry["a"]
         other = entry["b"] if speaker == entry["a"] else entry["a"]
@@ -512,9 +522,33 @@ def _finish(world, entry, reason):
     conv = (world.get("conversations") or {}).get(entry["conv_id"])
     if conv is not None:
         conv["script_end"] = {"reason": reason, "lines": entry.get("next_seq", 0), "dropped": dropped}
+        _close_plan(world, conv, entry, chars)
         if conv.get("active"):
             from systems.conversation_outcome import end
             end(world, conv, reason)
+
+
+def _close_plan(world, conv, entry, chars):
+    """The conversation served their intentions and touched its topic: the intentions are mostly spent, and the pair
+    won't come back to the topic before its cooldown (systems/conversation_motivation.py, conversation_topics.py)."""
+    plan = conv.get("plan")
+    if not isinstance(plan, dict) or not entry.get("next_seq"):
+        return
+    try:
+        from systems.conversation_motivation import acted_on
+        from systems.conversation_topics import note_talked
+        a, b = chars.get(entry["a"]), chars.get(entry["b"])
+        topic_id = (plan.get("topic") or {}).get("id")
+        for me, other, side in ((a, b, "speaker"), (b, a, "listener")):
+            if not me or not other:
+                continue
+            want = (plan.get(side) or {}).get("intention")
+            if want and not (plan.get(side) or {}).get("default"):
+                acted_on(me, world, want, other["id"])
+            if topic_id:
+                note_talked(me, other["id"], topic_id, world)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[talk_scripts] plan: {exc!r}")
 
 
 def _step(world, entry):

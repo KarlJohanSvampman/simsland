@@ -1,0 +1,1171 @@
+{
+ "_doc": "Conversation topics (systems/conversation_topics.py): category.topic -> types it fits (weights), subject resolver, keywords (memory matching and topic tags), sensitivity 0-3 (how close two people must be to bring it up unprompted), min_age, drawn_to (traits / hobbies / jobs that make it likelier), cooldown_hours per pair, pool (subjects to pick when the world has none).",
+ "topics": {
+  "daily_life.the_day": {
+   "category": "daily_life",
+   "label": "How the day is going",
+   "types": {
+    "smalltalk": 3,
+    "inquiry": 3,
+    "share": 1
+   },
+   "subject": "the_day",
+   "keywords": [
+    "today",
+    "day",
+    "morning",
+    "evening"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 8
+  },
+  "daily_life.weather": {
+   "category": "daily_life",
+   "label": "The weather",
+   "types": {
+    "smalltalk": 4
+   },
+   "subject": "weather",
+   "keywords": [
+    "weather",
+    "rain",
+    "snow",
+    "cold",
+    "sun",
+    "wind"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 12
+  },
+  "daily_life.food": {
+   "category": "daily_life",
+   "label": "Food and meals",
+   "types": {
+    "smalltalk": 2,
+    "suggestion": 2,
+    "share": 1
+   },
+   "subject": "food",
+   "keywords": [
+    "ate",
+    "dinner",
+    "lunch",
+    "breakfast",
+    "meal",
+    "cook",
+    "food"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {
+    "hobbies": [
+     "cooking",
+     "baking"
+    ]
+   },
+   "cooldown_hours": 12
+  },
+  "daily_life.plans": {
+   "category": "daily_life",
+   "label": "Plans for later",
+   "types": {
+    "inquiry": 3,
+    "suggestion": 2,
+    "share": 1
+   },
+   "subject": "plans",
+   "keywords": [
+    "plan",
+    "tonight",
+    "tomorrow",
+    "weekend",
+    "later"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 8
+  },
+  "daily_life.sleep": {
+   "category": "daily_life",
+   "label": "Sleep and tiredness",
+   "types": {
+    "smalltalk": 2,
+    "inquiry": 1,
+    "comfort": 1
+   },
+   "subject": "sleep",
+   "keywords": [
+    "sleep",
+    "tired",
+    "slept",
+    "nap",
+    "exhausted"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 24
+  },
+  "household.chores": {
+   "category": "household",
+   "label": "Chores",
+   "types": {
+    "request": 3,
+    "critique": 2,
+    "negotiate": 2,
+    "suggestion": 1
+   },
+   "subject": "chores",
+   "keywords": [
+    "clean",
+    "mess",
+    "chore",
+    "dishes",
+    "laundry",
+    "tidy",
+    "vacuum"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 24
+  },
+  "household.bills": {
+   "category": "household",
+   "label": "Bills and money at home",
+   "types": {
+    "share": 2,
+    "request": 1,
+    "inquiry": 1
+   },
+   "subject": "bills",
+   "keywords": [
+    "bill",
+    "rent",
+    "pay",
+    "money",
+    "expensive",
+    "cost"
+   ],
+   "sensitivity": 1,
+   "min_age": 16,
+   "drawn_to": {},
+   "cooldown_hours": 48
+  },
+  "household.repairs": {
+   "category": "household",
+   "label": "Things that need fixing",
+   "types": {
+    "request": 2,
+    "share": 1,
+    "suggestion": 1
+   },
+   "subject": "repairs",
+   "keywords": [
+    "broken",
+    "fix",
+    "repair",
+    "leak"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 48
+  },
+  "household.the_house": {
+   "category": "household",
+   "label": "The house",
+   "types": {
+    "smalltalk": 1,
+    "suggestion": 2
+   },
+   "subject": "the_house",
+   "keywords": [
+    "house",
+    "room",
+    "furniture",
+    "garden"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 72
+  },
+  "family.children": {
+   "category": "family",
+   "label": "The children",
+   "types": {
+    "share": 3,
+    "inquiry": 2,
+    "request": 1,
+    "comfort": 1
+   },
+   "subject": "children",
+   "keywords": [
+    "son",
+    "daughter",
+    "kids",
+    "child",
+    "school"
+   ],
+   "sensitivity": 1,
+   "min_age": 18,
+   "drawn_to": {},
+   "cooldown_hours": 24
+  },
+  "family.parenting": {
+   "category": "family",
+   "label": "Parenting",
+   "types": {
+    "share": 2,
+    "debate": 2,
+    "suggestion": 1
+   },
+   "subject": "children",
+   "keywords": [
+    "parent",
+    "bedtime",
+    "grounded",
+    "homework",
+    "rules"
+   ],
+   "sensitivity": 1,
+   "min_age": 18,
+   "drawn_to": {},
+   "cooldown_hours": 48
+  },
+  "family.relatives": {
+   "category": "family",
+   "label": "Relatives",
+   "types": {
+    "share": 2,
+    "inquiry": 2
+   },
+   "subject": "relative",
+   "keywords": [
+    "mom",
+    "dad",
+    "brother",
+    "sister",
+    "grandma",
+    "grandpa",
+    "aunt",
+    "uncle"
+   ],
+   "sensitivity": 1,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 72
+  },
+  "work.the_job": {
+   "category": "work",
+   "label": "Their job",
+   "types": {
+    "inquiry": 3,
+    "share": 2,
+    "comfort": 1,
+    "request": 1
+   },
+   "subject": "work_day",
+   "keywords": [
+    "work",
+    "shift",
+    "office",
+    "job"
+   ],
+   "sensitivity": 0,
+   "min_age": 16,
+   "drawn_to": {
+    "traits": [
+     "career_ambitious",
+     "diligent",
+     "ambitious"
+    ]
+   },
+   "cooldown_hours": 24
+  },
+  "work.colleagues": {
+   "category": "work",
+   "label": "Colleagues and the boss",
+   "types": {
+    "share": 3,
+    "inquiry": 1,
+    "critique": 1
+   },
+   "subject": "colleague",
+   "keywords": [
+    "colleague",
+    "boss",
+    "manager",
+    "coworker"
+   ],
+   "sensitivity": 1,
+   "min_age": 16,
+   "drawn_to": {},
+   "cooldown_hours": 48
+  },
+  "work.career": {
+   "category": "work",
+   "label": "Career and ambitions",
+   "types": {
+    "share": 2,
+    "inquiry": 2,
+    "suggestion": 1
+   },
+   "subject": "career",
+   "keywords": [
+    "promotion",
+    "career",
+    "raise",
+    "interview",
+    "applied"
+   ],
+   "sensitivity": 0,
+   "min_age": 16,
+   "drawn_to": {
+    "traits": [
+     "career_ambitious",
+     "ambitious"
+    ]
+   },
+   "cooldown_hours": 72
+  },
+  "education.school": {
+   "category": "education",
+   "label": "School",
+   "types": {
+    "inquiry": 3,
+    "share": 2,
+    "comfort": 1
+   },
+   "subject": "school_day",
+   "keywords": [
+    "school",
+    "class",
+    "teacher",
+    "test",
+    "grade"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 24
+  },
+  "education.homework": {
+   "category": "education",
+   "label": "Homework",
+   "types": {
+    "inquiry": 2,
+    "request": 2,
+    "critique": 1
+   },
+   "subject": "homework",
+   "keywords": [
+    "homework",
+    "assignment",
+    "study"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 24
+  },
+  "education.learning": {
+   "category": "education",
+   "label": "Learning something new",
+   "types": {
+    "share": 3,
+    "inquiry": 2
+   },
+   "subject": "lessons",
+   "keywords": [
+    "lesson",
+    "learn",
+    "practice",
+    "course"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {
+    "traits": [
+     "curious"
+    ]
+   },
+   "cooldown_hours": 72
+  },
+  "health.illness": {
+   "category": "health",
+   "label": "Feeling ill",
+   "types": {
+    "comfort": 3,
+    "inquiry": 2,
+    "share": 1
+   },
+   "subject": "illness",
+   "keywords": [
+    "sick",
+    "ill",
+    "fever",
+    "cold",
+    "flu",
+    "pain",
+    "hurt"
+   ],
+   "sensitivity": 2,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 24
+  },
+  "health.doctor": {
+   "category": "health",
+   "label": "Doctor visits",
+   "types": {
+    "share": 2,
+    "inquiry": 2
+   },
+   "subject": "doctor",
+   "keywords": [
+    "doctor",
+    "hospital",
+    "appointment",
+    "pharmacy",
+    "medicine"
+   ],
+   "sensitivity": 2,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 72
+  },
+  "health.fitness": {
+   "category": "health",
+   "label": "Fitness",
+   "types": {
+    "share": 2,
+    "suggestion": 2,
+    "smalltalk": 1
+   },
+   "subject": "fitness",
+   "keywords": [
+    "gym",
+    "run",
+    "workout",
+    "exercise",
+    "fit"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {
+    "hobbies": [
+     "running",
+     "weightlifting",
+     "yoga",
+     "swimming"
+    ]
+   },
+   "cooldown_hours": 72
+  },
+  "events.upcoming": {
+   "category": "events",
+   "label": "Something coming up",
+   "types": {
+    "share": 3,
+    "inquiry": 2,
+    "suggestion": 1
+   },
+   "subject": "upcoming",
+   "keywords": [
+    "event",
+    "party",
+    "concert",
+    "match",
+    "gig",
+    "show"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 24
+  },
+  "events.matches_and_gigs": {
+   "category": "events",
+   "label": "A match, gig or performance",
+   "types": {
+    "share": 3,
+    "request": 2,
+    "praise": 2,
+    "inquiry": 1
+   },
+   "subject": "leisure_event",
+   "keywords": [
+    "match",
+    "gig",
+    "concert",
+    "performance",
+    "recital",
+    "game"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 24
+  },
+  "events.birthdays_holidays": {
+   "category": "events",
+   "label": "Birthdays and holidays",
+   "types": {
+    "smalltalk": 1,
+    "suggestion": 2,
+    "share": 1
+   },
+   "subject": "holiday",
+   "keywords": [
+    "birthday",
+    "holiday",
+    "christmas",
+    "vacation"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 72
+  },
+  "leisure.hobbies": {
+   "category": "leisure",
+   "label": "Hobbies",
+   "types": {
+    "share": 3,
+    "inquiry": 2,
+    "suggestion": 2
+   },
+   "subject": "hobby",
+   "keywords": [
+    "hobby",
+    "play",
+    "practice",
+    "paint",
+    "read",
+    "game"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 48
+  },
+  "leisure.clubs_and_lessons": {
+   "category": "leisure",
+   "label": "Their club, team or lessons",
+   "types": {
+    "share": 3,
+    "inquiry": 2,
+    "praise": 1
+   },
+   "subject": "leisure_membership",
+   "keywords": [
+    "team",
+    "band",
+    "choir",
+    "practice",
+    "rehearsal",
+    "lesson",
+    "club"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 48
+  },
+  "leisure.travel": {
+   "category": "leisure",
+   "label": "Travel and vacation",
+   "types": {
+    "share": 2,
+    "suggestion": 2,
+    "smalltalk": 1
+   },
+   "subject": "travel",
+   "keywords": [
+    "trip",
+    "travel",
+    "vacation",
+    "holiday",
+    "beach",
+    "abroad"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 96,
+   "pool": [
+    "a week somewhere warm",
+    "the coast",
+    "a city trip",
+    "the mountains"
+   ]
+  },
+  "leisure.games": {
+   "category": "leisure",
+   "label": "Games",
+   "types": {
+    "suggestion": 2,
+    "share": 2,
+    "smalltalk": 1
+   },
+   "subject": "games",
+   "keywords": [
+    "game",
+    "board game",
+    "video game",
+    "cards",
+    "chess"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {
+    "hobbies": [
+     "boardgames",
+     "video_games",
+     "quiz_games",
+     "pictionary"
+    ]
+   },
+   "cooldown_hours": 72
+  },
+  "leisure.going_out": {
+   "category": "leisure",
+   "label": "Going out",
+   "types": {
+    "suggestion": 3,
+    "inquiry": 1
+   },
+   "subject": "going_out",
+   "keywords": [
+    "cafe",
+    "restaurant",
+    "bar",
+    "cinema",
+    "park",
+    "out"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 48,
+   "pool": [
+    "the cafe on the corner",
+    "a walk in the park",
+    "the cinema",
+    "dinner out"
+   ]
+  },
+  "leisure.sports": {
+   "category": "leisure",
+   "label": "Sports",
+   "types": {
+    "smalltalk": 2,
+    "share": 2,
+    "debate": 1
+   },
+   "subject": "sports",
+   "keywords": [
+    "team",
+    "match",
+    "score",
+    "league",
+    "won",
+    "lost"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {
+    "hobbies": [
+     "football_soccer",
+     "basketball",
+     "american_football"
+    ]
+   },
+   "cooldown_hours": 48
+  },
+  "media_culture.popular_media": {
+   "category": "media_culture",
+   "label": "TV, films and shows",
+   "types": {
+    "smalltalk": 2,
+    "share": 2,
+    "debate": 1
+   },
+   "subject": "media",
+   "keywords": [
+    "show",
+    "series",
+    "film",
+    "movie",
+    "tv",
+    "watched"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 48,
+   "pool": [
+    "that new crime series",
+    "a film from last night",
+    "the cooking show"
+   ]
+  },
+  "media_culture.music": {
+   "category": "media_culture",
+   "label": "Music",
+   "types": {
+    "share": 2,
+    "smalltalk": 1,
+    "debate": 1
+   },
+   "subject": "music",
+   "keywords": [
+    "song",
+    "music",
+    "band",
+    "album",
+    "concert"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {
+    "hobbies": [
+     "guitar",
+     "piano",
+     "drums",
+     "singing_karaoke",
+     "music_events"
+    ]
+   },
+   "cooldown_hours": 72,
+   "pool": [
+    "an album they had on repeat",
+    "a song stuck in their head"
+   ]
+  },
+  "media_culture.celebrities": {
+   "category": "media_culture",
+   "label": "Celebrities",
+   "types": {
+    "smalltalk": 2,
+    "share": 1
+   },
+   "subject": "celebrities",
+   "keywords": [
+    "celebrity",
+    "famous",
+    "star",
+    "actor",
+    "singer"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 96,
+   "pool": [
+    "a famous actor's divorce",
+    "a singer's comeback tour"
+   ]
+  },
+  "media_culture.books": {
+   "category": "media_culture",
+   "label": "Books",
+   "types": {
+    "share": 2,
+    "suggestion": 1
+   },
+   "subject": "books",
+   "keywords": [
+    "book",
+    "read",
+    "novel",
+    "author"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {
+    "hobbies": [
+     "reading",
+     "historical_writing"
+    ]
+   },
+   "cooldown_hours": 96,
+   "pool": [
+    "a novel they couldn't put down"
+   ]
+  },
+  "media_culture.history": {
+   "category": "media_culture",
+   "label": "History",
+   "types": {
+    "muse": 2,
+    "share": 2
+   },
+   "subject": "history",
+   "keywords": [
+    "history",
+    "war",
+    "ancient",
+    "museum"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {
+    "hobbies": [
+     "museum_visits",
+     "art_museums",
+     "historical_writing"
+    ]
+   },
+   "cooldown_hours": 120,
+   "pool": [
+    "how people lived a hundred years ago",
+    "the old mill by the river",
+    "the Romans"
+   ]
+  },
+  "ideas.natural_sciences": {
+   "category": "ideas",
+   "label": "Nature and science",
+   "types": {
+    "muse": 3,
+    "share": 2
+   },
+   "subject": "ideas",
+   "keywords": [
+    "animal",
+    "nature",
+    "planet",
+    "science",
+    "space",
+    "stars"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {
+    "traits": [
+     "curious",
+     "observant"
+    ],
+    "hobbies": [
+     "astronomy",
+     "wildlife_photography",
+     "gardening"
+    ]
+   },
+   "cooldown_hours": 120,
+   "pool": [
+    "why birds fly south",
+    "how big the universe is",
+    "whether there's life on other planets"
+   ]
+  },
+  "ideas.physics": {
+   "category": "ideas",
+   "label": "Physics",
+   "types": {
+    "muse": 3
+   },
+   "subject": "ideas",
+   "keywords": [
+    "physics",
+    "gravity",
+    "energy",
+    "time"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {
+    "traits": [
+     "curious",
+     "rational"
+    ]
+   },
+   "cooldown_hours": 168,
+   "pool": [
+    "whether time travel is possible",
+    "why the sky is blue",
+    "what's inside a black hole"
+   ]
+  },
+  "ideas.math": {
+   "category": "ideas",
+   "label": "Numbers and math",
+   "types": {
+    "muse": 2,
+    "share": 1
+   },
+   "subject": "ideas",
+   "keywords": [
+    "math",
+    "numbers",
+    "puzzle",
+    "odds"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {
+    "traits": [
+     "rational"
+    ]
+   },
+   "cooldown_hours": 168,
+   "pool": [
+    "the odds of winning the lottery",
+    "a puzzle they couldn't solve"
+   ]
+  },
+  "ideas.philosophy": {
+   "category": "ideas",
+   "label": "Big questions",
+   "types": {
+    "muse": 4,
+    "debate": 1
+   },
+   "subject": "ideas",
+   "keywords": [
+    "meaning",
+    "life",
+    "happiness",
+    "fate",
+    "free will"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {
+    "traits": [
+     "curious",
+     "rational",
+     "observant"
+    ]
+   },
+   "cooldown_hours": 120,
+   "pool": [
+    "what makes a good life",
+    "whether people really change",
+    "if anything they do will matter in a hundred years"
+   ]
+  },
+  "society.politics": {
+   "category": "society",
+   "label": "Politics",
+   "types": {
+    "debate": 3,
+    "share": 2,
+    "inquiry": 1
+   },
+   "subject": "politics",
+   "keywords": [
+    "election",
+    "vote",
+    "government",
+    "law",
+    "tax",
+    "mayor"
+   ],
+   "sensitivity": 3,
+   "min_age": 16,
+   "drawn_to": {
+    "traits": [
+     "opinionated",
+     "fanatical"
+    ]
+   },
+   "cooldown_hours": 72
+  },
+  "society.economy": {
+   "category": "society",
+   "label": "The economy",
+   "types": {
+    "share": 2,
+    "debate": 2
+   },
+   "subject": "economy",
+   "keywords": [
+    "prices",
+    "economy",
+    "stocks",
+    "inflation",
+    "jobs"
+   ],
+   "sensitivity": 2,
+   "min_age": 16,
+   "drawn_to": {},
+   "cooldown_hours": 96
+  },
+  "society.religion": {
+   "category": "society",
+   "label": "Religion and faith",
+   "types": {
+    "share": 2,
+    "muse": 2,
+    "debate": 1
+   },
+   "subject": "religion",
+   "keywords": [
+    "god",
+    "church",
+    "faith",
+    "pray",
+    "religion"
+   ],
+   "sensitivity": 3,
+   "min_age": 12,
+   "drawn_to": {},
+   "cooldown_hours": 120
+  },
+  "society.morals": {
+   "category": "society",
+   "label": "Right and wrong",
+   "types": {
+    "debate": 2,
+    "muse": 2,
+    "share": 1
+   },
+   "subject": "morals",
+   "keywords": [
+    "fair",
+    "wrong",
+    "right",
+    "should",
+    "honest",
+    "lie"
+   ],
+   "sensitivity": 2,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 96,
+   "pool": [
+    "whether a white lie is ever okay",
+    "what you owe your neighbours"
+   ]
+  },
+  "people.gossip": {
+   "category": "people",
+   "label": "Someone they both know",
+   "types": {
+    "share": 3,
+    "inquiry": 1
+   },
+   "subject": "rumor",
+   "keywords": [
+    "heard",
+    "rumor",
+    "apparently",
+    "said"
+   ],
+   "sensitivity": 2,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 24
+  },
+  "people.mutual_contact": {
+   "category": "people",
+   "label": "A person they both know",
+   "types": {
+    "inquiry": 2,
+    "share": 2
+   },
+   "subject": "mutual_contact",
+   "keywords": [
+    "friend",
+    "neighbour",
+    "seen"
+   ],
+   "sensitivity": 1,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 48
+  },
+  "people.relationships": {
+   "category": "people",
+   "label": "Relationships",
+   "types": {
+    "share": 2,
+    "inquiry": 2,
+    "comfort": 1
+   },
+   "subject": "relationships",
+   "keywords": [
+    "dating",
+    "partner",
+    "crush",
+    "boyfriend",
+    "girlfriend",
+    "love"
+   ],
+   "sensitivity": 2,
+   "min_age": 13,
+   "drawn_to": {},
+   "cooldown_hours": 48
+  },
+  "people.between_us": {
+   "category": "people",
+   "label": "Something between the two of them",
+   "types": {
+    "critique": 3,
+    "negotiate": 2,
+    "inquiry": 1,
+    "share": 1
+   },
+   "subject": "between_us",
+   "keywords": [
+    "argument",
+    "sorry",
+    "upset",
+    "fight",
+    "agreement"
+   ],
+   "sensitivity": 1,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 12
+  },
+  "acquisitions.bought": {
+   "category": "acquisitions",
+   "label": "Something bought",
+   "types": {
+    "share": 3,
+    "smalltalk": 1
+   },
+   "subject": "purchase",
+   "keywords": [
+    "bought",
+    "new",
+    "ordered",
+    "delivery"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 72
+  },
+  "acquisitions.wanted": {
+   "category": "acquisitions",
+   "label": "Something wanted",
+   "types": {
+    "share": 2,
+    "request": 1,
+    "suggestion": 1
+   },
+   "subject": "want",
+   "keywords": [
+    "want",
+    "wish",
+    "saving",
+    "need a new"
+   ],
+   "sensitivity": 0,
+   "min_age": 0,
+   "drawn_to": {},
+   "cooldown_hours": 72
+  }
+ }
+}
