@@ -45,16 +45,18 @@ analysis reacts to: praise -> compliment, rage -> insult, criticism -> accuse, .
 import random
 
 ACTS = ("request", "inquiry", "criticism", "debate", "praise", "discipline", "flirt", "rage", "suggest",
-        "compromise", "negotiate")
+        "compromise", "negotiate", "smalltalk", "share", "muse", "comfort")
 
 LABEL = {"request": "REQUEST", "inquiry": "INQUIRY", "criticism": "CRITICISM", "debate": "DEBATE",
          "praise": "PRAISE / ENCOURAGE", "discipline": "DISCIPLINE / DISCOURAGE", "flirt": "FLIRT", "rage": "RAGE",
-         "suggest": "SUGGEST", "compromise": "COMPROMISE", "negotiate": "NEGOTIATE"}
+         "suggest": "SUGGEST", "compromise": "COMPROMISE", "negotiate": "NEGOTIATE",
+         "smalltalk": "SMALL TALK", "share": "SHARE", "muse": "MUSE", "comfort": "COMFORT"}
 
 # what the line is, for the older systems that react to a speech act (systems/conversation_analysis.py, CPL purposes)
 SPEECH_ACT = {"request": "request", "inquiry": "question", "criticism": "accuse", "debate": "argue",
               "praise": "compliment", "discipline": "challenge", "flirt": "flirt", "rage": "insult",
-              "suggest": "suggest", "compromise": "compromise", "negotiate": "argue"}
+              "suggest": "suggest", "compromise": "compromise", "negotiate": "argue",
+              "smalltalk": "smalltalk", "share": "declare", "muse": "question", "comfort": "comfort"}
 
 # how to say it (the prompt)
 HOW = {
@@ -69,6 +71,10 @@ HOW = {
     "suggest": "Propose something concrete -- what, when, where.",
     "compromise": "Offer a middle ground both of you can live with.",
     "negotiate": "Make an offer: what you'll give for what you want.",
+    "smalltalk": "Keep it light and easy -- the kind of thing people say in passing.",
+    "share": "Tell them something of your own -- news, something that happened, how you feel about it.",
+    "muse": "Think out loud -- a question about life, or the world, that you don't need answered.",
+    "comfort": "Be there for them: reassure, console, encourage -- listen more than you advise.",
 }
 
 # answering what the other just did: how much each act fits as a reply
@@ -84,6 +90,10 @@ RESPONSES = {
     "suggest":    {"negotiate": 1.0, "compromise": 1.0, "suggest": 1.0, "inquiry": 0.6, "praise": 0.4},
     "compromise": {"compromise": 1.5, "praise": 1.0, "negotiate": 1.0},
     "negotiate":  {"negotiate": 2.0, "compromise": 2.0},
+    "smalltalk":  {"smalltalk": 1.5, "inquiry": 1.0, "share": 0.8, "suggest": 0.5},
+    "share":      {"inquiry": 1.5, "share": 1.0, "praise": 1.0, "comfort": 1.0},
+    "muse":       {"muse": 1.5, "debate": 1.0, "share": 0.8},
+    "comfort":    {"share": 1.5, "praise": 0.8, "inquiry": 0.6},
 }
 
 EMPATHIC = {"empathetic", "compassionate", "supportive", "thoughtful", "selfless", "perceptive", "protective", "fair"}
@@ -390,6 +400,32 @@ def score(c, other, world, replying_to=None, s=None):
         v -= 1.5 if furious else 0
         put("negotiate", v, s["turned_down"] or s["issue"] or "what each of you gets", "you want a deal")
 
+    # small talk: easy, light, nothing much at stake
+    v = 0.9 + 0.5 * max(0.0, s["warmth"]) - 1.5 * s["hostility"] - (1.5 if hot else 0) - 1.0 * s["grievance"]
+    put("smalltalk", v, "something light", "it's easy company")
+    # share: something of their own (mostly raised by an intention -- systems/conversation_motivation.py)
+    put("share", 0.6 + 0.4 * max(0.0, s["warmth"]) - 1.0 * s["hostility"], "something of yours", "you want to tell them")
+    # muse: thinking aloud -- the curious and the thoughtful
+    if t & {"curious", "rational", "observant", "philosophical", "creative"}:
+        put("muse", 1.2 + 0.5 * max(0.0, s["warmth"]) - (1.5 if hot else 0), "a big question", "something's on your mind")
+    # comfort: they're down and you care
+    if s["their_upset"] and s["empathy"] >= 0 and s["hostility"] < 0.5:
+        put("comfort", 2.0 + 2.0 * s["empathy"] + 1.0 * max(0.0, s["warmth"]),
+            f"how they're feeling -- they seem {s['their_emotion']}", "they need someone")
+
+    # Why they want to talk to this person now (systems/conversation_motivation.py): the acts that serve it count more
+    want = s.get("intention") or {}
+    spec = (_reg().intentions().get(want.get("intention")) or {}) if want else {}
+    if spec:
+        factor = 0.5 + float(want.get("strength") or 0)
+        subject = want.get("subject")
+        for act_name, w in (spec.get("acts") or {}).items():
+            if act_name == "flirt" and not (s["adults"] and not s["kin"]):
+                continue
+            sc, topic, why = out.get(act_name, (0.0, None, ""))
+            out[act_name] = (round(sc + 1.2 * w * factor, 2), topic or subject or spec.get("label", "").lower(),
+                             why or f"you want {spec.get('wants', 'to talk')}")
+
     # Settled in this conversation: dropped. Talked through with them in the last few hours (and not this conversation's
     # own topic): much less likely -- live 2026-11-28, every conversation went back to "the mess", agreed, then agreed
     # again (systems/conversation_loops.py).
@@ -415,6 +451,11 @@ def score(c, other, world, replying_to=None, s=None):
 
 
 _TOPIC_ACTS = {"criticism", "debate", "discipline", "compromise", "negotiate", "rage"}
+
+
+def _reg():
+    from systems import conversation_registry
+    return conversation_registry
 REHASH_S = 3 * 3600
 
 
@@ -442,8 +483,19 @@ def _rehashed(c, other, topic, conv, world):
 
 
 def pick(c, other, world, replying_to=None, rng=None):
-    """The one act for c toward other now: {act, label, topic, why, how, score, replying_to} -- or None."""
-    scored = score(c, other, world, replying_to)
+    """The one act for c toward other now: {act, label, topic, why, how, score, replying_to, intention, topic_id,
+    subject, seeds} -- or None. The intention (why they want to talk to this person) weighs the acts; the topic comes
+    from the registry with a subject from their world, and the opener pattern gives seeds for the first line
+    (systems/conversation_motivation.py, conversation_topics.py, conversation_patterns.py)."""
+    want = None
+    try:
+        from systems.conversation_motivation import for_partner
+        want = for_partner(c, other, world)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[conversation_acts] intention: {exc!r}")
+    s = situation(c, other, world)
+    s["intention"] = want
+    scored = score(c, other, world, replying_to, s=s)
     if not scored:
         return None
     best = max(v[0] for v in scored.values())
@@ -459,8 +511,48 @@ def pick(c, other, world, replying_to=None, rng=None):
         recent = recent_topics(c, other.get("id"))
     except Exception:                                     # noqa: BLE001
         recent = []
-    return {"act": act, "label": LABEL[act], "topic": topic or "", "why": why, "how": HOW[act], "score": sc,
-            "replying_to": replying_to, "with": other.get("id"), "recent": recent}
+    out = {"act": act, "label": LABEL[act], "topic": topic or "", "why": why, "how": HOW[act], "score": sc,
+           "replying_to": replying_to, "with": other.get("id"), "recent": recent}
+    if want:
+        out.update(intention=want.get("intention"), intention_reason=want.get("reason"),
+                   intention_strength=want.get("strength"))
+        _add_topic_and_seeds(c, other, world, out, want, replying_to)
+    return out
+
+
+_GENERIC_TOPICS = {"", "what they've been up to", "something to do together", "something light", "something of yours",
+                   "a big question", "something they did well", "a compliment or an invitation", "what they just said"}
+
+
+def _generic_topic(topic, want):
+    """An act's own topic that says nothing in particular (the registry's subject replaces it); a specific one -- a
+    check-in's, a plan's, someone's mood -- stays."""
+    t = str(topic or "").strip().lower()
+    spec = _reg().intentions().get((want or {}).get("intention")) or {}
+    return t in _GENERIC_TOPICS or t == str(spec.get("label") or "").lower()
+
+
+def _add_topic_and_seeds(c, other, world, out, want, replying_to):
+    """The registry topic with a real subject, and (for an opening, not a reply) the pattern's seeds."""
+    try:
+        from systems import conversation_topics as CT, conversation_patterns as CP
+        hit = None
+        if not (out["act"] in _TOPIC_ACTS and out.get("topic")):
+            hit = CT.pick(c, other, world, intention=want.get("intention"), act=out["act"], prefer=want.get("topic"))
+            if hit is None and out["act"] not in _TOPIC_ACTS:
+                hit = CT.pick(c, other, world, intention=want.get("intention"), prefer=want.get("topic"))
+        if want.get("subject") and (hit is None or want.get("topic") in (None, hit.get("topic"))):
+            hit = dict(hit or {}, subject=want["subject"], topic=(hit or {}).get("topic") or want.get("topic"))
+        if hit:
+            out["topic_id"], out["subject"] = hit.get("topic"), hit.get("subject")
+            if out["act"] not in _TOPIC_ACTS and hit.get("subject") and _generic_topic(out.get("topic"), want):
+                out["topic"] = hit["subject"]
+        if not replying_to:
+            pat = CP.pick(c, other, world, want.get("intention"), out["act"], hit)
+            if pat:
+                out["seeds"], out["pattern"], out["tones"] = pat["seeds"], pat["pattern"], pat["tones"]
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[conversation_acts] topic/seeds: {exc!r}")
 
 
 # ── the prompt, and the line that follows ────────────────────────────────────────────────────────────────────────────
@@ -547,7 +639,8 @@ def choose(c, world, limit=2):
     for k in [k for k, v in acts.items() if now - (v.get("ts") or 0) > ACT_TTL_S]:
         acts.pop(k, None)
     for p in picks:
-        acts[p["with"]] = {k: p[k] for k in ("act", "topic", "ts", "replying_to")}
+        acts[p["with"]] = {k: p.get(k) for k in ("act", "topic", "ts", "replying_to", "intention", "topic_id",
+                                                  "subject", "pattern")}
     return picks
 
 
@@ -567,6 +660,12 @@ def prompt_lines(c, world):
             lines.append(f"Talking with {who}, you're going for: {p['label']}{about}. {p['how']}")
         else:
             lines.append(f"If you talk to {who} now, it would be: {p['label']}{about} ({p['why']}). {p['how']}")
+        if p.get("intention") and p.get("intention_reason") and p["context"] != "conversation":
+            spec = _reg().intentions().get(p["intention"]) or {}
+            lines.append(f"What you want from {who}: {spec.get('wants', p['intention'])} -- {p['intention_reason']}.")
+        if p.get("seeds") and not p.get("replying_to") and p["context"] != "conversation":
+            seeds = " / ".join(f'"{x}"' for x in p["seeds"][:2])
+            lines.append(f"You might open with something like {seeds} -- only the idea; say it your own way.")
         conv = _conversation_with(c, {"id": p["with"]}, world) if p["context"] == "conversation" else None
         if conv is not None:
             lines.extend(_loops().prompt_line(conv))

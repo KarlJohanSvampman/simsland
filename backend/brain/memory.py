@@ -253,6 +253,13 @@ def store_memory(
         **extra
     }
 
+    # what conversation topics it touches (systems/conversation_topics.py: {recall} finds it by these)
+    try:
+        from systems.conversation_topics import tag_text
+        mem["topics"] = tag_text(text)
+    except Exception:                                     # noqa: BLE001
+        pass
+
     # =====================================
     # STORE
     # =====================================

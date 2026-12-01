@@ -1,0 +1,1892 @@
+{
+ "_doc": "Opener patterns (systems/conversation_patterns.py): seeds for the first line, never said word for word -- the AI gets the intention, the context, the pattern and its filled examples and writes the line in the character's voice. intention / act: what it serves; topics: topic ids or * for any; when: conditions (has_subject, has_event, has_recall, has_recall_long, has_recall_shared, has_hobby, listener_has, listener_age_max, speaker_age_min/max, partner); keywords: memory search words ({recall} by keyword); without them {recall} uses the topic tags memories get when written. An example with a variable that can't be filled is dropped; a pattern with none left is skipped.",
+ "patterns": [
+  {
+   "id": "ask_about_the_day",
+   "intention": "catch_up",
+   "act": "inquiry",
+   "topics": [
+    "daily_life.the_day"
+   ],
+   "tones": [
+    "casual",
+    "friendly"
+   ],
+   "examples": [
+    "How's your day been, {address}?",
+    "So how was today?",
+    "Good day so far?"
+   ]
+  },
+  {
+   "id": "reference_previous_problem",
+   "intention": "catch_up",
+   "act": "inquiry",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "concerned",
+    "friendly"
+   ],
+   "examples": [
+    "Did you ever sort out {subject}?",
+    "How did things turn out with {subject}?",
+    "I've been meaning to ask you about {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "follow_up_work_day",
+   "intention": "catch_up",
+   "act": "inquiry",
+   "topics": [
+    "work.the_job"
+   ],
+   "tones": [
+    "casual"
+   ],
+   "examples": [
+    "How was work? Still dealing with {subject}?",
+    "How was {subject} today?",
+    "You look like you've had a day. Work?"
+   ],
+   "when": {
+    "listener_has": "job"
+   }
+  },
+  {
+   "id": "follow_up_school_day",
+   "intention": "catch_up",
+   "act": "inquiry",
+   "topics": [
+    "education.school"
+   ],
+   "tones": [
+    "warm",
+    "curious"
+   ],
+   "examples": [
+    "How was school today?",
+    "Anything happen at school?",
+    "What did you do at {subject} today?"
+   ],
+   "when": {
+    "listener_age_max": 18
+   }
+  },
+  {
+   "id": "ask_about_their_club",
+   "intention": "catch_up",
+   "act": "inquiry",
+   "topics": [
+    "leisure.clubs_and_lessons"
+   ],
+   "tones": [
+    "curious"
+   ],
+   "examples": [
+    "How's {subject} going?",
+    "Was {subject} good this week?",
+    "Are you still enjoying {subject}?"
+   ]
+  },
+  {
+   "id": "unfinished_question",
+   "intention": "catch_up",
+   "act": "inquiry",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "curious",
+    "eager"
+   ],
+   "examples": [
+    "By the way, you never told me what happened with {subject}.",
+    "Wait, what happened in the end with {subject}?",
+    "So? {subject} -- how did it go?"
+   ],
+   "when": {
+    "has_recall": true
+   },
+   "keywords": [
+    "said",
+    "told",
+    "going to"
+   ]
+  },
+  {
+   "id": "ask_weekend_plans",
+   "intention": "catch_up",
+   "act": "inquiry",
+   "topics": [
+    "daily_life.plans"
+   ],
+   "tones": [
+    "casual"
+   ],
+   "examples": [
+    "Got anything planned for {weekday}?",
+    "What are you up to later?",
+    "Doing anything nice {subject}?"
+   ]
+  },
+  {
+   "id": "remember_what_they_said",
+   "intention": "catch_up",
+   "act": "inquiry",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "warm"
+   ],
+   "examples": [
+    "Last time you said {recall} -- how's that going?",
+    "You mentioned {recall}. Any news?",
+    "I keep thinking about what you said, {recall}."
+   ],
+   "when": {
+    "has_recall": true
+   }
+  },
+  {
+   "id": "admit_worry",
+   "intention": "seek_reassurance",
+   "act": "share",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "anxious",
+    "quiet"
+   ],
+   "examples": [
+    "Can I tell you something? I'm worried about {subject}.",
+    "I can't stop thinking about {subject}.",
+    "{subject} is really getting to me."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "rough_day",
+   "intention": "seek_reassurance",
+   "act": "share",
+   "topics": [
+    "work.the_job",
+    "education.school",
+    "daily_life.the_day"
+   ],
+   "tones": [
+    "tired",
+    "low"
+   ],
+   "examples": [
+    "I've had such a rough day.",
+    "Today was awful, honestly. {subject}.",
+    "Do you have a minute? Today got to me."
+   ]
+  },
+  {
+   "id": "ask_if_its_okay",
+   "intention": "seek_reassurance",
+   "act": "inquiry",
+   "topics": [
+    "people.between_us",
+    "*"
+   ],
+   "tones": [
+    "anxious"
+   ],
+   "examples": [
+    "Do you think it's going to be okay with {subject}?",
+    "Am I overreacting about {subject}?",
+    "Be honest -- is it as bad as I think?"
+   ]
+  },
+  {
+   "id": "health_worry",
+   "intention": "seek_reassurance",
+   "act": "share",
+   "topics": [
+    "health.illness",
+    "health.doctor"
+   ],
+   "tones": [
+    "anxious"
+   ],
+   "examples": [
+    "I don't feel great. {subject} has me worried.",
+    "I've been feeling off -- {subject}.",
+    "Should I be worried about {subject}?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "money_worry",
+   "intention": "seek_reassurance",
+   "act": "share",
+   "topics": [
+    "household.bills"
+   ],
+   "tones": [
+    "worried"
+   ],
+   "examples": [
+    "I'm a bit stressed about money -- {subject}.",
+    "{subject} came in and it's more than I thought.",
+    "How are we going to manage {subject}?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "need_to_vent",
+   "intention": "seek_reassurance",
+   "act": "share",
+   "topics": [
+    "people.between_us",
+    "work.colleagues",
+    "household.chores"
+   ],
+   "tones": [
+    "frustrated"
+   ],
+   "examples": [
+    "I need to vent for a second. {subject}.",
+    "Okay, I have to get this off my chest -- {subject}.",
+    "You won't believe what happened with {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "share_good_news",
+   "intention": "share_excitement",
+   "act": "share",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "excited",
+    "bright"
+   ],
+   "examples": [
+    "Guess what -- {subject}!",
+    "I have news! {subject}.",
+    "You're going to love this: {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "share_club_win",
+   "intention": "share_excitement",
+   "act": "share",
+   "topics": [
+    "leisure.clubs_and_lessons",
+    "events.matches_and_gigs"
+   ],
+   "tones": [
+    "excited",
+    "proud"
+   ],
+   "examples": [
+    "{subject} went so well!",
+    "We had {subject} and it was amazing.",
+    "I finally got it right at {subject} today."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "announce_upcoming",
+   "intention": "share_excitement",
+   "act": "share",
+   "topics": [
+    "events.upcoming",
+    "events.matches_and_gigs"
+   ],
+   "tones": [
+    "excited"
+   ],
+   "examples": [
+    "{event} is {when}, I can't wait!",
+    "Did I tell you about {event}? It's {when}.",
+    "Only a few days until {event}!"
+   ],
+   "when": {
+    "has_event": true
+   }
+  },
+  {
+   "id": "show_new_thing",
+   "intention": "share_excitement",
+   "act": "share",
+   "topics": [
+    "acquisitions.bought"
+   ],
+   "tones": [
+    "pleased"
+   ],
+   "examples": [
+    "Look what I got -- {subject}!",
+    "I finally bought {subject}.",
+    "Check out {subject}. What do you think?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "learned_something",
+   "intention": "share_excitement",
+   "act": "share",
+   "topics": [
+    "education.learning",
+    "leisure.hobbies"
+   ],
+   "tones": [
+    "bright"
+   ],
+   "examples": [
+    "I learned something cool at {subject} today.",
+    "I'm getting better at {subject}, I think.",
+    "You know {subject}? I finally get it."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "career_news",
+   "intention": "share_excitement",
+   "act": "share",
+   "topics": [
+    "work.career"
+   ],
+   "tones": [
+    "excited"
+   ],
+   "examples": [
+    "Something happened at work -- {subject}!",
+    "I might have a shot at {subject}.",
+    "Big news from work: {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "good_mood_share",
+   "intention": "share_excitement",
+   "act": "smalltalk",
+   "topics": [
+    "daily_life.the_day"
+   ],
+   "tones": [
+    "cheerful"
+   ],
+   "examples": [
+    "I'm in such a good mood today.",
+    "What a day -- {subject}.",
+    "Honestly, today was great."
+   ]
+  },
+  {
+   "id": "ask_agree_opinion",
+   "intention": "seek_validation",
+   "act": "inquiry",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "earnest"
+   ],
+   "examples": [
+    "Don't you think {subject}?",
+    "Am I wrong that {subject}?",
+    "Tell me I'm not the only one who thinks {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "defend_decision",
+   "intention": "seek_validation",
+   "act": "share",
+   "topics": [
+    "people.between_us",
+    "family.parenting",
+    "*"
+   ],
+   "tones": [
+    "defensive"
+   ],
+   "examples": [
+    "I did the right thing with {subject}, didn't I?",
+    "I know what I decided about {subject}. I stand by it.",
+    "You'd have done the same about {subject}, right?"
+   ]
+  },
+  {
+   "id": "politics_take",
+   "intention": "seek_validation",
+   "act": "share",
+   "topics": [
+    "society.politics",
+    "society.economy"
+   ],
+   "tones": [
+    "heated"
+   ],
+   "examples": [
+    "Have you seen {subject}? It's ridiculous.",
+    "I can't believe {subject}.",
+    "Someone has to say it about {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "moral_take",
+   "intention": "seek_validation",
+   "act": "muse",
+   "topics": [
+    "society.morals"
+   ],
+   "tones": [
+    "thoughtful"
+   ],
+   "examples": [
+    "Do you think {subject}?",
+    "I've been wondering -- {subject}?",
+    "Here's a question: {subject}?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "compare_notes",
+   "intention": "seek_validation",
+   "act": "inquiry",
+   "topics": [
+    "household.chores",
+    "work.colleagues"
+   ],
+   "tones": [
+    "wry"
+   ],
+   "examples": [
+    "Is it just me, or is {subject} a problem?",
+    "Have you noticed {subject} too?",
+    "Tell me you've seen {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "can_i_tell_you",
+   "intention": "confide",
+   "act": "share",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "quiet",
+    "nervous"
+   ],
+   "examples": [
+    "Can I tell you something? Just between us.",
+    "I haven't told anyone this, but {subject}.",
+    "Promise you won't say anything -- {subject}."
+   ]
+  },
+  {
+   "id": "confide_relationship",
+   "intention": "confide",
+   "act": "share",
+   "topics": [
+    "people.relationships"
+   ],
+   "tones": [
+    "nervous"
+   ],
+   "examples": [
+    "Things with {subject} are complicated.",
+    "I think I have feelings for {subject}.",
+    "Can we talk about {subject}? I don't know what to do."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "confide_conflict",
+   "intention": "confide",
+   "act": "share",
+   "topics": [
+    "people.between_us",
+    "work.colleagues",
+    "family.relatives"
+   ],
+   "tones": [
+    "low"
+   ],
+   "examples": [
+    "I've been fighting with {subject} and it's wearing me down.",
+    "Things with {subject} have been bad for a while.",
+    "I don't know how to fix things with {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "confide_health",
+   "intention": "confide",
+   "act": "share",
+   "topics": [
+    "health.illness",
+    "health.doctor"
+   ],
+   "tones": [
+    "quiet"
+   ],
+   "examples": [
+    "I haven't told many people, but {subject}.",
+    "I went to see someone about {subject}.",
+    "I need to tell you about {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "confide_memory",
+   "intention": "confide",
+   "act": "share",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "reflective"
+   ],
+   "examples": [
+    "I keep thinking about {recall_long}.",
+    "Remember {recall_long}? It still bothers me.",
+    "Something from a while back -- {recall_long}."
+   ],
+   "when": {
+    "has_recall_long": true
+   }
+  },
+  {
+   "id": "confide_embarrassment",
+   "intention": "confide",
+   "act": "share",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "sheepish"
+   ],
+   "examples": [
+    "Okay, this is embarrassing, but {subject}.",
+    "Don't laugh -- {subject}.",
+    "I made such a fool of myself: {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "shared_hobby_open",
+   "intention": "bond",
+   "act": "inquiry",
+   "topics": [
+    "leisure.hobbies"
+   ],
+   "tones": [
+    "warm"
+   ],
+   "examples": [
+    "Are you still into {hobby}?",
+    "I've been getting into {hobby} -- you do that too, right?",
+    "We should do some {hobby} together sometime."
+   ],
+   "when": {
+    "has_hobby": true
+   }
+  },
+  {
+   "id": "light_compliment",
+   "intention": "bond",
+   "act": "praise",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "warm"
+   ],
+   "examples": [
+    "You were great with {subject}.",
+    "I meant to say -- nice job with {subject}.",
+    "You always handle {subject} so well."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "shared_memory",
+   "intention": "bond",
+   "act": "share",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "nostalgic",
+    "warm"
+   ],
+   "examples": [
+    "Remember {recall_shared}?",
+    "I was just thinking about {recall_shared}.",
+    "That time with {recall_shared} -- that was good."
+   ],
+   "when": {
+    "has_recall_shared": true
+   }
+  },
+  {
+   "id": "media_chat",
+   "intention": "bond",
+   "act": "smalltalk",
+   "topics": [
+    "media_culture.popular_media",
+    "media_culture.music"
+   ],
+   "tones": [
+    "casual"
+   ],
+   "examples": [
+    "Have you seen {subject}?",
+    "I've been watching {subject} -- any good?",
+    "You'd like {subject}, I think."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "wonder_aloud",
+   "intention": "bond",
+   "act": "muse",
+   "topics": [
+    "ideas.philosophy",
+    "ideas.natural_sciences",
+    "ideas.physics",
+    "media_culture.history"
+   ],
+   "tones": [
+    "thoughtful",
+    "playful"
+   ],
+   "examples": [
+    "Do you ever wonder {subject}?",
+    "Random thought: {subject}.",
+    "I was reading about {subject} -- isn't that wild?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "ask_their_view",
+   "intention": "bond",
+   "act": "inquiry",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "curious"
+   ],
+   "examples": [
+    "What do you think about {subject}?",
+    "I'm curious -- how do you feel about {subject}?",
+    "Can I ask your take on {subject}?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "joke_opener",
+   "intention": "bond",
+   "act": "smalltalk",
+   "topics": [
+    "daily_life.the_day",
+    "household.the_house"
+   ],
+   "tones": [
+    "playful"
+   ],
+   "examples": [
+    "Okay, you have to hear this -- {subject}.",
+    "I have to tell you the dumbest thing.",
+    "So that was a day, huh?"
+   ]
+  },
+  {
+   "id": "long_time",
+   "intention": "reconnect",
+   "act": "inquiry",
+   "topics": [
+    "daily_life.the_day",
+    "*"
+   ],
+   "tones": [
+    "warm",
+    "eager"
+   ],
+   "examples": [
+    "It's been ages! How have you been?",
+    "Feels like forever -- what's new?",
+    "Hey, stranger. How's everything?"
+   ]
+  },
+  {
+   "id": "thought_of_you",
+   "intention": "reconnect",
+   "act": "share",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "warm"
+   ],
+   "examples": [
+    "I was just thinking about you -- {subject}.",
+    "Something reminded me of you today.",
+    "Saw something and thought of you: {subject}."
+   ]
+  },
+  {
+   "id": "catch_up_mutual",
+   "intention": "reconnect",
+   "act": "inquiry",
+   "topics": [
+    "people.mutual_contact"
+   ],
+   "tones": [
+    "curious"
+   ],
+   "examples": [
+    "Have you seen {subject} lately?",
+    "How's {subject} doing, do you know?",
+    "I heard from {subject} the other day."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "pick_up_thread",
+   "intention": "reconnect",
+   "act": "inquiry",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "warm"
+   ],
+   "examples": [
+    "Last time we talked you were dealing with {recall}. Better now?",
+    "Whatever happened with {recall}?",
+    "I never heard how {recall} turned out."
+   ],
+   "when": {
+    "has_recall": true
+   }
+  },
+  {
+   "id": "lets_meet",
+   "intention": "reconnect",
+   "act": "suggest",
+   "topics": [
+    "leisure.going_out"
+   ],
+   "tones": [
+    "warm"
+   ],
+   "examples": [
+    "We should catch up properly -- {subject}?",
+    "Let's get together soon. {subject}?",
+    "Free {weekday}? Maybe {subject}."
+   ]
+  },
+  {
+   "id": "can_we_talk",
+   "intention": "resolve_tension",
+   "act": "inquiry",
+   "topics": [
+    "people.between_us"
+   ],
+   "tones": [
+    "serious",
+    "calm"
+   ],
+   "examples": [
+    "Can we talk about {subject}?",
+    "I think we need to talk about {subject}.",
+    "Got a minute? It's about {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "open_old_wound",
+   "intention": "resolve_tension",
+   "act": "criticism",
+   "topics": [
+    "people.between_us",
+    "household.chores"
+   ],
+   "tones": [
+    "serious"
+   ],
+   "examples": [
+    "{subject} is still bothering me.",
+    "I didn't say anything before, but {subject}.",
+    "About {subject} -- it's not okay."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "my_side",
+   "intention": "resolve_tension",
+   "act": "share",
+   "topics": [
+    "people.between_us"
+   ],
+   "tones": [
+    "earnest"
+   ],
+   "examples": [
+    "I want you to understand my side of {subject}.",
+    "Can I explain how {subject} felt for me?",
+    "From where I'm standing, {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "propose_fix",
+   "intention": "resolve_tension",
+   "act": "compromise",
+   "topics": [
+    "household.chores",
+    "people.between_us"
+   ],
+   "tones": [
+    "practical"
+   ],
+   "examples": [
+    "What if we sorted {subject} like this: you do one, I do the other?",
+    "Can we find a way to fix {subject} that works for both of us?",
+    "Let's agree on {subject} once and for all."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "ask_what_happened",
+   "intention": "resolve_tension",
+   "act": "inquiry",
+   "topics": [
+    "people.between_us"
+   ],
+   "tones": [
+    "calm"
+   ],
+   "examples": [
+    "What happened with {subject}? I don't get it.",
+    "Help me understand {subject}.",
+    "Why did {subject} happen?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "name_the_pattern",
+   "intention": "resolve_tension",
+   "act": "criticism",
+   "topics": [
+    "household.chores",
+    "people.between_us"
+   ],
+   "tones": [
+    "tired",
+    "firm"
+   ],
+   "examples": [
+    "This is the third time with {subject}.",
+    "Every time, it's {subject}.",
+    "We keep coming back to {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "clear_the_air",
+   "intention": "resolve_tension",
+   "act": "share",
+   "topics": [
+    "people.between_us"
+   ],
+   "tones": [
+    "hesitant"
+   ],
+   "examples": [
+    "I don't like how we left things.",
+    "Things have been weird between us since {subject}.",
+    "Can we clear the air?"
+   ]
+  },
+  {
+   "id": "peace_offering",
+   "intention": "make_amends",
+   "act": "compromise",
+   "topics": [
+    "people.between_us"
+   ],
+   "tones": [
+    "sincere",
+    "quiet"
+   ],
+   "examples": [
+    "I've been thinking about {subject}. I was out of line.",
+    "I'm sorry about {subject}.",
+    "I owe you an apology for {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "small_gesture",
+   "intention": "make_amends",
+   "act": "share",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "warm"
+   ],
+   "examples": [
+    "I got you something -- sort of a sorry.",
+    "Can I make it up to you? {subject}?",
+    "Let me buy you a coffee. We should talk."
+   ]
+  },
+  {
+   "id": "own_my_part",
+   "intention": "make_amends",
+   "act": "share",
+   "topics": [
+    "people.between_us"
+   ],
+   "tones": [
+    "sincere"
+   ],
+   "examples": [
+    "I know my part in {subject}.",
+    "I could have handled {subject} better.",
+    "That's on me -- {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "ask_to_start_over",
+   "intention": "make_amends",
+   "act": "inquiry",
+   "topics": [
+    "people.between_us"
+   ],
+   "tones": [
+    "hopeful"
+   ],
+   "examples": [
+    "Can we start over?",
+    "Are we okay? I'd like us to be.",
+    "Can we put {subject} behind us?"
+   ]
+  },
+  {
+   "id": "praise_to_mend",
+   "intention": "make_amends",
+   "act": "praise",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "warm"
+   ],
+   "examples": [
+    "I don't say it enough, but you're good at {subject}.",
+    "I really appreciate how you handled {subject}.",
+    "Thanks for {subject}. I mean it."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "look_at_me",
+   "intention": "get_attention",
+   "act": "share",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "eager"
+   ],
+   "examples": [
+    "Guess what I did!",
+    "Look -- {subject}!",
+    "Did you see? {subject}!"
+   ]
+  },
+  {
+   "id": "big_story",
+   "intention": "get_attention",
+   "act": "share",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "animated"
+   ],
+   "examples": [
+    "You will not believe what happened -- {subject}.",
+    "Okay, story time: {subject}.",
+    "So, the craziest thing: {subject}."
+   ]
+  },
+  {
+   "id": "fishing_compliment",
+   "intention": "get_attention",
+   "act": "share",
+   "topics": [
+    "acquisitions.bought",
+    "leisure.hobbies"
+   ],
+   "tones": [
+    "playful"
+   ],
+   "examples": [
+    "What do you think of {subject}? Be honest.",
+    "Notice anything new? {subject}.",
+    "Doesn't {subject} look great?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "dramatic_sigh",
+   "intention": "get_attention",
+   "act": "smalltalk",
+   "topics": [
+    "daily_life.the_day"
+   ],
+   "tones": [
+    "dramatic"
+   ],
+   "examples": [
+    "Ugh. What a day.",
+    "You would not believe my day.",
+    "I need someone to talk to."
+   ]
+  },
+  {
+   "id": "gossip_bait",
+   "intention": "get_attention",
+   "act": "share",
+   "topics": [
+    "people.gossip"
+   ],
+   "tones": [
+    "sly"
+   ],
+   "examples": [
+    "I know something you don't. {subject}.",
+    "Want to hear something juicy? {subject}.",
+    "Guess who {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "hypothetical",
+   "intention": "test_boundaries",
+   "act": "muse",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "careful"
+   ],
+   "examples": [
+    "Hypothetically -- what would you think if {subject}?",
+    "Can I ask you something weird? {subject}.",
+    "What would you say if I told you {subject}?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "feel_out_beliefs",
+   "intention": "test_boundaries",
+   "act": "inquiry",
+   "topics": [
+    "society.religion",
+    "society.politics"
+   ],
+   "tones": [
+    "careful"
+   ],
+   "examples": [
+    "Do you believe in {subject}?",
+    "Where do you stand on {subject}?",
+    "Can I ask -- what do you think about {subject}?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "feel_out_feelings",
+   "intention": "test_boundaries",
+   "act": "inquiry",
+   "topics": [
+    "people.relationships"
+   ],
+   "tones": [
+    "playful",
+    "nervous"
+   ],
+   "examples": [
+    "Are you seeing anyone these days?",
+    "What's your type, anyway?",
+    "Have you ever thought about {subject}?"
+   ]
+  },
+  {
+   "id": "joke_probe",
+   "intention": "test_boundaries",
+   "act": "smalltalk",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "playful"
+   ],
+   "examples": [
+    "I'm joking, mostly -- {subject}.",
+    "Don't take this the wrong way, but {subject}?",
+    "Funny thought: {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "ask_permission",
+   "intention": "test_boundaries",
+   "act": "inquiry",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "careful"
+   ],
+   "examples": [
+    "Would it bother you if {subject}?",
+    "Is it okay if I ask about {subject}?",
+    "Tell me if this is too much -- {subject}?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "make_the_case",
+   "intention": "persuade",
+   "act": "debate",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "earnest",
+    "confident"
+   ],
+   "examples": [
+    "Hear me out on {subject}.",
+    "I really think you're wrong about {subject}.",
+    "Let me change your mind about {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "facts_first",
+   "intention": "persuade",
+   "act": "debate",
+   "topics": [
+    "society.politics",
+    "society.economy",
+    "ideas.natural_sciences"
+   ],
+   "tones": [
+    "confident"
+   ],
+   "examples": [
+    "Did you know {subject}?",
+    "The thing about {subject} is people don't look at the facts.",
+    "Look at {subject} -- it proves my point."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "appeal_to_family",
+   "intention": "persuade",
+   "act": "debate",
+   "topics": [
+    "family.parenting",
+    "household.chores"
+   ],
+   "tones": [
+    "earnest"
+   ],
+   "examples": [
+    "Think about what {subject} means for the kids.",
+    "For the family's sake, {subject}.",
+    "We both want what's best -- so {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "try_it_once",
+   "intention": "persuade",
+   "act": "suggest",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "encouraging"
+   ],
+   "examples": [
+    "Just try {subject} once.",
+    "Give {subject} a chance -- you might like it.",
+    "What's the harm in {subject}?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "trade_offer",
+   "intention": "persuade",
+   "act": "negotiate",
+   "topics": [
+    "household.chores",
+    "*"
+   ],
+   "tones": [
+    "practical"
+   ],
+   "examples": [
+    "I'll do {subject} if you'll think about it.",
+    "Deal: you hear me out on {subject}, I'll drop it after.",
+    "What would it take for {subject}?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "weather_chat",
+   "intention": "seek_companionship",
+   "act": "smalltalk",
+   "topics": [
+    "daily_life.weather"
+   ],
+   "tones": [
+    "casual"
+   ],
+   "examples": [
+    "{weather} again, huh?",
+    "Can you believe this weather?",
+    "{weather}. I was going to go out."
+   ]
+  },
+  {
+   "id": "sit_with_me",
+   "intention": "seek_companionship",
+   "act": "suggest",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "warm"
+   ],
+   "examples": [
+    "Want to sit with me for a bit?",
+    "Keep me company?",
+    "Come hang out, I'm bored."
+   ]
+  },
+  {
+   "id": "whats_on",
+   "intention": "seek_companionship",
+   "act": "suggest",
+   "topics": [
+    "media_culture.popular_media",
+    "leisure.games"
+   ],
+   "tones": [
+    "casual"
+   ],
+   "examples": [
+    "Want to watch {subject}?",
+    "Fancy a game of {subject}?",
+    "There's {subject} on later, want to join?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "food_together",
+   "intention": "seek_companionship",
+   "act": "suggest",
+   "topics": [
+    "daily_life.food"
+   ],
+   "tones": [
+    "warm"
+   ],
+   "examples": [
+    "Want to grab something to eat?",
+    "I'm making {subject}, want some?",
+    "Have you eaten? Let's eat together."
+   ]
+  },
+  {
+   "id": "idle_observation",
+   "intention": "seek_companionship",
+   "act": "smalltalk",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "relaxed"
+   ],
+   "examples": [
+    "Quiet around here today.",
+    "Funny how {subject}, isn't it?",
+    "I was just thinking about {subject}."
+   ]
+  },
+  {
+   "id": "go_somewhere",
+   "intention": "seek_companionship",
+   "act": "suggest",
+   "topics": [
+    "leisure.going_out"
+   ],
+   "tones": [
+    "upbeat"
+   ],
+   "examples": [
+    "Want to get out of the house? {subject}?",
+    "Let's go to {subject}.",
+    "Come with me to {subject}?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "compliment_look",
+   "intention": "flirt",
+   "act": "flirt",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "playful",
+    "warm"
+   ],
+   "examples": [
+    "You look really nice today.",
+    "Has anyone told you that suits you?",
+    "I like what you've done with your hair."
+   ]
+  },
+  {
+   "id": "tease",
+   "intention": "flirt",
+   "act": "flirt",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "playful"
+   ],
+   "examples": [
+    "Are you always this charming, or is it just for me?",
+    "You're trouble, you know that?",
+    "Careful, I might start thinking you like me."
+   ]
+  },
+  {
+   "id": "invite_out",
+   "intention": "flirt",
+   "act": "suggest",
+   "topics": [
+    "leisure.going_out"
+   ],
+   "tones": [
+    "hopeful"
+   ],
+   "examples": [
+    "Would you want to go to {subject} with me sometime?",
+    "Let me take you to {subject}.",
+    "I'd love to see you somewhere that isn't here. {subject}?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "shared_interest_flirt",
+   "intention": "flirt",
+   "act": "flirt",
+   "topics": [
+    "leisure.hobbies",
+    "media_culture.music"
+   ],
+   "tones": [
+    "playful"
+   ],
+   "examples": [
+    "So you're into {hobby}? I like that.",
+    "Teach me some {hobby} sometime?",
+    "We should do {hobby} together, just us."
+   ],
+   "when": {
+    "has_hobby": true
+   }
+  },
+  {
+   "id": "remember_detail",
+   "intention": "flirt",
+   "act": "flirt",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "warm"
+   ],
+   "examples": [
+    "I remember you said {recall}. I liked that.",
+    "You know, I keep thinking about when you said {recall}.",
+    "Still thinking about {recall}, by the way."
+   ],
+   "when": {
+    "has_recall": true
+   }
+  },
+  {
+   "id": "partner_affection",
+   "intention": "flirt",
+   "act": "flirt",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "tender"
+   ],
+   "examples": [
+    "Come here, I missed you today.",
+    "Have I told you lately you're wonderful?",
+    "How about a date night, just us?"
+   ],
+   "when": {
+    "partner": true
+   }
+  },
+  {
+   "id": "ask_plans",
+   "intention": "exchange_information",
+   "act": "inquiry",
+   "topics": [
+    "daily_life.plans",
+    "events.upcoming"
+   ],
+   "tones": [
+    "practical"
+   ],
+   "examples": [
+    "What time is {event}?",
+    "Are you around {weekday}?",
+    "What's the plan for {subject}?"
+   ]
+  },
+  {
+   "id": "pass_on_info",
+   "intention": "exchange_information",
+   "act": "share",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "practical"
+   ],
+   "examples": [
+    "Just so you know, {subject}.",
+    "Heads up -- {subject}.",
+    "Did you hear? {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "ask_how_to",
+   "intention": "exchange_information",
+   "act": "inquiry",
+   "topics": [
+    "household.repairs",
+    "education.homework",
+    "*"
+   ],
+   "tones": [
+    "curious"
+   ],
+   "examples": [
+    "Do you know how to deal with {subject}?",
+    "Can you explain {subject} to me?",
+    "What do I do about {subject}?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "homework_check",
+   "intention": "exchange_information",
+   "act": "inquiry",
+   "topics": [
+    "education.homework"
+   ],
+   "tones": [
+    "parental"
+   ],
+   "examples": [
+    "Have you done your homework?",
+    "What homework do you have tonight?",
+    "Need help with {subject}?"
+   ],
+   "when": {
+    "listener_age_max": 18,
+    "speaker_age_min": 18
+   }
+  },
+  {
+   "id": "schedule_check",
+   "intention": "exchange_information",
+   "act": "inquiry",
+   "topics": [
+    "events.matches_and_gigs",
+    "daily_life.plans"
+   ],
+   "tones": [
+    "practical"
+   ],
+   "examples": [
+    "Is {event} still {when}?",
+    "When do I need to leave for {event}?",
+    "Are we still on for {event}?"
+   ],
+   "when": {
+    "has_event": true
+   }
+  },
+  {
+   "id": "recommend",
+   "intention": "exchange_information",
+   "act": "suggest",
+   "topics": [
+    "media_culture.books",
+    "media_culture.popular_media",
+    "daily_life.food"
+   ],
+   "tones": [
+    "friendly"
+   ],
+   "examples": [
+    "You should try {subject}.",
+    "Have you tried {subject}? It's good.",
+    "I think you'd like {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "did_you_hear",
+   "intention": "gossip",
+   "act": "share",
+   "topics": [
+    "people.gossip"
+   ],
+   "tones": [
+    "conspiratorial"
+   ],
+   "examples": [
+    "Did you hear about {subject}?",
+    "So apparently {subject}.",
+    "Don't tell anyone, but {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "ask_about_someone",
+   "intention": "gossip",
+   "act": "inquiry",
+   "topics": [
+    "people.mutual_contact"
+   ],
+   "tones": [
+    "curious"
+   ],
+   "examples": [
+    "What's going on with {subject}?",
+    "Have you noticed anything with {subject} lately?",
+    "Is {subject} okay? They seemed off."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "colleague_gossip",
+   "intention": "gossip",
+   "act": "share",
+   "topics": [
+    "work.colleagues"
+   ],
+   "tones": [
+    "wry"
+   ],
+   "examples": [
+    "You won't believe what {subject} did today.",
+    "So {subject} at work...",
+    "Okay, office drama: {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "neighbour_news",
+   "intention": "gossip",
+   "act": "share",
+   "topics": [
+    "people.mutual_contact",
+    "people.gossip"
+   ],
+   "tones": [
+    "concerned",
+    "curious"
+   ],
+   "examples": [
+    "Saw {subject} earlier. Something's up.",
+    "I think {subject} is going through something.",
+    "Have you seen how {subject} has been acting?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "celebrity_gossip",
+   "intention": "gossip",
+   "act": "smalltalk",
+   "topics": [
+    "media_culture.celebrities"
+   ],
+   "tones": [
+    "light"
+   ],
+   "examples": [
+    "Did you see the news about {subject}?",
+    "Can you believe {subject}?",
+    "So, {subject} -- thoughts?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "ask_a_favour",
+   "intention": "ask_for_help",
+   "act": "request",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "polite"
+   ],
+   "examples": [
+    "{address}, could you help me with {subject}?",
+    "Can I ask a favour? It's {subject}.",
+    "I need a hand with {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "ask_for_ride",
+   "intention": "ask_for_help",
+   "act": "request",
+   "topics": [
+    "events.matches_and_gigs"
+   ],
+   "tones": [
+    "pleading"
+   ],
+   "examples": [
+    "{address}, can you drive me to {event} {when}?",
+    "Can you give me a lift to {event}?",
+    "It's too far to walk to {event} -- can you take me?"
+   ],
+   "when": {
+    "has_event": true
+   }
+  },
+  {
+   "id": "ask_chore_help",
+   "intention": "ask_for_help",
+   "act": "request",
+   "topics": [
+    "household.chores"
+   ],
+   "tones": [
+    "tired"
+   ],
+   "examples": [
+    "Could you take care of {subject} today?",
+    "Can you help me with {subject}?",
+    "I can't do {subject} alone -- help?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "ask_homework_help",
+   "intention": "ask_for_help",
+   "act": "request",
+   "topics": [
+    "education.homework"
+   ],
+   "tones": [
+    "hopeful"
+   ],
+   "examples": [
+    "{address}, can you help me with my homework?",
+    "I don't get {subject} -- can you help?",
+    "Can you check my homework?"
+   ],
+   "when": {
+    "speaker_age_max": 18
+   }
+  },
+  {
+   "id": "ask_fix",
+   "intention": "ask_for_help",
+   "act": "request",
+   "topics": [
+    "household.repairs"
+   ],
+   "tones": [
+    "practical"
+   ],
+   "examples": [
+    "Can you have a look at {subject}?",
+    "{subject} is broken again -- any idea?",
+    "Could you fix {subject} when you have time?"
+   ],
+   "when": {
+    "has_subject": true
+   }
+  },
+  {
+   "id": "ask_advice",
+   "intention": "ask_for_help",
+   "act": "request",
+   "topics": [
+    "*"
+   ],
+   "tones": [
+    "earnest"
+   ],
+   "examples": [
+    "Can I get your advice on {subject}?",
+    "What would you do about {subject}?",
+    "I need your opinion on {subject}."
+   ],
+   "when": {
+    "has_subject": true
+   }
+  }
+ ]
+}

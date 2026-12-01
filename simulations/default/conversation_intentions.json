@@ -1,0 +1,381 @@
+{
+ "_doc": "Conversational intentions (systems/conversation_motivation.py): what a character wants from a person. acts: which conversation acts (systems/conversation_acts.py) serve it, weighted; moves: the moves they lean toward (systems/conversation_moves.py); topics: topics it usually goes with; depth: the depth it aims for (1 surface, 2 personal, 3 meaningful); half_life_hours: how fast it fades unless renewed. moves: the conversational moves a line can make.",
+ "intentions": {
+  "catch_up": {
+   "label": "Catch up",
+   "wants": "find out what's been happening in their life",
+   "acts": {
+    "inquiry": 3,
+    "smalltalk": 1
+   },
+   "moves": [
+    "follow_up",
+    "acknowledge",
+    "relate"
+   ],
+   "topics": [
+    "daily_life.the_day",
+    "work.the_job",
+    "education.school",
+    "leisure.clubs_and_lessons",
+    "events.upcoming"
+   ],
+   "depth": 1,
+   "half_life_hours": 24
+  },
+  "seek_reassurance": {
+   "label": "Seek reassurance",
+   "wants": "some emotional support",
+   "acts": {
+    "share": 3,
+    "request": 1
+   },
+   "moves": [
+    "disclose",
+    "elaborate",
+    "acknowledge"
+   ],
+   "topics": [
+    "work.the_job",
+    "health.illness",
+    "people.between_us",
+    "household.bills"
+   ],
+   "depth": 2,
+   "half_life_hours": 12
+  },
+  "share_excitement": {
+   "label": "Share excitement",
+   "wants": "to tell them about something good",
+   "acts": {
+    "share": 4,
+    "suggest": 1
+   },
+   "moves": [
+    "elaborate",
+    "disclose",
+    "joke"
+   ],
+   "topics": [
+    "leisure.clubs_and_lessons",
+    "events.matches_and_gigs",
+    "work.career",
+    "acquisitions.bought",
+    "education.learning"
+   ],
+   "depth": 1,
+   "half_life_hours": 18
+  },
+  "seek_validation": {
+   "label": "Seek validation",
+   "wants": "them to agree with their opinion",
+   "acts": {
+    "debate": 2,
+    "share": 2,
+    "inquiry": 1
+   },
+   "moves": [
+    "elaborate",
+    "challenge",
+    "relate"
+   ],
+   "topics": [
+    "society.politics",
+    "society.morals",
+    "people.between_us",
+    "family.parenting"
+   ],
+   "depth": 1,
+   "half_life_hours": 24
+  },
+  "confide": {
+   "label": "Confide",
+   "wants": "to tell them something personal",
+   "acts": {
+    "share": 4
+   },
+   "moves": [
+    "disclose",
+    "elaborate",
+    "acknowledge"
+   ],
+   "topics": [
+    "people.relationships",
+    "health.illness",
+    "people.between_us",
+    "work.colleagues"
+   ],
+   "depth": 3,
+   "half_life_hours": 24
+  },
+  "bond": {
+   "label": "Bond",
+   "wants": "to get closer to them",
+   "acts": {
+    "inquiry": 2,
+    "smalltalk": 2,
+    "share": 1,
+    "praise": 1,
+    "muse": 1
+   },
+   "moves": [
+    "relate",
+    "joke",
+    "follow_up"
+   ],
+   "topics": [
+    "leisure.hobbies",
+    "media_culture.popular_media",
+    "media_culture.music",
+    "ideas.philosophy"
+   ],
+   "depth": 1,
+   "half_life_hours": 48
+  },
+  "reconnect": {
+   "label": "Reconnect",
+   "wants": "to pick things up again after time apart",
+   "acts": {
+    "inquiry": 3,
+    "share": 1,
+    "smalltalk": 1
+   },
+   "moves": [
+    "follow_up",
+    "relate",
+    "disclose"
+   ],
+   "topics": [
+    "daily_life.the_day",
+    "people.mutual_contact",
+    "work.the_job"
+   ],
+   "depth": 1,
+   "half_life_hours": 72
+  },
+  "resolve_tension": {
+   "label": "Resolve tension",
+   "wants": "to sort out what's wrong between them",
+   "acts": {
+    "criticism": 2,
+    "compromise": 2,
+    "negotiate": 1,
+    "inquiry": 1
+   },
+   "moves": [
+    "challenge",
+    "acknowledge",
+    "advise"
+   ],
+   "topics": [
+    "people.between_us",
+    "household.chores"
+   ],
+   "depth": 2,
+   "half_life_hours": 48
+  },
+  "make_amends": {
+   "label": "Make amends",
+   "wants": "to repair the relationship",
+   "acts": {
+    "compromise": 3,
+    "praise": 1,
+    "share": 1
+   },
+   "moves": [
+    "acknowledge",
+    "disclose",
+    "empathize"
+   ],
+   "topics": [
+    "people.between_us"
+   ],
+   "depth": 2,
+   "half_life_hours": 72
+  },
+  "get_attention": {
+   "label": "Get attention",
+   "wants": "to be the focus of their attention",
+   "acts": {
+    "share": 3,
+    "smalltalk": 1,
+    "flirt": 1
+   },
+   "moves": [
+    "elaborate",
+    "joke",
+    "escalate"
+   ],
+   "topics": [
+    "acquisitions.bought",
+    "leisure.hobbies",
+    "people.gossip"
+   ],
+   "depth": 1,
+   "half_life_hours": 12
+  },
+  "test_boundaries": {
+   "label": "Test the waters",
+   "wants": "to see how they react to a subject",
+   "acts": {
+    "inquiry": 2,
+    "muse": 2,
+    "flirt": 1
+   },
+   "moves": [
+    "follow_up",
+    "joke",
+    "withdraw"
+   ],
+   "topics": [
+    "people.relationships",
+    "society.religion",
+    "society.politics"
+   ],
+   "depth": 2,
+   "half_life_hours": 24
+  },
+  "persuade": {
+   "label": "Persuade",
+   "wants": "to change their mind",
+   "acts": {
+    "debate": 3,
+    "suggest": 1,
+    "negotiate": 1
+   },
+   "moves": [
+    "challenge",
+    "elaborate",
+    "advise"
+   ],
+   "topics": [
+    "society.politics",
+    "society.morals",
+    "family.parenting",
+    "household.chores"
+   ],
+   "depth": 1,
+   "half_life_hours": 24
+  },
+  "seek_companionship": {
+   "label": "Seek company",
+   "wants": "simply to enjoy someone's company",
+   "acts": {
+    "smalltalk": 3,
+    "suggest": 2,
+    "muse": 1
+   },
+   "moves": [
+    "joke",
+    "relate",
+    "acknowledge"
+   ],
+   "topics": [
+    "daily_life.weather",
+    "media_culture.popular_media",
+    "leisure.going_out",
+    "daily_life.food"
+   ],
+   "depth": 1,
+   "half_life_hours": 12
+  },
+  "flirt": {
+   "label": "Flirt",
+   "wants": "to explore a romantic interest",
+   "acts": {
+    "flirt": 4,
+    "suggest": 1
+   },
+   "moves": [
+    "joke",
+    "relate",
+    "escalate"
+   ],
+   "topics": [
+    "leisure.going_out",
+    "leisure.hobbies",
+    "media_culture.music"
+   ],
+   "depth": 1,
+   "half_life_hours": 24,
+   "min_age": 16
+  },
+  "exchange_information": {
+   "label": "Exchange information",
+   "wants": "to learn or pass on something useful",
+   "acts": {
+    "inquiry": 2,
+    "share": 2,
+    "suggest": 1
+   },
+   "moves": [
+    "follow_up",
+    "elaborate",
+    "advise"
+   ],
+   "topics": [
+    "daily_life.plans",
+    "events.upcoming",
+    "household.repairs",
+    "education.homework"
+   ],
+   "depth": 1,
+   "half_life_hours": 12
+  },
+  "gossip": {
+   "label": "Gossip",
+   "wants": "to talk about someone else",
+   "acts": {
+    "share": 3,
+    "inquiry": 1
+   },
+   "moves": [
+    "elaborate",
+    "relate",
+    "joke"
+   ],
+   "topics": [
+    "people.gossip",
+    "people.mutual_contact",
+    "work.colleagues"
+   ],
+   "depth": 1,
+   "half_life_hours": 18
+  },
+  "ask_for_help": {
+   "label": "Ask for help",
+   "wants": "something done that needs them",
+   "acts": {
+    "request": 4,
+    "negotiate": 1
+   },
+   "moves": [
+    "elaborate",
+    "acknowledge",
+    "advise"
+   ],
+   "topics": [
+    "household.chores",
+    "household.repairs",
+    "education.homework",
+    "events.matches_and_gigs"
+   ],
+   "depth": 1,
+   "half_life_hours": 12
+  }
+ },
+ "moves": {
+  "acknowledge": "Recognize what was said",
+  "follow_up": "Ask for more",
+  "empathize": "Respond with feeling",
+  "relate": "Share a similar experience",
+  "challenge": "Disagree or question it",
+  "elaborate": "Add information",
+  "redirect": "Bring in another subject",
+  "joke": "Add humour",
+  "advise": "Offer a solution",
+  "disclose": "Reveal something personal",
+  "withdraw": "Pull back from the conversation",
+  "escalate": "Intensify it"
+ }
+}

@@ -363,7 +363,41 @@ def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, p
         "between": [_feelings(a, b, world), _feelings(b, a, world)] + _history(a, b, world),
         "a_aim": a_aim, "b_aim": b_aim, "act": act, "lines": [lo, hi],
         "make_believe": _make_believe(a, b),
+        **_plans(world, a, b),
     }
+
+
+def _plans(world, a, b):
+    """Why each of them is in this conversation, the moves they lean toward, what it's about and how deep it goes
+    (systems/conversation_motivation.py, conversation_moves.py, conversation_topics.py) -- plain data."""
+    try:
+        from systems.conversation_motivation import for_partner
+        from systems.conversation_moves import move_plan, target_depth
+        from systems import conversation_registry as REG
+        out = {}
+        topic_id = subject = None
+        entry = ((a.get("_conv_acts") or {}).get(b.get("id")) or {})
+        topic_id, subject = entry.get("topic_id"), entry.get("subject")
+        for key, me, other in (("a", a, b), ("b", b, a)):
+            want = for_partner(me, other, world)
+            spec = REG.intentions().get(want.get("intention")) or {}
+            plan = move_plan(me, other, world, want.get("intention"))
+            out[f"{key}_plan"] = {"intention": want.get("intention"), "wants": spec.get("wants"),
+                                  "reason": want.get("reason"), "subject": want.get("subject"),
+                                  "default": bool(want.get("default")), "moves": plan["moves"],
+                                  "avoid": plan.get("avoid") or [], "wont_mention": plan.get("wont_mention")}
+        if not topic_id:
+            from systems.conversation_topics import pick
+            hit = pick(a, b, world, intention=out["a_plan"]["intention"], prefer=None)
+            if hit:
+                topic_id, subject = hit.get("topic"), hit.get("subject")
+        out["topic"] = {"id": topic_id, "label": (REG.topics().get(topic_id) or {}).get("label"), "subject": subject}
+        out["depth"] = target_depth(a, b, world, out["a_plan"]["intention"], topic_id)
+        out["moves_list"] = list(REG.moves().keys())
+        return out
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[talk_script] plans: {exc!r}")
+        return {}
 
 
 def _prompt(req):
@@ -390,6 +424,28 @@ def _prompt(req):
         parts.append(f"What {af} is going for: {req['a_aim']}")
     if req.get("b_aim"):
         parts.append(f"How {bf} is inclined to respond: {req['b_aim']}")
+    for key, name in (("a", af), ("b", bf)):
+        plan = req.get(f"{key}_plan") or {}
+        if plan.get("wants") and not plan.get("default"):
+            why = f" ({plan['reason']})" if plan.get("reason") else ""
+            about = f" -- about {plan['subject']}" if plan.get("subject") else ""
+            agenda = "" if key == "a" else " (their own agenda: they may steer toward it)"
+            parts.append(f"What {name} wants from this{agenda}: {plan['wants']}{why}{about}.")
+        if plan.get("moves"):
+            line = f"{name} leans toward: {', '.join(plan['moves'])}"
+            if plan.get("avoid"):
+                line += f"; less likely to {', '.join(plan['avoid'])}"
+            if plan.get("wont_mention"):
+                line += f"; won't bring up {plan['wont_mention']}"
+            parts.append(line + ".")
+    topic = req.get("topic") or {}
+    if topic.get("subject") or topic.get("label"):
+        parts.append(f"What it's about: {topic.get('subject') or topic.get('label')}"
+                     + (f" ({topic['label']})" if topic.get("label") and topic.get("subject") else "") + ".")
+    if req.get("depth"):
+        from systems.conversation_moves import DEPTH_WORDS
+        parts.append(f"How deep it goes: {DEPTH_WORDS.get(req['depth'], '')} -- it can shift, lighter or deeper, "
+                     f"as it goes.")
     if req.get("brief"):
         parts.append(f"{bf} only has a minute -- it stays short.")
     for line in req.get("make_believe") or []:
@@ -409,10 +465,11 @@ def _prompt(req):
         "goes somewhere -- no one restates or confirms the same point twice. If they agree on something concrete "
         "(who does what, when), say it plainly once.",
         "",
-        "Reply with one line per turn in exactly this form, and nothing else -- the word in brackets is what the line "
-        f"does, one of: {', '.join(ACTS)}:",
-        f"{a} [act]: what they say",
-        f"{b} [act]: what they say",
+        "Reply with one line per turn in exactly this form, and nothing else. In the brackets: what the line does (one "
+        f"of: {', '.join(ACTS)}), a |, and the move it makes (one of: {', '.join(req.get('moves_list') or MOVES)}) -- "
+        "pick each line's move from what that person leans toward when it fits, whatever reads most natural:",
+        f"{a} [act|move]: what they say",
+        f"{b} [act|move]: what they say",
     ]
     return "\n".join(parts)
 
@@ -422,7 +479,7 @@ async def _generate(req):
     messages = [
         {"role": "system", "content": "You write realistic, coherent conversations between two characters in a life "
                                       "simulation, true to who they are and how they feel. Reply only with the lines, "
-                                      "one per turn, as 'Name [act]: line'." + take},
+                                      "one per turn, as 'Name [act|move]: line'." + take},
         {"role": "user", "content": _prompt(req)},
     ]
     result = await call_llm_safe(messages, char_id=None, max_tokens=70 * req["lines"][1] + 200)
@@ -434,7 +491,9 @@ async def _generate(req):
 
 ACTS = ["smalltalk", "question", "answer", "request", "suggest", "agree", "refuse", "compliment", "thank", "apology",
         "comfort", "supportive", "flirt", "joke", "argue", "accuse", "challenge", "insult", "dismissive", "goodbye"]
-_LINE = re.compile(r"^[\s>*_#\-\d.)]*([^:\[\n]{1,40}?)[\s*_]*(?:\[\s*([a-z_ ]{2,20})\s*\])?[\s*_]*:\s*(.+)$", re.I)
+MOVES = ["acknowledge", "follow_up", "empathize", "relate", "challenge", "elaborate", "redirect", "joke", "advise",
+         "disclose", "withdraw", "escalate"]
+_LINE = re.compile(r"^[\s>*_#\-\d.)]*([^:\[\n]{1,40}?)[\s*_]*(?:\[\s*([a-z_ |/,]{2,40})\s*\])?[\s*_]*:\s*(.+)$", re.I)
 _GUESS = [(re.compile(r"\b(sorry|apologi[sz]e|my bad)\b", re.I), "apology"),
           (re.compile(r"\b(thanks|thank you|appreciate it)\b", re.I), "thank"),
           (re.compile(r"\b(bye|see you|talk later|good ?night|gotta go)\b", re.I), "goodbye"),
@@ -466,9 +525,14 @@ def parse(req, text):
             continue
         who = names.get(m.group(1).strip().strip("*_\"'").lower())
         line = _STAGE.sub("", m.group(3).strip().strip("*_")).strip().strip('"').strip()
-        act = (m.group(2) or "").strip().lower().replace(" ", "_")
+        tags = [x.strip().lower().replace(" ", "_") for x in re.split(r"[|/,]", m.group(2) or "") if x.strip()]
+        act = next((x for x in tags if x in ACTS), None)
+        move = next((x for x in tags if x in MOVES), None)
         if who and line and len(line) > 1:
-            out.append({"speaker": who, "line": line[:400], "act": act if act in ACTS else guess_act(line)})
+            item = {"speaker": who, "line": line[:400], "act": act or guess_act(line)}
+            if move:
+                item["move"] = move
+            out.append(item)
     # the lines already said, if the model wrote them again
     said = [x for x in (req.get("opener"), req.get("ack")) if x]
     while out and said and any(_same(out[0]["line"], s) for s in said):
