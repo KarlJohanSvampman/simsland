@@ -20,7 +20,7 @@ from systems.occupancy import occupy as _occupy  # one activity at a time (syste
 
 import random
 
-from systems.libido import is_spiking, note_denied, note_released
+from systems.libido import wants_release, note_denied, note_released
 
 FWB_MIN_INTIMACY_STAGE = 3
 FWB_ATTEMPT_CAP = 2
@@ -45,7 +45,7 @@ def _masturbate_duration_ticks(c):
 def attempt_release(c, world):
     """Call when a spiking character's seek_sexual_release desire is
     being acted on. Returns True if release was achieved this call."""
-    if not is_spiking(c):
+    if not wants_release(c):
         return False
 
     if _try_partner(c, world):
@@ -226,5 +226,5 @@ def _try_masturbate(c, world):
         act["state"]["item_id"] = aid.get("id")
     c["activity"] = _occupy(c, world, act)
     prop["occupied_by"] = c["id"]
-    note_released(c, world)
+    note_released(c, world, how="solo")
     return True

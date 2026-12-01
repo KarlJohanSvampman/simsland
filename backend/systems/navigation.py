@@ -611,7 +611,9 @@ def build_building_path(
 
     start_tile,
 
-    target_tile
+    target_tile,
+
+    extra_blocked=None
 ):
 
     local_start = world_to_local(
@@ -655,6 +657,9 @@ def build_building_path(
         else:
 
             blocked.add(tuple(b))
+
+    if extra_blocked:
+        blocked |= set(extra_blocked) - {tuple(local_start)}   # rooms locked from inside (systems/privacy.py)
 
     # Through doors, never through walls (systems/building_grid.py). If the floorplan leaves no way at all (a room
     # authored without a door), fall back to the old wall-blind path, and say so in the path log.
@@ -1072,10 +1077,21 @@ def _plan_route(world, c, target_x, target_y):
         and start_building["id"] == target_building["id"]
     )
 
+    def _locked(building, floorplan):
+        if not world.get("room_locks") or not building:
+            return None
+        from systems.privacy import locked_local_tiles
+        return locked_local_tiles(c, world, building, floorplan) or None
+
+    if target_building and world.get("room_locks"):
+        lt = _locked(target_building, target_floorplan)
+        if lt and tuple(world_to_local(target_building, tx, ty)) in lt:
+            return False, "room_locked"                  # locked from inside: nobody walks in (systems/privacy.py)
+
     if same_building:
 
         tiles = build_building_path(
-            start_building, start_floorplan, (sx, sy), (tx, ty)
+            start_building, start_floorplan, (sx, sy), (tx, ty), _locked(start_building, start_floorplan)
         )
 
         if not tiles:
@@ -1114,7 +1130,8 @@ def _plan_route(world, c, target_x, target_y):
             segs = []
             exit_point = (sx, sy)
             if entrance:
-                indoor_tiles = build_building_path(start_building, start_floorplan, (sx, sy), entrance["inside"])
+                indoor_tiles = build_building_path(start_building, start_floorplan, (sx, sy), entrance["inside"],
+                                                   _locked(start_building, start_floorplan))
                 if not indoor_tiles and (sx, sy) != tuple(entrance["inside"]):
                     failed = "no_indoor_path"
                     continue
@@ -1134,7 +1151,8 @@ def _plan_route(world, c, target_x, target_y):
                 # character into a no-path episode one step from the door (Robert, 2026-11-04).
                 segs.append({"type": "outdoor", "tiles": [tuple(exit_point)]})
             if target_entrance:
-                indoor_tiles = build_building_path(target_building, target_floorplan, target_entrance["inside"], (tx, ty))
+                indoor_tiles = build_building_path(target_building, target_floorplan, target_entrance["inside"], (tx, ty),
+                                                   _locked(target_building, target_floorplan))
                 # The target is the tile just inside the door itself (the walk home goes there): no indoor path to
                 # plan, but they still have to step in off the doorstep.
                 if not indoor_tiles and tuple(target_entrance["inside"]) == (tx, ty):

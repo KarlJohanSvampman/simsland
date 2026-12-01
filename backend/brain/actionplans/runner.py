@@ -62,9 +62,15 @@ def drive_level(c, world, drive):
         hh = (world.get("households") or {}).get(c.get("household_id")) or {}
         return 100 if any((chars.get(m) or {}).get("_awaiting_caregiver") for m in hh.get("members") or [] if m != c.get("id")) else 0
     if src == "libido.tension":
-        # 0-100: today's libido while it is running high (systems/libido.py's spike), else nothing pressing
+        # 0-100: their sexual tension (systems/libido.py: builds every day, stacks up while unmet); adults only
+        from systems.libido import is_adult
         st = c.get("libido_state") or {}
-        return round(100 * (st.get("current") or 0)) if st.get("spike_until_tick") else 0
+        if not is_adult(c) and c.get("age") is not None:
+            return 0
+        t = st.get("tension")
+        if t is None:                                   # not looked at yet since tension existed: the old spike reading
+            return round(100 * (st.get("current") or 0)) if st.get("spike_until_tick") else 0
+        return round(100 * max(t, (st.get("current") or 0) if st.get("spike_until_tick") else 0))
     return None
 
 

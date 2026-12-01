@@ -1287,7 +1287,7 @@
   },
   {
    "id": "bathroom_private",
-   "name": "A bathroom with nobody in it",
+   "name": "A bathroom with nobody in it and not locked",
    "resolver": "bathroom_private",
    "scope": "household",
    "ttl_seconds": 0,
@@ -1492,6 +1492,22 @@
    "scope": "character",
    "ttl_seconds": 0,
    "learn_by": "knows the time"
+  },
+  {
+   "id": "porn_alone_at_home",
+   "name": "Home alone with a computer or TV, and into porn",
+   "resolver": "porn_alone_at_home",
+   "scope": "character",
+   "ttl_seconds": 0,
+   "learn_by": "look around"
+  },
+  {
+   "id": "home_alone",
+   "name": "At home, and nobody else is",
+   "resolver": "home_alone",
+   "scope": "character",
+   "ttl_seconds": 0,
+   "learn_by": "look around"
   }
  ],
  "plans": [
@@ -5937,7 +5953,7 @@
   },
   {
    "id": "masturbate_privately",
-   "name": "Alone, somewhere private",
+   "name": "Alone, somewhere private (porn when home alone)",
    "intention": "relieve_sexual_tension",
    "requires": [
     "is_adult"
@@ -6057,13 +6073,34 @@
      "outcome": "blocked",
      "x": 760,
      "y": 520
+    },
+    {
+     "id": "alone_home",
+     "kind": "gate",
+     "requirement": "porn_alone_at_home",
+     "x": 280,
+     "y": -120
+    },
+    {
+     "id": "porn_pc",
+     "kind": "step",
+     "activity": "masturbate_to_porn",
+     "x": 520,
+     "y": -120
+    },
+    {
+     "id": "porn_tv",
+     "kind": "step",
+     "activity": "masturbate_to_porn_tv",
+     "x": 760,
+     "y": -120
     }
    ],
    "edges": [
     {
      "from": "adult",
      "output": "yes",
-     "to": "here"
+     "to": "alone_home"
     },
     {
      "from": "adult",
@@ -6165,6 +6202,36 @@
      "from": "toilet",
      "output": "failed",
      "to": "stuck"
+    },
+    {
+     "from": "alone_home",
+     "output": "yes",
+     "to": "porn_pc"
+    },
+    {
+     "from": "alone_home",
+     "output": "no",
+     "to": "here"
+    },
+    {
+     "from": "porn_pc",
+     "output": "done",
+     "to": "ok"
+    },
+    {
+     "from": "porn_pc",
+     "output": "failed",
+     "to": "porn_tv"
+    },
+    {
+     "from": "porn_tv",
+     "output": "done",
+     "to": "ok"
+    },
+    {
+     "from": "porn_tv",
+     "output": "failed",
+     "to": "here"
     }
    ],
    "entries": [

@@ -1316,6 +1316,10 @@ ACTIVITIES = {
     "masturbate_in_bed": {"interaction": "sleep", "base_duration_minutes": 10, "interruptible": True, "category": "private"},
     "masturbate_on_toilet": {"interaction": "use_toilet", "base_duration_minutes": 8, "interruptible": True, "category": "private"},
     "masturbate_in_shower": {"interaction": "shower", "base_duration_minutes": 12, "interruptible": True, "category": "private"},
+    # home alone (systems/privacy.py): in front of the computer, or the TV, watching porn (adults only -- the plan's gate)
+    "masturbate_to_porn": {"interaction": "computer_use", "base_duration_minutes": 20, "interruptible": True, "category": "private"},
+    # (no prop has a watch_tv spot: start_activity finds a seat that can see the TV itself, like watching TV does)
+    "masturbate_to_porn_tv": {"no_target": True, "via_tv": True, "base_duration_minutes": 20, "interruptible": True, "category": "private"},
     # Spend Time Alone: alone in a room, a while to themselves (sitting quietly, thinking, scrolling) -- where they are
     "time_to_myself": {"no_target": True, "base_duration_minutes": 30, "interruptible": True, "category": "leisure"},
     # Unwind with Someone at a friend's: time together where they are (sitting means a seat, and seats are chosen from the
@@ -1376,6 +1380,8 @@ _ACTIVITY_POSTURE = {
     "use_toilet": "sitting_seat",
     "use_toilet_bowels": "sitting_seat",
     "masturbate_on_toilet": "sitting_seat",
+    "masturbate_to_porn": "sitting_seat",
+    "masturbate_to_porn_tv": "sitting_seat",
     "masturbate_in_bed": "lying",
     "watch_tv": "sitting_seat",
 }
@@ -1413,6 +1419,23 @@ def start_activity(
         from systems.action_registry import ACTION_TYPE_MIN_AGE
         if age < ACTION_TYPE_MIN_AGE.get(activity_type, 0):
             return False
+
+    # Porn on the TV: find a seat that can see the TV the way watching TV does (action_router._route_watch_tv -- no prop
+    # has a watch_tv spot), then it's this activity.
+    if activity_type == "masturbate_to_porn_tv":
+        from systems.action_router import _route_watch_tv
+        before = c.get("activity")
+        _route_watch_tv(c, world, {})
+        act = c.get("activity")
+        if not act or act is before or act.get("type") != "watch_tv":
+            return False
+        act["type"] = activity_type
+        act["duration"] = compute_duration_ticks(c, config["base_duration_minutes"])
+        act.setdefault("state", {})["porn"] = True
+        from core.event_bus import emit
+        emit("activity_started", {"character_id": c["id"], "activity_type": activity_type,
+                                  "x": c.get("x"), "y": c.get("y"), "building_id": c.get("building_id")})
+        return True
 
     # Too worried to concentrate: a demanding activity can't even be started (systems/worry_relief.py)
     from systems.worry_relief import blocks_start, maybe_raise_mitigation
@@ -2296,11 +2319,12 @@ def complete_activity(
     # PRIVATE (Relieve Sexual Tension: nobody available, somewhere private)
     # =====================================
 
-    elif activity_type in ("masturbate_private", "masturbate_in_bed", "masturbate_on_toilet", "masturbate_in_shower"):
+    elif activity_type in ("masturbate_private", "masturbate_in_bed", "masturbate_on_toilet", "masturbate_in_shower",
+                           "masturbate_to_porn", "masturbate_to_porn_tv"):
         from systems.posture import set_posture
         set_posture(c, world, "standing")
         from systems.libido import note_released
-        note_released(c, world)
+        note_released(c, world, how="solo")
         if activity_type == "masturbate_in_shower":
             from systems.body import on_shower_complete
             on_shower_complete(c)
@@ -2805,7 +2829,7 @@ def complete_activity(
     # =====================================
     # ADULT CONTENT — porn habit + sexism drift
     # =====================================
-    if activity_type in ("watch_porn", "masturbate"):
+    if activity_type in ("watch_porn", "masturbate", "masturbate_to_porn", "masturbate_to_porn_tv"):
         try:
             from systems.harassment import on_porn_session
             on_porn_session(c, world)
@@ -2818,7 +2842,7 @@ def complete_activity(
         # compatible_devices are computer/tv/phone, not distinguished at
         # completion time), so this logs whenever the character has
         # computer access at all -- real, if slightly opportunistic.
-        if activity_type == "watch_porn":
+        if activity_type in ("watch_porn", "masturbate_to_porn"):
             try:
                 from systems.personal_items import get_computer
                 computer = get_computer(c, world)
