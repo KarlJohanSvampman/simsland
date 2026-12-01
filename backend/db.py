@@ -363,6 +363,8 @@ def _load_world_cold(sim_id):
         ensure_prop_template_fields(cached, cached["definitions"])
         from systems.electrical import ensure_power_outlets
         ensure_power_outlets(cached, cached["definitions"])
+        from systems.home_tv import ensure_home_tvs
+        ensure_home_tvs(cached)                 # every home has a TV (once per building; a no-op after that)
         from systems.vehicles import ensure_vehicle_fields
         ensure_vehicle_fields(cached, cached["definitions"])
         # init_market_catalog() was previously only ever called once, at

@@ -1077,6 +1077,28 @@
       ],
       "icon": "furniture"
     },
+    "television": {
+      "name": "Television",
+      "category": "electronics",
+      "model": "television",
+      "wall_mounted": true,
+      "mount_height": 0.9,
+      "footprint": [
+        {
+          "dx": 0,
+          "dy": 0
+        }
+      ],
+      "anchors": [],
+      "storage": null,
+      "tags": [
+        "electronics",
+        "tv",
+        "entertainment",
+        "screen"
+      ],
+      "icon": "electronics"
+    },
     "window_a": {
       "name": "Window",
       "category": "furniture",

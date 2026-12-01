@@ -1048,7 +1048,7 @@ def _route_interact(c, world, action, definitions):
     seat = _seat_near(world, prop, interaction)
     if seat:
         from systems.occupancy import find_free_anchor, reserve_anchor
-        seat_anchor = find_free_anchor(seat, "sit")
+        seat_anchor = find_free_anchor(seat, seat_how)
         if seat_anchor:
             reserve_anchor(c, seat, seat_anchor)
         c["seat_prop_id"] = seat["id"]
@@ -4831,18 +4831,25 @@ _TV_LOS_SEARCH_RADIUS = 15  # tiles -- generous enough for a real room (confirme
 
 
 def _find_tv(world, c, target_id):
+    """The TV to watch: a real TV (tagged "tv") before anything merely "entertainment" (a TV stand), one in the building
+    they're in before any other, then the nearest. Before, the nearest anything-entertainment won, whichever house it
+    was in -- and the stand, not a TV."""
     from systems.props import get_prop_by_id
     if target_id:
         return get_prop_by_id(world, target_id)
-    props = world.get("props", [])
-    best, best_dist = None, _TV_LOS_SEARCH_RADIUS + 1
-    for p in props:
-        from systems.props import get_prop_tags, prop_distance
-        if not (set(get_prop_tags(world, p)) & _TV_TAGS):
+    from systems.props import get_prop_tags, prop_distance
+    best, best_key = None, None
+    for p in world.get("props", []):
+        tags = set(get_prop_tags(world, p))
+        if not (tags & _TV_TAGS):
             continue
         d = prop_distance(c, p)
-        if d < best_dist:
-            best, best_dist = p, d
+        same = bool(c.get("building_id")) and p.get("building_id") == c.get("building_id")
+        if not same and d > _TV_LOS_SEARCH_RADIUS:
+            continue
+        key = (0 if same else 1, 0 if "tv" in tags else 1, d)
+        if best_key is None or key < best_key:
+            best, best_key = p, key
     return best
 
 
@@ -4850,15 +4857,29 @@ def _seat_with_view_of(world, tv):
     """A free seat near the TV that can actually SEE it -- per the user's
     explicit ask, real line-of-sight (brain/perception.py::line_of_sight,
     already built: tile-by-tile, blocked by blocks_los props and closed
-    doors), not just "close enough". Nearest qualifying seat wins."""
-    from systems.seating_planner import find_free_seats, _dist_between_props
+    doors), not just "close enough". Nearest qualifying seat wins.
+
+    Any free spot to sit (a sofa, an armchair, a chair) or, for a TV in a bedroom, a bed -- in the TV's building.
+    Before, only movable chairs counted (systems/seating_planner.py's carry-a-chair list): never the sofa or the
+    armchair in front of the TV, so the only "seats" were the dining chairs in another room, which can't see it --
+    and nobody ever watched TV. Returns (seat, interaction) or (None, None)."""
     from brain.perception import line_of_sight
-    for seat in find_free_seats(world, near_prop=tv):
-        if _dist_between_props(seat, tv) > _TV_LOS_SEARCH_RADIUS:
-            break   # sorted by distance -- nothing further out will qualify either
+    from systems.props import prop_distance
+    found = []
+    for p in world.get("props", []):
+        if p is tv or p.get("carried_by") or p.get("building_id") != tv.get("building_id"):
+            continue
+        for want in ("sit", "sleep"):
+            a = next((a for a in p.get("anchors") or [] if a.get("interaction") == want and not a.get("occupied_by")), None)
+            if a:
+                d = prop_distance(tv, p)
+                if d <= _TV_LOS_SEARCH_RADIUS:
+                    found.append((0 if want == "sit" else 1, d, p, want))
+                break
+    for _, _, seat, want in sorted(found, key=lambda t: (t[1], t[0])):
         if line_of_sight(seat, tv, world):
-            return seat
-    return None
+            return seat, want
+    return None, None
 
 
 def _route_watch_tv(c, world, action):
@@ -4871,7 +4892,7 @@ def _route_watch_tv(c, world, action):
     tv = _find_tv(world, c, action.get("target"))
     if not tv:
         return
-    seat = _seat_with_view_of(world, tv)
+    seat, seat_how = _seat_with_view_of(world, tv)
     if not seat:
         return   # nowhere to actually watch from -- do nothing rather than fake it
 
@@ -4894,7 +4915,7 @@ def _route_watch_tv(c, world, action):
             from systems.posture import set_posture
             set_posture(c, world, "standing")
         from systems.navigation import plan_character_route
-        wx, wy = _walk_target_for(seat, "sit")
+        wx, wy = _walk_target_for(seat, seat_how)
         if plan_character_route(world, c, wx, wy):
             c["animation_state"] = "walk"
             from systems.movement import start_moving

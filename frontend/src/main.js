@@ -2543,7 +2543,8 @@ try {
   // rather than sitting on the floor like every other prop's own y=0.
   // Its height, for every later update too (the update path used 0.5 -- right for the 1 m fallback boxes, centred
   // on their middle -- and lifted every real model half a metre off the floor; live 2026-11-26).
-  model.userData.baseY = resolved?.ceiling_mounted ? CEILING_PROP_Y : 0;
+  // a wall-mounted TV / picture hangs at its template's mount_height (metres), not on the floor
+  model.userData.baseY = resolved?.ceiling_mounted ? CEILING_PROP_Y : (Number(resolved?.mount_height) || 0);
   model.position.set(
     prop.x - 10,
     model.userData.baseY,

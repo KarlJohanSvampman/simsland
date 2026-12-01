@@ -129,5 +129,19 @@ j["activity"] = {"type": "masturbate_to_porn", "phase": "using", "phase_started_
 A.complete_activity(j, w, j["activity"])
 check("D: ... and finishing releases it", j["libido_state"]["tension"] <= L.SOLO_LEFTOVER, j["libido_state"])
 
+# E. every home has a TV, and it can be watched
+w = _mk(); w["tick"] = 20000; ensure_world_defaults(w)
+tvs = [p for p in w["props"] if p.get("template") == "television"]
+homes = {h["home_id"] for h in w["households"].values()}
+check("E: a TV in every home's living room", {p["building_id"] for p in tvs if "living_room" in p["room_id"]} == homes,
+      [p["room_id"] for p in tvs])
+check("E: wall-mounted, with a wall side", all(p.get("wall_side") in ("north", "south", "east", "west") for p in tvs))
+from systems.home_tv import ensure_home_tvs
+check("E: added once, not again on the next load", ensure_home_tvs(w) == [])
+import systems.action_router as AR
+k = w["characters"]["kathleen"]; k["activity"] = None
+AR._route_watch_tv(k, w, {})
+check("E: watching TV finds a seat that can see it", (k.get("activity") or {}).get("type") == "watch_tv", k.get("activity"))
+
 print(f"\n{len(failures)} failure(s)" if failures else "\nall ok")
 sys.exit(1 if failures else 0)
