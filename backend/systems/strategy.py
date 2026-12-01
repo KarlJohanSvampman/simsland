@@ -148,7 +148,8 @@ def resolve_strategy(
     if t == "homework":
         return "do_homework"
     if t == "work_from_home":
-        return "work_from_home"
+        from systems.evening_tasks import choose_wfh_activity
+        return choose_wfh_activity(c, world)      # now and then a call first, somewhere private
 
     if t == "clean_zone":
 

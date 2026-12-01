@@ -880,6 +880,9 @@ ACTIVITIES = {
     # planned for the evening after school / work (systems/evening_tasks.py); as long as the plan's block
     "do_homework": {"interaction": "desk", "base_duration_minutes": 60, "interruptible": True, "category": "growth"},
     "work_from_home": {"interaction": "computer", "base_duration_minutes": 90, "interruptible": True, "category": "work"},
+    # a meeting while working from home, somewhere private (systems/evening_tasks.py picks the spot)
+    "work_video_call": {"interaction": "computer_use", "base_duration_minutes": 40, "interruptible": False, "category": "work"},
+    "work_phone_call": {"interaction": "sleep", "base_duration_minutes": 30, "interruptible": False, "category": "work"},
 
     "study": {
 
@@ -1385,6 +1388,8 @@ _ACTIVITY_POSTURE = {
     "use_toilet_bowels": "sitting_seat",
     "masturbate_on_toilet": "sitting_seat",
     "masturbate_to_porn": "sitting_seat",
+    "work_video_call": "sitting_seat",
+    "work_phone_call": "sitting_seat",
     "masturbate_to_porn_tv": "sitting_seat",
     "masturbate_in_bed": "lying",
     "watch_tv": "sitting_seat",
@@ -1410,6 +1415,27 @@ def start_activity(
 
     if not config:
         return False
+
+    # Homework needs their school books (systems/evening_tasks.py)
+    if activity_type == "do_homework":
+        from systems.evening_tasks import has_school_books
+        if not has_school_books(c):
+            from systems.dated_plans import today_key
+            if c.get("_no_books_day") != today_key(world):
+                c["_no_books_day"] = today_key(world)
+                from brain.memory import store_memory
+                store_memory(c, "You wanted to do your homework but your school books aren't here.", importance=0.35,
+                             tags=["homework"], tick=world.get("tick", 0), source="internal")
+            return False
+
+    # A work call from home: at the private spot picked for it (systems/evening_tasks.py::choose_wfh_activity)
+    if activity_type in ("work_video_call", "work_phone_call"):
+        meeting = c.get("_meeting")
+        if not meeting:
+            return False
+        c["_spot_override"] = (meeting["prop_id"], meeting["anchor"], meeting.get("interaction"))
+        config = {**config, "interaction": meeting.get("interaction") or config["interaction"],
+                  "base_duration_minutes": meeting.get("minutes") or config["base_duration_minutes"]}
 
     # Homework / work from home lasts as long as what's left of the block they planned for it
     if activity_type in ("do_homework", "work_from_home"):
@@ -2167,6 +2193,9 @@ def complete_activity(
 ):
 
     activity_type = act["type"]
+    if activity_type in ("work_video_call", "work_phone_call"):
+        from systems.evening_tasks import meeting_done
+        meeting_done(c, world)                    # the evening's work goes on after it (the intention stays)
     if activity_type in ("do_homework", "work_from_home"):
         from brain.intentions import remove_intention
         remove_intention(c, "homework" if activity_type == "do_homework" else "work_from_home")

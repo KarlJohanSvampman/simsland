@@ -85,9 +85,11 @@ wfh = ET.maybe_plan(k, w, "work", rnd=Always())
 check("C: back from work with some to do at home", wfh and wfh["activity"] == "work_from_home", wfh)
 from systems.strategy import resolve_strategy
 check("C: the intentions are activities", resolve_strategy(leo, w, {"type": "homework"}) == "do_homework"
-      and resolve_strategy(k, w, {"type": "work_from_home"}) == "work_from_home")
+      and resolve_strategy(k, w, {"type": "work_from_home"}) in ("work_from_home", "work_video_call", "work_phone_call"))
 from systems.activities import start_activity
 r = w["characters"]["robert"]
+from systems.personal_items import make_item as _mk, add_item as _add
+_add(r, _mk("school_books", world=w))
 check("C: homework can actually start (a desk falls back to the computer or a chair)", start_activity(r, w, "do_homework"),
       r.get("activity"))
 
@@ -174,6 +176,57 @@ OG.send_offgrid(susan, w, "gym", 60)
 check("E: the gym takes its travel on top", susan.get("off_grid") and (susan["return_tick"] - w["tick"]) // 60
       in (60 + 2 * R.travel_minutes(4.0), 60 + 2 * R.travel_minutes(4.0) + 1) or susan.get("travel_state"),
       (susan.get("return_tick"), w["tick"], susan.get("travel_state")))
+
+# F. what homework and work from home take: school books, a desk computer or a chair at a table, a laptop for the
+#    table; now and then a work call, somewhere private
+from systems.schema_defaults import ensure_character_defaults
+from systems import evening_tasks as ET
+from systems.activities import start_activity
+w = world_at(hour=18)
+leo, k, r = w["characters"]["leo"], w["characters"]["kathleen"], w["characters"]["robert"]
+leo["current_school"] = "elm_primary"
+ensure_character_defaults(leo, w)
+check("F: a schoolchild has school books", ET.has_school_books(leo), [i.get("template_id") for i in leo.get("inventory") or []])
+books = [i for i in leo["inventory"] if i.get("template_id") == "school_books"]
+leo["inventory"] = [i for i in leo["inventory"] if i not in books]
+check("F: no homework without them", not start_activity(leo, w, "do_homework"))
+leo["inventory"] += books
+check("F: with them, homework starts", start_activity(leo, w, "do_homework"), leo.get("activity"))
+from systems.props import get_prop_by_id
+def spot_of(c):
+    occ = c.get("occupying") or {}
+    pid = occ.get("prop_id") if isinstance(occ, dict) else None
+    act = c.get("activity") or {}
+    pid = pid or act.get("prop_id") or act.get("target_prop_id") or (act.get("state") or {}).get("prop_id")
+    if not pid:
+        for p in w["props"]:
+            if any(a.get("occupied_by") == c["id"] for a in p.get("anchors") or []):
+                return p
+    return get_prop_by_id(w, pid) if pid else None
+p1 = spot_of(leo)
+check("F: ... at the desk computer", p1 and "computer" in p1["template"], p1 and p1["template"])
+check("F: work from home with the computer taken and no laptop: can't", not start_activity(k, w, "work_from_home"))
+from systems.personal_items import make_item, add_item
+add_item(k, make_item("laptop_basic", world=w))
+ok = start_activity(k, w, "work_from_home")
+p2 = spot_of(k)
+check("F: ... with her laptop: a chair at a table", ok and p2 and "chair" in p2["template"] and "arm" not in p2["template"],
+      p2 and p2["template"])
+class Yes:
+    def random(self): return 0.0
+    def choice(self, seq): return list(seq)[0]
+    def randint(self, a, b): return a
+k2 = w["characters"]["robert"]
+k2["activity"] = None
+add_item(k2, make_item("laptop_basic", world=w))
+act = ET.choose_wfh_activity(k2, w, rnd=Yes())
+check("F: now and then a meeting first", act in ("work_video_call", "work_phone_call"), act)
+check("F: ... only once that evening", ET.choose_wfh_activity(k2, w, rnd=Yes()) == "work_from_home")
+from systems.privacy import prop_room, others_in_room
+mp = get_prop_by_id(w, k2["_meeting"]["prop_id"])
+room = prop_room(w, mp)
+check("F: somewhere nobody else is", not [o for o in others_in_room(w, k2, room) if o["id"] != k2["id"]], room)
+check("F: the call starts there", start_activity(k2, w, act) and spot_of(k2) is mp, (k2.get("activity"), spot_of(k2) and spot_of(k2)["id"], mp["id"]))
 
 print(f"\n{len(failures)} failure(s)" if failures else "\nall ok")
 sys.exit(1 if failures else 0)

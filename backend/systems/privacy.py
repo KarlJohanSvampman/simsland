@@ -34,7 +34,8 @@ LOCKABLE_KINDS = ("bathroom", "restroom", "washroom", "toilet", "bedroom")
 BATHROOM_KINDS = ("bathroom", "restroom", "washroom", "toilet")
 
 REQUIRED = {"masturbate", "masturbate_private", "masturbate_in_bed", "masturbate_on_toilet", "masturbate_in_shower",
-            "masturbate_to_porn", "masturbate_to_porn_tv", "watch_porn"}
+            "masturbate_to_porn", "masturbate_to_porn_tv", "watch_porn",
+            "work_video_call", "work_phone_call"}         # a work meeting from home (systems/evening_tasks.py)
 PREFERRED = {"use_toilet", "use_toilet_bowels", "take_shower", "take_bath", "shower", "bathe", "get_dressed",
              "change_clothes"}
 PRIVACY = {**{t: "required" for t in REQUIRED}, **{t: "preferred" for t in PREFERRED}}
