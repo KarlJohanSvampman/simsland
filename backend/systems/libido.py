@@ -60,6 +60,7 @@ SPIKE_TENSION_FACTOR    = 2.0      # a "hornier than usual" spell doubles the bu
 UNMET_DAY_BONUS         = 0.10     # each day that ends unmet stacks this much on top
 SOLO_LEFTOVER           = 0.05     # masturbation takes the edge off, not quite all of it
 ADULT_AGE               = 18
+LOOK_EVERY_S            = 1800     # how often building tension is looked at while it's under the threshold
 
 
 def _day_key(calendar):
@@ -137,8 +138,12 @@ def libido_active(c, world):
         return True
     if state.get("spike_until_tick") or (state.get("tension") or 0) >= SEEK_RELEASE_THRESHOLD:
         return True
-    from core.clock import now_ts
-    return min(_next_midnight(world), now_ts(world) + 1800)   # tension builds: look again in half an hour
+    look_at = state.get("_look_at")
+    if "tension" not in state or look_at is None:
+        return True                                   # never looked at since tension existed: now
+    # tension builds: the next look is a fixed moment set by the last one (a moving "half an hour from now" was pushed
+    # back by every check and never came -- live, 2026-12-01: nobody's tension started)
+    return min(_next_midnight(world), look_at)
 
 
 def _next_midnight(world):
@@ -166,6 +171,11 @@ def _libido_step(c, world, day_key, tick):
         days = min(1.0, (tick - last) / TICKS_PER_DAY)
         state["tension"] = round(min(1.0, state["tension"] + days * tension_rate_per_day(c)), 4)
     state["_tension_tick"] = tick
+    try:
+        from core.clock import now_ts
+        state["_look_at"] = now_ts(world) + LOOK_EVERY_S
+    except Exception:                                     # noqa: BLE001
+        state["_look_at"] = None
 
     if state.get("spike_until_tick") and tick >= state["spike_until_tick"]:
         state["spike_until_tick"] = None
