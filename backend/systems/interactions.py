@@ -100,6 +100,14 @@ def _ask_permission_to_use(c, world, prop):
     return random.random() < (0.3 + min(0.5, familiarity))
 
 
+# Some activities ask for a kind of spot no prop has under that name (live: no prop offers "desk" or "computer", so
+# studying, paying bills, looking for a job and homework could never start): what to use instead, in order.
+INTERACTION_FALLBACKS = {
+    "desk":     ("computer_use", "use_computer", "sit"),
+    "computer": ("computer_use", "use_computer"),
+}
+
+
 def begin_interaction(c, world, interaction_name):
 
     # Confirmed live bug (real player report: "Brian ended up in
@@ -116,6 +124,17 @@ def begin_interaction(c, world, interaction_name):
     if not result:
         result = find_nearest_anchor(c, world, interaction_name)
         used_other_household = True
+
+    if not result and interaction_name in INTERACTION_FALLBACKS:
+        for alt_name in INTERACTION_FALLBACKS[interaction_name]:
+            result = find_nearest_household_anchor(c, world, alt_name, c.get("household_id"))
+            used_other_household = False
+            if not result:
+                result = find_nearest_anchor(c, world, alt_name)
+                used_other_household = True
+            if result:
+                interaction_name = alt_name
+                break
 
     if not result:
         return None

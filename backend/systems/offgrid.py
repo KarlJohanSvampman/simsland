@@ -601,7 +601,7 @@ def same_as_last_trip_today(c, world, reason):
 def repeat_blocked(c, world, reason):
     """True when this trip makes no sense so soon after the last one: the same kind as the trip they last took, the same day, or
     the same kind that ended too recently (a gap per kind)."""
-    if reason in REPEAT_EXEMPT or reason.startswith("event:"):
+    if reason in REPEAT_EXEMPT or reason.startswith(("event:", "leisure:", "watch:")) or reason == "giving_ride":
         return False
     if same_as_last_trip_today(c, world, reason):
         return True
@@ -641,6 +641,23 @@ def send_offgrid(c, world, reason, duration_minutes):
     from systems.childcare_arrangement import maybe_arrange_childcare_before_departure
     maybe_arrange_childcare_before_departure(c, world, reason)
 
+    # Getting there and back is part of the trip (simulations/<sim>/offgrid_activities.json's distance_km): an errand or an
+    # appointment takes its travel time on top. A leisure session's plan already holds its travel (systems/leisure.py).
+    c.pop("_trip_travel", None)
+    from systems import offgrid_roster
+    if reason.startswith(("leisure:", "watch:")):
+        trip = c.get("_leisure_trip") or {}
+        c["_trip_travel"] = {"minutes": trip.get("travel_minutes") or 0, "km": trip.get("distance_km"), "included": True}
+    elif offgrid_roster.kind_of(reason) in ("errand", "appointment"):
+        km = offgrid_roster.distance_for(c, reason)
+        travel = offgrid_roster.travel_minutes(km)
+        if travel:
+            c["_trip_travel"] = {"minutes": travel, "km": km, "included": False}
+            duration_minutes = duration_minutes + 2 * travel
+
+    if reason.startswith(("leisure:", "watch:")) or reason == "giving_ride":
+        return _send_offgrid_immediate(c, world, reason, duration_minutes)
+
     if reason in _TRAVEL_ELIGIBLE_REASONS or reason.startswith("event:"):
         from systems.travel import begin_travel
         return begin_travel(c, world, reason, duration_minutes)
@@ -669,8 +686,10 @@ def send_offgrid_chain(c, world, stops):
 def _send_offgrid_immediate(c, world, reason, duration_minutes):
     if c.get("off_grid") or c.get("legal", {}).get("status") == "jailed":
         return False
-    if reason not in _UNCAPPED_DURATION_REASONS:
-        duration_minutes = min(duration_minutes, MAX_OFFGRID_MINUTES)
+    if reason not in _UNCAPPED_DURATION_REASONS and not reason.startswith(("leisure:", "watch:")):
+        travel = (c.get("_trip_travel") or {})
+        extra = 0 if travel.get("included") else 2 * (travel.get("minutes") or 0)
+        duration_minutes = min(duration_minutes, MAX_OFFGRID_MINUTES + extra)
     # A live bug: this never cleared c["activity"], so a character who was
     # mid-activity (sleeping in their own bed, say) when something sent
     # them off-grid (most visibly: emergency.py's ambulance dispatch)
@@ -738,9 +757,8 @@ def _send_errand(c, world, reason, minutes):
 
 
 def _todays_schedule_blocks(c, world):
-    cal = world.get("calendar", {})
-    day = cal.get("weekday", "").lower()
-    return c.get("schedule", {}).get("week", {}).get(day, [])
+    from systems.dated_plans import todays_blocks
+    return todays_blocks(c, world)          # a one-off plan (systems/dated_plans.py) only on its own date
 
 
 def _work_block_starting_now(c, world):
@@ -1027,6 +1045,17 @@ def maybe_go_offgrid(c, world):
     # woken by someone, or noise -- never a routine, discretionary trip.
     if (c.get("activity") or {}).get("type") == "sleep":
         return
+
+    # A lesson, a practice, a match or a gig -- theirs, or someone's they're going to watch (systems/leisure.py): planned
+    # for this week, it's time to go.
+    if not c.get("off_grid") and not c.get("conversation"):
+        from systems import leisure
+        block = leisure.due_block(c, world)
+        if block:
+            from brain.intentions import remove_intention
+            remove_intention(c, "ask_for_ride")
+            leisure.depart(c, world, block)
+            return
 
     # Nor out for the evening when it is bedtime before a work or school day (systems/bedtime.py): a leisure outing or a
     # driving lesson at one in the morning. (A work shift is daytime, so this never blocks the dispatch of one.)
@@ -1395,7 +1424,11 @@ def process_return(c, world):
         process_cps_care_return(c, world)
 
     private_events = []
-    if reason == "school":
+    leisure_trip = None
+    if reason.startswith(("leisure:", "watch:")) or reason == "giving_ride":
+        from systems import leisure
+        story, leisure_trip = leisure.story(c, world, reason)     # a lesson, a practice, a match, watching one, a ride
+    elif reason == "school":
         story = _school_story(c, world)           # no private events, no cover stories for a child's school day
     elif reason == "temporary_separation":
         story = _separation_story(c, world, (world["tick"] - departed) if departed is not None else 0)
@@ -1784,7 +1817,22 @@ def process_return(c, world):
     late = lateness.finish(c, world)
     if late:
         story["summary"] += " " + lateness.note(late)
-    summary_object = keep(c, build_summary(c, world, reason, story["summary"], departed, world["tick"], beats=work_beats, lateness=late))
+    travel = c.pop("_trip_travel", None) or {}
+    session = None
+    if leisure_trip is not None:
+        from systems import leisure
+        session = leisure.summary_events(reason, leisure_trip, leisure_trip.get("label"))
+    summary_object = keep(c, build_summary(c, world, reason, story["summary"], departed, world["tick"], beats=work_beats,
+                                           lateness=late, travel=travel, session=session,
+                                           label=(leisure_trip or {}).get("label")))
+
+    # Back from work or school: maybe some work to do at home tonight, or homework (systems/evening_tasks.py)
+    if reason in ("work", "school"):
+        try:
+            from systems.evening_tasks import maybe_plan
+            maybe_plan(c, world, reason)
+        except Exception as exc:                  # noqa: BLE001
+            print(f"[evening_tasks] {exc!r}")
 
     # Only the PUBLIC summary goes into shared memory and world events
     public_story = {k: v for k, v in story.items() if k != "private"}

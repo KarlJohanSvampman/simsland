@@ -138,12 +138,40 @@ def _late_events(world, late, start, end, end_tick, events):
     return ordered
 
 
-def build_summary(c, world, reason, description, departed_tick, end_tick, beats=None, lateness=None):
-    """The summary object for a trip that ran from `departed_tick` to `end_tick` (see the module docstring)."""
+def _travel_split(start, end, travel):
+    """(session start, session end, travel seconds) once the travel there and back is taken off the trip's two ends."""
+    t = int((travel or {}).get("minutes") or 0) * 60
+    if t <= 0 or (end - start) < 3 * t:
+        return start, end, 0
+    return start + t, end - t, t
+
+
+def _label(reason):
+    from systems import offgrid_roster
+    if reason == "giving_ride":
+        return "Giving someone a ride"
+    return (offgrid_roster.label_of(reason) or LABELS.get(reason)
+            or str(reason).split(":")[-1].replace("_", " ").capitalize())
+
+
+def build_summary(c, world, reason, description, departed_tick, end_tick, beats=None, lateness=None, travel=None,
+                  session=None, label=None):
+    """The summary object for a trip that ran from `departed_tick` to `end_tick` (see the module docstring).
+    travel: {"minutes", "km"} one way -- "Getting there" and "Heading back" at either end, the rest is the session.
+    session: (title, share, note) segments for the session itself (a leisure trip's, systems/leisure.py)."""
+    from systems import offgrid_roster
     start = departed_tick if departed_tick is not None else end_tick
     end = max(end_tick, start + 60)
     events = {}
-    if reason == "work":
+    s_start, s_end, t = (start, end, 0) if reason in ("work", "school") else _travel_split(start, end, travel)
+    km = (travel or {}).get("km")
+    if t:
+        _add(events, "Getting there", _event(world, start, s_start, end_tick,
+                                             f"{km} km, about {t // 60} min." if km else f"About {t // 60} min."))
+    roster_events = offgrid_roster.key_events(reason)
+    if session:
+        _from_template(world, session, s_start, s_end, end_tick, events)
+    elif reason == "work":
         _work_events(world, c, start, end, end_tick, beats, events)
     elif reason == "school":
         _school_events(world, c, start, end, end_tick, events)
@@ -152,12 +180,19 @@ def build_summary(c, world, reason, description, departed_tick, end_tick, beats=
         for d in range(days):
             d_start, d_stop = start + d * DAY, min(end, start + (d + 1) * DAY)
             _add(events, f"Day {d + 1}", _event(world, d_start, d_stop, end_tick, "Away from home." if d else "Settled in away from home."))
+    elif roster_events:
+        _from_template(world, roster_events, s_start, s_end, end_tick, events)
     else:
-        _from_template(world, TEMPLATES.get(reason, GENERIC), start, end, end_tick, events)
+        _from_template(world, TEMPLATES.get(reason, GENERIC), s_start, s_end, end_tick, events)
+    if t:
+        _add(events, "Heading back", _event(world, s_end, end, end_tick, "Made their way home."))
     if lateness:
         events = _late_events(world, lateness, start, end, end_tick, events)
     return {
-        "id": f"ogs_{uuid.uuid4().hex[:8]}", "reason": reason, "label": LABELS.get(reason, reason.replace("_", " ").capitalize()),
+        "id": f"ogs_{uuid.uuid4().hex[:8]}", "reason": reason,
+        "label": label or _label(reason),
+        "kind": offgrid_roster.kind_of(reason) if reason != "giving_ride" else "errand",
+        "travel_minutes": t // 60 if t else None, "distance_km": km,
         "start_tick": int(start), "end_tick": int(end), "duration_minutes": round((end - start) / 60.0),
         "start_clock": _clock(world, start, end_tick), "end_clock": _clock(world, end_tick, end_tick),
         "description": description, "key_events": events,

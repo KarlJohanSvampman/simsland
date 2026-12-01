@@ -877,6 +877,10 @@ ACTIVITIES = {
         "category": "work"
     },
 
+    # planned for the evening after school / work (systems/evening_tasks.py); as long as the plan's block
+    "do_homework": {"interaction": "desk", "base_duration_minutes": 60, "interruptible": True, "category": "growth"},
+    "work_from_home": {"interaction": "computer", "base_duration_minutes": 90, "interruptible": True, "category": "work"},
+
     "study": {
 
         "interaction": "desk",
@@ -1406,6 +1410,15 @@ def start_activity(
 
     if not config:
         return False
+
+    # Homework / work from home lasts as long as what's left of the block they planned for it
+    if activity_type in ("do_homework", "work_from_home"):
+        block = c.get("active_schedule_block") or {}
+        if block.get("activity") in ("homework", "work_from_home"):
+            from systems.dated_plans import minutes_of, now_minutes
+            left = (minutes_of(block.get("end")) or 0) - now_minutes(world)
+            if left >= 15:
+                config = {**config, "base_duration_minutes": left}
 
     # Defensive backstop for systems/action_registry.py's ACTION_TYPE_MIN_AGE
     # -- brain/context_builder.py's build_available_actions() is the primary
@@ -2154,6 +2167,13 @@ def complete_activity(
 ):
 
     activity_type = act["type"]
+    if activity_type in ("do_homework", "work_from_home"):
+        from brain.intentions import remove_intention
+        remove_intention(c, "homework" if activity_type == "do_homework" else "work_from_home")
+        from brain.memory import store_memory
+        store_memory(c, "You got your homework done." if activity_type == "do_homework"
+                     else "You put in some extra work from home.", importance=0.25, tags=["routine", activity_type],
+                     tick=world.get("tick", 0), source="internal")
     # The model often picks a plain "interact" with the sink (interaction "drink") or the table ("eat"): that has to do
     # what drinking / eating does. Live (2026-11-22): Rachel "drank" at the sink five times in ten minutes -- an
     # interact-drink restored nothing, so she stayed thirsty and went straight back.

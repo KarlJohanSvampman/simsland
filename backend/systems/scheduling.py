@@ -377,6 +377,9 @@ def generate_week_schedule(c, world):
 
         schedule["week"][day] = sorted(blocks, key=lambda b: b["start"])
 
+    # this week's one-off plans (homework tonight, a lesson, a match to watch -- systems/dated_plans.py) go back in
+    from systems.dated_plans import insert_into
+    insert_into(c, world, schedule)
     return schedule
 
 
@@ -433,6 +436,8 @@ def adjust_for_household(c, world):
 # RUNTIME TRACKING
 # =========================================================
 
+EVENING_TASKS = {"homework": "do your homework", "work_from_home": "get some work done from home"}
+
 OVERSLEEP_CHANCE = 0.35  # per natural wake-up, deep_sleeper only
 OVERSLEEP_EXTRA_TICKS = (3600, 7200)  # 1-2 extra hours held asleep
 
@@ -453,7 +458,8 @@ def get_current_activity(c, world):
     cal      = world.get("calendar", {})
     day      = cal.get("weekday", "").lower()
     time_str = f"{cal.get('hour', 0):02d}:{cal.get('minute', 0):02d}"
-    day_plan = c.get("schedule", {}).get("week", {}).get(day, [])
+    from systems.dated_plans import todays_blocks
+    day_plan = todays_blocks(c, world)          # a one-off plan only on its own date
     block = _lookup_block(day_plan, time_str)
     return block["activity"] if block else None
 
@@ -484,7 +490,8 @@ def update_schedule_runtime(c, world):
     cal      = world.get("calendar", {})
     day      = cal.get("weekday", "").lower()
     time_str = f"{cal.get('hour', 0):02d}:{cal.get('minute', 0):02d}"
-    day_plan = c.get("schedule", {}).get("week", {}).get(day, [])
+    from systems.dated_plans import todays_blocks
+    day_plan = todays_blocks(c, world)          # a one-off plan only on its own date (systems/dated_plans.py)
 
     current  = _lookup_block(day_plan, time_str)
     previous = c.get("active_schedule_block")
@@ -516,6 +523,11 @@ def update_schedule_runtime(c, world):
 
     c["active_schedule_block"] = current
 
+    # a planned evening of homework / work from home that's over: its nudge goes with it (done or not)
+    if previous and previous.get("activity") in EVENING_TASKS and (not current or current.get("activity") != previous["activity"]):
+        from brain.intentions import remove_intention
+        remove_intention(c, previous["activity"])
+
     from brain.cognition_scheduler import wake_character
     wake_character(c, world, "schedule_block")
 
@@ -538,6 +550,31 @@ def update_schedule_runtime(c, world):
     # the current_intention set above. The reactive path is untouched and
     # still fires independently -- and at a higher category priority --
     # for a character who ignores this nudge and gets truly hungry/dirty.
+    # Homework / work from home they planned for tonight (systems/evening_tasks.py): time to sit down to it.
+    if current["activity"] in EVENING_TASKS:
+        from brain.intentions import add_intention
+        add_intention(c, {
+            "type":     current["activity"],
+            "category": "schedule",
+            "priority": 60,
+            "reason":   f"You planned to {EVENING_TASKS[current['activity']]} now ({current.get('start')}-{current.get('end')}).",
+            "source":   "schedule",
+        })
+
+    # A child who needs a ride to their activity asks a grown-up for one (systems/leisure.py)
+    if current["activity"] == "ask_for_ride" and current.get("target_id"):
+        from brain.intentions import add_intention
+        who = (world.get("characters", {}).get(current["target_id"]) or {}).get("name", "a parent").split(" ")[0]
+        add_intention(c, {
+            "type":      "ask_for_ride",
+            "category":  "social",
+            "priority":  58,
+            "target_id": current["target_id"],
+            "reason":    f"You need a ride to {current.get('for_label', 'your activity')} -- you have to leave at "
+                         f"{current.get('leave_at', 'soon')}. Ask {who} to drive you.",
+            "source":    "schedule",
+        })
+
     if current["activity"] in ("eat", "hygiene"):
         from brain.intentions import add_intention
         if current["activity"] == "eat":

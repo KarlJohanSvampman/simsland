@@ -71,7 +71,9 @@ c = person()
 with mock.patch("systems.childcare_arrangement.maybe_arrange_childcare_before_departure", lambda *a, **k: None), mock.patch("sim_loop._mark_dirty", lambda *a, **k: None):
     og.send_offgrid(c, w, "gym", 45)
 d = c["off_grid_detail"]
-check("every trip notes when it began and when it is due back", d["started_clock"] == "Mon 09:30" and d["returns_clock"] == "Mon 10:15" and d["started_tick"] == 100000, str(d))
+from systems import offgrid_roster as _R                   # the gym's travel there and back is part of the trip
+_back = 9 * 60 + 30 + 45 + 2 * _R.travel_minutes(c.get("place_distances", {}).get("gym", 0))
+check("every trip notes when it began and when it is due back", d["started_clock"] == "Mon 09:30" and d["returns_clock"] == f"Mon {_back // 60:02d}:{_back % 60:02d}" and d["started_tick"] == 100000, str(d))
 with mock.patch("systems.childcare_arrangement.maybe_arrange_childcare_before_departure", lambda *a, **k: None), mock.patch("sim_loop._mark_dirty", lambda *a, **k: None):
     c2 = person("b")
     og.send_offgrid(c2, w, "temporary_separation", 3 * 24 * 60)
