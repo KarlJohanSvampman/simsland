@@ -201,6 +201,8 @@ def _resolve_main(sess, initiator, recipient, act_id, act, world):
         current = sess["orgasm"].get(p["id"], 0.0)
         new_meter = min(cap, current + gain)
         sess["orgasm"][p["id"]] = new_meter
+        if new_meter >= 100:
+            sess.setdefault("climaxed", {})[p["id"]] = True   # released (systems/libido.py), whatever later rounds do
         _update_moan_and_climax_animation(p, new_meter, world)
 
     both_finished = all(v >= 100 for v in sess["orgasm"].values())
@@ -327,6 +329,14 @@ def _end_session(sess, world, aborted=False):
         if not c:
             continue
         c["active_intercourse_session_id"] = None
+        try:
+            from systems.libido import note_released, note_closeness
+            if (sess.get("climaxed") or {}).get(c["id"]) or sess["orgasm"].get(c["id"], 0) >= 100:
+                note_released(c, world, how="sex")
+            elif not aborted:
+                note_closeness(c, world)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[intercourse] release: {exc!r}")
         c["orgasm_stage"] = 0
         c["moan_intensity"] = 0.0
         c["orgasm_meter"] = 0.0

@@ -41,6 +41,25 @@ DENIAL_STRESS_DELTA     = 4.0
 TICKS_PER_DAY           = 86400    # 1 tick == 1 sim-second, confirmed elsewhere this session
 
 SEEK_RELEASE_THRESHOLD  = 0.55
+RELEASED_BELOW          = 0.40
+
+# ── sexual tension (the user, 2026-12-01: "make both men and women (grown ups) have stronger sexual needs, and everyday
+# it should stack up as sexual tension every time such urges go unmet, and with each time it gets more a need for
+# sexual release rather than intimacy") ────────────────────────────────────────────────────────────────────────────
+#
+#   state["tension"]      0-1, builds every sim hour for every adult, faster with a high libido (and during a spike);
+#                         released by sex (to 0) or masturbation (nearly 0). Past SEEK_RELEASE_THRESHOLD they want it
+#                         dealt with: the "Relieve Sexual Tension" intention (partner, booty call, alone and private).
+#   state["unmet_days"]   days in a row that ended with the urge there and nothing done about it -- each one stacks
+#                         more tension on (UNMET_DAY_BONUS) and tips what they want from closeness toward release.
+#   release_share(c)      0-1: how much of it is about release rather than intimacy (grows with unmet_days). Sex meets
+#                         both; masturbation meets the intimacy need too once it's mostly about release.
+TENSION_PER_DAY_MIN     = 0.30     # libido 0: a bit under two days to wanting it
+TENSION_PER_DAY_LIBIDO  = 0.50     # + this x libido (libido 0.5: 0.55/day -- about a day)
+SPIKE_TENSION_FACTOR    = 2.0      # a "hornier than usual" spell doubles the build-up
+UNMET_DAY_BONUS         = 0.10     # each day that ends unmet stacks this much on top
+SOLO_LEFTOVER           = 0.05     # masturbation takes the edge off, not quite all of it
+ADULT_AGE               = 18
 
 
 def _day_key(calendar):
@@ -65,6 +84,33 @@ def is_spiking(c):
     return bool((c.get("libido_state") or {}).get("spike_until_tick"))
 
 
+def is_adult(c):
+    return (c.get("age") or 0) >= ADULT_AGE and c.get("age_group") not in ("child", "teen")
+
+
+def tension(c):
+    return float((c.get("libido_state") or {}).get("tension") or 0.0)
+
+
+def wants_release(c):
+    """Their sexual tension is past the point of wanting it dealt with (or they're in a spike) -- adults only."""
+    if not is_adult(c):
+        return False
+    return tension(c) >= SEEK_RELEASE_THRESHOLD or is_spiking(c)
+
+
+def release_share(c):
+    """0-1: how much of what they want is release rather than intimacy -- grows with every day it goes unmet."""
+    days = int((c.get("libido_state") or {}).get("unmet_days") or 0)
+    return round(min(1.0, 0.2 + 0.2 * days), 2)
+
+
+def tension_rate_per_day(c):
+    lib = max(0.0, min(1.0, (c.get("attraction_profile") or {}).get("libido", 0.5)))
+    rate = TENSION_PER_DAY_MIN + TENSION_PER_DAY_LIBIDO * lib
+    return rate * (SPIKE_TENSION_FACTOR if is_spiking(c) else 1.0)
+
+
 def tick_libido(world, entry=None):
     """Call on any reasonably frequent cadence (see sim_loop.py) -- the
     actual once-per-day roll is gated internally by calendar date, not
@@ -82,16 +128,17 @@ def tick_libido(world, entry=None):
 def libido_active(c, world):
     """Has libido anything to do for this character now (core/flow.py PERCHAR `libido`): a new day to roll for, a spike
     to end, or a drive high enough to act on -- else the sim time of the next day's roll (core/flow.py PERCHAR)."""
-    if c.get("is_offscreen") or c.get("age_group") in ("child", "teen"):
+    if c.get("is_offscreen") or not is_adult(c):
         return False
     state = c.get("libido_state")
     if not isinstance(state, dict):
         return True
     if state.get("_last_roll_day") != _day_key(world.get("calendar", {})):
         return True
-    if state.get("spike_until_tick") or (state.get("current") or 0) >= SEEK_RELEASE_THRESHOLD:
+    if state.get("spike_until_tick") or (state.get("tension") or 0) >= SEEK_RELEASE_THRESHOLD:
         return True
-    return _next_midnight(world)          # the next day's roll
+    from core.clock import now_ts
+    return min(_next_midnight(world), now_ts(world) + 1800)   # tension builds: look again in half an hour
 
 
 def _next_midnight(world):
@@ -106,15 +153,30 @@ def libido_for(c, world):
 
 
 def _libido_step(c, world, day_key, tick):
-    if c.get("is_offscreen") or c.get("age_group") in ("child", "teen"):
+    if c.get("is_offscreen") or not is_adult(c):
         return
     state = ensure_libido_state(c)
+    if "tension" not in state:
+        state["tension"] = round(0.6 * float(state.get("current") or 0.0), 4)   # a start from how they've been lately
+    state.setdefault("unmet_days", 0)
+
+    # the build-up since the last look (capped: a character offscreen for a week doesn't come back at 1.0 from it alone)
+    last = state.get("_tension_tick")
+    if last is not None and tick > last:
+        days = min(1.0, (tick - last) / TICKS_PER_DAY)
+        state["tension"] = round(min(1.0, state["tension"] + days * tension_rate_per_day(c)), 4)
+    state["_tension_tick"] = tick
 
     if state.get("spike_until_tick") and tick >= state["spike_until_tick"]:
         state["spike_until_tick"] = None
         state["denied_count"] = 0
 
     if state.get("_last_roll_day") != day_key:
+        if state.get("_last_roll_day") is not None:
+            if state["tension"] >= SEEK_RELEASE_THRESHOLD:
+                # a day that ended with the urge there and nothing done about it: it stacks up
+                state["unmet_days"] = int(state.get("unmet_days") or 0) + 1
+                state["tension"] = round(min(1.0, state["tension"] + UNMET_DAY_BONUS), 4)
         state["_last_roll_day"] = day_key
         libido_trait = (c.get("attraction_profile") or {}).get("libido", 0.5)
         if not state.get("spike_until_tick"):
@@ -122,10 +184,10 @@ def _libido_step(c, world, day_key, tick):
                 days = random.randint(*SPIKE_DURATION_DAYS)
                 state["spike_until_tick"] = tick + days * TICKS_PER_DAY
 
-    state["current"] = round(min(1.0, state["baseline"] +
-                                  (SPIKE_BONUS if state.get("spike_until_tick") else 0.0)), 3)
+    state["current"] = round(min(1.0, max(state["tension"], state["baseline"] +
+                                  (SPIKE_BONUS if state.get("spike_until_tick") else 0.0))), 3)
 
-    if state["current"] >= SEEK_RELEASE_THRESHOLD:
+    if wants_release(c):
         from systems.persistent_desires import add_desire
         add_desire(c, "seek_sexual_release", importance=state["current"])
 
@@ -139,11 +201,12 @@ def _libido_step(c, world, day_key, tick):
         # decide what to do -- partner, booty call, or somewhere private -- and walk there, one activity at a
         # time; the old in-place cascade below only runs while that intention is not live.
         from brain.actionplans.runner import live_intention_for
-        if is_spiking(c) and live_intention_for(world, "seek_sexual_release"):
+        if live_intention_for(world, "seek_sexual_release"):
             if not any(i.get("type") == "seek_sexual_release" for i in c.get("active_intentions") or []):
                 from brain.intentions import add_intention
                 add_intention(c, {"type": "seek_sexual_release", "category": "private",
-                                  "priority": int(40 + 30 * state["current"]), "reason": "feeling horny"})
+                                  "priority": int(40 + 40 * state["tension"]),
+                                  "reason": "sexually frustrated" if release_share(c) >= 0.6 else "wanting closeness"})
             return
         try:
             from systems.sexual_release import attempt_release
@@ -162,28 +225,58 @@ def note_denied(c, world):
     c["stress"] = min(100.0, c.get("stress", 0.0) + DENIAL_STRESS_DELTA)
 
 
-def note_released(c, world):
+def note_released(c, world, how="sex"):
+    """Released -- how: "sex" (with someone: tension gone, the intimacy need met too) or "solo" (masturbation: nearly
+    all of the tension; the intimacy need only counts as met once it had become mostly about release)."""
     state = ensure_libido_state(c)
+    share = release_share(c)
     state["denied_count"] = 0
     state["last_release_tick"] = world.get("tick", 0)
+    state["last_release_how"] = how
     state["spike_until_tick"] = None
+    state["tension"] = SOLO_LEFTOVER if how == "solo" else 0.0
+    state["unmet_days"] = 0
+    state["_tension_tick"] = world.get("tick", 0)
     state["current"] = state["baseline"]
+    if how != "solo" or share >= 0.6:
+        try:
+            from systems.lt_needs import satisfy_lt_need
+            satisfy_lt_need(c, "intimacy", world)
+        except Exception:                                 # noqa: BLE001
+            pass
+
+
+def note_closeness(c, world):
+    """Sex that didn't end in release: closeness, and some of the edge off."""
+    state = ensure_libido_state(c)
+    state["tension"] = round(state.get("tension", 0.0) * 0.6, 4)
+    try:
+        from systems.lt_needs import satisfy_lt_need
+        satisfy_lt_need(c, "intimacy", world)
+    except Exception:                                     # noqa: BLE001
+        pass
 
 
 def get_libido_context(c, world, listener=None):
-    """LLM context -- only narrates anything while actually spiking.
-    listener: pass the other conversation participant to get the
-    same-sex-only cruder/sexist-remark hint (impulse_state["sexism_level"]
-    already exists, drifted by harassment.py::on_porn_session(); this is
-    the first thing that ever reads it back into context)."""
-    state = c.get("libido_state") or {}
-    if not state.get("spike_until_tick"):
+    """LLM context -- what their sexual tension feels like, once it's there (adults only): closeness wanted while it's
+    fresh, release once it has gone unmet for days. listener: pass the other conversation participant to get the
+    same-sex-only cruder/sexist-remark hint (impulse_state["sexism_level"], drifted by harassment.py::on_porn_session())."""
+    if not is_adult(c):
         return {}
-
-    lines = [
-        "feeling unusually horny lately -- more likely to flirt, pursue a "
-        "partner, or want to attend social situations hoping to meet someone"
-    ]
+    state = c.get("libido_state") or {}
+    t = state.get("tension") or 0.0
+    if t < 0.35 and not state.get("spike_until_tick"):
+        return {}
+    days = int(state.get("unmet_days") or 0)
+    share = release_share(c)
+    if t < SEEK_RELEASE_THRESHOLD:
+        lines = ["in the mood for some physical closeness lately"]
+    elif share < 0.6:
+        lines = ["wanting intimacy -- craving closeness and sex with someone; more likely to flirt or pursue a partner"]
+    else:
+        lines = [f"sexually frustrated ({days} day{'s' if days != 1 else ''} without any release) -- it's less about "
+                 "closeness now and more about simply needing release; restless, easily distracted, more likely to "
+                 "flirt, pursue someone, or find a private moment alone"]
     if listener and listener.get("sex") == c.get("sex"):
         sexism = c.get("impulse_state", {}).get("sexism_level", 0.0)
         if sexism > 0.15:

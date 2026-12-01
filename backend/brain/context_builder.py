@@ -2421,6 +2421,13 @@ def _sec_libido(c, world):
     return list(lines) if lines else None
 
 
+def _sec_home(c, world):
+    # systems/privacy.py -- the quick check: home alone, or who else is home
+    from systems.privacy import home_context
+    lines = home_context(c, world)
+    return list(lines) if lines else None
+
+
 def _sec_addictions(c, world):
     lines = _build_addiction_context(c, world)
     return list(lines) if lines else None
@@ -2611,6 +2618,7 @@ NARRATIVE_SECTIONS = [
     ("rival",                 "full", _sec_rival),
     ("impulse",               "full", _sec_impulse),
     ("libido",                "full", _sec_libido),
+    ("home",                  "full", _sec_home),
     ("detective_work",        "full", _sec_detective_work),
     ("secret_keeping",        "full", _sec_secret_keeping),
     ("confiding",             "full", _sec_confiding),

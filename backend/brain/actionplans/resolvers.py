@@ -235,11 +235,40 @@ def own_bed_private(c, world):
 @resolver("bathroom_private")
 def bathroom_private(c, world):
     """A bathroom at home with nobody in it (a door that locks)."""
+    from systems.privacy import locked_against
     for p in _home_props(c, world, ("use_toilet", "shower")):
         rid = _room(world, p["x"], p["y"])
-        if rid and _alone_in(c, world, rid) and not p.get("occupied_by"):
+        if rid and _alone_in(c, world, rid) and not p.get("occupied_by") and not locked_against(c, world, rid):
             return True
     return False
+
+
+@resolver("home_alone")
+def home_alone(c, world):
+    """At home, and nobody else is (systems/privacy.py)."""
+    from systems.privacy import home_alone as _alone
+    return _alone(world, c)
+
+
+def _into_porn(c):
+    """Men, and some women (a fixed share, the same person every time), or anyone it's become a habit for."""
+    if (c.get("impulse_state") or {}).get("porn_habit", 0) >= 0.3 or c.get("sex") == "male":
+        return True
+    import zlib
+    return zlib.crc32(str(c.get("id")).encode()) % 100 < 30
+
+
+@resolver("porn_alone_at_home")
+def porn_alone_at_home(c, world):
+    """An adult home alone, into porn, with a computer or a TV at home -- the user (2026-12-01): "if a character is
+    alone and decides to masturbate I would like for the men at least to do that in front of a computer, or tv,
+    watching pornography"."""
+    if (c.get("age") or 0) < 18 or not home_alone(c, world) or not _into_porn(c):
+        return False
+    if _home_props(c, world, ("computer_use", "use_computer")):
+        return True
+    home = _home_ids(c, world)
+    return any(p.get("building_id") in home and "tv" in (p.get("template") or "") for p in world.get("props") or [])
 
 
 @resolver("partner_available")
@@ -262,7 +291,11 @@ def past_partner_reachable(c, world):
 
 @resolver("tension_released")
 def tension_released(c, world):
-    return not (c.get("libido_state") or {}).get("spike_until_tick")
+    from systems.libido import RELEASED_BELOW
+    st = c.get("libido_state") or {}
+    if st.get("tension") is None:
+        return not st.get("spike_until_tick")
+    return st["tension"] < RELEASED_BELOW and not st.get("spike_until_tick")
 
 
 # ── distances (decision variables, in tiles; None when there is nowhere) ─────────────────────────────────────────

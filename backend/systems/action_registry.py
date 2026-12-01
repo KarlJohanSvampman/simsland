@@ -372,6 +372,8 @@ ACTION_TYPE_MIN_AGE = {
     "masturbate_in_bed":    18,
     "masturbate_on_toilet": 18,
     "masturbate_in_shower": 18,
+    "masturbate_to_porn":   18,
+    "masturbate_to_porn_tv": 18,
     "jog":            13,
     "sit_ups":        13,
     "chin_ups":       13,

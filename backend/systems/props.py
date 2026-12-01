@@ -476,6 +476,10 @@ def find_nearest_free_anchor(c, world, interaction_name, exclude_anchor=None):
                 continue
             if anchor.get("occupied_by") and anchor["occupied_by"] != c["id"]:
                 continue
+            if world.get("room_locks"):
+                from systems.privacy import locked_against, prop_room
+                if locked_against(c, world, prop_room(world, prop)):
+                    continue                      # its room is locked from inside (systems/privacy.py)
 
             wa = get_world_anchor(prop, anchor)
             dist = abs(wa["x"] - c["x"]) + abs(wa["y"] - c["y"])
