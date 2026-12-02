@@ -26,8 +26,19 @@ fresh snapshot. A frame carries
     dirty       the ids marked dirty this tick -- what the gateway builds websocket deltas from
 
 Every operation is idempotent (set a key, upsert by id, delete if present), so a snapshot that is
-newer than the frames replayed after it is harmless. A gateway that finds a gap in the sequence, or
-a new epoch, simply bootstraps again.
+newer than the frames replayed after it is harmless -- except a list delta (below), which is guarded.
+A gateway that finds a gap in the sequence, or a new epoch, simply bootstraps again.
+
+List deltas (2026-12-02): a character's big list that grew -- long_term_memory, conversation_log, memories, a capped
+log that drops its oldest entry as it takes a new one -- went whole in every frame that changed it (700 KB for one
+long-term memory). Now the publisher remembers the CRC of each item it last sent for those lists and, when the new list
+is the old one minus some at the front plus some at the end, sends {"__ops__": {key: {"drop", "add", "was", "tail"}}}.
+The gateway checks it still has the list the delta was made against (its length, and its last item's CRC) and splices;
+if not, it bootstraps again. After every snapshot the publisher forgets the items it sent, so the first change of
+each list after it goes whole (a snapshot may hold a newer list than the frames had sent).
+
+Server-only keys (REPLICA_SKIP_CHAR_KEYS) never leave the core: LLM session transcripts and tracing logs that only the
+core's own code reads. The routes that show them are @core_only.
 """
 
 import json
@@ -50,6 +61,36 @@ SUB_TTL = 10
 OWNER_TTL = 10
 ENTITY_KINDS = ("props", "placed_items", "world_objects")
 SKIP_KEYS = frozenset({"characters", "_dirty"})
+# Character keys that stay in the core: read only by the core's own code (the LLM's running sessions, which it alone
+# continues) and by @core_only routes (api/memory_trace.py). Measured live 2026-12-02: ~1.9 MB of a 16 MB world.
+REPLICA_SKIP_CHAR_KEYS = frozenset({
+    "memory_trace", "examine_llm_sessions", "choice_llm_sessions", "offgrid_llm_sessions", "_mentality_llm_session",
+    "llm_session", "_daily_observations", "_nav_candidates",
+})
+LIST_DELTA_MIN = 16                    # a list this long or more is sent as a delta when it can be
+
+
+def _replica_char(c):
+    """The character as the replica gets it."""
+    return {k: v for k, v in c.items() if k not in REPLICA_SKIP_CHAR_KEYS}
+
+
+def _item_crcs(lst):
+    return [zlib.crc32(_dumps(x).encode("utf-8", "replace")) for x in lst]
+
+
+def _list_delta(old, new):
+    """(drop, start): new == old[drop:] + new[start:], with old[drop:] == new[:start]; None when it isn't."""
+    n_old = len(old)
+    if not new:
+        return None
+    for drop in range(n_old + 1):
+        keep = n_old - drop
+        if keep > len(new):
+            continue
+        if keep == 0 or (old[drop] == new[0] and old[drop:] == new[:keep]):
+            return (drop, keep) if keep or not old else None
+    return None
 
 _rb = redis.Redis(host=REDIS_HOST, port=6379)           # binary-safe (snapshots are zlib bytes)
 
@@ -102,13 +143,16 @@ class Publisher:
         self.token = os.urandom(6).hex()
         self.owner_checked = 0.0
         self.owns = False
-        self.stats = {"frames": 0, "snapshots": 0, "bytes": 0, "ms": 0.0, "last_ms": 0.0, "last_bytes": 0}
+        self.stats = {"frames": 0, "snapshots": 0, "bytes": 0, "ms": 0.0, "last_ms": 0.0, "last_bytes": 0,
+                      "list_deltas": 0, "list_whole": 0}
+        self.sent_by_key = {}           # "char.<key>" / "world.<key>" -> bytes sent (GET /debug/loop_stats)
         self._reset()
 
     def _reset(self):
         self.epoch = None
         self.seq = 0
         self.chars = {}                 # cid -> {key: digest} as the replica has it
+        self.items = {}                 # (cid, key) -> [item CRC] of a big list, as the replica has it
         self.keys = {}                  # top-level key -> digest as the replica has it
         self.sizes = {}                 # top-level key -> last JSON length
         self.last_full_tick = -10**9
@@ -204,7 +248,8 @@ class Publisher:
 
     def _digest_all(self, world):
         tick = world.get("tick", 0)
-        self.chars = {cid: dict(ev.char_digests(c, tick, fresh_cold=True))
+        self.chars = {cid: {k: d for k, d in ev.char_digests(c, tick, fresh_cold=True).items()
+                            if k not in REPLICA_SKIP_CHAR_KEYS}
                       for cid, c in world.get("characters", {}).items() if isinstance(c, dict)}
         self.keys, self.sizes = {}, {}
         for k in self._dynamic_keys(world):
@@ -220,6 +265,32 @@ class Publisher:
         self.last_full_tick = self.last_snap_tick = world.get("tick", 0)
         self._write_static(world, force=True)
         self._write_snapshot(world)
+
+    def _count(self, out, sets):
+        """Bytes sent per key, for GET /debug/loop_stats -- what the frames are made of."""
+        by = self.sent_by_key
+        for payload in out.values():
+            if not isinstance(payload, dict):
+                continue
+            if not payload.get("__patch__"):
+                by["char.(whole)"] = by.get("char.(whole)", 0) + len(_dumps(payload))
+                continue
+            for k, v in payload.items():
+                if k in ("__patch__", "__deleted__"):
+                    continue
+                if k == "__ops__":
+                    for ok, op in v.items():
+                        by[f"char.{ok} (delta)"] = by.get(f"char.{ok} (delta)", 0) + len(_dumps(op))
+                    continue
+                by[f"char.{k}"] = by.get(f"char.{k}", 0) + len(_dumps(v))
+        for k, text in sets.items():
+            by[f"world.{k}"] = by.get(f"world.{k}", 0) + len(text)
+
+    def report(self):
+        top = sorted(self.sent_by_key.items(), key=lambda kv: -kv[1])[:25]
+        big = sorted(((k, n) for k, n in self.sizes.items()), key=lambda kv: -kv[1])[:15]
+        return {**{k: (round(v, 1) if isinstance(v, float) else v) for k, v in self.stats.items()},
+                "sent_by_key": dict(top), "world_key_sizes": dict(big)}
 
     def _write_static(self, world, force=False):
         if not force and self.static_sent == static_gen:
@@ -239,6 +310,10 @@ class Publisher:
     def _write_snapshot(self, world):
         static = _static_keys()
         body = {k: v for k, v in world.items() if k not in static and k != "_dirty"}
+        if isinstance(body.get("characters"), dict):
+            body["characters"] = {cid: _replica_char(c) if isinstance(c, dict) else c
+                                  for cid, c in body["characters"].items()}
+        self.items = {}                 # a snapshot may hold newer lists than the frames sent: next change goes whole
         blob = zlib.compress(_dumps(body).encode("utf-8"), 3)
         meta = {"epoch": self.epoch, "seq": self.seq, "tick": world.get("tick", 0),
                 "static_gen": self.static_sent if self.static_sent is not None else -1, "defs_mtime": _defs_mtime(world)}
@@ -271,20 +346,43 @@ class Publisher:
             c = chars_now[cid]
             if not isinstance(c, dict):
                 continue
-            digests = ev.char_digests(c, tick, fresh_cold=forced)
+            digests = {k: d for k, d in ev.char_digests(c, tick, fresh_cold=forced).items()
+                       if k not in REPLICA_SKIP_CHAR_KEYS}
             have = self.chars.get(cid)
             if have is None:
-                out[cid] = c
+                out[cid] = _replica_char(c)
+                for k, v in c.items():
+                    if isinstance(v, list) and len(v) >= LIST_DELTA_MIN and k not in REPLICA_SKIP_CHAR_KEYS:
+                        self.items[(cid, k)] = _item_crcs(v)
             else:
                 changed = [k for k, d in digests.items() if have.get(k) != d]
                 deleted = [k for k in have if k not in digests]
                 if not changed and not deleted:
                     continue
                 patch = {"__patch__": True}
+                ops = {}
                 for k in changed:
-                    patch[k] = c[k]
+                    v = c[k]
+                    if isinstance(v, list) and len(v) >= LIST_DELTA_MIN:
+                        crcs = _item_crcs(v)
+                        old = self.items.get((cid, k))
+                        hit = _list_delta(old, crcs) if old else None
+                        self.items[(cid, k)] = crcs
+                        if hit:
+                            drop, start = hit
+                            ops[k] = {"drop": drop, "add": v[start:], "was": len(old), "tail": old[-1] if old else None}
+                            self.stats["list_deltas"] += 1
+                            continue
+                        self.stats["list_whole"] += 1
+                    else:
+                        self.items.pop((cid, k), None)
+                    patch[k] = v
+                if ops:
+                    patch["__ops__"] = ops
                 if deleted:
                     patch["__deleted__"] = deleted
+                    for k in deleted:
+                        self.items.pop((cid, k), None)
                 out[cid] = patch
             self.chars[cid] = dict(digests)
         if out:
@@ -338,6 +436,7 @@ class Publisher:
         frame["defs_mtime"] = _defs_mtime(world)
 
         text = _dumps(frame)
+        self._count(out, sets)
         if sets:
             text = text[:-1] + ',"set":{' + ",".join(f"{json.dumps(k)}:{v}" for k, v in sets.items()) + "}}"
         self.seq += 1
@@ -402,8 +501,14 @@ def apply_frame(world, frame):
             if c is None:
                 raise NeedResync(f"patch for unknown character {cid}")
             for k, v in payload.items():
-                if k not in ("__patch__", "__deleted__"):
+                if k not in ("__patch__", "__deleted__", "__ops__"):
                     c[k] = v
+            for k, op in (payload.get("__ops__") or {}).items():
+                cur = c.get(k)
+                if not isinstance(cur, list) or len(cur) != op.get("was") or (
+                        cur and zlib.crc32(_dumps(cur[-1]).encode("utf-8", "replace")) != op.get("tail")):
+                    raise NeedResync(f"list delta for {cid}.{k} doesn't fit the replica's list")
+                c[k] = cur[op.get("drop", 0):] + list(op.get("add") or [])
             for k in payload.get("__deleted__") or ():
                 c.pop(k, None)
         else:

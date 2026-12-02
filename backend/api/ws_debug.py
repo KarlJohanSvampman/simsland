@@ -90,4 +90,10 @@ def loop_stats():
         entry = e.world.get("tick") if e else None
     except Exception:                                     # noqa: BLE001
         pass
-    return {"tick": entry, "time": time.time(), "summary": _summary(stats), "recent": [_round(r) for r in stats[-30:]]}
+    try:
+        from core import replication
+        repl = replication.publisher.report()
+    except Exception as exc:                              # noqa: BLE001
+        repl = {"error": repr(exc)}
+    return {"tick": entry, "time": time.time(), "summary": _summary(stats), "recent": [_round(r) for r in stats[-30:]],
+            "replication": repl}
