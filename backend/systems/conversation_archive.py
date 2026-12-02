@@ -44,6 +44,12 @@ EARLIER_SHOWN = 5
 
 def archive(world, conv):
     """A conversation has ended: keep it, give each participant their copy, and queue it for tagging."""
+    if isinstance(conv.get("plan"), dict) and not conv["plan"].get("closed"):
+        try:                                   # ended some other way (walked off, lost interest): close its plan first,
+            from systems.talk_scripts import close_plan_for   # so the archive gets what the conversation changed
+            close_plan_for(world, conv)
+        except Exception as exc:               # noqa: BLE001
+            print(f"[conversation_archive] plan: {exc!r}")
     chars = world.get("characters") or {}
     lines = [{"tick": h.get("tick"), "speaker": h.get("speaker"), "utterance": h.get("utterance"),
               "speech_act": h.get("speech_act"),

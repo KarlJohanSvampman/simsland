@@ -534,8 +534,9 @@ def _close_plan(world, conv, entry, chars):
     moves said have their effect (systems/conversation_motivation.py, conversation_topics.py,
     conversation_consequences.py)."""
     plan = conv.get("plan")
-    if not isinstance(plan, dict) or not entry.get("next_seq"):
+    if not isinstance(plan, dict) or plan.get("closed") or not entry.get("next_seq"):
         return
+    plan["closed"] = True                                 # once: here, or from the archive if it ended another way
     a, b = chars.get(entry["a"]), chars.get(entry["b"])
     said = [m for m in plan.get("moves_used") or [] if (m.get("seq") or 0) < entry["next_seq"]]
     plan["moves_used"] = said
@@ -559,6 +560,14 @@ def _close_plan(world, conv, entry, chars):
         plan["consequences"] = from_moves(world, conv, a, b, said)
     except Exception as exc:                              # noqa: BLE001
         print(f"[talk_scripts] consequences: {exc!r}")
+
+
+def close_plan_for(world, conv):
+    """The conversation ended some other way than its script running out (systems/conversation_archive.py calls this
+    before archiving it): close its plan now, from what was said so far."""
+    entry = _scripts(world).get(conv.get("id"))
+    if entry:
+        _close_plan(world, conv, entry, world.get("characters") or {})
 
 
 def _step(world, entry):
