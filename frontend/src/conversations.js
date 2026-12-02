@@ -422,7 +422,7 @@ function renderLive() {
       <div class="kv">
         <span>intentions</span><span>${side(p.speaker)} → ${side(p.listener)}</span>
         <span>topic</span><span>${esc(p.topic?.label || p.topic?.id || "")}${p.topic?.subject ? " — " + esc(p.topic.subject) : ""}</span>
-        <span>depth</span><span>aimed ${p.depth ?? "?"}${c.depth_reached ? `, reached ${c.depth_reached}` : ""}</span>
+        <span>depth</span><span>aimed ${(typeof p.depth === "object" ? p.depth?.target : p.depth) ?? "?"}${c.depth_reached ? `, reached ${c.depth_reached}` : ""}</span>
         <span>moves said</span><span>${(p.moves_used || []).filter(m => m.move).map(m => `<span class="pill">${esc(m.move)}</span>`).join(" ") || "–"}</span>
         <span>what it changed</span><span>${(c.consequences || []).map(x => esc(x.what)).join("; ") || "–"}</span>
       </div></div>`;
