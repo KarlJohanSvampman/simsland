@@ -88,7 +88,7 @@ s1 = next(i["strength"] for i in k["social_intentions"] if i["intention"] == "co
 check("C: it halves over its half-life", abs(s1 - s0 / 2) < 0.01, (s0, s1))
 
 w, k, r = fresh()
-k["grievances"] = [{"caused_by": "robert", "weight": 1.2, "details": {"commitment": "do the dishes after dinner"}}]
+k["grievances"] = [{"caused_by": "robert", "weight": 12.0, "details": {"commitment": "do the dishes after dinner"}}]
 w["characters"]["susan"]["relationships"] = {}
 k["relationships"]["susan"] = {"friendship": 60, "trust": 60}
 k["_wants_to_vent"] = [{"about": "robert", "what": "the dishes piling up (unresolved)"}]

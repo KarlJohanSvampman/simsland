@@ -4,21 +4,27 @@ systems/conversation_motivation.py -- why a character wants to talk to someone: 
 Design: "Conversation intentions, threads and moves" (2026-12-01). An intention is what a character wants from a person
 right now (simulations/<sim>/conversation_intentions.json: catch_up, seek_reassurance, share_excitement, confide,
 resolve_tension, make_amends, flirt, gossip, ask_for_help, ...). It exists before any line is written; starting a
-conversation means acting on the strongest one that fits who is around.
+conversation means acting on one that fits who is around -- drawn by strength, not always the strongest.
 
     c["social_intentions"] = [{"intention", "target_id" (None = anyone suitable), "strength" 0-1, "priority" 1-5,
                                "reason", "topic"?, "subject"?, "since_tick", "renewed_tick"}]
 
-  * At most MAX_INTENTIONS, each with its own priority rank (1 = most pressing; no two share one); a new one that is
-    weaker than all five doesn't get in, otherwise the weakest drops off.
+  * At most MAX_INTENTIONS, each with its own priority rank (1 = strongest; no two share one); a new one that is
+    weaker than all five doesn't get in, otherwise the weakest drops off. The rank is for showing and for keeping a
+    slot; it doesn't decide what's said.
+  * Tension (resolve_tension, make_amends) toward at most TENSION_MAX_PEOPLE people, raised only by grievances that
+    add up to GRIEVANCE_MIN and scaled up to GRIEVANCE_FULL (systems/grievances.py's weights).
+  * Once a conversation served one (acted_on), its source can't renew it for SPENT_COOLDOWN_S.
   * Strength halves over the intention's half_life_hours unless something renews it.
   * refresh() (every REFRESH_S, everyone) raises them from life: grievances and things to repair, what they want to
     vent about, worries and stress, loneliness, crushes, people they haven't caught up with, friends not seen for days,
     and the notable things that happened to them since the last look (their memories: good news to share, a setback to
     confide).
-  * for_partner(c, other) -- the intention c acts on with this person now.
+  * for_partner(c, other) -- the intention c acts on with this person now: a strength-weighted draw among those aimed
+    at them (stable for ten minutes), else among the "anyone" ones, else a light default.
 """
 
+import random
 import re
 
 from core import scheduler as _scheduler
@@ -28,6 +34,16 @@ OWNER = "conversation_motivation"
 MAX_INTENTIONS = 5
 REFRESH_S = 600
 MIN_STRENGTH = 0.08
+# Tension (resolve_tension / make_amends) -- 2026-12-02: every grievance raised it at 0.8 (grievance weights run 0-30+,
+# systems/grievances.py; this read them as 0-2), so nine of fourteen characters had it toward three or four people and
+# nothing else got a slot. Now: only grievances that add up to something, scaled to how much, toward at most two people.
+TENSION = ("resolve_tension", "make_amends")
+TENSION_MAX_PEOPLE = 2
+GRIEVANCE_MIN = 4.0                    # summed weight against someone below this: not worth a conversation
+GRIEVANCE_FULL = 30.0                  # systems/grievances.py::CONFRONT_THRESHOLD
+# A conversation served an intention: its source can't push it back up for this long (or it would be renewed at full
+# strength at the next refresh, ten minutes later, and be the topic of every conversation with that person).
+SPENT_COOLDOWN_S = 6 * 3600
 RECONNECT_AFTER_S = 3 * 86400
 GOOD_NEWS_TAGS = {"leisure", "leisure_event", "achievement", "promotion", "hired", "won", "good_news", "purchase",
                   "learned", "plan"}
@@ -62,10 +78,25 @@ def intentions_of(c):
     return c.setdefault("social_intentions", [])
 
 
+def tension_strength(total_weight):
+    """0.15 at a grievance worth talking about, up to 0.65 at the point they'd confront them."""
+    return round(0.15 + 0.5 * min(1.0, max(0.0, total_weight) / GRIEVANCE_FULL), 3)
+
+
 def _rank(c):
-    """Unique priorities: strongest first, then the most recently renewed, then by name."""
+    """Unique priorities: strongest first, then the most recently renewed, then by name. The order is for showing
+    (the Live tab) and for which five keep a slot; it doesn't decide what's said -- for_partner() draws by strength.
+    Tension toward more than TENSION_MAX_PEOPLE people: only the strongest ones stay."""
     lst = intentions_of(c)
     lst.sort(key=lambda i: (-i["strength"], -(i.get("renewed_tick") or 0), i["intention"], str(i.get("target_id"))))
+    people = []
+    for i in list(lst):
+        if i["intention"] in TENSION:
+            if i.get("target_id") not in people:
+                if len(people) >= TENSION_MAX_PEOPLE:
+                    lst.remove(i)
+                    continue
+                people.append(i.get("target_id"))
     del lst[MAX_INTENTIONS:]
     for n, i in enumerate(lst, 1):
         i["priority"] = n
@@ -99,6 +130,9 @@ def raise_intention(c, world, intention, target_id=None, strength=0.5, reason=""
         if i["intention"] == intention and i.get("target_id") == target_id:
             if strength >= i["strength"] or not i.get("reason"):
                 i.update(reason=reason or i.get("reason"), topic=topic or i.get("topic"), subject=subject or i.get("subject"))
+            if i.get("spent_tick") is not None and now - i["spent_tick"] < SPENT_COOLDOWN_S:
+                _rank(c)                                  # just talked it through: it doesn't come straight back
+                return i
             i["strength"] = round(max(i["strength"], strength), 4)
             i["renewed_tick"] = i["_decayed_tick"] = now
             _rank(c)
@@ -123,7 +157,7 @@ def acted_on(c, world, intention, target_id=None):
     for i in intentions_of(c):
         if i["intention"] == intention and i.get("target_id") in (target_id, None):
             i["strength"] = round(i["strength"] * 0.3, 4)
-            i["_decayed_tick"] = _tick(world)
+            i["_decayed_tick"] = i["spent_tick"] = _tick(world)
     decay(c, world)
 
 
@@ -179,21 +213,34 @@ def refresh(c, world):
     emotion = c.get("emotion") or ""
     now = _tick(world)
 
-    # grievances and things that need repairing with someone
-    worst = {}
+    # grievances and things that need repairing with someone: what adds up to something, scaled to how much
+    total = {}
     for g in c.get("grievances") or []:
         oid = g.get("caused_by")
-        if oid in chars:
-            worst[oid] = max(worst.get(oid, 0.0), _n(g.get("weight")))
-    for oid, w in worst.items():
-        raise_intention(c, world, "resolve_tension", oid, 0.3 + 0.25 * min(2.0, w),
+        if oid in chars and not g.get("resolved"):
+            total[oid] = total.get(oid, 0.0) + _n(g.get("weight"))
+    # tension no stronger than the grievances still justify (they fade; and worlds saved before 2026-12-02 have it at
+    # 0.8 toward everyone) -- unless they also want to repair things with that person
+    repair = set((c.get("wants_to_repair") or {}).keys())
+    for i in intentions_of(c):
+        if i["intention"] == "resolve_tension" and i.get("target_id") not in repair:
+            w = total.get(i.get("target_id"), 0.0)
+            cap = tension_strength(w) if w >= GRIEVANCE_MIN else 0.0
+            if i["strength"] > cap:
+                i["strength"] = round(cap, 4)
+    c["social_intentions"] = [i for i in intentions_of(c) if i["strength"] >= MIN_STRENGTH]
+    _rank(c)
+    for oid, w in sorted(total.items(), key=lambda kv: -kv[1])[:TENSION_MAX_PEOPLE]:
+        if w < GRIEVANCE_MIN:
+            continue
+        raise_intention(c, world, "resolve_tension", oid, tension_strength(w),
                         f"something {chars[oid].get('name', 'they').split(' ')[0]} did is still bothering you",
                         topic="people.between_us")
     for oid, rep in (c.get("wants_to_repair") or {}).items():
         if oid not in chars:
             continue
         sorry = bool(traits & {"forgiving", "cooperative", "empathetic", "compassionate", "diplomatic", "guilt_prone"})
-        raise_intention(c, world, "make_amends" if sorry else "resolve_tension", oid, 0.55,
+        raise_intention(c, world, "make_amends" if sorry else "resolve_tension", oid, 0.45,
                         _clause((rep or {}).get("recalled")) or "things have been bad between you",
                         topic="people.between_us", subject=(rep or {}).get("topic"))
 
@@ -330,23 +377,35 @@ _NEEDS_CLOSENESS = {"seek_reassurance": 1, "confide": 2, "gossip": 1, "get_atten
                     "seek_companionship": 0}
 
 
+def _draw(cands, rng):
+    if not cands:
+        return None
+    total = sum(max(0.0, i.get("strength") or 0) for i in cands)
+    if total <= 0:
+        return cands[0]
+    x = rng.random() * total
+    for i in cands:
+        x -= max(0.0, i.get("strength") or 0)
+        if x <= 0:
+            return i
+    return cands[-1]
+
+
 def for_partner(c, other, world):
     """The intention c acts on with other now: one aimed at them, else an "anyone" one that suits them, else a light
     default (catch up with people they know, keep company with others). Returns a dict (never None)."""
     oid = (other or {}).get("id")
     decay(c, world)
-    best = None
-    for i in intentions_of(c):
-        if i.get("target_id") == oid:
-            best = i
-            break
+    # Not always the top one: a draw weighted by strength among those aimed at them, so a strong grievance comes up
+    # most of the time but they still sometimes just catch up. Stable for ten minutes (one conversation asks it
+    # several times: the act, the script writer's brief, the end).
+    rng = random.Random(f"{c.get('id')}:{oid}:{_tick(world) // 600}:want")
+    best = _draw([i for i in intentions_of(c) if i.get("target_id") == oid], rng)
     if best is None:
         from systems.conversation_topics import closeness_level
         level = closeness_level(c, other or {})
-        for i in intentions_of(c):
-            if i.get("target_id") is None and level >= _NEEDS_CLOSENESS.get(i["intention"], 1):
-                best = i
-                break
+        best = _draw([i for i in intentions_of(c) if i.get("target_id") is None
+                      and level >= _NEEDS_CLOSENESS.get(i["intention"], 1)], rng)
     if best is not None:
         return dict(best)
     known = oid in (c.get("relationships") or {}) or (c.get("household_id") and c.get("household_id") == (other or {}).get("household_id"))
