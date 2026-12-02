@@ -40,6 +40,12 @@ W["characters"]["kathleen"]["social_intentions"] = [{"intention": "confide", "ta
                                                      "priority": 1, "reason": "test"}]
 W["threads"] = {"kathleen|robert": [{"id": "th_1", "subject": "the promotion", "state": "ongoing", "whose": "kathleen",
                                      "weight": 0.6, "updated_tick": 499000}]}
+# an archive like a real one: lots of old conversations from before plans existed, a newer one with a plan
+W["conversation_archive"] = {f"old{n}": {"id": f"old{n}", "names": {"a": "A", "b": "B"}, "ended_tick": 1000 + n}
+                             for n in range(60)}
+W["conversation_archive"]["new1"] = {"id": "new1", "names": {"kathleen": "Kathleen", "robert": "Robert"},
+                                     "ended_tick": 499900, "plan": {"topic": {"id": "work.career"}, "depth": 2},
+                                     "consequences": [{"who": "kathleen", "what": "felt listened to"}]}
 snapshot = copy.deepcopy(W)
 CA._world = lambda sim_id: W
 
@@ -93,6 +99,8 @@ k = next(ch for ch in lv["characters"] if ch["id"] == "kathleen")
 check("live: what she wants, from whom", k["intentions"][0]["intention"] == "confide" and k["intentions"][0]["target_name"])
 check("live: the threads, with names", lv["threads"] and lv["threads"][0]["subject"] == "the promotion"
       and len(lv["threads"][0]["pair"]) == 2)
+check("live: the planned conversation is found among the old ones", [c["id"] for c in lv["conversations"]] == ["new1"]
+      and lv["conversations"][0]["tick"] == 499900, lv["conversations"][:2])
 t = cl.post("/admin/conversations/try", json={"a": "kathleen", "b": "robert"})
 tj = t.json()
 check("try: her intention, topics, the opener and the brief", t.status_code == 200 and tj["a_wants"]["intention"] == "confide"

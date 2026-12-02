@@ -114,5 +114,15 @@ t = {x[1]: x[2] for x in tension(k)}
 check("an old world's 0.8 tension comes down to what the grievances justify", t.get(ids[1], 0) < 0.35
       and ids[2] not in t and ids[3] not in t, t)
 
+# wanting to repair things: 0.45 at most, unless the grievances justify more -- old 0.8 values come down too
+w, ids = fresh()
+k = w["characters"][ids[0]]
+k["wants_to_repair"] = {ids[1]: {"recalled": "the fight"}}
+k["social_intentions"] = [{"intention": "resolve_tension", "target_id": ids[1], "strength": 0.8, "reason": "old",
+                           "renewed_tick": w["tick"], "_decayed_tick": w["tick"]}]
+MO.refresh(k, w)
+t = tension(k)
+check("wanting to repair: it stays, at the repair strength, not the old 0.8", t and abs(t[0][2] - MO.REPAIR_STRENGTH) < 0.01, t)
+
 print(f"\n{len(failures)} failure(s)" if failures else "\nall ok")
 sys.exit(1 if failures else 0)
