@@ -366,11 +366,9 @@ def live(sim_id: str = "default"):
             threads.append({**t, "pair": [names.get(a, a), names.get(b, b)], "whose_name": names.get(t.get("whose"))})
     threads.sort(key=lambda t: -(t.get("updated_tick") or 0))
     convs = []
-    for e in sorted((world.get("conversation_archive") or {}).values(), key=lambda e: -(e.get("end_tick") or
-                                                                                         e.get("start_tick") or 0))[:40]:
-        if not isinstance(e, dict) or not e.get("plan"):
-            continue
-        convs.append({"id": e.get("id"), "names": list((e.get("names") or {}).values()), "tick": e.get("end_tick"),
+    planned = [e for e in (world.get("conversation_archive") or {}).values() if isinstance(e, dict) and e.get("plan")]
+    for e in sorted(planned, key=lambda e: -(e.get("ended_tick") or e.get("started_tick") or 0))[:40]:
+        convs.append({"id": e.get("id"), "names": list((e.get("names") or {}).values()), "tick": e.get("ended_tick"),
                       "plan": e["plan"], "consequences": e.get("consequences") or [],
                       "subject": (e.get("tags") or {}).get("subject"),
                       "depth_reached": (e.get("tags") or {}).get("depth_reached")})

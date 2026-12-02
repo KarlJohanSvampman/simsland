@@ -41,6 +41,7 @@ TENSION = ("resolve_tension", "make_amends")
 TENSION_MAX_PEOPLE = 2
 GRIEVANCE_MIN = 4.0                    # summed weight against someone below this: not worth a conversation
 GRIEVANCE_FULL = 30.0                  # systems/grievances.py::CONFRONT_THRESHOLD
+REPAIR_STRENGTH = 0.45                 # wanting to repair things with someone (c["wants_to_repair"])
 # A conversation served an intention: its source can't push it back up for this long (or it would be renewed at full
 # strength at the next refresh, ten minutes later, and be the topic of every conversation with that person).
 SPENT_COOLDOWN_S = 6 * 3600
@@ -223,9 +224,11 @@ def refresh(c, world):
     # 0.8 toward everyone) -- unless they also want to repair things with that person
     repair = set((c.get("wants_to_repair") or {}).keys())
     for i in intentions_of(c):
-        if i["intention"] == "resolve_tension" and i.get("target_id") not in repair:
+        if i["intention"] in TENSION:
             w = total.get(i.get("target_id"), 0.0)
             cap = tension_strength(w) if w >= GRIEVANCE_MIN else 0.0
+            if i.get("target_id") in repair:
+                cap = max(cap, REPAIR_STRENGTH)
             if i["strength"] > cap:
                 i["strength"] = round(cap, 4)
     c["social_intentions"] = [i for i in intentions_of(c) if i["strength"] >= MIN_STRENGTH]
@@ -240,7 +243,7 @@ def refresh(c, world):
         if oid not in chars:
             continue
         sorry = bool(traits & {"forgiving", "cooperative", "empathetic", "compassionate", "diplomatic", "guilt_prone"})
-        raise_intention(c, world, "make_amends" if sorry else "resolve_tension", oid, 0.45,
+        raise_intention(c, world, "make_amends" if sorry else "resolve_tension", oid, REPAIR_STRENGTH,
                         _clause((rep or {}).get("recalled")) or "things have been bad between you",
                         topic="people.between_us", subject=(rep or {}).get("topic"))
 
