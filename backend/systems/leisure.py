@@ -12,6 +12,7 @@ indicator of whether a kid for example will nag about getting a ride".
 What they can sign up for is the roster's leisure entries (simulations/<sim>/offgrid_activities.json, kind "leisure").
 
   * Memberships -- c["leisure_activities"]: picked once per character (assign()): children more often than grown-ups,
+    (ensure_membership() tops it up to at least one -- POST /admin/plan_week),
     an activity that matches their hobbies or traits far more likely. A lesson (format "private") is theirs alone; a group
     or team is shared -- world["leisure_groups"], one per activity and age bracket, filled up to its group_size.
   * The week -- plan_week(): at the start of each week (and for anyone not yet planned this week, within the hour), each
@@ -84,6 +85,24 @@ def assign(c, world, rnd=random):
         join(c, world, tid, rnd=rnd)
         pool.pop(tid, None)
     return c.get("leisure_activities") or []
+
+
+def ensure_membership(c, world, at_least=1, rnd=random):
+    """At least `at_least` activities for this character (an admin asked for everyone to have one): the usual assign()
+    first, then picks the same way -- matching hobbies and traits far more likely -- until they have enough or nothing
+    suits them (under 5, or no activity for their age). Returns the memberships added."""
+    if c.get("is_workplace_npc") or c.get("alive") is False or (c.get("age") or 0) < 5:
+        return []
+    have_before = list(c.get("leisure_activities") or [])
+    assign(c, world, rnd)
+    have = {m.get("template") for m in c.get("leisure_activities") or []}
+    pool = {k: v for k, v in R.leisure_templates().items() if eligible(c, v) and k not in have}
+    while len(c.get("leisure_activities") or []) < at_least and pool:
+        ids = sorted(pool)
+        tid = rnd.choices(ids, weights=[_weight(c, pool[i]) for i in ids])[0]
+        join(c, world, tid, rnd=rnd)
+        pool.pop(tid, None)
+    return [m for m in c.get("leisure_activities") or [] if m not in have_before]
 
 
 def join(c, world, template_id, rnd=random):
@@ -346,6 +365,36 @@ def plan_week(world, force=False, rnd=random):
         except Exception as exc:                          # noqa: BLE001
             print(f"[leisure] plan {c.get('id')}: {exc!r}")
     return made
+
+
+def replan_week_now(world, at_least=1, ids=None, rnd=random):
+    """What the week boundary does for planning (systems/calendar_handlers.py::on_week), now: everyone gets at least
+    `at_least` leisure activity, a fresh week schedule, and this week's sessions planned (forced). Not the rest of
+    on_week -- no bills, pensions, premiums or reset weekly counts, so nothing is paid or counted twice.
+    Returns {char_id: {"name", "added", "activities", "sessions"}}."""
+    import sim_loop as S
+    chars = world.get("characters") or {}
+    out = {}
+    for cid, c in chars.items():
+        if (ids and cid not in ids) or not isinstance(c, dict) or c.get("is_workplace_npc") or c.get("alive") is False:
+            continue
+        added = ensure_membership(c, world, at_least=at_least, rnd=rnd) if at_least else []
+        try:
+            c["schedule"] = S.generate_week_schedule(c, world)
+            S.adjust_for_household(c, world)
+            S.distribute_lt_needs(c, world=world)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[leisure] schedule {cid}: {exc!r}")
+        out[cid] = {"name": c.get("name"), "added": [m["label"] for m in added],
+                    "activities": [m["label"] + (f" ({m['group_name']})" if m.get("group_name") else "")
+                                   for m in c.get("leisure_activities") or []]}
+    plan_week(world, force=True, rnd=rnd)
+    week = set(DP.week_dates(world).values())
+    for cid, row in out.items():                          # what leisure put in their plans this week
+        row["sessions"] = sorted(f"{p.get('date')} {p.get('start')}-{p.get('end')}: {p.get('label') or p.get('activity')}"
+                                 for p in chars[cid].get("dated_plans") or []
+                                 if p.get("source") == "leisure" and p.get("date") in week)
+    return out
 
 
 def ensure_week(world, entry=None):

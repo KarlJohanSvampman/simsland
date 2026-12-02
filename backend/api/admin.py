@@ -459,6 +459,24 @@ def settle_characters(payload: dict = None, sim_id: str = DEFAULT_SIM_ID):
     return {"ok": True, "settled": out}
 
 
+@router.post("/plan_week")
+@command("admin.plan_week", entities="world")
+def plan_week_now(payload: dict = None, sim_id: str = DEFAULT_SIM_ID):
+    """The week's planning now, as the week boundary would do it (systems/leisure.py::replan_week_now): everyone gets at
+    least `leisure_at_least` leisure activity (default 1; 0 = don't add any), a fresh week schedule, and this week's
+    lessons, practices, matches and gigs planned -- with rides and spectators. No bills, pensions or reset counts.
+    payload: {"leisure_at_least": 1, "character_ids": [...]} (default: everyone who is not a workplace NPC)."""
+    payload = payload or {}
+    with world_lock():
+        world = load_world(sim_id)
+        from systems.leisure import replan_week_now
+        out = replan_week_now(world, at_least=int(payload.get("leisure_at_least", 1)), ids=payload.get("character_ids"))
+        from sim_loop import _mark_dirty
+        _mark_dirty(world, char_ids=list(out.keys()))
+        save_world(sim_id, world)
+    return {"ok": True, "characters": out}
+
+
 @router.get("/vision")
 def get_vision_settings(sim_id: str = DEFAULT_SIM_ID):
     """The vision settings in force (metres at which a face can still be told, per level; the detection multiplier; the length of a
