@@ -38,9 +38,13 @@ SWEEP_EVERY = 600
 # words in an obligation -> the activities that keep it (first match wins)
 TASKS = [
     (r"\bdish(es)?\b|wash(ing)? up|dishwasher", ["wash_dishes", "load_dishwasher"]),
-    (r"\bclean(ing)? up|\btid(y|ying) up|clean up after", ["dust_and_wipe", "clean", "wash_dishes", "vacuum"]),   # before "dinner"
+    (r"\bclean(ing)?[ -]?up|\btid(y|ying) up|clean up after", ["dust_and_wipe", "clean", "wash_dishes", "vacuum"]),   # before "dinner"
     (r"\blaundry|wash(ing)? (the )?clothes|\bironing\b", ["do_laundry_fill", "do_laundry", "dry_laundry"]),
     (r"\btrash|garbage|rubbish|\bbins?\b|recycl", ["take_out_trash", "dispose_trash"]),
+    # anything about cleaning or a mess, before the meal words: "dinner cleanup", "check on Christopher's mess after
+    # dinner" were read as cooking (live 2026-12-03) -- no cleaning ever kept them, so they were missed every day and
+    # every miss was another grievance and another argument about cleaning up after dinner
+    (r"\bclean\w*|\btid(y|ying)\b|\bmess(y|es)?\b|\bdust\b|\bwipe\b", ["dust_and_wipe", "clean", "vacuum", "wash_dishes"]),
     (r"\bcook|dinner|\bmeals?\b|breakfast|lunch", ["cook_recipe", "cook", "prepare_food"]),
     (r"\bvacuum|hoover", ["vacuum"]),
     (r"\bplants?\b|\bgarden|\bweed|\byard|\blawn|outdoor", ["water_plants", "weed_plants"]),

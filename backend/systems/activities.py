@@ -2283,6 +2283,11 @@ def complete_activity(
                           "drink_alcohol", "have_drink"):
         from systems.chores import maybe_spill
         maybe_spill(c, world)
+    try:                                              # every activity dirties the room by its cost (mess_costs.json)
+        from systems.chores import activity_mess
+        activity_mess(c, world, activity_type)
+    except Exception as exc:                          # noqa: BLE001
+        print(f"[activities] mess: {exc!r}")
 
     # =====================================
     # SLEEP

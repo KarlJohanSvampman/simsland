@@ -19,7 +19,7 @@ import random
 
 CLEANLINESS_MAX = 100.0
 CLEANLINESS_MIN = 0.0
-PASSIVE_DECAY_PER_TICK = 0.01   # ambient living slowly dirties a zone
+PASSIVE_DECAY_PER_TICK = 0.01   # (old flat decay; now mess_costs.json: per person, per activity, ambient)
 
 # How much a completed chore raises its zone's cleanliness by.
 CLEAN_CHORE_RESTORE = {
@@ -169,15 +169,85 @@ def zone_to_clean(world, c, wanted=None):
     return here
 
 
+# ── how rooms get dirty (simulations/<sim>/mess_costs.json; the user, 2026-12-03) ─────────────────────────────────────
+# A room loses cleanliness for the people in it (every interval, per person, asleep counting less) and for what they
+# do there (every finished activity costs its own amount -- cooking a lot, a shower some, watching TV a little,
+# cleaning nothing). Before, rooms only dirtied by a flat 0.01 every 30 s and an occasional spill.
+
+_MESS = {"mtime": None, "data": None}
+
+
+def mess_costs(sim_id="default"):
+    import json, os
+    from core.definitions import BASE
+    path = BASE / sim_id / "mess_costs.json"
+    try:
+        mt = os.path.getmtime(path)
+    except OSError:
+        return {}
+    if _MESS["mtime"] != mt:
+        try:
+            with open(path, encoding="utf-8") as f:
+                _MESS["data"] = json.load(f)
+            _MESS["mtime"] = mt
+        except (OSError, ValueError) as exc:
+            print(f"[chores] mess_costs.json: {exc!r}")
+            return _MESS["data"] or {}
+    return _MESS["data"] or {}
+
+
+def _category_of(activity_type):
+    try:
+        from core.definitions import load_definitions
+        return ((load_definitions("default").get("activity_templates") or {}).get(activity_type) or {}).get("category")
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
+def mess_cost(activity_type):
+    """How much cleanliness one finished `activity_type` costs the room it was done in."""
+    import re
+    m = mess_costs()
+    t = str(activity_type or "")
+    by = m.get("by_activity") or {}
+    if t in by:
+        return float(by[t])
+    for pat, cost in m.get("by_keyword") or []:
+        if re.search(pat, t, re.I):
+            return float(cost)
+    cat = _category_of(t)
+    if cat and cat in (m.get("by_category") or {}):
+        return float(m["by_category"][cat])
+    return float(m.get("default", 0.5))
+
+
+def activity_mess(c, world, activity_type):
+    """A finished activity dirties the room it was done in by its cost (activities.py::complete_activity)."""
+    cost = mess_cost(activity_type)
+    zone = zone_key_for_character(c)
+    if cost > 0 and zone:
+        adjust_room_cleanliness(world, zone, -cost)
+    return cost
+
+
 def tick_room_cleanliness_decay(world):
-    """Passive ambient dirtying, called on a slow cadence. Zones nobody's
-    ever touched stay implicitly at CLEANLINESS_MAX (get_room_cleanliness's
-    default) -- no need to pre-seed every building's zones up front."""
-    store = world.get("room_cleanliness")
-    if not store:
-        return
-    for zone_key in list(store.keys()):
-        store[zone_key] = max(CLEANLINESS_MIN, store[zone_key] - PASSIVE_DECAY_PER_TICK)
+    """Every interval (core/flow.py PROCESS `cleanliness`): each room loses per_person for everyone in it (asleep:
+    asleep_factor of a person), and every room on record loses ambient. Rooms nobody has ever been in stay implicitly
+    at CLEANLINESS_MAX (get_room_cleanliness's default)."""
+    m = mess_costs()
+    per, asleep_f, ambient = float(m.get("per_person", 1.0)), float(m.get("asleep_factor", 0.25)), float(m.get("ambient", 0.3))
+    people = {}
+    for c in (world.get("characters") or {}).values():
+        if not isinstance(c, dict) or c.get("alive") is False or c.get("off_grid") or c.get("is_workplace_npc"):
+            continue
+        zone = zone_key_for_character(c)
+        if not zone:
+            continue
+        asleep = (c.get("activity") or {}).get("type") == "sleep"
+        people[zone] = people.get(zone, 0.0) + (asleep_f if asleep else 1.0)
+    store = world.setdefault("room_cleanliness", {})
+    for zone in set(store) | set(people):
+        adjust_room_cleanliness(world, zone, -(ambient + per * people.get(zone, 0.0)))
 
 
 # =========================================================

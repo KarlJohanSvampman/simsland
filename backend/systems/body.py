@@ -83,7 +83,7 @@ _RANDOMIZED_ON_INSERT = {
 # the private trackers are timestamps/day-numbers, not meters).
 _NON_PERCENT_BODY_FIELDS = {
     "hours_awake", "nutrients_today", "calories_today", "fat_cal_today", "toilet_visits_needed_today",
-    "_wake_sim_time", "_nutrients_reset_day",
+    "_wake_sim_time", "_asleep_since", "_nutrients_reset_day",
     "_sleep_hours_today", "sleep_hours_log", "_stimulant_until_tick",
 }
 
@@ -253,6 +253,31 @@ def drain_stamina(c, amount):
     c["stamina"] = max(0.0, c.get("stamina", 1.0) - amount)
 
 
+# ── waking up, however the sleep ended ────────────────────────────────────────
+# hours_awake was reset only by on_sleep_complete(), i.e. a sleep that ran to its natural end; one ended any other way
+# (an alarm, the morning's schedule, being woken, interrupt_activity) never reset it. Live 2026-12-03: everyone
+# "awake" for 159-231 hours while sleeping every night -- in their memories ("I've been awake for 140 hours"), and
+# draining their energy (it falls off past 12-15 hours awake). Now the moment they stop being asleep counts.
+FULL_SLEEP_S = 3 * 3600          # this much sleep starts the awake clock again
+NAP_CREDIT = 2.0                 # a shorter sleep takes this many times its length off it
+MIN_SLEEP_S = 10 * 60            # less than this isn't sleep
+
+
+def _track_sleep(b, world, is_asleep):
+    now = float(world.get("sim_time", 0.0) or 0.0)
+    if is_asleep:
+        b.setdefault("_asleep_since", now)
+        return
+    since = b.pop("_asleep_since", None)
+    if since is None:
+        return
+    slept = now - float(since)
+    if slept >= FULL_SLEEP_S:
+        b["_wake_sim_time"] = now
+    elif slept >= MIN_SLEEP_S and b.get("_wake_sim_time") is not None:
+        b["_wake_sim_time"] = min(now, float(b["_wake_sim_time"]) + NAP_CREDIT * slept)
+
+
 # ── main tick ─────────────────────────────────────────────────────────────────
 
 def update_body_needs(c, dt=1.0, world=None, asleep=None, stimulant=None, check_health=True):
@@ -270,6 +295,7 @@ def update_body_needs(c, dt=1.0, world=None, asleep=None, stimulant=None, check_
 
     # ── HOURS AWAKE  (real-seconds based, not tick-rate dependent) ───────────
     if world is not None:
+        _track_sleep(b, world, is_asleep)
         wake_at = b.get("_wake_sim_time")
         if wake_at is not None:
             b["hours_awake"] = max(0.0, (world.get("sim_time", 0.0) - wake_at) / 3600.0)
