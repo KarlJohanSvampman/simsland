@@ -78,6 +78,14 @@ p = DP.add(mom, w2, {"date": date, "start": "19:00", "end": "21:00", "activity":
 blocks = [b["activity"] for b in mom["schedule"]["week"][day]]
 check("... and that night it's off her schedule (the other parent does it)", "check_on_kids" not in blocks
       and "leisure_activity" in blocks, blocks)
+# both parents can't count on each other the same evening: the first one out takes the cover
+dad["schedule"] = {"week": {day: [{"start": "20:00", "end": "21:00", "activity": "check_on_kids"}]}}
+check("... and once she's out over the kids' slot, he isn't free then that evening", not DP.is_free(dad, w2, date, 19 * 60, 21 * 60))
+check("... though he still is outside that slot", DP.is_free(dad, w2, date, 17 * 60, 19 * 60 + 30))
+other_date = next((d for d in DP.week_dates(w2).values() if d != date), None)
+if other_date:
+    dad["schedule"]["week"][DP.weekday_of(other_date)] = [{"start": "20:00", "end": "21:00", "activity": "check_on_kids"}]
+    check("... another evening he can go out again (she's home that night)", DP.is_free(dad, w2, other_date, 19 * 60, 21 * 60))
 w2["households"] = {"hh1": {"members": [mom["id"]]}}
 mom["schedule"] = {"week": {day: [{"start": "20:00", "end": "21:00", "activity": "check_on_kids"}]}}
 check("a single parent: still busy then", not DP.is_free(mom, w2, date, 19 * 60, 21 * 60))
