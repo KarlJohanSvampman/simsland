@@ -107,6 +107,10 @@ def add_grievance(c, caused_by_id, event_type, world, severity=None, details=Non
     Record a new grievance on character c against caused_by_id.
     severity overrides the default for event_type.
     """
+    if world is not None:                       # a child doesn't hold the household against the grown-ups in charge
+        from systems.family_roles import kid_may_hold
+        if not kid_may_hold(world, c, caused_by_id, event_type, details):
+            return None
     sync_social_decay(c, world.get("tick", 0) if world else 0)      # what is left of the old ones first
     if world is not None:
         _wake_for_next_check(c, world)                              # the thresholds are looked at next period

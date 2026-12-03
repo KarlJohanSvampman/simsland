@@ -546,9 +546,13 @@ def candidates(c, other, world, intention=None, act=None):
     want = (R.intentions().get(intention) or {}) if intention else {}
     level = closeness_level(c, other)
     out = []
+    from systems.family_roles import is_child, in_charge_of
+    kid_to_boss = bool(other) and is_child(c) and in_charge_of(world, other, c)
     for tid, t in REG.topics().items():
         if int(t.get("sensitivity", 0)) > level:
             continue
+        if kid_to_boss and (t.get("category") == "household" or tid.startswith("household.")):
+            continue                                      # a child doesn't bring up the housework with Mom
         min_age = int(t.get("min_age", 0))
         if (c.get("age") or 99) < min_age or ((other or {}).get("age") or 99) < min_age:
             continue

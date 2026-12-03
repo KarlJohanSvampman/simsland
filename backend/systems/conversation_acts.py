@@ -674,6 +674,14 @@ def prompt_lines(c, world):
                          f"yell (start what you say with YELL:).")
         if p.get("recent"):
             lines.append(f"What you've talked about with {who} before: {'; '.join(p['recent'])}.")
+        try:                                              # kids act like kids; the parent is the boss
+            from systems.family_roles import own_line
+            other = (world.get("characters") or {}).get(p["with"])
+            role = own_line(world, c, other) if other else None
+            if role:
+                lines.append(role)
+        except Exception:                                 # noqa: BLE001
+            pass
     if lines:
         lines.append("Write what you say inside that -- in your own voice, about the actual thing.")
     return lines
