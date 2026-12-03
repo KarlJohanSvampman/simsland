@@ -165,6 +165,40 @@ check("B: after the last line it ends ('finished')", ended and ended[-1] == (con
 check("B: the queues are empty, the script gone", not w.get("speech_queue") and not w.get("talk_scripts"))
 check("B: just after, not a new one yet", T.just_finished(w, "a", "b"))
 
+# B-timing (2026-12-03): one bubble at a time, BUBBLE_S seconds each; the socialize lasts as long as the lines left
+w, a, b = mk_world()
+conv = mk_conv(w)
+conv["history"].append({"speaker": "a", "utterance": "Got a sec?", "tick": w["tick"], "speech_act": "request"})
+e = T.start(w, conv, a, b, "in_person", opener="Got a sec?", engagement="engage_fully")
+check("timing: socialize starts at its usual 15 minutes while the script is written", a["activity"]["duration"] == 900)
+run(w, 3)
+SCRIPTS[conv["id"]] = [{"speaker": "a", "line": "Dinner at six?", "act": "question"},
+                      {"speaker": "b", "line": "Sure.", "act": "agree"},
+                      {"speaker": "a", "line": "Great, see you then.", "act": "goodbye"}]
+w["tick"] += 1
+T.tick(w)
+left = Q.count(w, conv["id"])
+end_a = a["activity"]["phase_started_tick"] + a["activity"]["duration"]
+check("timing: once written, the socialize ends when the last line's bubble does", left == 3
+      and end_a == e["next_due"] + 3 * T.BUBBLE_S, (left, end_a, e.get("next_due"), w["tick"]))
+check("timing: ... for both of them", b["activity"]["phase_started_tick"] + b["activity"]["duration"] == end_a)
+seen = []
+for _ in range(60):
+    n = len(conv["history"])
+    w["tick"] += 1
+    T.tick(w)
+    if len(conv["history"]) > n:
+        seen.append(w["tick"])
+        sp = a if conv["history"][-1]["speaker"] == "a" else b
+        check(f"timing: the bubble lasts {T.BUBBLE_S} s", sp["current_speech"]["expires_at_tick"] == w["tick"] + T.BUBBLE_S)
+    if not conv["active"]:
+        break
+gaps = [y - x for x, y in zip(seen, seen[1:])]
+check("timing: lines 7 s apart (the scheduler's 2-tick step aside)", gaps and all(T.BUBBLE_S <= g <= T.BUBBLE_S + 2 for g in gaps), gaps)
+check("timing: when the last line's said, the socialize ends (not 15 minutes later)",
+      all(not x.get("activity") or w["tick"] - x["activity"]["phase_started_tick"] >= x["activity"]["duration"] for x in (a, b)),
+      [(x.get("activity") or {}).get("duration") for x in (a, b)])
+
 # B2: their first answer answers what was said (not a stock "Yeah?")
 w, a, b = mk_world()
 conv = mk_conv(w)
