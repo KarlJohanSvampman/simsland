@@ -51,6 +51,11 @@ SCRIPTED_MEDIUMS = ("in_person", "call", "text", "email")
 
 MAX_ATTEMPTS = 3
 WRITE_WAIT_TICKS = {"in_person": 240, "call": 240, "text": 3 * 3600, "email": 6 * 3600}
+# One bubble at a time, BUBBLE_S seconds each (the user, 2026-12-03): spoken lines are this far apart, a bubble lasts
+# exactly this long, and the talk activity (socialize, phone_call) lasts as long as the lines still to say -- it ended
+# minutes after the conversation had (a fixed 15 sim-minutes).
+BUBBLE_S = 7
+TALK_ACTIVITIES = ("socialize", "phone_call", "speak")
 LEAVE_GRACE = 2                    # a line due while they're out of earshot waits this many times (3 s each) first
 COOLDOWN_TICKS = 120               # just finished talking: a new line to the same person isn't a new conversation yet
 ALERTS_KEPT = 20
@@ -344,6 +349,7 @@ def _collect(world, entry):
     _stats(world)["written"] += 1
     if entry.get("next_due") is None:
         _schedule_next(world, entry)
+    fit_talk_activity(world, entry)                       # now it's known how long it will take
 
 
 def _fall_back(world, entry, why):
@@ -425,7 +431,45 @@ def _schedule_next(world, entry):
             entry["read_due"] = None
             entry["next_due"] = tick + type_delay(item["text"], medium) // 2
     else:
-        entry["next_due"] = tick + speak_delay(prev.get("utterance"))
+        entry["next_due"] = tick + BUBBLE_S
+
+
+def _talk_activities(world, entry):
+    """The talk activity (socialize, phone_call) each of them has toward the other, if any."""
+    chars = world.get("characters") or {}
+    a, b = chars.get(entry.get("a")), chars.get(entry.get("b"))
+    out = []
+    for me, other in ((a, b), (b, a)):
+        if not me or not other:
+            continue
+        act = me.get("activity") or {}
+        if act.get("type") in TALK_ACTIVITIES and act.get("target_id") in (other["id"], None) \
+                and act.get("phase", "using") == "using":
+            out.append((me, act))
+    return out
+
+
+def fit_talk_activity(world, entry):
+    """Their talk activities end when the last line still to say has had its bubble: now + the lines left x BUBBLE_S.
+    While the script is still being written, nothing is shortened (it's unknown how long it will be)."""
+    if entry.get("medium") not in ("in_person", "call") or entry.get("status") != "playing":
+        return
+    from systems import speech_queue as Q
+    tick = world.get("tick", 0)
+    left = Q.count(world, entry["conv_id"])
+    first = entry.get("next_due") if entry.get("next_due") is not None else tick
+    end = max(tick, first) + left * BUBBLE_S if left else tick + BUBBLE_S
+    for me, act in _talk_activities(world, entry):
+        act["duration"] = max(1, end - int(act.get("phase_started_tick") or tick))
+        _dirty(world, me.get("id"))
+
+
+def end_talk_activity(world, entry):
+    """The conversation is over (said to the end, or cut short): their talk activities end at the next tick."""
+    tick = world.get("tick", 0)
+    for me, act in _talk_activities(world, entry):
+        act["duration"] = max(0, tick - int(act.get("phase_started_tick") or tick))
+        _dirty(world, me.get("id"))
 
 
 # ── playing it out ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -466,10 +510,9 @@ def say(world, entry, item, conv, speaker, listener):
     text, act = item["text"], item.get("act") or "smalltalk"
     topic = conv.get("topic") or "general"
     if medium in ("in_person", "call"):
-        from systems.action_router import SPEECH_BUBBLE_TICKS
         speaker["current_speech"] = {"utterance": text, "speech_act": act, "topic": topic, "target": listener["id"],
                                      "volume": "medium", "medium": medium,
-                                     "expires_at_tick": tick + max(SPEECH_BUBBLE_TICKS, speak_delay(text) + 2)}
+                                     "expires_at_tick": tick + BUBBLE_S}          # gone as the next one appears
     log = speaker.setdefault("speech_log", [])
     log.append({"tick": tick, "utterance": text, "target": listener["id"]})
     del log[:-20]
@@ -504,6 +547,7 @@ def say(world, entry, item, conv, speaker, listener):
 
 def _finish(world, entry, reason):
     from systems import speech_queue as Q
+    end_talk_activity(world, entry)                       # the conversation's over: so is the socialize / call
     dropped = Q.drop_conversation(world, entry["conv_id"])
     _scripts(world).pop(entry["conv_id"], None)
     st = _stats(world)
@@ -577,6 +621,7 @@ def _step(world, entry):
     conv = (world.get("conversations") or {}).get(entry["conv_id"])
     if not conv or not conv.get("active"):
         Q.drop_conversation(world, entry["conv_id"])
+        end_talk_activity(world, entry)
         _scripts(world).pop(entry["conv_id"], None)
         return
     if entry.get("read_due") is not None and tick >= entry["read_due"]:
@@ -617,6 +662,8 @@ def _step(world, entry):
     _schedule_next(world, entry)
     if entry.get("next_due") is None and entry["status"] == "playing" and Q.count(world, entry["conv_id"]) == 0:
         _finish(world, entry, "finished")
+        return
+    fit_talk_activity(world, entry)
 
 
 def tick(world, timer_entry=None):
