@@ -20,6 +20,9 @@ WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 # free time, or a meal that can move: a plan can go on top of it (it is cut around the plan) -- out at practice over
 # dinner time, they eat when they're back
 FLEXIBLE = {"relax", "eat"}
+# Free for a plan when another grown-up at home can do it instead (2026-12-03: every parent with a "check_on_kids"
+# block at 20-21 missed every evening practice, rehearsal and match -- the other parent tucks the kids in that night).
+COVERABLE = {"check_on_kids"}
 STEP_MIN = 15
 
 
@@ -84,11 +87,21 @@ def blocks_on(c, date_key, weekday=None):
             if not b.get("date") or b["date"] == date_key]
 
 
-def _spans(blocks):
+def _covered(c, world):
+    """Another grown-up in c's household, who can do c's COVERABLE blocks."""
+    if not c or not world:
+        return False
+    hh = (world.get("households") or {}).get(c.get("household_id")) or {}
+    chars = world.get("characters") or {}
+    return any(m != c.get("id") and m in chars and (chars[m].get("age") or 0) >= 18 and chars[m].get("alive", True)
+               for m in hh.get("members") or [])
+
+
+def _spans(blocks, covered=False):
     """(start, end) minutes of every block that isn't free time; an overnight block is split at midnight."""
     out = []
     for b in blocks:
-        if b.get("activity") in FLEXIBLE:
+        if b.get("activity") in FLEXIBLE or (covered and b.get("activity") in COVERABLE):
             continue
         s, e = minutes_of(b.get("start")), minutes_of(b.get("end"))
         if s is None or e is None:
@@ -103,7 +116,7 @@ def _spans(blocks):
 def free_slot(c, world, date_key, earliest, latest, minutes, extra_busy=()):
     """The first start (minutes after midnight, on a STEP_MIN boundary) from `earliest` such that [start, start+minutes]
     overlaps nothing but free time and ends by `latest`; None if there is no such gap."""
-    busy = _spans(blocks_on(c, date_key)) + list(extra_busy)
+    busy = _spans(blocks_on(c, date_key), _covered(c, world)) + list(extra_busy)
     start = -(-int(earliest) // STEP_MIN) * STEP_MIN
     while start + minutes <= latest:
         end = start + minutes
@@ -115,15 +128,17 @@ def free_slot(c, world, date_key, earliest, latest, minutes, extra_busy=()):
 
 def is_free(c, world, date_key, start, end):
     """[start, end] (minutes) overlaps nothing on that date but free time."""
-    return not any(s < end and start < e for s, e in _spans(blocks_on(c, date_key)))
+    return not any(s < end and start < e for s, e in _spans(blocks_on(c, date_key), _covered(c, world)))
 
 
-def _cut_free_time(blocks, s, e):
-    """Free time overlapping [s, e] is cut around it (kept where at least STEP_MIN of it is left)."""
+def _cut_free_time(blocks, s, e, coverable=False):
+    """Free time overlapping [s, e] is cut around it (kept where at least STEP_MIN of it is left) -- and, for a plan made
+    while another grown-up at home could cover them, the COVERABLE blocks too."""
     out = []
+    cut = FLEXIBLE | (COVERABLE if coverable else set())
     for b in blocks:
         bs, be = minutes_of(b.get("start")), minutes_of(b.get("end"))
-        if b.get("activity") not in FLEXIBLE or bs is None or be is None or be <= bs or not (bs < e and s < be):
+        if b.get("activity") not in cut or bs is None or be is None or be <= bs or not (bs < e and s < be):
             out.append(b)
             continue
         if s - bs >= STEP_MIN:
@@ -137,7 +152,7 @@ def _put(schedule, plan):
     week = schedule.setdefault("week", {})
     day = weekday_of(plan["date"])
     blocks = [b for b in week.get(day, []) if b.get("plan_id") != plan["id"]]
-    blocks = _cut_free_time(blocks, minutes_of(plan["start"]), minutes_of(plan["end"]))
+    blocks = _cut_free_time(blocks, minutes_of(plan["start"]), minutes_of(plan["end"]), bool(plan.get("cut_coverable")))
     block = {k: v for k, v in plan.items() if k not in ("id",)}
     block["plan_id"] = plan["id"]
     blocks.append(block)
@@ -149,6 +164,8 @@ def add(c, world, plan):
     plan = dict(plan)
     plan.setdefault("id", f"dp_{uuid.uuid4().hex[:8]}")
     plan.setdefault("source", "plan")
+    if _covered(c, world):
+        plan.setdefault("cut_coverable", True)            # someone else at home tucks the kids in that night
     prune(c, world)
     c.setdefault("dated_plans", []).append(plan)
     if plan["date"] in week_dates(world).values():
