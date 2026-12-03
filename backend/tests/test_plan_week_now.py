@@ -57,5 +57,30 @@ two = L.replan_week_now(w, at_least=2, rnd=random.Random(6))
 check("at_least=2 tops them up to two (when two suit them)", all(len(chars[cid]["leisure_activities"]) >= 2 for cid in olds
                                                               if len([t for t, v in L.R.leisure_templates().items() if L.eligible(chars[cid], v)]) >= 2))
 
+# a parent: an evening practice over their 20-21 "check_on_kids" -- free when another grown-up at home can do it
+from systems import dated_plans as DP
+w2 = make_world()
+w2["calendar"] = dict(w["calendar"])
+ensure_world_defaults(w2)
+ids2 = list(w2["characters"])
+mom, dad = w2["characters"][ids2[0]], w2["characters"][ids2[1]]
+for x, age in ((mom, 38), (dad, 40)):
+    x["age"] = age
+    x["household_id"] = "hh1"
+w2["households"] = {"hh1": {"members": [mom["id"], dad["id"]]}}
+date = DP.today_key(w2)
+day = DP.weekday_of(date)
+mom["schedule"] = {"week": {day: [{"start": "18:00", "end": "19:00", "activity": "eat"},
+                                  {"start": "20:00", "end": "21:00", "activity": "check_on_kids"}]}}
+check("with another grown-up at home, check_on_kids doesn't block an evening practice",
+      DP.is_free(mom, w2, date, 19 * 60, 21 * 60))
+p = DP.add(mom, w2, {"date": date, "start": "19:00", "end": "21:00", "activity": "leisure_activity", "label": "Practice"})
+blocks = [b["activity"] for b in mom["schedule"]["week"][day]]
+check("... and that night it's off her schedule (the other parent does it)", "check_on_kids" not in blocks
+      and "leisure_activity" in blocks, blocks)
+w2["households"] = {"hh1": {"members": [mom["id"]]}}
+mom["schedule"] = {"week": {day: [{"start": "20:00", "end": "21:00", "activity": "check_on_kids"}]}}
+check("a single parent: still busy then", not DP.is_free(mom, w2, date, 19 * 60, 21 * 60))
+
 print(f"\n{len(failures)} failure(s)" if failures else "\nall ok")
 sys.exit(1 if failures else 0)
