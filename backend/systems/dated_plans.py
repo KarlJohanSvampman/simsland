@@ -87,14 +87,39 @@ def blocks_on(c, date_key, weekday=None):
             if not b.get("date") or b["date"] == date_key]
 
 
-def _covered(c, world):
-    """Another grown-up in c's household, who can do c's COVERABLE blocks."""
+def _away_over_kids(c, date_key):
+    """c already has a plan that day that went over their own COVERABLE block (the other parent covering for them)."""
+    return any(p.get("date") == date_key and p.get("covers_kids") for p in c.get("dated_plans") or [])
+
+
+def _covered(c, world, date_key=None):
+    """Another grown-up in c's household who can do c's COVERABLE blocks -- on date_key, one who isn't out over
+    their own that day (2026-12-04: Anthony and Rebecca were both out at 20-21 the same evening, each counting on the
+    other, and nobody checked on the kids)."""
     if not c or not world:
         return False
     hh = (world.get("households") or {}).get(c.get("household_id")) or {}
     chars = world.get("characters") or {}
-    return any(m != c.get("id") and m in chars and (chars[m].get("age") or 0) >= 18 and chars[m].get("alive", True)
-               for m in hh.get("members") or [])
+    for m in hh.get("members") or []:
+        o = chars.get(m)
+        if m == c.get("id") or not o or (o.get("age") or 0) < 18 or o.get("alive") is False:
+            continue
+        if date_key and _away_over_kids(o, date_key):
+            continue
+        return True
+    return False
+
+
+def _over_coverable(c, date_key, plan):
+    """The plan goes over one of c's COVERABLE blocks that day."""
+    s, e = minutes_of(plan.get("start")), minutes_of(plan.get("end"))
+    if s is None or e is None:
+        return False
+    for b in blocks_on(c, date_key):
+        bs, be = minutes_of(b.get("start")), minutes_of(b.get("end"))
+        if b.get("activity") in COVERABLE and bs is not None and be is not None and bs < e and s < be:
+            return True
+    return False
 
 
 def _spans(blocks, covered=False):
@@ -116,7 +141,7 @@ def _spans(blocks, covered=False):
 def free_slot(c, world, date_key, earliest, latest, minutes, extra_busy=()):
     """The first start (minutes after midnight, on a STEP_MIN boundary) from `earliest` such that [start, start+minutes]
     overlaps nothing but free time and ends by `latest`; None if there is no such gap."""
-    busy = _spans(blocks_on(c, date_key), _covered(c, world)) + list(extra_busy)
+    busy = _spans(blocks_on(c, date_key), _covered(c, world, date_key)) + list(extra_busy)
     start = -(-int(earliest) // STEP_MIN) * STEP_MIN
     while start + minutes <= latest:
         end = start + minutes
@@ -128,7 +153,7 @@ def free_slot(c, world, date_key, earliest, latest, minutes, extra_busy=()):
 
 def is_free(c, world, date_key, start, end):
     """[start, end] (minutes) overlaps nothing on that date but free time."""
-    return not any(s < end and start < e for s, e in _spans(blocks_on(c, date_key), _covered(c, world)))
+    return not any(s < end and start < e for s, e in _spans(blocks_on(c, date_key), _covered(c, world, date_key)))
 
 
 def _cut_free_time(blocks, s, e, coverable=False):
@@ -164,8 +189,10 @@ def add(c, world, plan):
     plan = dict(plan)
     plan.setdefault("id", f"dp_{uuid.uuid4().hex[:8]}")
     plan.setdefault("source", "plan")
-    if _covered(c, world):
+    if _covered(c, world, plan.get("date")):
         plan.setdefault("cut_coverable", True)            # someone else at home tucks the kids in that night
+        if _over_coverable(c, plan.get("date"), plan):
+            plan["covers_kids"] = True                    # ... so that evening the other one has to be home
     prune(c, world)
     c.setdefault("dated_plans", []).append(plan)
     if plan["date"] in week_dates(world).values():
