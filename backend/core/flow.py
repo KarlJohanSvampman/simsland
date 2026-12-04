@@ -184,7 +184,7 @@ JOBS = [
     PROCESS("business_support", "_job_business_support", 30 * SECOND, "businesses answer their inboxes"),
     PERCHAR("lt_needs", "systems.lt_needs:lt_needs_tick", 30 * SECOND, "long-term needs grow more pressing",
             "systems.lt_needs:lt_needs_active"),
-    PROCESS("cleanliness", "_job_cleanliness", 30 * SECOND, "rooms get dirty"),
+    PROCESS("cleanliness", "_job_cleanliness", 30 * MINUTE, "rooms get dirty: per person in them (mess_costs.json)"),
     PERCHAR("personal_mess", "systems.chores:personal_mess_for", 30 * SECOND,
             "mess bothers people; clothes get dirty", "systems.chores:personal_mess_active"),
     PERCHAR("addictions", "systems.addictions:addictions_for", HOUR, "cravings, hourly",

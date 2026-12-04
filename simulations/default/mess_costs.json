@@ -1,0 +1,116 @@
+{
+ "_doc": "How much cleanliness (0-100) a room loses -- systems/chores.py. Every finished activity costs its own amount from the room it was done in (by_activity, else the first by_keyword pattern that matches its name, else its activity template's category in by_category, else default); cleaning costs nothing. On top of that, every 30 sim minutes (core/flow.py PROCESS `cleanliness`) each room loses per_person for everyone in it (asleep counts as asleep_factor of a person) and ambient whether anyone is there or not. A room cleaned by a floor/surface chore is at least 90 and nobody minds it for 6 hours.",
+ "per_person": 1.0,
+ "asleep_factor": 0.25,
+ "ambient": 0.3,
+ "default": 0.5,
+ "by_activity": {
+  "cook_recipe": 6,
+  "cook": 6,
+  "prepare_food": 4,
+  "hobby_cooking": 6,
+  "hobby_baking": 7,
+  "heat_meal": 1.5,
+  "eat_meal": 3,
+  "sit_down_for_meal": 3,
+  "eat_breakfast": 2,
+  "get_snack": 1,
+  "eat_snack": 1,
+  "drink": 0.3,
+  "drink_water": 0.2,
+  "drink_alcohol": 0.8,
+  "have_drink": 0.8,
+  "take_shower": 2,
+  "take_bath": 2.5,
+  "morning_routine": 1.5,
+  "use_toilet": 1,
+  "toilet_break": 1,
+  "brush_teeth": 0.5,
+  "wash_up": 0.5,
+  "hobby_painting": 5,
+  "creative_project": 4,
+  "hobby_model_trains": 2,
+  "hobby_gardening": 1,
+  "be_intimate": 2,
+  "date_night": 2,
+  "hangout": 2,
+  "evening_social": 3,
+  "socialize": 0.5,
+  "go_to_sleep": 0.5,
+  "sleep": 0.5,
+  "take_nap": 0.3,
+  "work_from_home": 1,
+  "do_homework": 1,
+  "watch_tv": 0.5,
+  "relax_on_sofa": 0.5
+ },
+ "by_keyword": [
+  [
+   "clean|wash_dishes|load_dishwasher|vacuum|dust|laundry|trash|tidy|mop|sweep|wipe|dispose",
+   0
+  ],
+  [
+   "cook|bak|grill|bbq",
+   6
+  ],
+  [
+   "eat|meal|breakfast|lunch|dinner|feast",
+   3
+  ],
+  [
+   "snack",
+   1
+  ],
+  [
+   "paint|craft|draw|sculpt|knit|sew|glue",
+   4
+  ],
+  [
+   "play|game|toy|lego|puzzle",
+   2
+  ],
+  [
+   "party|guest|host|celebrat",
+   4
+  ],
+  [
+   "shower|bath",
+   2
+  ],
+  [
+   "toilet",
+   1
+  ],
+  [
+   "workout|exercise|yoga|dance|sit_ups|push_ups|lift",
+   1.5
+  ],
+  [
+   "repair|fix|build|assemble|refurnish|redecorat",
+   3
+  ]
+ ],
+ "by_category": {
+  "food": 2.5,
+  "culinary": 5,
+  "hygiene": 1.5,
+  "art": 4,
+  "creative": 4,
+  "games": 2,
+  "exercise": 1.5,
+  "health": 1.5,
+  "social": 1,
+  "romance": 1.5,
+  "music": 0.5,
+  "entertainment": 0.5,
+  "leisure": 0.5,
+  "rest": 0.3,
+  "work": 0.5,
+  "learning": 0.5,
+  "literary": 0.3,
+  "collections": 0.5,
+  "chores": 0,
+  "chore": 0,
+  "domestic": 0
+ }
+}
