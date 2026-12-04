@@ -363,8 +363,20 @@ def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, p
         "between": [_feelings(a, b, world), _feelings(b, a, world)] + _history(a, b, world),
         "a_aim": a_aim, "b_aim": b_aim, "act": act, "lines": [lo, hi],
         "make_believe": _make_believe(a, b),
+        "roles": _roles(world, a, b),
         **_plans(world, a, b, medium),
     }
+
+
+def _roles(world, a, b):
+    """Who's in charge, when one is a child or teen and the other a grown-up in charge of them
+    (systems/family_roles.py): kids act like kids, the parent is the boss."""
+    try:
+        from systems.family_roles import role_line
+        return role_line(world, a, b)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[talk_script] roles: {exc!r}")
+        return None
 
 
 def _plans(world, a, b, medium="in_person"):
@@ -449,6 +461,7 @@ def _prompt(req):
         f"{b}:", *["  " + x for x in req["b"]],
         "",
         "Between them:", *["  " + x for x in req["between"]],
+        *([f"Who's in charge: {req['roles']}"] if req.get("roles") else []),
         "",
     ]
     if req.get("a_aim"):

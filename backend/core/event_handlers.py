@@ -265,6 +265,10 @@ def _on_contract_violated(data, world):
     """Feed a contract violation back into the grievance system."""
     from systems.grievances import add_grievance
     victim = world.get("characters", {}).get(data["victim_id"])
+    from systems.family_roles import kid_may_hold
+    if victim and not kid_may_hold(world, victim, data.get("violator_id"), "contract_violated",
+                                   {"commitment": data.get("commitment")}):
+        return                                  # a parent's chore: not the child's to hold against them
     if victim:
         k = (world.get("social_contracts") or {}).get(data.get("contract_id")) or {}
         last = (k.get("violation_records") or [{}])[-1]

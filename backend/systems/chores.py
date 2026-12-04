@@ -438,11 +438,13 @@ def _find_someone_to_blame(world, c):
     household_id = c.get("household_id")
     if not household_id:
         return None
+    from systems.family_roles import in_charge_of
     mates = [
         other for other in world.get("characters", {}).values()
         if other.get("household_id") == household_id
         and other.get("id") != c.get("id")
         and other.get("alive", True)
+        and not in_charge_of(world, other, c)           # a teen doesn't blame their parents for the mess
     ]
     return random.choice(mates) if mates else None
 
@@ -477,7 +479,13 @@ def maybe_react_to_mess(c, world):
     "left_mess" grievance -- see grievances.py -- into the real
     grievance -> confrontation_desired -> conflict_pipeline.py negotiation
     -> social_contracts.py pipeline) or just goes and does the matching
-    chore themselves."""
+    chore themselves.
+
+    A child doesn't: the house is the grown-ups' business (systems/family_roles.py) -- they neither blame anyone for
+    the mess nor set out to clean it on their own. A teen doesn't blame the grown-ups in charge of them."""
+    from systems.family_roles import is_child
+    if is_child(c):
+        return
     zone_key = worst_zone_below_threshold(world, c)
     if not zone_key:
         return
@@ -536,6 +544,9 @@ def maybe_inspire_witnesses(household, process, world):
             continue   # not actually home to notice
         if other.get("alive") is False:
             continue
+        from systems.family_roles import is_child
+        if is_child(other):
+            continue                    # a child watching someone clean isn't moved to clean the house
 
         from systems.peer_influence import record_positive_exposure
         record_positive_exposure(other, source, "organized", world)

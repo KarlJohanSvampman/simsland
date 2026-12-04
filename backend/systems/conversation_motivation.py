@@ -214,6 +214,12 @@ def refresh(c, world):
     emotion = c.get("emotion") or ""
     now = _tick(world)
 
+    # a child's grievances about the household against the grown-ups in charge of them go (systems/family_roles.py;
+    # worlds from before 2026-12-03 have them, and they kept a six-year-old arguing about who cleans)
+    from systems.family_roles import kid_may_hold, is_child, in_charge_of
+    if c.get("grievances"):
+        c["grievances"] = [g for g in c["grievances"] if kid_may_hold(world, c, g.get("caused_by"), g.get("event_type")
+                                                                     or g.get("type"), g.get("details"))]
     # grievances and things that need repairing with someone: what adds up to something, scaled to how much
     total = {}
     for g in c.get("grievances") or []:
@@ -323,6 +329,8 @@ def refresh(c, world):
     for i in c.get("active_intentions") or []:
         if i.get("category") in ("chores", "errand", "errands", "household") or i.get("type") == "ask_for_ride":
             who = i.get("target_id") or _confidant(c, world)
+            if who in chars and is_child(c) and i.get("type") != "ask_for_ride" and in_charge_of(world, chars[who], c):
+                break                                     # a child doesn't ask Mom to help them clean the house
             if who and who in chars:
                 raise_intention(c, world, "ask_for_help", who, 0.45,
                                 i.get("reason") or "you could use a hand", subject=str(i.get("type") or "").replace("_", " "))

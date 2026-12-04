@@ -497,6 +497,11 @@ def prompt_lines(c, world):
                 when += f" ({a['time']['label']})"
             mine.append(f"{a['obligation']}{when} -- agreed with {who}; {_STATUS.get(a.get('status'), a.get('status'))}")
         else:
+            from systems.family_roles import is_child, in_charge_of, household_matter
+            boss = (world.get("characters") or {}).get(a.get("responsible"))
+            if is_child(c) and in_charge_of(world, boss, c) and household_matter("contract_violated",
+                                                                                   {"obligation": a.get("obligation")}):
+                continue                                  # the grown-ups' chores aren't a child's to keep track of
             by = ", ".join(_names(world, [a.get("responsible")]))
             theirs.append(f"{by}: {a['obligation']} ({_STATUS.get(a.get('status'), a.get('status'))})")
     out = []
