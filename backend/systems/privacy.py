@@ -102,6 +102,25 @@ def others_in_room(world, c, room_key):
             if o.get("id") != c.get("id") and o.get("alive", True) and o.get("room_id") == room_key]
 
 
+PRIVATE_FIXTURE_USES = set(PRIVACY) | {"toilet", "bath", "use_shower"}
+
+
+def _partners(a, b):
+    rel = ((a.get("relationships") or {}).get(b.get("id")) or {}).get("kinship")
+    return a.get("partner_id") == b.get("id") or b.get("partner_id") == a.get("id") or rel in ("spouse", "partner")
+
+
+def taken_for(c, world, room_key, interaction):
+    """A bathroom someone else is in is taken for a private use (the toilet, a shower, a bath) -- as if it were locked:
+    wait at the door, or use another one. Live 2026-12-04: Alexander walked into the bathroom his father was standing
+    in and showered (the room only locks when the one inside is alone). Not between partners."""
+    if not room_key or room_kind(room_key) not in BATHROOM_KINDS or interaction not in PRIVATE_FIXTURE_USES:
+        return False
+    if c.get("room_id") == room_key and (c.get("activity") or {}).get("type") in PRIVATE_FIXTURE_USES:
+        return False                                      # already at it
+    return any(not _partners(c, o) for o in others_in_room(world, c, room_key))
+
+
 # ── locks ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def locks(world):

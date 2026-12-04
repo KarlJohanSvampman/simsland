@@ -58,6 +58,7 @@ import systems.personal_space  # noqa: F401 -- nobody stands on top of anybody (
 import systems.conversation_motivation  # noqa: F401 -- why characters want to talk to whom (every 10 sim-minutes)
 import systems.conversation_threads  # noqa: F401 -- registers the thread fading job
 import systems.memory_rollup  # noqa: F401 -- registers the long-term memory roll-up
+import systems.idle_filler  # noqa: F401 -- registers the idle filler sweep
 import systems.leisure  # noqa: F401 -- lessons, groups and teams; anyone not yet planned this week (hourly)
 import systems.privacy  # noqa: F401 -- bathroom / bedroom doors locked from inside for private things (every 2 sim-seconds)
 import systems.talk_scripts  # noqa: F401 -- whole conversations written at once, said line by line (every 2 sim-seconds)
