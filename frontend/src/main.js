@@ -4505,6 +4505,35 @@ function updateIK(id) {
     }
   }
 
+  // ── Facing a person: who they're talking with (the user, 2026-12-04: "I turn to speak with X" -- and the model
+  // never turned; facing only ever followed a PROP target). The speaker turns to whoever their bubble is addressed to,
+  // the listener to whoever is talking to them, and they keep facing each other between bubbles for a while. Face to
+  // face only (not on the phone), not while walking or seated, and only when they're near each other.
+  {
+    const now = performance.now();
+    let personId = null;
+    const sp = c.current_speech;
+    if (sp && sp.target && sims[sp.target] && (sp.medium || "in_person") === "in_person") personId = sp.target;
+    if (!personId && actTargetId && sims[actTargetId] && !propNodes[actTargetId]) personId = actTargetId;
+    if (!personId) {
+      for (const oid in characterAnimations) {
+        const os = characterAnimations[oid]?.state?.current_speech;
+        if (oid !== id && os && os.target === id && sims[oid] && (os.medium || "in_person") === "in_person") { personId = oid; break; }
+      }
+    }
+    if (personId) { data.talkPartnerId = personId; data.talkPartnerUntil = now + 10000; }
+    else if (data.talkPartnerId && now < (data.talkPartnerUntil || 0)) personId = data.talkPartnerId;
+    const other = personId ? sims[personId] : null;
+    if (other && !seatPropId && c.activity?.phase !== "walking") {
+      const dx = other.position.x - model.position.x;
+      const dz = other.position.z - model.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.05 && d < 8) {
+        model.rotation.y = lerpAngle(model.rotation.y, Math.atan2(dx, dz), 0.12);
+      }
+    }
+  }
+
   // ---- Head look IK ---------------------------------------------------
   // Rotate the head/neck bone to glance toward look_target (2D grid coord).
   // We apply a clamped Y-rotation in the bone's local space so it blends
