@@ -33,6 +33,8 @@ def weekly_target(points):
 # Frustration accrues per tick when unmet. Decays when met.
 FRUSTRATION_ACCRUAL_PER_TICK = 1 / (TICKS_PER_GAME_WEEK * 2)  # full frustration = 2 weeks unmet
 FRUSTRATION_DECAY_ON_SATISFY = 0.4
+LT_INTENTION_AT = 0.3      # frustration from which a long-term need becomes a want on the list
+MAX_INTENTIONS = 20        # brain/agent_loop.py caps the list at this many
 
 
 # ── DEFAULT NEED BUDGET DISTRIBUTION ─────────────────────────────────────────
@@ -242,6 +244,17 @@ def satisfy_lt_need(c, need_id, world, hobby_id=None, has_companion=False):
     # Reduce stress slightly
     c["stress"] = max(0, c.get("stress", 0) - 5)
 
+    # The want it raised is seen to: ticked off (brain/intention_history.py) and taken off the list. Live (2026-12-04):
+    # nothing ever marked these, so every exercise / creative_outlet / outdoor_time / seek_solitude in the history was
+    # "dropped" -- 180 of 346 drops -- even after the jog or the music that met it.
+    cfg = _LT_NEED_INTENTION_CONFIG.get(need_id)
+    if cfg and nd["frustration"] < LT_INTENTION_AT:
+        from brain.intention_history import mark
+        from brain.intentions import remove_intention
+        if any(i.get("type") == cfg["type"] for i in c.get("active_intentions") or []):
+            mark(c, world, cfg["type"], "done", f"made time for {cfg['label']}")
+        remove_intention(c, cfg["type"])
+
     # Exercise need: route into full exercise system
     if need_id == "exercise":
         try:
@@ -298,7 +311,7 @@ def generate_lt_need_intentions(c, world):
             continue
 
         frustration = nd.get("frustration", 0.0)
-        if frustration < 0.3:
+        if frustration < LT_INTENTION_AT:
             # Confirmed live bug: this only ever skipped ADDING a fresh
             # intention here -- an entry already added on some earlier tick
             # (when frustration WAS over 0.3) was never taken back down,
@@ -310,6 +323,11 @@ def generate_lt_need_intentions(c, world):
             continue
 
         priority = int(30 + frustration * 45)
+        ints = c.get("active_intentions") or []
+        if len(ints) >= MAX_INTENTIONS and not any(i.get("type") == cfg["type"] for i in ints):
+            # A full list: adding it would only push it (or another low want) straight back off at the next cap
+            # (brain/agent_loop.py) -- live, the four leisure wants came and went together every few seconds to minutes.
+            continue
         add_intention(c, {
             "type":     cfg["type"],
             "category": cfg["category"],
@@ -323,6 +341,31 @@ def reset_weekly_counts(c):
     """Call at start of each game week."""
     for nd in c.get("lt_needs", {}).values():
         nd["week_count"] = 0
+
+
+# ── NEEDS MET BY HOW AN ACTIVITY WAS SPENT ───────────────────────────────────
+
+SPENT_MIN_S = 300          # an activity this long or longer counts
+NOT_ME_TIME = {"use_toilet", "use_toilet_bowels", "take_shower", "take_bath", "brush_teeth", "wash_hands", "sleep",
+               "work", "work_from_home", "work_video_call", "work_phone_call", "do_homework", "homework",
+               "dust_and_wipe", "wash_dishes", "clean", "vacuum", "do_laundry", "do_laundry_fill", "cook_recipe",
+               "cook", "feed_child", "change_diaper"}
+
+
+def satisfy_from_activity(c, world, act, activity_type):
+    """Time outdoors and time alone are met by WHERE and WITH WHOM something was done, not by an activity of their own.
+    Live (2026-12-04): nothing satisfied "nature" or "solitude" at all, so outdoor_time and seek_solitude could only
+    ever be dropped (34 and 46 of them)."""
+    if (act.get("duration") or 0) < SPENT_MIN_S:
+        return
+    try:
+        from brain.actionplans.resolvers import is_outdoors, nobody_in_view
+        if is_outdoors(c, world):
+            satisfy_lt_need(c, "nature", world)
+        if activity_type not in NOT_ME_TIME and nobody_in_view(c, world):
+            satisfy_lt_need(c, "solitude", world)
+    except Exception:
+        pass
 
 
 # ── LT NEED CONTEXT FOR LLM ──────────────────────────────────────────────────

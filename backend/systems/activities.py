@@ -2211,6 +2211,8 @@ def complete_activity(
     # Done: what its completion starts next (the next queued task, back to bed after the toilet) is not a second
     # activity on top of this one (systems/occupancy.py::occupy).
     act["_completed"] = True
+    from systems.lt_needs import satisfy_from_activity
+    satisfy_from_activity(c, world, act, activity_type)
 
     # =====================================
     # RELEASE RESERVED ANCHOR
