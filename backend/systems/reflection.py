@@ -110,7 +110,10 @@ JOB_MAX_AGE_TICKS = 2 * 3600
 
 def _submit(job):
     from systems import bg_llm
-    fn = write_social_reflection if job["kind"] == "social" else write_opinion
+    if job["kind"] == "learned":
+        from systems.learned_about import write_learned as fn
+    else:
+        fn = write_social_reflection if job["kind"] == "social" else write_opinion
     bg_llm.submit(job["key"], fn, job["req"])
 
 
@@ -129,7 +132,10 @@ def _collect_jobs(c, world):
             keep.append(job)
             continue
         try:
-            if job["kind"] == "social":
+            if job["kind"] == "learned":
+                from systems.learned_about import apply_learned
+                apply_learned(c, world, job["req"], data)
+            elif job["kind"] == "social":
                 from llm.cognition_jobs import apply_social_interpretation
                 apply_social_interpretation(c, job["target_id"], data, job.get("tick"))
             else:
@@ -147,8 +153,16 @@ def _queue(c, world, kind, key_part, req, target_id=None):
     job = {"key": f"refl:{c['id']}:{kind}:{key_part}:{tick}", "kind": kind, "req": req, "tick": tick,
            "target_id": target_id}
     c.setdefault("_reflection_jobs", []).append(job)
-    del c["_reflection_jobs"][:-6]
+    del c["_reflection_jobs"][:-8]
     _submit(job)
+
+
+def queue_job(c, world, kind, key_part, req, target_id=None):
+    """Queue a model call for c from outside this module, and make sure c looks for the answer (brain/agent_wake.py)."""
+    _queue(c, world, kind, key_part, req, target_id=target_id)
+    from brain import agent_wake
+    from core.clock import now_ts
+    agent_wake.wake_at(c, world, now_ts(world) + JOB_RECHECK_S, "reflection")
 
 
 def _person(c):

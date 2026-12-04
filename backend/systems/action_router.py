@@ -1923,11 +1923,68 @@ def _resolve_target_name(world, target_id):
     return None
 
 
+def _examine_thing(c, world, target_id):
+    """The prop or item target_id names (whoever holds or placed it), or None."""
+    from systems.props import get_prop_by_id
+    from systems.personal_items import get_item_by_id
+    thing = get_prop_by_id(world, target_id) or get_item_by_id(c, target_id) or (world.get("placed_items") or {}).get(target_id)
+    if thing:
+        return thing
+    for o in (world.get("characters") or {}).values():          # an item someone else is carrying
+        if o is not c:
+            it = get_item_by_id(o, target_id)
+            if it:
+                return it
+    return None
+
+
+def _food_inside(c, world, thing):
+    """For a fridge or pantry: what food is in it (the household's stock), in words."""
+    t = str(thing.get("template") or thing.get("name") or "").lower()
+    if not any(w in t for w in ("fridge", "refrigerator", "freezer", "pantry", "cupboard")):
+        return None
+    hh = (world.get("households") or {}).get(c.get("household_id"))
+    homes = set(hh.get("building_ids") or []) | ({hh["home_id"]} if hh and hh.get("home_id") else set()) if hh else set()
+    if not hh or (thing.get("building_id") and homes and thing.get("building_id") not in homes):
+        return None                    # someone else's fridge: not their stock
+    try:
+        from systems import cookware
+        rows = sorted(cookware.stock(hh), key=lambda r: -(r.get("quantity") or 0))
+    except Exception:
+        return None
+    if not rows:
+        return "empty -- no food in it"
+    names = [str(cookware.row_template(r) or "food").replace("_", " ") for r in rows[:8]]
+    return ", ".join(names) + (f" and {len(rows) - 8} more" if len(rows) > 8 else "")
+
+
+def _examine_traces(c, world, thing, name):
+    """[(line, trace)] of who used it last and for what -- systems/traces.py."""
+    from systems.traces import describe_trace
+    out = []
+    for tr in reversed(thing.get("traces") or []):
+        line = describe_trace(world, tr, str(name).replace("_", " "), viewer_id=c.get("id"))
+        if line:
+            out.append((line, tr))
+    return out[:2]
+
+
+def _owner_line(c, world, thing):
+    oid = thing.get("owner_id")
+    if not oid:
+        return None
+    if oid == c.get("id"):
+        return "yours"
+    o = (world.get("characters") or {}).get(oid)
+    return f"belongs to {o.get('name')}" if o else None
+
+
 def _build_examine_facts(c, world, target_id, available_actions):
     """Gathers whatever real structured facts are known about a target --
     prop/item/character template data first (category, tags, description,
-    edible), falling back to the existing crude id-only-pool extraction
-    (_find_id_only_entry, focus's original mechanism) when nothing
+    edible), plus what matters about THIS one: whose it is, what's in it,
+    and who used it last for what (systems/traces.py). Falls back to the
+    crude id-only-pool extraction (_find_id_only_entry) when nothing
     template-based resolves. Returns (entity_name, facts_dict)."""
     if not target_id:
         return "something", {}
@@ -1936,27 +1993,21 @@ def _build_examine_facts(c, world, target_id, available_actions):
     from systems.props import get_prop_by_id
 
     prop = get_prop_by_id(world, target_id)
-    if prop:
-        resolved = resolve_prop(world, prop)
-        name = resolved.get("name") or resolved.get("template") or target_id
+    thing = prop or _examine_thing(c, world, target_id)
+    if thing:
+        resolved = resolve_prop(world, thing) if prop else resolve_item(world, thing)
+        name = resolved.get("name") or resolved.get("template") or resolved.get("template_id") or target_id
         facts = {
             "category":    resolved.get("category"),
-            "tags":        resolved.get("tags"),
             "description": resolved.get("description"),
         }
-        return name, facts
-
-    from systems.personal_items import get_item_by_id
-    item = get_item_by_id(c, target_id) or (world.get("placed_items") or {}).get(target_id)
-    if item:
-        resolved = resolve_item(world, item)
-        name = resolved.get("name") or resolved.get("template_id") or target_id
-        facts = {
-            "category":    resolved.get("category"),
-            "tags":        resolved.get("tags"),
-            "description": resolved.get("description"),
-            "edible":      resolved.get("edible"),
-        }
+        if not prop:
+            facts["edible"] = resolved.get("edible")
+        facts["whose"] = _owner_line(c, world, thing)
+        facts["inside"] = _food_inside(c, world, thing)
+        traces = _examine_traces(c, world, thing, name)
+        if traces:
+            facts["signs_of_use"] = [line for line, _ in traces]
         return name, facts
 
     char = world.get("characters", {}).get(target_id)
@@ -1978,13 +2029,37 @@ def _build_examine_facts(c, world, target_id, available_actions):
     return target_id, {}
 
 
+def _aims(c):
+    """What c is after right now, in a few words each -- examine looks for what helps with these."""
+    ints = sorted(c.get("active_intentions") or [], key=lambda i: -(i.get("priority") or 0))[:3]
+    out = []
+    for i in ints:
+        r = str(i.get("reason") or "").strip()
+        out.append(r[:120] if r else str(i.get("type") or "").replace("_", " "))
+    return [a for a in out if a]
+
+
+def _learn_from_traces(c, world, target_id, name):
+    """What examining it showed about other people is thought over (systems/learned_about.py)."""
+    thing = _examine_thing(c, world, target_id)
+    if not thing:
+        return
+    from systems.learned_about import learned_about
+    label = str(name).replace("_", " ")
+    owner = (world.get("characters") or {}).get(thing.get("owner_id"))
+    where = f"I saw it on {owner['name']}'s {label}" if owner and owner is not c else f"I saw it on the {label}"
+    for line, tr in _examine_traces(c, world, thing, name):
+        for who in {tr.get("by"), tr.get("with")}:
+            if who and who != c.get("id"):
+                learned_about(c, world, who, line, where)
+
+
 def _resolve_examine_target(c, world, target_id, available_actions):
     """Real, synchronous LLM description grounded in the target's own
-    template facts -- resolves in the same tick it's called, exactly
-    like _route_make_argument()'s existing "no _scaffold wait" pattern,
-    instead of examine's old flat 180-tick no-content wait. Stores the
-    result as both an incidental speech bubble and a real, retained
-    memory. Returns (entity_name, description_text)."""
+    facts, looked at in the light of what the character is after right
+    now -- not an explanation of what the thing is (they know what a
+    fridge is). Stores the result as both an incidental speech bubble
+    and a real, retained memory. Returns (entity_name, description_text)."""
     name, facts = _build_examine_facts(c, world, target_id, available_actions)
 
     from llm.examine_narration import generate_examine_description, fallback_examine_description
@@ -1994,7 +2069,7 @@ def _resolve_examine_target(c, world, target_id, available_actions):
     # character's own live decision/turn, not one-off background content
     # generation, so it shouldn't be the first thing preempted the moment
     # any other character's own think() call arrives.
-    result = run_llm_call(generate_examine_description(c, name, facts, world))
+    result = run_llm_call(generate_examine_description(c, name, facts, world, aims=_aims(c)))
     text = result if isinstance(result, str) and result.strip() else fallback_examine_description(name, facts)
 
     scan = c.get("environment_scan") or {"text": ""}
@@ -2005,7 +2080,22 @@ def _resolve_examine_target(c, world, target_id, available_actions):
     from brain.memory import store_memory
     store_memory(c, text, importance=0.3, tags=["examine", "observation"], kind="observation", tick=world.get("tick", 0))
 
+    try:
+        _learn_from_traces(c, world, target_id, name)
+    except Exception as exc:                      # noqa: BLE001
+        print(f"[examine] learning from traces: {exc!r}")
+
     return name, text
+
+
+def _talking_in_person(c, world):
+    """The face-to-face conversation c is in, or None."""
+    cid = c.get("id")
+    for conv in (world.get("conversations") or {}).values():
+        if (isinstance(conv, dict) and conv.get("active") and cid in (conv.get("participants") or [])
+                and (conv.get("medium") or "in_person") == "in_person"):
+            return conv
+    return None
 
 
 def _not_in_sight(c, world, target_id):
@@ -2032,6 +2122,17 @@ def _route_examine(c, world, action, available_actions=None):
             f"You can't see {label} from where you are -- there's a wall in the way.")
         from brain.cognition_scheduler import wake_character
         wake_character(c, world, "resolution_failed")
+        return
+    conv = _talking_in_person(c, world)
+    if conv is not None:
+        # Not in the middle of a conversation. Live (2026-12-04): Pamela inspected the fridge while talking with her
+        # mother.
+        others = [(world.get("characters") or {}).get(p, {}).get("name") for p in conv.get("participants") or []
+                  if p != c.get("id")]
+        cog = c.setdefault("cognition", {})
+        cog.setdefault("staged_knowledge", []).append(
+            f"You're in the middle of talking with {', '.join(n for n in others if n) or 'someone'} -- "
+            f"have a closer look at things once the conversation is over.")
         return
     name, text = _resolve_examine_target(c, world, target_id, available_actions)
 
@@ -2505,6 +2606,10 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
     if world.get("project_tasks"):
         from systems.social_projects import maybe_complete_tasks_for_action
         maybe_complete_tasks_for_action(c, world, action_type)
+
+    # what using a device or prop leaves on it, for whoever examines it later (systems/traces.py)
+    from systems.traces import leave_trace
+    leave_trace(c, world, action)
 
     if action_type == "move":
         _route_move(c, world, action)
@@ -5298,6 +5403,20 @@ def _route_check_device(c, world, action):
 
     item["_last_snooped_by"] = c["id"]
     item["_last_snooped_tick"] = world.get("tick", 0)
+
+    # what was on it is thought over (systems/learned_about.py)
+    try:
+        from systems.learned_about import learned_about
+        oname = owner.get("name", "them")
+        for conv in convs[:3]:
+            lines = [f'{m.get("speaker")}: "{m.get("utterance")}"' for m in (conv.get("recent_messages") or [])[-2:]
+                     if m.get("utterance")]
+            fact = (f"{oname} has been in touch with {conv.get('with') or 'someone'} by {conv.get('medium')}"
+                    + (f" -- {'; '.join(lines)}" if lines else ""))
+            for who in [owner_id] + [w for w in conv.get("with_ids") or [] if w != c["id"]]:
+                learned_about(c, world, who, fact, f"I looked through {oname}'s phone")
+    except Exception as exc:                      # noqa: BLE001
+        print(f"[check_device] learning: {exc!r}")
 
 
 def _route_answer_about_pattern(c, world, action):

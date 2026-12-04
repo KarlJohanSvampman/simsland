@@ -186,6 +186,14 @@ def transmit(world, sender_id, receiver_id, subject_id, claim, tone=0, rumour=Tr
                      people=[sender_id, subject_id], tick=now(world), source="heard")
     except Exception:
         pass
+    if conf >= 0.4 and conf > prior:
+        # heard something new about them, and at least half believe it: what does it mean for us? (systems/learned_about.py)
+        try:
+            from systems.learned_about import learned_about
+            how = "I read it in a post by" if via == "post" else "I heard it from"
+            learned_about(receiver, world, subject_id, str(claim), f"{how} {name(world, sender_id)}", believe=conf)
+        except Exception:
+            pass
     emit("RumourTransmitted", {"rumour_id": r["id"], "sender_id": sender_id, "receiver_id": receiver_id,
                                "confidence": conf})
     return t
