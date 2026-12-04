@@ -280,15 +280,53 @@ def _feelings(c, other, world=None):
     return f"{_first(c)} about {_first(other)}: " + "; ".join(bits)
 
 
-def _history(a, b, world):
+CONFLICT_INTENTIONS = {"resolve_tension", "make_amends", "ask_for_help", "vent"}
+CONFLICT_TOPICS = ("household.", "people.between_us")
+TONE_ONLY_GRUDGE = 15
+
+
+def _about_conflict(plans):
+    """Is this conversation about what's wrong between them, or the chores? (its intentions, its topic)"""
+    if not plans:
+        return True                                       # no plan: as before
+    if any((plans.get(k) or {}).get("intention") in CONFLICT_INTENTIONS for k in ("a_plan", "b_plan")):
+        return True
+    tid = str((plans.get("topic") or {}).get("id") or "")
+    return tid.startswith(CONFLICT_TOPICS)
+
+
+def _talked_lately(a, b, world, n=4):
+    """Subjects of their last conversations (the archive's reading of them) -- most recent first."""
     out = []
+    pair = {a.get("id"), b.get("id")}
+    for e in sorted((world.get("conversation_archive") or {}).values(),
+                    key=lambda e: -(e.get("ended_tick") or 0) if isinstance(e, dict) else 0):
+        if not isinstance(e, dict) or set(e.get("participants") or []) != pair:
+            continue
+        subj = (e.get("tags") or {}).get("subject") or e.get("subject")
+        if subj and subj.lower() not in (x.lower() for x in out):
+            out.append(subj)
+        if len(out) >= n:
+            break
+    return out
+
+
+def _history(a, b, world, plans=None):
+    """What's between them. Grudges, the open issue and their agreements only when the conversation is about them
+    (2026-12-04: they were in every brief, and 32 of 40 tense conversations were about chores -- friendly ones drifted
+    there too, "Violin Lessons and Household Responsibilities"); otherwise a heavy grudge only colours the mood."""
+    out = []
+    conflict = _about_conflict(plans)
     try:
         from systems.conversation_acts import _grievance, _open_issue, _common, _opinion_clash
         for x, y in ((a, b), (b, a)):
             w, what = _grievance(x, y.get("id"), world)
-            if w >= 5 and what:
+            if conflict and w >= 5 and what:
                 out.append(f"{_first(x)} holds a grudge against {_first(y)} about {what}")
-        heat, issue = _open_issue(a, b.get("id"), world)
+            elif w >= TONE_ONLY_GRUDGE:
+                out.append(f"{_first(x)} is still a bit sore with {_first(y)} -- it may colour the mood, but it isn't "
+                           f"what this conversation is about")
+        heat, issue = _open_issue(a, b.get("id"), world) if conflict else (0, None)
         if issue:
             out.append(f"Unresolved between them: {issue}")
         common = _common(a, b)
@@ -299,13 +337,20 @@ def _history(a, b, world):
             out.append(f"They see {clash} differently")
     except Exception:                                     # noqa: BLE001
         pass
+    recent = []
     try:
         from systems.catch_up import recent_topics
-        recent = recent_topics(a, b.get("id"))
-        if recent:
-            out.append("Talked about lately: " + "; ".join(recent[:4]))
+        recent = list(recent_topics(a, b.get("id")))
     except Exception:                                     # noqa: BLE001
         pass
+    for s in _talked_lately(a, b, world):
+        if s.lower() not in (x.lower() for x in recent):
+            recent.append(s)
+    if recent:
+        out.append("Already talked about lately -- don't go over it again unless something new has happened: "
+                   + "; ".join(recent[:6]))
+    if not conflict:
+        return out
     agreed = []
     for ag in a.get("agreements") or []:
         if b.get("id") in (ag.get("with") or []) and ag.get("status") != "lapsed":
@@ -356,15 +401,16 @@ def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, p
     lo, hi = {"in_person": (5, 12), "call": (6, 14), "text": (4, 12), "email": (2, 4)}.get(medium, (5, 12))
     if brief:
         hi = max(lo, hi // 2)
+    plans = _plans(world, a, b, medium)
     return {
         "a_id": a["id"], "a_name": a.get("name") or a["id"], "b_id": b["id"], "b_name": b.get("name") or b["id"],
         "medium": medium, "place": place, "opener": opener, "ack": ack, "brief": brief,
         "a": person(a, world, b), "b": person(b, world, a),
-        "between": [_feelings(a, b, world), _feelings(b, a, world)] + _history(a, b, world),
+        "between": [_feelings(a, b, world), _feelings(b, a, world)] + _history(a, b, world, plans),
         "a_aim": a_aim, "b_aim": b_aim, "act": act, "lines": [lo, hi],
         "make_believe": _make_believe(a, b),
         "roles": _roles(world, a, b),
-        **_plans(world, a, b, medium),
+        **plans,
     }
 
 

@@ -171,24 +171,57 @@ def _calls_them(world, b, a):
     return _first(a)
 
 
+_DOING = [(r"cook|bak|prepare_food|heat_meal", "cooking"), (r"eat|meal|snack", "eating"), (r"wash_dishes|dishwasher", "doing the dishes"),
+          (r"clean|dust|vacuum|mop|tidy", "cleaning"), (r"laundry", "doing the laundry"), (r"homework", "doing my homework"),
+          (r"work", "working"), (r"watch_tv|tv", "watching something"), (r"read", "reading"), (r"computer|laptop", "on the computer"),
+          (r"phone|call|text", "on the phone"), (r"shower|bath", "in the bathroom"), (r"garden|plant", "in the garden"),
+          (r"play|game|toy", "playing"), (r"exercise|workout|yoga", "working out"), (r"brush_teeth|wash_up|hygiene", "getting ready")]
+
+ACK_REMEMBER = 6
+
+
+def _doing(c):
+    t = str((c.get("activity") or {}).get("type") or "")
+    for pat, words in _DOING:
+        if t and re.search(pat, t):
+            return words
+    return None
+
+
 def ack_line(world, a, b, medium, engagement=None):
-    """b's first answer to a, at once -- what the script is then written to follow."""
+    """b's first answer to a, at once -- what the script is then written to follow. Picked from a broad set and never
+    one of the last ACK_REMEMBER this person said (live 2026-12-04: "Mm? Go on, I'm a bit busy." nine times between
+    the same two people); the busy ones say what they're busy with."""
     name = _calls_them(world, b, a)
     w = _warmth(b, a.get("id"))
-    if medium == "call":
-        options = ([f"Hey {name}!", f"Hi {name}, what's up?"] if w >= 30 else
-                   [f"{name}. What is it?", "Yeah?"] if w <= -20 else ["Hello?", f"Hi {name}."])
-    else:
-        options = ([f"Hey! What's up?", f"Oh, hi {name}!", f"Yeah, {name}?"] if w >= 30 else
-                   ["What?", "What is it?", "Yes?"] if w <= -20 else ["Yeah?", f"Hi {name}.", "Hm?"])
+    doing = _doing(b)
+    busy = f"I'm {doing}" if doing else "I'm in the middle of something"
     if b.get("age_group") in ("child", "toddler"):        # a kid answers like a kid, busy or not
-        return random.choice([f"Yeah, {name}?", "What?", f"{name}?", "Yeah?"] if medium != "call" else
-                             [f"Hi {name}!", "Hello?"])
-    if engagement == "engage_briefly":                    # will talk, but not for long
-        options = ([f"Hi {name} -- I can't talk long.", "Hello? I've only got a minute."] if medium == "call" else
-                   ["Yeah? Make it quick, I'm in the middle of something.", f"{name}, I've only got a minute -- what is it?",
-                    "Mm? Go on, I'm a bit busy."])
-    return random.choice(options)
+        options = ([f"Yeah, {name}?", "What?", f"{name}?", "Yeah?", "Huh?", "What is it?", "Mm?", f"What, {name}?"]
+                   if medium != "call" else [f"Hi {name}!", "Hello?", f"{name}!"])
+        if engagement == "engage_briefly" and medium != "call":
+            options += ["I'm busy!", f"Wha-at? {busy}!", "Not now -- okay, what?"]
+    elif engagement == "engage_briefly":                  # will talk, but not for long
+        options = ([f"Hi {name} -- I can't talk long.", "Hello? I've only got a minute.", f"{name}, hi -- quickly, what's up?",
+                    "Hey -- can it be quick?", f"Hi. {busy} -- what is it?"] if medium == "call" else
+                   ["Yeah? Make it quick -- " + busy.lower() + ".", f"{name}, I've only got a minute -- what is it?",
+                    "Mm? Go on.", f"Hang on -- {busy.lower()}. What is it?", "Quickly, what's up?", f"Yes? {busy}.",
+                    "Can it wait a sec? ...Okay, go on.", f"Mm-hm? {busy}, but go on.", "What is it? I'm a bit busy.",
+                    f"Oh -- {name}. Make it quick?"])
+    elif medium == "call":
+        options = ([f"Hey {name}!", f"Hi {name}, what's up?", f"{name}! Hi!", "Hey, you!", f"Oh hi, {name} -- how are you?"]
+                   if w >= 30 else [f"{name}. What is it?", "Yeah?", "What do you want?", f"...{name}."] if w <= -20 else
+                   ["Hello?", f"Hi {name}.", f"Hi, {name} -- what's up?", "Hello, yes?"])
+    else:
+        options = ([f"Hey! What's up?", f"Oh, hi {name}!", f"Yeah, {name}?", "Hey you.", "Mm-hm? What's going on?",
+                    "Oh -- hey. What's up?", "Hi! Everything okay?", f"{name}! What's up?"] if w >= 30 else
+                   ["What?", "What is it?", "Yes?", "What now?", "Mm. What?", "Can I help you?", "...Yes?"] if w <= -20 else
+                   ["Yeah?", f"Hi {name}.", "Hm?", "Oh, hey.", "What's up?", "Yes?", "Hey -- what's going on?", f"Oh -- hi, {name}."])
+    recent = b.get("_recent_acks") or []
+    fresh = [o for o in options if o.lower() not in recent] or options
+    line = random.choice(fresh)
+    b["_recent_acks"] = (recent + [line.lower()])[-ACK_REMEMBER:]
+    return line
 
 
 # ── starting ────────────────────────────────────────────────────────────────────────────────────────────────────────
