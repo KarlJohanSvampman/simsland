@@ -409,6 +409,11 @@ def _choose(world, v, c, what):
 def route_visit(c, world, action):
     """ACTION visit_place: walk to the place (its entrance, or the seller where they are now)."""
     vid = action.get("target")
+    if vid and vid not in venues(world) and vid != PARK_ID and ":" in str(vid):
+        # a room or a house, not a place in town -- live, sims used visit_place to walk to the dining room
+        from systems.action_router import _route_move
+        _route_move(c, world, {**action, "type": "move"})
+        return True
     if vid == PARK_ID:
         return _to_park(c, world, action.get("what") or action.get("detail") or "")
     v = get(world, vid)

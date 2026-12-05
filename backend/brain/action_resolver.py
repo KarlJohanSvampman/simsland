@@ -174,7 +174,8 @@ def _candidate_pool(kind, available_actions):
 
 
 # Move-type actions may also target a room of the building the character is in.
-_ROOM_MOVE_TYPES = {"move", "jog_to", "sneak_to"}
+_ROOM_MOVE_TYPES = {"move", "jog_to", "sneak_to",
+                    "visit_place"}   # "visit_place | the dining room" is a walk to a room (systems/venues.py)
 
 
 def _room_target(c, world, description):
