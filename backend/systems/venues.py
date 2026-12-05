@@ -561,6 +561,10 @@ def arrive(c, world):
         _tell(c, f"They won't sell you {choice[2]} -- you're too young.")
         return False
     price = choice[3] if choice else 0.0
+    treat = c.get("_treat_paid") or {}
+    if treat.get("venue") == v["id"]:                   # paid for already (systems/trades.py: someone's treat)
+        c.pop("_treat_paid", None)
+        price = 0.0
     if price:
         from systems.personal_items import pay_from_wallet
         if not pay_from_wallet(c, world, price):

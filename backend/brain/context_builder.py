@@ -859,6 +859,8 @@ def build_available_actions(c, world):
             respond_action, advance_action = "respond_social", "advance_social_round"
         elif kind == "request":
             respond_action, advance_action = "respond_request", "advance_request_round"
+        elif kind == "trade":
+            respond_action, advance_action = "respond_trade", "respond_trade"     # a counter is a new offer back
         elif kind == "romantic":
             # No counter-proposing a relationship — advance_action is
             # named but never actually reached (respond() rejects
@@ -894,6 +896,7 @@ def build_available_actions(c, world):
     # same "route handler validates" pattern as give_excuse.
     if nearby_people:
         action_types.append("propose_social")
+        action_types.append("propose_trade")             # systems/trades.py
 
     # Social rules (see systems/social_rules.py) — always available;
     # self-authored, no target required for household scope, and the
@@ -2966,6 +2969,10 @@ def _build_proposal_context(c, world):
                             f"to buy your {item_name}, {price_note}{trade_note} — you can accept, "
                             f"decline, or counter with a different price.")
                     note += _principle_bias_note(c, proposer, world)
+                elif kind == "trade":
+                    from systems.trades import offer_note
+                    proposer = chars.get(p.get("proposer_id"))
+                    note = offer_note(world, p, c) + _principle_bias_note(c, proposer, world)
                 elif kind == "dinner_rota":
                     proposer = chars.get(p.get("proposer_id"))
                     note = (f"{proposer.get('name', 'Someone') if proposer else 'Someone'} suggests sharing dinner out so one person "
