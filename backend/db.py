@@ -375,6 +375,8 @@ def _load_world_cold(sim_id):
         # on every load, same as the ensure_* calls around it.
         from systems.market import init_market_catalog
         init_market_catalog(cached)
+        from systems.venues import ensure_venues
+        ensure_venues(cached, sim_id)           # the town's places, on the map (systems/venues.py)
 
         return cached
 
@@ -446,6 +448,8 @@ def _load_world_cold(sim_id):
     )
 
     _ensure_static_world_data(world, sim_id)
+    from systems.venues import ensure_venues
+    ensure_venues(world, sim_id)               # the town's places, on the map (systems/venues.py)
 
     # =====================================
     # BUILD PROP INDEX

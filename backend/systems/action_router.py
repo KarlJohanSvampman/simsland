@@ -2785,6 +2785,10 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
     elif action_type == "examine":
         _route_examine(c, world, action, available_actions)
 
+    elif action_type == "visit_place":
+        from systems.venues import route_visit
+        route_visit(c, world, action)
+
     elif action_type == "look_around":
         _route_look_around(c, world, action, available_actions)
 

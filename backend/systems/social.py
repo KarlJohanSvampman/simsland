@@ -381,6 +381,8 @@ def why_cant_talk(target):
         return "gone"
     if target.get("off_grid"):
         return "away"
+    if target.get("inside_venue"):
+        return "inside"
     if (target.get("activity") or {}).get("type") in ASLEEP_ACTIVITIES:
         return "asleep"
     if target.get("posture") == "incapacitated":

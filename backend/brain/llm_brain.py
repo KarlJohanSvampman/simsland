@@ -372,6 +372,10 @@ def _prose_scene(available_actions):
     if contacts:
         names = ", ".join(c.get("name") or c["id"] for c in contacts[:15])
         lines.append(f"People you could call or text (not here right now): {names}.")
+    places = available_actions.get("town_places") or []
+    if places:
+        lines.append("Places in town you can walk to (visit_place | the place | what for): "
+                     + "; ".join(p.get("summary") or p.get("name") for p in places) + ".")
     return "\n".join(lines)
 
 

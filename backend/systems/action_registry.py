@@ -42,6 +42,7 @@ ACTION_SPECS = {
     "sleep":      {"group": "core", "target": "none", "doc": "Go to sleep."},
     "work":       {"group": "core", "target": "none", "doc": "Work your job."},
     "socialize":  {"group": "core", "target": "character", "doc": "Casually socialize."},
+    "visit_place": {"group": "core", "target": "venue", "detail": "what", "doc": "Walk to a place in town (a shop, the hospital, the post office, someone selling in the park) and go in for what you want there -- name the service or product in detail. An alternative to leaving town."},
 
     # ---- examine / search / carry / clean — routed, previously never
     # registered (confirmed via direct audit: route_action() dispatches

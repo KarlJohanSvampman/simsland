@@ -29,6 +29,7 @@ from systems.vehicles import (
 TRAVEL_FROZEN_STATES = (
     "driving_out", "driving_back",
     "waiting_for_bus", "on_bus_departing", "awaiting_bus_arrival",
+    "inside_venue",                     # inside a business on the map (systems/venues.py)
 )
 
 # travel_state values where the character IS walking a normal route (to the
