@@ -441,7 +441,9 @@ def store_intention(
 
     c,
 
-    intention
+    intention,
+
+    world=None
 ):
 
     if not intention:
@@ -481,6 +483,11 @@ def store_intention(
     if len(intentions) > 20:
         intentions.sort(key=lambda i: final_priority(i, c), reverse=True)
         c["active_intentions"] = intentions[:20]
+        if world is not None:          # say why they went (brain/intention_history.py), rather than a bare "dropped"
+            from brain.intention_history import mark
+            for i in intentions[20:]:
+                mark(c, world, i.get("type"), "dropped", "crowded out by more pressing wants",
+                     target=i.get("target_id") or i.get("child_id"))
 
 
 # =========================================================
@@ -573,13 +580,14 @@ def process_decision(
         # two) -- brain/plans.py.
         from brain.plans import intentions_from_plan
         for planned in intentions_from_plan(c, world, decision["then_steps"]):
-            store_intention(c, planned)
+            store_intention(c, planned, world)
 
     elif intention:
 
         store_intention(
             c,
-            intention
+            intention,
+            world
         )
 
     # =====================================
