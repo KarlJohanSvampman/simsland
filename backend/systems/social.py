@@ -282,9 +282,21 @@ def generate_social_intentions(
     strongest_target = None
     strongest_score = -999
 
+    # Not the person they've just been talking with: that sent Pamela straight back to her mother again and again
+    # (2026-12-05) -- loneliness picks the strongest relationship, and that never changes.
+    from systems.conversation_motivation import PAIR_REST_S
+    try:
+        from core.clock import now_ts
+        now_s = now_ts(world)
+    except Exception:                                     # noqa: BLE001
+        now_s = None
+    talked = c.get("_talked") or {}
+
     for target_id, rel in c[
         "relationships"
     ].items():
+        if now_s is not None and target_id in talked and now_s - talked[target_id] < PAIR_REST_S:
+            continue
 
         # This function had no caller anywhere until now (see sim_loop.py),
         # so its assumption that every relationship dict already carries

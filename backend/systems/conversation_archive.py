@@ -58,6 +58,15 @@ def archive(world, conv):
     participants = [p for p in conv.get("participants") or [] if p in chars]
     if not lines or len(participants) < 2:
         return None
+    if len(lines) >= 2 and (conv.get("medium") or "in_person") == "in_person":
+        try:                                   # what else they wanted with each other waits a while
+            from systems.conversation_motivation import rest_with   # (conversation_motivation.py::rest_with)
+            for p in participants:
+                for q in participants:
+                    if p != q:
+                        rest_with(chars[p], world, q)
+        except Exception as exc:               # noqa: BLE001
+            print(f"[conversation_archive] rest: {exc!r}")
     if len({l.get("speaker") for l in lines}) == 1:
         # Nobody answered (the user, 2026-11-28: "when we don't get a response on the initial conversation request,
         # don't include those one-liner conversations under conversations -- just make a note you were ignored in

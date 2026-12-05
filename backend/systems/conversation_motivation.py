@@ -45,6 +45,9 @@ REPAIR_STRENGTH = 0.45                 # wanting to repair things with someone (
 # A conversation served an intention: its source can't push it back up for this long (or it would be renewed at full
 # strength at the next refresh, ten minutes later, and be the topic of every conversation with that person).
 SPENT_COOLDOWN_S = 6 * 3600
+PAIR_REST_S = 3600                     # after a conversation, the rest of what they wanted with that person waits this long
+REST_FACTOR = 0.6
+NOT_NEWS_TAGS = {"blocked", "interrupted", "failed_attempt"}   # "I couldn't manage it (...)": not news to share
 RECONNECT_AFTER_S = 3 * 86400
 GOOD_NEWS_TAGS = {"leisure", "leisure_event", "achievement", "promotion", "hired", "won", "good_news", "purchase",
                   "learned", "plan"}
@@ -131,7 +134,8 @@ def raise_intention(c, world, intention, target_id=None, strength=0.5, reason=""
         if i["intention"] == intention and i.get("target_id") == target_id:
             if strength >= i["strength"] or not i.get("reason"):
                 i.update(reason=reason or i.get("reason"), topic=topic or i.get("topic"), subject=subject or i.get("subject"))
-            if i.get("spent_tick") is not None and now - i["spent_tick"] < SPENT_COOLDOWN_S:
+            if (i.get("spent_tick") is not None and now - i["spent_tick"] < SPENT_COOLDOWN_S) or \
+                    (i.get("rest_tick") is not None and now - i["rest_tick"] < PAIR_REST_S):
                 _rank(c)                                  # just talked it through: it doesn't come straight back
                 return i
             i["strength"] = round(max(i["strength"], strength), 4)
@@ -159,6 +163,20 @@ def acted_on(c, world, intention, target_id=None):
         if i["intention"] == intention and i.get("target_id") in (target_id, None):
             i["strength"] = round(i["strength"] * 0.3, 4)
             i["_decayed_tick"] = i["spent_tick"] = _tick(world)
+    decay(c, world)
+
+
+def rest_with(c, world, target_id):
+    """They've just had a conversation with target_id: everything else they wanted with them eases off and isn't renewed
+    for PAIR_REST_S. Live (2026-12-05): Pamela and Rachel talked eleven times in two hours -- each conversation spent the
+    one intention it was about, and the next (vent, ask for help, share news, catch up) started another, every one of
+    them ending up on the same household row."""
+    now = _tick(world)
+    for i in intentions_of(c):
+        if i.get("target_id") == target_id and i.get("spent_tick") != now and \
+                not (i.get("rest_tick") is not None and now - i["rest_tick"] < 60):
+            i["strength"] = round(i["strength"] * REST_FACTOR, 4)
+            i["_decayed_tick"] = i["rest_tick"] = now
     decay(c, world)
 
 
@@ -209,6 +227,8 @@ def refresh(c, world):
     if c.get("alive") is False or c.get("is_workplace_npc"):
         return
     decay(c, world)
+    c["social_intentions"] = [i for i in intentions_of(c)                 # raised from a failed plan before 2026-12-05
+                              if not str(i.get("subject") or "").startswith("I couldn't manage it")]
     chars = world.get("characters") or {}
     traits = set(c.get("traits") or []) | set(c.get("personality_traits") or [])
     emotion = c.get("emotion") or ""
@@ -307,6 +327,8 @@ def refresh(c, world):
         if not isinstance(m, dict) or (m.get("tick") or 0) <= since or (m.get("importance") or 0) < 0.45:
             continue
         tags = set(m.get("tags") or [])
+        if tags & NOT_NEWS_TAGS or str(m.get("text") or "").startswith("I couldn't manage it"):
+            continue          # live: "something good happened -- I couldn't manage it (drink_water was interrupted)"
         text = _clause(m.get("text"))
         topic = (m.get("topics") or [None])[0]
         if tags & GOOD_NEWS_TAGS and _n(m.get("emotional_impact")) >= 0:
