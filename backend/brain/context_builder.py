@@ -2408,14 +2408,19 @@ def _sec_finances(c, world):
                     f"either way."
                 )
 
-    # The household's budget, long-term plans and votes (household_budget / life_plans / formal_suggestions)
-    for mod in ("household_budget", "life_plans", "formal_suggestions"):
+    return lines
+
+
+def _sec_household_plans(c, world):
+    """The household's budget, long-term plans and open votes (household_budget / life_plans / formal_suggestions).
+    A core section: the finances section is skipped in brief mode, and these are what the sims decide together."""
+    lines = []
+    for mod in ("formal_suggestions", "life_plans", "household_budget"):
         try:
             lines.extend(__import__(f"systems.{mod}", fromlist=["prompt_lines"]).prompt_lines(c, world))
         except Exception as exc:                          # noqa: BLE001
             print(f"[context] {mod}: {exc!r}")
-
-    return lines
+    return lines or None
 
 
 def _sec_values(c, world):
@@ -2651,6 +2656,7 @@ NARRATIVE_SECTIONS = [
     ("worry_cases",           "full", _sec_worry_cases),
     ("grudges",               "full", _sec_grudges),
     ("finances",              "full", _sec_finances),
+    ("household_plans",       "core", _sec_household_plans),
     ("social_feed",           "full", _sec_social_feed),
     ("popularity",            "full", _sec_popularity),
     ("values",                "full", _sec_values),
