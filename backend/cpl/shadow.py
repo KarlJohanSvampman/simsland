@@ -81,6 +81,13 @@ def on_cpl_end(world, conv, event):
     legacy = (world.get("conversations") or {}).get(conv["legacy_id"])
     if not legacy or not legacy.get("active"):
         return
+    if legacy.get("scripted"):
+        # written as a whole and played out by systems/talk_scripts.py, which ends it itself: its lines never reach CPL
+        # (on_line), so CPL saw only the opener and "no answer" -- and ended 50 of 220 live conversations mid-script
+        # (2026-12-04), the two-liners among them (cut while the script was being written)
+        st = _stats(world)
+        st["spared_scripted"] = st.get("spared_scripted", 0) + 1
+        return
     from systems.conversation_floor import _end
     legacy["_cpl_ending"] = True
     try:
