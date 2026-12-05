@@ -1327,6 +1327,22 @@ def build_available_actions(c, world):
     if town_places:
         action_types.append("visit_place")
 
+    # HOUSEHOLD PLANS, BUDGET AND VOTES (systems/life_plans.py, household_budget.py, formal_suggestions.py)
+    try:
+        from systems import life_plans as _lp, formal_suggestions as _fs
+        _h = (world.get("households") or {}).get(c.get("household_id"))
+        _age = c.get("age") if isinstance(c.get("age"), (int, float)) else 30
+        if _h and _age >= 13:
+            action_types.append("raise_life_plan")
+        if _h and _age >= 18:
+            action_types += ["book_advisor", "formal_suggestion"]
+            if _lp.active(_h):
+                action_types += ["research_life_plan", "update_life_plan"]
+            if any(c["id"] in s["voters"] and c["id"] not in s["votes"] for s in _fs.open_for(world, _h)):
+                action_types.append("cast_vote")
+    except Exception as exc:                          # noqa: BLE001
+        print(f"[context] household plans: {exc!r}")
+
     # SOMETHING TO DRINK, SMOKE OR TAKE in their pockets (systems/substances.py)
     try:
         from systems.substances import kind_of, too_young_for
@@ -2391,6 +2407,13 @@ def _sec_finances(c, world):
                     f"personal debt payments for: {parts} -- paid from shared household funds "
                     f"either way."
                 )
+
+    # The household's budget, long-term plans and votes (household_budget / life_plans / formal_suggestions)
+    for mod in ("household_budget", "life_plans", "formal_suggestions"):
+        try:
+            lines.extend(__import__(f"systems.{mod}", fromlist=["prompt_lines"]).prompt_lines(c, world))
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[context] {mod}: {exc!r}")
 
     return lines
 

@@ -562,6 +562,24 @@ def update_schedule_runtime(c, world):
         })
 
     # A treat or a favor agreed in a trade (systems/trades.py): time to go
+    # Household plans and votes (systems/formal_suggestions.py, systems/life_plans.py)
+    if current["activity"] in ("household_meeting", "plan_research", "life_plan_start"):
+        try:
+            if current["activity"] == "household_meeting":
+                from systems.formal_suggestions import on_meeting
+                on_meeting(c, world, current)
+            elif current["activity"] == "plan_research":
+                from systems import life_plans
+                h = (world.get("households") or {}).get(c.get("household_id")) or {}
+                plan = life_plans.plans(h).get(current.get("plan_id"))
+                if plan and not c.get("activity"):
+                    life_plans.start_research(c, world, plan=plan)
+            else:
+                from systems.life_plans import on_start
+                on_start(c, world, current)
+        except Exception as exc:                        # noqa: BLE001
+            print(f"[scheduling] household plans: {exc!r}")
+
     if current["activity"] == "trade_appointment":
         try:
             from systems.trades import on_appointment

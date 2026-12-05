@@ -686,6 +686,17 @@ def pay_from_wallet(c, world, price):
     purchases (which used to only ever deduct c["money"]) use the exact
     same fallback logic rather than a second, divergent copy. Returns
     True if any method covered the full price."""
+    paid = _pay_from_wallet(c, world, price)
+    if paid and world is not None:
+        try:                                    # counted against this month's household spending
+            from systems.household_budget import note_spend
+            note_spend(c, world, price)
+        except Exception as exc:                # noqa: BLE001
+            print(f"[budget] {exc!r}")
+    return paid
+
+
+def _pay_from_wallet(c, world, price):
     if wallet_cash(c) >= price and spend_cash(c, price):
         return True
 

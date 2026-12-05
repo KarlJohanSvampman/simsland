@@ -42,6 +42,12 @@ ACTION_SPECS = {
     "sleep":      {"group": "core", "target": "none", "doc": "Go to sleep."},
     "work":       {"group": "core", "target": "none", "doc": "Work your job."},
     "socialize":  {"group": "core", "target": "character", "doc": "Casually socialize."},
+    "raise_life_plan":    {"group": "core", "target": "none", "detail": "about", "doc": "Suggest a long-term plan for the household, in your own words: a vacation or camping trip, starting a business, moving, renovating or adding a room or porch, another car / an RV / a trailer, college for a child."},
+    "research_life_plan": {"group": "core", "target": "none", "detail": "about", "doc": "Spend a while on the computer or your phone working out what one of the household's plans would cost (say which)."},
+    "update_life_plan":   {"group": "core", "target": "none", "detail": "about", "doc": "Change one of the household's plans: drop it, or say what's changed (cheaper, more nights, a different car)."},
+    "book_advisor":       {"group": "core", "target": "none", "detail": "about", "doc": "Call the financial advisor at the accounting firm ($150) about a plan, or about the household budget."},
+    "formal_suggestion":  {"group": "core", "target": "none", "detail": "about", "doc": "Put a question to the household for a vote at a set time, in your own words: how to pay for a plan, a new budget (how much to save, how careful to be with money), or anything you decide together."},
+    "cast_vote":          {"group": "core", "target": "none", "detail": "about", "doc": "Vote in the household meeting: say which choice you pick."},
     "consume":    {"group": "core", "target": "item", "doc": "Drink, smoke or take something you're carrying -- a beer, wine, a cigarette, a joint, pills, a line. Alcohol 21+, the rest 18+."},
     "visit_place": {"group": "core", "target": "venue", "detail": "what", "doc": "Walk to a place in town (a shop, the hospital, the post office, someone selling in the park) and go in for what you want there -- name the service or product in detail. An alternative to leaving town."},
 
