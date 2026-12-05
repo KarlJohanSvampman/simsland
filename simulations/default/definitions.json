@@ -69397,5 +69397,383 @@
       "reduce_pct": 30,
       "min_age": 21
     }
+  },
+  "venue_templates": {
+    "_doc": "On-grid places on the town map (systems/venues.py): solid blocks whose interior isn't modelled. A character walks to the entrance, disappears inside for the visit (the chosen service's duration, else avg_visit_minutes), pays, and comes out. kind: building | lot (empty, for rent) | mobile (a roaming seller). model is a placeholder block until a mesh is set. products name item_templates. min_age applies to the whole place; a product or service can have its own.",
+    "hospital": {
+      "name": "Hospital",
+      "kind": "building",
+      "company_template": "hospital",
+      "model": {
+        "mesh": null,
+        "color": "#e8eef2",
+        "height": 5
+      },
+      "footprint": {
+        "w": 10,
+        "h": 8
+      },
+      "opening_hours": {
+        "open": 0,
+        "close": 24
+      },
+      "avg_visit_minutes": 60,
+      "staff_roles": [
+        "doctor",
+        "nurse",
+        "receptionist"
+      ],
+      "staff_count": 5,
+      "offgrid_alternative_for": [
+        "hospital",
+        "doctor"
+      ],
+      "services": [
+        {
+          "id": "emergency_care",
+          "name": "emergency care",
+          "price": 800,
+          "duration_minutes": 120,
+          "effect": "medical_full"
+        },
+        {
+          "id": "checkup",
+          "name": "a checkup",
+          "price": 120,
+          "duration_minutes": 30,
+          "effect": "medical"
+        },
+        {
+          "id": "prescription",
+          "name": "a prescription",
+          "price": 40,
+          "duration_minutes": 15,
+          "effect": "prescription",
+          "gives": "pain_medication"
+        }
+      ],
+      "description": "Emergency care, checkups and prescriptions."
+    },
+    "police_station": {
+      "name": "Police Station",
+      "kind": "building",
+      "company_template": "government",
+      "model": {
+        "mesh": null,
+        "color": "#3b5b8c",
+        "height": 4
+      },
+      "footprint": {
+        "w": 6,
+        "h": 6
+      },
+      "opening_hours": {
+        "open": 0,
+        "close": 24
+      },
+      "avg_visit_minutes": 30,
+      "staff_roles": [
+        "police_officer",
+        "desk_sergeant"
+      ],
+      "staff_count": 4,
+      "services": [
+        {
+          "id": "report_crime",
+          "name": "reporting a crime",
+          "price": 0,
+          "duration_minutes": 40,
+          "effect": "report_crime"
+        },
+        {
+          "id": "file_complaint",
+          "name": "filing a complaint",
+          "price": 0,
+          "duration_minutes": 25,
+          "effect": "complaint"
+        },
+        {
+          "id": "pay_fine",
+          "name": "paying a fine",
+          "price": 150,
+          "duration_minutes": 15,
+          "effect": "pay_fine"
+        }
+      ],
+      "description": "Report a crime, file a complaint, pay a fine."
+    },
+    "post_office": {
+      "name": "Post Office",
+      "kind": "building",
+      "company_template": "government",
+      "model": {
+        "mesh": null,
+        "color": "#c0392b",
+        "height": 3
+      },
+      "footprint": {
+        "w": 6,
+        "h": 5
+      },
+      "opening_hours": {
+        "open": 8,
+        "close": 18
+      },
+      "avg_visit_minutes": 15,
+      "staff_roles": [
+        "postal_clerk"
+      ],
+      "staff_count": 2,
+      "services": [
+        {
+          "id": "send_letter",
+          "name": "sending a letter",
+          "price": 2,
+          "duration_minutes": 10,
+          "effect": "mail"
+        },
+        {
+          "id": "send_package",
+          "name": "sending a package",
+          "price": 15,
+          "duration_minutes": 15,
+          "effect": "mail"
+        },
+        {
+          "id": "collect_package",
+          "name": "collecting a package",
+          "price": 0,
+          "duration_minutes": 10,
+          "effect": "mail"
+        },
+        {
+          "id": "buy_stamps",
+          "name": "buying stamps",
+          "price": 5,
+          "duration_minutes": 5,
+          "effect": "mail"
+        }
+      ],
+      "description": "Letters, packages and stamps."
+    },
+    "convenience_store": {
+      "name": "Corner Store",
+      "kind": "building",
+      "company_template": "convenience_store",
+      "model": {
+        "mesh": null,
+        "color": "#f1c40f",
+        "height": 3
+      },
+      "footprint": {
+        "w": 5,
+        "h": 5
+      },
+      "opening_hours": {
+        "open": 6,
+        "close": 23
+      },
+      "avg_visit_minutes": 10,
+      "staff_roles": [
+        "cashier"
+      ],
+      "staff_count": 2,
+      "offgrid_alternative_for": [
+        "shopping"
+      ],
+      "products": [
+        {
+          "item_template": "can_of_soda",
+          "price": 2
+        },
+        {
+          "item_template": "can_of_energy_drink",
+          "price": 3
+        },
+        {
+          "item_template": "candy_bar",
+          "price": 1.5
+        },
+        {
+          "item_template": "chocolate",
+          "price": 2.5
+        },
+        {
+          "item_template": "sandwich",
+          "price": 5
+        },
+        {
+          "item_template": "frozen_meal",
+          "price": 6
+        },
+        {
+          "item_template": "bread",
+          "price": 3
+        },
+        {
+          "item_template": "milk",
+          "price": 2.5
+        },
+        {
+          "item_template": "eggs",
+          "price": 4
+        },
+        {
+          "item_template": "aspirin",
+          "price": 6
+        },
+        {
+          "item_template": "cigarette_pack",
+          "price": 12,
+          "min_age": 18
+        }
+      ],
+      "description": "Snacks, drinks, a few groceries."
+    },
+    "liquor_store": {
+      "name": "Liquor Store",
+      "kind": "building",
+      "company_template": "retail_store",
+      "model": {
+        "mesh": null,
+        "color": "#7d3c98",
+        "height": 3
+      },
+      "footprint": {
+        "w": 4,
+        "h": 5
+      },
+      "opening_hours": {
+        "open": 10,
+        "close": 22
+      },
+      "avg_visit_minutes": 8,
+      "min_age": 21,
+      "staff_roles": [
+        "cashier"
+      ],
+      "staff_count": 1,
+      "products": [
+        {
+          "item_template": "bottle_of_beer",
+          "price": 3
+        },
+        {
+          "item_template": "wine_bottle_red",
+          "price": 14
+        },
+        {
+          "item_template": "wine_bottle_white",
+          "price": 13
+        },
+        {
+          "item_template": "spirits_bottle",
+          "price": 25
+        },
+        {
+          "item_template": "cigarette_pack",
+          "price": 12
+        }
+      ],
+      "description": "Beer, wine and spirits (21+)."
+    },
+    "empty_lot": {
+      "name": "Empty Lot",
+      "kind": "lot",
+      "model": {
+        "mesh": null,
+        "color": "#8d8d8d",
+        "height": 0.3
+      },
+      "footprint": {
+        "w": 5,
+        "h": 5
+      },
+      "rent_per_week": 600,
+      "lease_candidates": [
+        "cafe",
+        "barbershop",
+        "hair_salon",
+        "thrift_store",
+        "pharmacy",
+        "bar",
+        "gym"
+      ],
+      "move_in_chance_per_day": 0.08,
+      "move_out_chance_per_day": 0.03,
+      "description": "A vacant storefront lot, for rent. A business may move in (or a sim may open one, later)."
+    },
+    "drug_dealer": {
+      "name": "Drug Dealer",
+      "kind": "mobile",
+      "min_age": 18,
+      "model": {
+        "mesh": null,
+        "color": "#1b1b1b",
+        "height": 1.8
+      },
+      "roam_zone": "central_park",
+      "opening_hours": {
+        "open": 19,
+        "close": 3
+      },
+      "approach_radius": 2,
+      "approach_line": "Hey -- you need anything?",
+      "products": [
+        {
+          "item_template": "cannabis_joint",
+          "price": 10
+        },
+        {
+          "item_template": "weed",
+          "price": 20
+        },
+        {
+          "item_template": "amphetamine_pills",
+          "price": 30
+        },
+        {
+          "item_template": "bag_of_cocaine",
+          "price": 80
+        }
+      ],
+      "description": "Hangs around the park in the evening. Sells out of his pockets."
+    },
+    "street_worker": {
+      "name": "Sex Worker",
+      "kind": "mobile",
+      "min_age": 18,
+      "model": {
+        "mesh": null,
+        "color": "#d6336c",
+        "height": 1.7
+      },
+      "roam_zone": "central_park",
+      "opening_hours": {
+        "open": 21,
+        "close": 4
+      },
+      "approach_radius": 2,
+      "approach_line": "Hi there, looking for some company?",
+      "services": [
+        {
+          "id": "company",
+          "name": "some company",
+          "price": 80,
+          "duration_minutes": 20,
+          "effect": "adult_service",
+          "private": true
+        },
+        {
+          "id": "hour",
+          "name": "an hour together",
+          "price": 200,
+          "duration_minutes": 60,
+          "effect": "adult_service",
+          "private": true
+        }
+      ],
+      "description": "Works the park at night. Goes somewhere private with a client."
+    }
   }
 }

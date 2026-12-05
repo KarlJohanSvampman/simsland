@@ -143,6 +143,7 @@ _POOL_KEYS = {
     "device": ("snoopable_devices", _generic_bag),
     "proposal": ("open_proposals", _generic_bag),
     "wall": ("nearby_walls", _generic_bag),
+    "venue": ("town_places", _generic_bag),
 }
 
 

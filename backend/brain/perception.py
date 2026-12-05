@@ -729,7 +729,7 @@ def perceive_people(
 
         if other.get(
             "off_grid"
-        ):
+        ) or other.get("inside_venue"):          # inside a business on the map (systems/venues.py): out of sight
             continue
 
         # Workplace NPCs (systems/workplace_npc.py) are real characters
@@ -1548,7 +1548,7 @@ def perceive_glimpsed(c, world, max_people=5):
     meters = vision_settings(world)["tile_meters"]
     out = []
     for other in world.get("characters", {}).values():
-        if other["id"] == c["id"] or other.get("off_grid") or other.get("is_workplace_npc"):
+        if other["id"] == c["id"] or other.get("off_grid") or other.get("is_workplace_npc") or other.get("inside_venue"):
             continue
         d = distance_tiles(c, other)
         tier = detail_tier(d, recognize, detect)

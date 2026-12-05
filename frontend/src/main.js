@@ -2769,6 +2769,79 @@ async function updatePlacedItems(state){
   }
 }
 
+// Places on the town map (backend systems/venues.py): a business or an empty lot is a solid block on its footprint
+// (w x h tiles, its model's colour and height -- a placeholder until a mesh is set) with its name over it and a mat at
+// the entrance; a seller roaming the park is a figure-sized block that walks, says its line, and isn't there outside
+// its hours (or while busy with a client).
+const VENUE_OBJECT_TYPES = new Set(["venue", "lot", "mobile_vendor"]);
+
+function _venueLabelText(obj){
+  return obj.says ? `${obj.label}: "${obj.says}"` : obj.label;
+}
+
+function createVenueObject(obj){
+  const group = new THREE.Group();
+  const mobile = obj.type === "mobile_vendor";
+  const w = mobile ? 0.5 : (obj.w || 1), d = mobile ? 0.5 : (obj.h || 1);
+  const h = Math.max(0.05, obj.height || (mobile ? 1.7 : 3));
+  const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(obj.color || "#999999"), roughness: 0.85 });
+  const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  box.position.y = h / 2;
+  box.castShadow = true;
+  box.receiveShadow = true;
+  box.userData = { type: "world_object", id: obj.id, objType: obj.type, venueId: obj.venue_id };
+  group.add(box);
+  if(!mobile && obj.entrance){
+    const mat2 = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshStandardMaterial({ color: 0x6b4f2a }));
+    mat2.rotation.x = -Math.PI / 2;
+    mat2.position.set(obj.entrance.x - obj.x, 0.02, obj.entrance.y - obj.y);
+    group.add(mat2);
+  }
+  const div = document.createElement("div");
+  div.style.cssText = `background: rgba(20,20,20,0.75); color: #fff; padding: 2px 6px; border-radius: 6px;
+    font: 11px sans-serif; white-space: nowrap; pointer-events: none;`;
+  div.textContent = _venueLabelText(obj);
+  const label = new CSS2DObject(div);
+  label.position.set(0, h + 0.4, 0);
+  group.add(label);
+  group.position.set(obj.x - 10, 0, obj.y - 7);
+  group.visible = obj.present !== false;
+  group.userData = { type: "world_object", id: obj.id, objType: obj.type, venue: true, box, mat, div, label,
+                     sig: `${obj.w}|${obj.h}|${obj.height}|${obj.color}|${obj.type}`, target: { x: obj.x, y: obj.y } };
+  selectable.push(box);
+  scene.add(group);
+  return group;
+}
+
+function updateVenueObject(group, obj){
+  const u = group.userData;
+  u.target = { x: obj.x, y: obj.y };
+  if(obj.type !== "mobile_vendor") group.position.set(obj.x - 10, 0, obj.y - 7);
+  group.visible = obj.present !== false;
+  u.label.visible = group.visible;
+  const text = _venueLabelText(obj);
+  if(u.div.textContent !== text) u.div.textContent = text;
+}
+
+// Sellers walk a tile at a time: ease them between positions instead of jumping.
+function animateVenueObjects(){
+  for(const id in worldObjects){
+    const g = worldObjects[id];
+    const u = g?.userData;
+    if(!u?.venue || u.objType !== "mobile_vendor" || !u.target) continue;
+    const tx = u.target.x - 10, tz = u.target.y - 7;
+    const dx = tx - g.position.x, dz = tz - g.position.z;
+    if(Math.abs(dx) + Math.abs(dz) > 6){ g.position.set(tx, 0, tz); continue; }
+    g.position.x += dx * 0.08;
+    g.position.z += dz * 0.08;
+  }
+}
+
+function _removeVenueObject(g){
+  if(g.userData?.label) g.remove(g.userData.label);
+  if(g.userData?.box) removeSelectable(g.userData.box);
+}
+
 async function updateWorldObjects(state){
 
   const active = new Set();
@@ -2777,6 +2850,18 @@ async function updateWorldObjects(state){
 
     if(!obj.id) continue;   // can't track without a stable id -- skip
     active.add(obj.id);
+
+    if(VENUE_OBJECT_TYPES.has(obj.type) && !obj.model){
+      const sig = `${obj.w}|${obj.h}|${obj.height}|${obj.color}|${obj.type}`;
+      const have = worldObjects[obj.id];
+      if(have && have.userData?.venue && have.userData.sig === sig){
+        updateVenueObject(have, obj);
+        continue;
+      }
+      if(have){ _removeVenueObject(have); scene.remove(have); removeSelectable(have); }
+      worldObjects[obj.id] = createVenueObject(obj);
+      continue;
+    }
 
     if(worldObjects[obj.id]){
       worldObjects[obj.id].position.set(obj.x - 10, 0.15, obj.y - 7);
@@ -2824,6 +2909,7 @@ async function updateWorldObjects(state){
 
   for(const id in worldObjects){
     if(active.has(id)) continue;
+    if(worldObjects[id].userData?.venue) _removeVenueObject(worldObjects[id]);
     scene.remove(worldObjects[id]);
     removeSelectable(worldObjects[id]);
     delete worldObjects[id];
@@ -9571,6 +9657,7 @@ function animate() {
   if (presenting) for (const hook of window.xrFrameHooks) { try { hook(); } catch (err) { console.error(err); } }
 
   _glideCharacters();
+  animateVenueObjects();
 
   for (const id in characterAnimations) {
     const data = characterAnimations[id];

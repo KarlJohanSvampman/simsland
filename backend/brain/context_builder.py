@@ -1314,6 +1314,16 @@ def build_available_actions(c, world):
     if snoopable_devices:
         action_types.append("check_device")
 
+    # PLACES IN TOWN (systems/venues.py) -- businesses on the map they can walk to, a seller nearby
+    try:
+        from systems.venues import places_for
+        town_places = places_for(c, world)
+    except Exception as exc:                          # noqa: BLE001
+        print(f"[context] town places: {exc!r}")
+        town_places = []
+    if town_places:
+        action_types.append("visit_place")
+
     # -----------------------------------------------
     # KNOWN BUSINESSES (for contact_business/book_appointment targets)
     # -- every customer-facing company_templates entry (off_grid businesses
@@ -1358,6 +1368,7 @@ def build_available_actions(c, world):
         "nearby_characters":     nearby_people,
         "known_contacts":        known_contacts,
         "known_businesses":      known_businesses,
+        "town_places":           town_places,
         "open_proposals":        open_proposals,
         "project_proposals":     project_proposals_ctx,
         "my_projects":           my_projects_ctx,
@@ -1470,6 +1481,12 @@ def build_scene_description(c, world):
         where = f"indoors, in {room}" if room else "indoors"
     else:
         where = "outdoors"
+        try:
+            from systems.venues import zone_at
+            if c.get("x") is not None:
+                where = f"outdoors, in {zone_at(world, c['x'], c['y'])['name']}"
+        except Exception:                              # noqa: BLE001
+            pass
     lines.append(f"You are {where}.")
 
     people = perception.get("visible_people", [])
