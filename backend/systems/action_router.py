@@ -2789,6 +2789,23 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
         from systems.venues import route_visit
         route_visit(c, world, action)
 
+    elif action_type in ("raise_life_plan", "research_life_plan", "update_life_plan", "book_advisor",
+                         "formal_suggestion", "cast_vote"):
+        words = action.get("about") or action.get("detail") or action.get("reason") or ""
+        from systems import life_plans, formal_suggestions
+        if action_type == "raise_life_plan":
+            life_plans.raise_plan(c, world, words)
+        elif action_type == "research_life_plan":
+            life_plans.start_research(c, world, words)
+        elif action_type == "book_advisor":
+            life_plans.book_advisor(c, world, words)
+        elif action_type == "formal_suggestion":
+            formal_suggestions.raise_suggestion(c, world, words)
+        elif action_type == "cast_vote":
+            formal_suggestions.cast_vote_action(c, world, words)
+        else:
+            life_plans.update_plan(c, world, words)
+
     elif action_type == "consume":
         from systems.substances import route_consume
         route_consume(c, world, action)

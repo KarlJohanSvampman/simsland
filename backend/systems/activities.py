@@ -2447,6 +2447,14 @@ def complete_activity(
         else:
             on_drink_complete(c, hydration_value=15)
 
+    elif activity_type == "plan_research":           # systems/life_plans.py: a session on a household plan's costs
+        from systems.life_plans import research_done
+        research_done(c, world, act)
+
+    elif activity_type == "advisor_call":            # systems/life_plans.py: the financial advisor
+        from systems.life_plans import advisor_done
+        advisor_done(c, world, act)
+
     elif activity_type == "use_substance":           # systems/substances.py: a cigarette, a joint, pills, a line
         from systems.substances import finish_use
         finish_use(c, world, act)

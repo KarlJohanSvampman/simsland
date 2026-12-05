@@ -42,6 +42,8 @@ _UNCAPPED_DURATION_REASONS = {
     # systems/child_welfare.py's real CPS placement -- a child sent away
     # for the duration of their only caregiver's own unavailability.
     "cps_care",
+    # systems/life_plans.py: a household vacation or camping trip, the nights planned
+    "vacation",
 }
 
 # ── LLM narrator ─────────────────────────────────────────────────────────────

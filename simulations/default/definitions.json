@@ -4994,6 +4994,97 @@
         "on": true
       },
       "icon": "lighting"
+    },
+    "rv_a": {
+      "name": "RV (motorhome)",
+      "category": "vehicle",
+      "footprint": [
+        {
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "dx": 1,
+          "dy": 0
+        },
+        {
+          "dx": 2,
+          "dy": 0
+        },
+        {
+          "dx": 3,
+          "dy": 0
+        }
+      ],
+      "anchors": [
+        {
+          "name": "anchor_drive",
+          "interaction": "drive_car_to"
+        },
+        {
+          "name": "anchor_trunk",
+          "interaction": "use_trunk"
+        }
+      ],
+      "tags": [
+        "vehicle",
+        "rv",
+        "camping"
+      ],
+      "storage": null,
+      "vehicle": {
+        "vehicle_class": "rv",
+        "top_speed": 130,
+        "seats": 4,
+        "has_trunk_container": true,
+        "container_size": 40,
+        "gasoline_cost_per_use": 20,
+        "base_value": 60000,
+        "sleeps": 4
+      },
+      "icon": "vehicle"
+    },
+    "camping_trailer_a": {
+      "name": "Camping trailer",
+      "category": "vehicle",
+      "footprint": [
+        {
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "dx": 1,
+          "dy": 0
+        },
+        {
+          "dx": 2,
+          "dy": 0
+        }
+      ],
+      "anchors": [
+        {
+          "name": "anchor_trunk",
+          "interaction": "use_trunk"
+        }
+      ],
+      "tags": [
+        "vehicle",
+        "trailer",
+        "camping"
+      ],
+      "storage": null,
+      "vehicle": {
+        "vehicle_class": "trailer",
+        "top_speed": 0,
+        "seats": 0,
+        "has_trunk_container": true,
+        "container_size": 30,
+        "gasoline_cost_per_use": 0,
+        "base_value": 12000,
+        "sleeps": 3,
+        "towed": true
+      },
+      "icon": "vehicle"
     }
   },
   "item_templates": {
@@ -69774,6 +69865,328 @@
         }
       ],
       "description": "Works the park at night. Goes somewhere private with a client."
+    }
+  },
+  "life_plan_templates": {
+    "_doc": "Long-term household plans (systems/life_plans.py). sessions = research sessions (30-60 min at a computer or phone) needed for a full estimate; cost_lines are priced by quality (budget/standard/luxury), 'per' multiplies by people, nights or people_nights; build_days for work that takes days; keywords help match a sim's words to a kind.",
+    "vacation": {
+      "name": "Vacation",
+      "sessions": 3,
+      "default_nights": 7,
+      "keywords": [
+        "vacation",
+        "holiday",
+        "trip",
+        "travel",
+        "beach",
+        "coast",
+        "abroad",
+        "getaway",
+        "road trip"
+      ],
+      "cost_lines": [
+        {
+          "what": "travel",
+          "budget": 250,
+          "standard": 400,
+          "luxury": 900,
+          "per": "people"
+        },
+        {
+          "what": "lodging",
+          "budget": 80,
+          "standard": 150,
+          "luxury": 400,
+          "per": "nights"
+        },
+        {
+          "what": "food",
+          "budget": 30,
+          "standard": 50,
+          "luxury": 120,
+          "per": "people_nights"
+        },
+        {
+          "what": "activities",
+          "budget": 60,
+          "standard": 150,
+          "luxury": 400,
+          "per": "people"
+        }
+      ]
+    },
+    "camping": {
+      "name": "Camping trip",
+      "kind": "vacation",
+      "sessions": 2,
+      "default_nights": 4,
+      "keywords": [
+        "camping",
+        "camp",
+        "tent",
+        "hammock",
+        "hiking",
+        "rv trip",
+        "campsite"
+      ],
+      "needs_one_of": [
+        "tent",
+        "hammock",
+        "rv_a",
+        "camping_trailer_a"
+      ],
+      "gear_line": {
+        "what": "tent and sleeping bags",
+        "budget": 150,
+        "standard": 300,
+        "luxury": 700
+      },
+      "cost_lines": [
+        {
+          "what": "campsite",
+          "budget": 20,
+          "standard": 35,
+          "luxury": 60,
+          "per": "nights"
+        },
+        {
+          "what": "food",
+          "budget": 15,
+          "standard": 25,
+          "luxury": 45,
+          "per": "people_nights"
+        },
+        {
+          "what": "fuel",
+          "budget": 60,
+          "standard": 90,
+          "luxury": 150
+        }
+      ]
+    },
+    "business": {
+      "name": "Start a business",
+      "sessions": 5,
+      "keywords": [
+        "business",
+        "shop",
+        "store",
+        "cafe",
+        "open a",
+        "restaurant",
+        "salon",
+        "company"
+      ],
+      "cost_lines": [
+        {
+          "what": "lot deposit and first rent",
+          "budget": 2400,
+          "standard": 2400,
+          "luxury": 2400
+        },
+        {
+          "what": "fit-out",
+          "budget": 8000,
+          "standard": 15000,
+          "luxury": 30000
+        },
+        {
+          "what": "first stock",
+          "budget": 3000,
+          "standard": 5000,
+          "luxury": 10000
+        },
+        {
+          "what": "licences",
+          "budget": 500,
+          "standard": 500,
+          "luxury": 800
+        }
+      ]
+    },
+    "move": {
+      "name": "Move house",
+      "sessions": 4,
+      "keywords": [
+        "move",
+        "moving",
+        "bigger house",
+        "new house",
+        "new home",
+        "apartment",
+        "neighbourhood",
+        "neighborhood"
+      ],
+      "cost_lines": [
+        {
+          "what": "down payment",
+          "budget": 15000,
+          "standard": 30000,
+          "luxury": 60000
+        },
+        {
+          "what": "moving",
+          "budget": 1200,
+          "standard": 2000,
+          "luxury": 4000
+        },
+        {
+          "what": "fees",
+          "budget": 1500,
+          "standard": 2500,
+          "luxury": 4000
+        }
+      ]
+    },
+    "renovation": {
+      "name": "Renovation",
+      "sessions": 3,
+      "build_days": 4,
+      "keywords": [
+        "renovate",
+        "renovation",
+        "remodel",
+        "repaint",
+        "new kitchen",
+        "new bathroom",
+        "redo"
+      ],
+      "cost_lines": [
+        {
+          "what": "materials",
+          "budget": 3000,
+          "standard": 8000,
+          "luxury": 20000
+        },
+        {
+          "what": "labour",
+          "budget": 4000,
+          "standard": 9000,
+          "luxury": 20000
+        }
+      ]
+    },
+    "extension": {
+      "name": "Extension",
+      "sessions": 3,
+      "build_days": 12,
+      "keywords": [
+        "extension",
+        "add a room",
+        "porch",
+        "garage",
+        "deck",
+        "conservatory",
+        "extra room",
+        "build on"
+      ],
+      "cost_lines": [
+        {
+          "what": "permit",
+          "budget": 600,
+          "standard": 600,
+          "luxury": 900
+        },
+        {
+          "what": "building work",
+          "budget": 15000,
+          "standard": 30000,
+          "luxury": 60000
+        }
+      ]
+    },
+    "vehicle": {
+      "name": "Vehicle",
+      "sessions": 2,
+      "keywords": [
+        "car",
+        "vehicle",
+        "rv",
+        "motorhome",
+        "trailer",
+        "camper",
+        "motorcycle",
+        "van",
+        "truck"
+      ],
+      "variants": {
+        "car": {
+          "template": "car_sedan_a",
+          "line": {
+            "what": "the car",
+            "budget": 9000,
+            "standard": 18000,
+            "luxury": 35000
+          }
+        },
+        "rv": {
+          "template": "rv_a",
+          "line": {
+            "what": "the RV",
+            "budget": 30000,
+            "standard": 60000,
+            "luxury": 120000
+          }
+        },
+        "trailer": {
+          "template": "camping_trailer_a",
+          "line": {
+            "what": "the trailer",
+            "budget": 6000,
+            "standard": 12000,
+            "luxury": 25000
+          }
+        },
+        "motorcycle": {
+          "template": "motorcycle_a",
+          "line": {
+            "what": "the motorcycle",
+            "budget": 4000,
+            "standard": 9000,
+            "luxury": 20000
+          }
+        }
+      },
+      "cost_lines": [
+        {
+          "what": "tax and registration",
+          "budget": 400,
+          "standard": 600,
+          "luxury": 1200
+        }
+      ]
+    },
+    "education": {
+      "name": "College",
+      "sessions": 4,
+      "keywords": [
+        "college",
+        "university",
+        "school fees",
+        "tuition",
+        "degree",
+        "study"
+      ],
+      "cost_lines": [
+        {
+          "what": "application",
+          "budget": 75,
+          "standard": 75,
+          "luxury": 150
+        },
+        {
+          "what": "first year's tuition",
+          "budget": 8000,
+          "standard": 20000,
+          "luxury": 45000
+        },
+        {
+          "what": "first year's housing",
+          "budget": 6000,
+          "standard": 9000,
+          "luxury": 14000
+        }
+      ]
     }
   }
 }
