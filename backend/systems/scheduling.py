@@ -561,6 +561,14 @@ def update_schedule_runtime(c, world):
             "source":   "schedule",
         })
 
+    # A treat or a favor agreed in a trade (systems/trades.py): time to go
+    if current["activity"] == "trade_appointment":
+        try:
+            from systems.trades import on_appointment
+            on_appointment(c, world, current)
+        except Exception as exc:                        # noqa: BLE001
+            print(f"[scheduling] trade appointment: {exc!r}")
+
     # A child who needs a ride to their activity asks a grown-up for one (systems/leisure.py)
     if current["activity"] == "ask_for_ride" and current.get("target_id"):
         from brain.intentions import add_intention

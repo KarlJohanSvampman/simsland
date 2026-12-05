@@ -194,6 +194,8 @@ ACTION_SPECS = {
     "propose_item_loan":      {"group": "proposal", "target": "character", "detail": "item_id", "doc": "Ask to borrow one of someone's items for a while (duration_days, default 7). Ownership doesn't change -- it's returned automatically when due."},
     "respond_item_loan":      {"group": "proposal", "target": "proposal", "doc": "Respond to a pending item-loan request."},
     "advance_item_loan_round": {"group": "proposal", "target": "proposal", "doc": "Push a stalled item-loan negotiation forward."},
+    "propose_trade":          {"group": "proposal", "target": "character", "detail": "terms", "doc": "Offer someone a deal, in your own words: what you'd give and what you want back -- money, something you carry, treating them to something (you pay for both of you: dinner, a film, a coffee, something at a place in town), a favor you'd do with them, or telling them what you know about someone. Treats and favors get a time in both your calendars."},
+    "respond_trade":          {"group": "proposal", "target": "proposal", "detail": "response", "doc": "Answer an offered deal: accept, decline, or say what you'd want instead (a counter-offer)."},
     "propose_item_sale":      {"group": "proposal", "target": "character", "detail": "item_id", "doc": "Ask if someone will sell an item of theirs -- offer_price (omit to invite their asking price) and/or offer_item_id to propose a trade instead of/alongside cash."},
     "respond_item_sale":      {"group": "proposal", "target": "proposal", "doc": "Respond to a pending item-sale/trade offer."},
     "advance_item_sale_round": {"group": "proposal", "target": "proposal", "doc": "Push a stalled item-sale/trade negotiation forward."},

@@ -3105,6 +3105,15 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
         _route_respond_chore(c, world, action)
     elif action_type == "advance_item_loan_round":
         _route_advance_chore_round(c, world, action)
+    elif action_type == "propose_trade":
+        target = world.get("characters", {}).get(action.get("target"))
+        if target and target is not c:
+            from systems.trades import propose_trade
+            propose_trade(c, world, target, action.get("terms") or action.get("detail") or action.get("reason") or "")
+    elif action_type == "respond_trade":
+        from systems.trades import respond_trade
+        respond_trade(c, world, action.get("target") or action.get("proposal_id"),
+                      action.get("response") or action.get("detail") or "")
     elif action_type == "propose_item_sale":
         _route_propose_item_sale(c, world, action)
     elif action_type == "respond_item_sale":

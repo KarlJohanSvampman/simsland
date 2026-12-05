@@ -365,6 +365,9 @@ def _maybe_resolve(proposal, world):
         _finalize_item_loan(proposal, world)
     elif proposal["kind"] == "item_sale":
         _finalize_item_sale(proposal, world)
+    elif proposal["kind"] == "trade":
+        from systems.trades import finalize as finalize_trade
+        finalize_trade(proposal, world)
     elif proposal["kind"] in ("social_ask", "request"):
         recipient_id = proposal["recipients"][0]
         accepted = proposal["responses"].get(recipient_id) == "accept"
