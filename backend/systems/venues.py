@@ -73,6 +73,11 @@ SELLERS = [
 
 OBJ_TYPE = {"building": "venue", "lot": "lot", "mobile": "mobile_vendor"}
 
+# The park is a place too: visit_place | Central Park | a walk / a jog / sit in the grass.
+PARK_ID = "central_park"
+PARK_MINUTES = 30
+PARK_MODES = (("jog", ("jog", "run", "exercise")), ("sit", ("sit", "relax", "grass", "picnic", "read", "rest")))
+
 
 # ── templates and instances ──────────────────────────────────────────────────────────────────────────────────────────
 
@@ -362,6 +367,12 @@ def places_for(c, world):
         if what:
             summary += f": {what}"
         out.append({"id": v["id"], "name": v["name"], "kind": s.get("name"), "summary": summary, "_d": d})
+    park = next((z for z in world.get("outdoor_zones") or ZONES if z["id"] == PARK_ID), None)
+    if park and park.get("park"):
+        x1, y1, x2, y2 = park["park"]
+        d = _dist(c, (x1 + x2) // 2, (y1 + y2) // 2)
+        out.append({"id": PARK_ID, "name": park["name"].replace("the ", ""), "kind": "park",
+                    "summary": "Central Park (always open): a walk, a jog, or sitting in the grass -- time outdoors", "_d": d})
     out.sort(key=lambda e: e.pop("_d"))
     return out[:PLACES_SHOWN]
 
@@ -398,6 +409,8 @@ def _choose(world, v, c, what):
 def route_visit(c, world, action):
     """ACTION visit_place: walk to the place (its entrance, or the seller where they are now)."""
     vid = action.get("target")
+    if vid == PARK_ID:
+        return _to_park(c, world, action.get("what") or action.get("detail") or "")
     v = get(world, vid)
     if not v:
         _tell(c, "You don't know a place by that name around town.")
@@ -412,6 +425,102 @@ def route_visit(c, world, action):
         arrive(c, world)
         return True
     return _walk(c, world, v, x, y)
+
+
+# ── the park ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def _park_tile(world, rng=None):
+    rng = rng or random.Random()
+    z = next((z for z in world.get("outdoor_zones") or ZONES if z["id"] == PARK_ID), None)
+    if not z or not z.get("park"):
+        return None
+    x1, y1, x2, y2 = z["park"]
+    for _ in range(30):
+        x, y = rng.randint(x1, x2), rng.randint(y1, y2)
+        if _walkable(world, x, y):
+            return x, y
+    return None
+
+
+def _park_mode(what):
+    w = str(what or "").lower()
+    for mode, words in PARK_MODES:
+        if any(k in w for k in words):
+            return mode
+    return "walk"
+
+
+def _to_park(c, world, what):
+    spot = _park_tile(world)
+    if not spot:
+        _tell(c, "There's no park to go to.")
+        return False
+    c["_venue_trip"] = {"venue": PARK_ID, "what": what, "tick": world.get("tick", 0), "tries": 0, "spot": list(spot)}
+    if zone_at(world, c.get("x") or -1, c.get("y") or -1)["id"] == PARK_ID and not c.get("building_id"):
+        _in_park(c, world, c.pop("_venue_trip"))
+        return True
+    return _walk(c, world, {"id": PARK_ID, "name": "Central Park"}, *spot)
+
+
+def _in_park(c, world, trip):
+    """In the park: a walk around it (from one spot to the next), a jog, or sitting in the grass."""
+    c["move_target"] = None
+    mode = _park_mode(trip.get("what"))
+    tick = world.get("tick", 0)
+    if mode == "jog":
+        from systems.action_router import _route_exercise_activity
+        _route_exercise_activity(c, world, {"type": "jog"}, "jog")
+    elif mode == "sit":
+        from systems.action_router import _scaffold, _occupy
+        from systems.posture import set_posture
+        set_posture(c, world, "sitting_floor")
+        c["activity"] = _occupy(c, world, _scaffold(c, world, "relax_outdoors", interaction="relax",
+                                                     duration=_ticks(PARK_MINUTES)))
+    else:
+        c["_park_walk"] = {"until": tick + _ticks(PARK_MINUTES), "started": tick}
+        _park_step(c, world)
+    _tell(c, {"jog": "You're jogging in Central Park.", "sit": "You sit down in the grass in Central Park.",
+              "walk": "You're taking a walk around Central Park."}[mode])
+    return True
+
+
+def _park_step(c, world):
+    spot = _park_tile(world)
+    if spot:
+        _walk(c, world, {"id": PARK_ID, "name": "Central Park"}, *spot)
+        c.pop("_venue_trip", None)                        # _walk is reused for the strides, not as a trip
+        if c.get("move_target"):
+            c["move_target"]["target_type"] = "park_walk"
+
+
+def _park_walk_tick(c, world):
+    pw = c["_park_walk"]
+    mt = c.get("move_target") or {}
+    if c.get("is_moving") and mt.get("target_type") != "park_walk":
+        c.pop("_park_walk", None)                         # they've gone off to do something else
+        return
+    if c.get("is_moving") or c.get("route"):
+        return
+    if world.get("tick", 0) >= pw["until"]:
+        c.pop("_park_walk", None)
+        c["move_target"] = None
+        try:
+            from systems.lt_needs import satisfy_lt_need
+            satisfy_lt_need(c, "nature", world)
+            from brain.actionplans.resolvers import nobody_in_view
+            if nobody_in_view(c, world):
+                satisfy_lt_need(c, "solitude", world)
+        except Exception:                                 # noqa: BLE001
+            pass
+        try:
+            from brain.memory import store_memory
+            store_memory(c, "I took a walk around Central Park.", importance=0.25, tags=["park", "outdoors"],
+                         tick=world.get("tick", 0), source="internal")
+        except Exception:                                 # noqa: BLE001
+            pass
+        _tell(c, "You've had your walk in the park.")
+        return
+    _park_step(c, world)
 
 
 def _walk(c, world, v, x, y):
@@ -431,6 +540,8 @@ def _walk(c, world, v, x, y):
 def arrive(c, world):
     """At the entrance (or the seller): go in and do what they came for -- or find out why not."""
     trip = c.pop("_venue_trip", None) or {}
+    if trip.get("venue") == PARK_ID:
+        return _in_park(c, world, trip)
     v = get(world, trip.get("venue"))
     if not v:
         return False
@@ -603,6 +714,16 @@ def _check_trip(c, world):
         return
     if c.get("is_moving") or c.get("route"):
         return
+    if trip.get("venue") == PARK_ID:
+        sx, sy = trip.get("spot") or (0, 0)
+        if zone_at(world, c.get("x") or -1, c.get("y") or -1)["id"] == PARK_ID or _dist(c, sx, sy) <= ARRIVE_TILES:
+            arrive(c, world)
+        elif trip.get("tries", 0) < 3:
+            trip["tries"] = trip.get("tries", 0) + 1
+            _walk(c, world, {"id": PARK_ID, "name": "Central Park"}, sx, sy)
+        else:
+            c.pop("_venue_trip", None)
+        return
     v = get(world, trip.get("venue"))
     if not v:
         c.pop("_venue_trip", None)
@@ -701,6 +822,8 @@ def sweep(world, entry=None):
             continue
         if c.get("_venue_trip"):
             _check_trip(c, world)
+        elif c.get("_park_walk"):
+            _park_walk_tick(c, world)
     relabel = tick - (world.get("_venues_labelled") or -10 ** 9) >= _ticks(LABEL_EVERY_S / 60)
     if relabel:
         world["_venues_labelled"] = tick
