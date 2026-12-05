@@ -49,7 +49,7 @@ ACTION_SPECS = {
     "formal_suggestion":  {"group": "core", "target": "none", "detail": "about", "doc": "Put a question to the household for a vote at a set time, in your own words: how to pay for a plan, a new budget (how much to save, how careful to be with money), or anything you decide together."},
     "cast_vote":          {"group": "core", "target": "none", "detail": "about", "doc": "Vote in the household meeting: say which choice you pick."},
     "consume":    {"group": "core", "target": "item", "doc": "Drink, smoke or take something you're carrying -- a beer, wine, a cigarette, a joint, pills, a line. Alcohol 21+, the rest 18+."},
-    "visit_place": {"group": "core", "target": "venue", "detail": "what", "doc": "Walk to a place in town (a shop, the hospital, the post office, someone selling in the park) and go in for what you want there -- name the service or product in detail. An alternative to leaving town."},
+    "visit_place": {"group": "core", "target": "venue", "detail": "what", "doc": "Walk to a place in TOWN, outside your home (a shop, the hospital, the post office, the park, someone selling in the park) and go in for what you want there -- for a room at home, use move -- name the service or product in detail. An alternative to leaving town."},
 
     # ---- examine / search / carry / clean — routed, previously never
     # registered (confirmed via direct audit: route_action() dispatches
