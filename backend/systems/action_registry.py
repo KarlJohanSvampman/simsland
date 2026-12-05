@@ -42,6 +42,7 @@ ACTION_SPECS = {
     "sleep":      {"group": "core", "target": "none", "doc": "Go to sleep."},
     "work":       {"group": "core", "target": "none", "doc": "Work your job."},
     "socialize":  {"group": "core", "target": "character", "doc": "Casually socialize."},
+    "consume":    {"group": "core", "target": "item", "doc": "Drink, smoke or take something you're carrying -- a beer, wine, a cigarette, a joint, pills, a line. Alcohol 21+, the rest 18+."},
     "visit_place": {"group": "core", "target": "venue", "detail": "what", "doc": "Walk to a place in town (a shop, the hospital, the post office, someone selling in the park) and go in for what you want there -- name the service or product in detail. An alternative to leaving town."},
 
     # ---- examine / search / carry / clean — routed, previously never
@@ -423,6 +424,7 @@ ACTION_TYPE_MIN_AGE = {
     # this exact activity_key on the off-grid trip-summary path -- this is
     # the same activity, just gated the same way on the on-grid path too.
     "drink_alcohol":            21,
+    "consume":                  13,   # the item decides the rest (systems/substances.py::too_young_for)
     "have_drink":               21,
 
     # Violence. Children keep the schoolyard kind (shove, punch, kick, grab,

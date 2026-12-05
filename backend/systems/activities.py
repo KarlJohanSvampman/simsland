@@ -2447,6 +2447,10 @@ def complete_activity(
         else:
             on_drink_complete(c, hydration_value=15)
 
+    elif activity_type == "use_substance":           # systems/substances.py: a cigarette, a joint, pills, a line
+        from systems.substances import finish_use
+        finish_use(c, world, act)
+
     elif activity_type in ("drink_alcohol", "have_drink"):
         from systems.body import on_consume_complete
         target_id = act.get("target_id")

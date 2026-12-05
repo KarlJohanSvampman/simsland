@@ -2789,6 +2789,10 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
         from systems.venues import route_visit
         route_visit(c, world, action)
 
+    elif action_type == "consume":
+        from systems.substances import route_consume
+        route_consume(c, world, action)
+
     elif action_type == "look_around":
         _route_look_around(c, world, action, available_actions)
 

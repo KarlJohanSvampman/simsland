@@ -1324,6 +1324,15 @@ def build_available_actions(c, world):
     if town_places:
         action_types.append("visit_place")
 
+    # SOMETHING TO DRINK, SMOKE OR TAKE in their pockets (systems/substances.py)
+    try:
+        from systems.substances import kind_of, too_young_for
+        if any((k := kind_of(world, it)) and not too_young_for(c, k)
+               for it in (c.get("inventory") or []) + (c.get("held_stack") or []) if isinstance(it, dict)):
+            action_types.append("consume")
+    except Exception as exc:                          # noqa: BLE001
+        print(f"[context] consume: {exc!r}")
+
     # -----------------------------------------------
     # KNOWN BUSINESSES (for contact_business/book_appointment targets)
     # -- every customer-facing company_templates entry (off_grid businesses

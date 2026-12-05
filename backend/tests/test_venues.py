@@ -206,3 +206,55 @@ def test_lease_churn(world):
     out = V.lease_churn(world, rng=rng)
     assert len(out) == 3 and world["venues"]["lot_1"]["tenant"] is None
     tpl["move_out_chance_per_day"] = 0.03
+
+
+def test_park_walk(world, monkeypatch):
+    import systems.navigation as N
+    import systems.movement as M
+    monkeypatch.setattr(N, "plan_character_route", lambda w, c, x, y: True)
+    monkeypatch.setattr(M, "start_moving", lambda c, w: c.__setitem__("is_moving", True))
+    c = _char(x=5, y=15)
+    world["characters"]["a"] = c
+    assert "central_park" in {p["id"] for p in V.places_for(c, world)}
+    V.route_visit(c, world, {"target": "central_park", "what": "a walk"})
+    assert c["_venue_trip"]["venue"] == "central_park"
+    sx, sy = c["_venue_trip"]["spot"]
+    c["is_moving"] = False
+    c["x"], c["y"] = sx, sy
+    V.sweep(world)
+    assert c.get("_park_walk") and c["is_moving"] and c["move_target"]["target_type"] == "park_walk"
+    c["is_moving"] = False
+    world["tick"] = c["_park_walk"]["until"]
+    c.setdefault("lt_needs", {})["nature"] = {"points": 50, "frustration": 0.6, "last_satisfied_tick": 0}
+    V.sweep(world)
+    assert not c.get("_park_walk") and c["lt_needs"]["nature"]["frustration"] < 0.6
+
+
+def test_consume(defs):
+    from systems import substances as S
+    from systems.personal_items import make_item
+    w = {"tick": 1, "definitions": defs, "characters": {}}
+    adult, teen = {"id": "a", "age": 30, "inventory": []}, {"id": "t", "age": 16, "inventory": []}
+    beer = make_item("bottle_of_beer", world=w, owner_id="a")
+    coke = make_item("bag_of_cocaine", world=w, owner_id="a")
+    adult["inventory"] += [beer, coke]
+    teen["inventory"].append(make_item("cannabis_joint", world=w, owner_id="t"))
+    assert S.kind_of(w, beer) == "alcohol" and S.kind_of(w, coke) == "drug"
+    import systems.action_router as AR
+    monkey = {"occ": AR._occupy}
+    AR._occupy = lambda c, world, a: a
+    try:
+        assert S.route_consume(adult, w, {"target": beer["id"]}) and adult["activity"]["type"] == "drink_alcohol"
+        assert S.route_consume(adult, w, {"target": coke["id"]}) and adult["activity"]["type"] == "use_substance"
+        assert not S.route_consume(teen, w, {"target": teen["inventory"][0]["id"]})
+    finally:
+        AR._occupy = monkey["occ"]
+    import systems.body as B
+    taken = []
+    orig = B.on_consume_complete
+    B.on_consume_complete = lambda c, world, t: taken.append(t.get("drug_id"))
+    try:
+        S.finish_use(adult, w, adult["activity"])
+        assert taken == ["cocaine"] and coke in adult["inventory"] and coke["uses_left"] == 4
+    finally:
+        B.on_consume_complete = orig
