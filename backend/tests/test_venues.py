@@ -258,3 +258,14 @@ def test_consume(defs):
         assert taken == ["cocaine"] and coke in adult["inventory"] and coke["uses_left"] == 4
     finally:
         B.on_consume_complete = orig
+
+
+def test_visit_place_to_a_room_is_a_walk(world, monkeypatch):
+    import systems.action_router as AR
+    moved = []
+    monkeypatch.setattr(AR, "_route_move", lambda c, w, a, mode="walk": moved.append(a["target"]))
+    c = _char(x=5, y=5)
+    assert V.route_visit(c, world, {"type": "visit_place", "target": "room:house_1:dining_room_1", "what": "check"})
+    assert moved == ["room:house_1:dining_room_1"] and not c.get("_venue_trip")
+    from brain.action_resolver import _ROOM_MOVE_TYPES
+    assert "visit_place" in _ROOM_MOVE_TYPES
