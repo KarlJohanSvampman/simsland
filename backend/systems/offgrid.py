@@ -636,6 +636,12 @@ def send_offgrid(c, world, reason, duration_minutes):
         return False
     if repeat_blocked(c, world, reason):
         return False
+    if reason in DISCRETIONARY_TRIPS and _would_miss_shift(c, world, duration_minutes):
+        # Live (2026-12-07): Patrick went shopping for 71 minutes half an hour before his shift and missed work,
+        # three days running.
+        c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+            f"You can't go {reason.replace('_', ' ')} now -- you'd miss your shift.")
+        return False
 
     # Real check, every departure reason included (work shifts too, per
     # the user's explicit ask) -- see systems/childcare_arrangement.py.
@@ -963,6 +969,45 @@ def _work_block_active_or_imminent(c, world):
 GROCERY_TRIP_MINUTES = 45
 HUNGRY_ENOUGH_TO_SHOP = 50
 
+# Trips that are a choice, not an obligation: never taken when they would run into today's shift (send_offgrid).
+DISCRETIONARY_TRIPS = {"shopping", "leisure", "outing", "cafe", "gym", "mall", "park", "visit", "errand", "bank",
+                       "spa", "salon", "barbershop", "cinema", "bar", "restaurant", "practice_driving"}
+SHIFT_MARGIN_MIN = 15
+LATE_WINDOW_FRACTION = 0.5     # a missed shift start can still be made up to this far into the shift
+
+
+def worked_today(c, world):
+    nd = (c.get("expectations") or {}).get("go_to_work") or {}
+    return bool(nd.get("satisfied_this_period")) or c.get("off_grid_reason") == "work"
+
+
+def _would_miss_shift(c, world, minutes):
+    """The trip would still be going at the start of today's work block (or during it), and they haven't worked today."""
+    if not c.get("employed") or worked_today(c, world):
+        return False
+    now = world.get("calendar", {}).get("minute_of_day", -1)
+    back = now + int(minutes or 0) + SHIFT_MARGIN_MIN
+    for b in _todays_schedule_blocks(c, world):
+        if b["activity"] != "work" and b.get("source") != "contract":
+            continue
+        start, end = int(b["start"][:2]) * 60 + int(b["start"][3:5]), int(b["end"][:2]) * 60 + int(b["end"][3:5])
+        if now < end and back > start:
+            return True
+    return False
+
+
+def late_for_shift(c, world):
+    """Their shift started without them (they were out, asleep, busy) and they're free now, early enough in it to
+    still go: go late. Before, a missed start was a missed day -- nobody ever set off for work late."""
+    if not c.get("employed") or worked_today(c, world):
+        return False
+    now = world.get("calendar", {}).get("minute_of_day", -1)
+    block = next((b for b in _todays_schedule_blocks(c, world) if b.get("activity") == "work"), None)
+    if not block:
+        return False
+    start, end = int(block["start"][:2]) * 60, int(block["end"][:2]) * 60
+    return start + 10 <= now < start + (end - start) * LATE_WINDOW_FRACTION
+
 
 def _fatigue_too_high_to_go_out(c):
     return _leisure_fatigue_multiplier(c) <= 0
@@ -1036,7 +1081,57 @@ def _errand_hours_ok(reason, world):
     return open_h <= hour < close_h
 
 
+def notice_missed_shift(c, world):
+    """Past the point where they could still go late and they haven't worked today: they KNOW they missed it, why, and
+    that work will want an explanation -- an intention to call in with an excuse (or the truth). Once a day."""
+    if not c.get("employed") or worked_today(c, world):
+        return False
+    cal = world.get("calendar", {})
+    day = (cal.get("year"), cal.get("month"), cal.get("day"))
+    if c.get("_shift_missed_day") == list(day) or c.get("_shift_missed_day") == day:
+        return False
+    now = cal.get("minute_of_day", -1)
+    block = next((b for b in _todays_schedule_blocks(c, world) if b.get("activity") == "work"), None)
+    if not block:
+        return False
+    start, end = int(block["start"][:2]) * 60, int(block["end"][:2]) * 60
+    if now < start + (end - start) * LATE_WINDOW_FRACTION:
+        return False
+    c["_shift_missed_day"] = list(day)
+    act = (c.get("activity") or {}).get("type")
+    if c.get("off_grid"):
+        why = f"you were out ({(c.get('off_grid_reason') or 'away').replace('_', ' ')})"
+    elif act == "sleep":
+        why = "you overslept"
+    elif c.get("_last_work_miss_reason"):
+        why = c["_last_work_miss_reason"]
+    elif act:
+        why = f"you got caught up {act.replace('_', ' ')}"
+    else:
+        why = "you lost track of time"
+    c["_last_work_miss_reason"] = why
+    absences = c.setdefault("work_absences", [])
+    absences.append({"tick": world.get("tick", 0), "why": why})
+    del absences[:-10]
+    recent = len([a for a in absences if world.get("tick", 0) - a["tick"] < 7 * 86400])
+    worry = " That's the third time this week -- your job could be on the line." if recent >= 3 else ""
+    c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+        f"You missed work today -- {why}.{worry} Your boss will want to know why.")
+    from brain.intentions import add_intention
+    add_intention(c, {"type": "explain_absence", "category": "work", "priority": 55 + 10 * min(2, recent - 1),
+                      "source": "offgrid", "reason": f"You missed your shift today ({why}). Call or message your boss "
+                                                      f"and explain -- the truth, or an excuse."})
+    try:
+        from brain.memory import store_memory
+        store_memory(c, f"I missed work today: {why}.", importance=0.5, tags=["work", "missed_work"],
+                     tick=world.get("tick", 0), source="internal")
+    except Exception:                                     # noqa: BLE001
+        pass
+    return True
+
+
 def maybe_go_offgrid(c, world):
+    notice_missed_shift(c, world)
     # Confirmed live bug (real player report): this had no guard against
     # a character currently asleep at all -- a routine leisure/shopping
     # roll (or even the work-dispatch check right below) could pull
@@ -1075,6 +1170,12 @@ def maybe_go_offgrid(c, world):
     if c.get("employed") and (_work_block_starting_now(c, world) or (lateness.start_pending(c, world, "work") and _work_block_open(c, world))):
         if lateness.holds_start(c, world, "work"):
             return                                  # running late for the shift (systems/lateness.py)
+        go_to_work(c, world)
+        return
+    if late_for_shift(c, world) and (c.get("activity") or {}).get("type") not in ("sleep", "use_toilet", "use_toilet_bowels"):
+        c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+            "You're late for work -- you're going now.")
+        c["_late_for_work"] = world.get("calendar", {}).get("minute_of_day")
         go_to_work(c, world)
         return
 
@@ -1565,6 +1666,8 @@ def process_return(c, world):
         # anywhere. A completed work trip is the obvious, cheapest fix.
         from systems.expectations import satisfy_expectation
         satisfy_expectation(c, "go_to_work", world)
+        from brain.intentions import remove_intention
+        remove_intention(c, "explain_absence")     # back at work: the missed day is behind them
 
         # The contract's own synthesized "show up for shifts"
         # responsibility (systems/jobs.py::_synthesize_contract_
@@ -1708,14 +1811,15 @@ def process_return(c, world):
         # callers anywhere -- a "shopping" trip was pure narrative flavor
         # text with no effect on money or inventory. This is that missing
         # caller.
+        # Only what they WANT (systems/wants.py), and only if the money is really there -- it used to pick anything off
+        # the whole catalog with the legacy c["money"] as the budget (Patrick: $35 in his wallet, a $147 wetsuit).
         household = world.get("households", {}).get(c.get("household_id"))
         if household:
-            from systems.procurement import choose_from_catalog, purchase_from_catalog
-            entry = choose_from_catalog(c, world, category=None, budget=c.get("money", 0))
-            if entry and purchase_from_catalog(c, household, world, entry["id"], method="in_person"):
+            from systems.wants import buy_wants
+            for name, price in buy_wants(c, household, world, method="in_person"):
                 from systems.validation import queue_choice_for_validation
-                queue_choice_for_validation(c, world, "purchase", entry.get("name", entry["id"]))
-                story["summary"] += f" Bought {entry.get('name', 'something')} for ${entry['current_price']:.0f}."
+                queue_choice_for_validation(c, world, "purchase", name)
+                story["summary"] += f" Bought {name} for ${price:.0f}."
     elif reason == "pharmacy":
         from core.definitions import load_definitions
         defs = load_definitions(world.get("sim_id", "default"))
