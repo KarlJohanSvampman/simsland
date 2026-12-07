@@ -42,6 +42,7 @@ ACTION_SPECS = {
     "sleep":      {"group": "core", "target": "none", "doc": "Go to sleep."},
     "work":       {"group": "core", "target": "none", "doc": "Work your job."},
     "socialize":  {"group": "core", "target": "character", "doc": "Casually socialize."},
+    "want_to_buy":        {"group": "core", "target": "none", "detail": "about", "doc": "Put something on your shopping list -- what, and why you need it. You'll buy it on your next shopping trip if you can afford it."},
     "raise_life_plan":    {"group": "core", "target": "none", "detail": "about", "doc": "Suggest a long-term plan for the household, in your own words: a vacation or camping trip, starting a business, moving, renovating or adding a room or porch, another car / an RV / a trailer, college for a child."},
     "research_life_plan": {"group": "core", "target": "none", "detail": "about", "doc": "Spend a while on the computer or your phone working out what one of the household's plans would cost (say which)."},
     "update_life_plan":   {"group": "core", "target": "none", "detail": "about", "doc": "Change one of the household's plans: drop it, or say what's changed (cheaper, more nights, a different car)."},

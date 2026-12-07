@@ -2789,6 +2789,10 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
         from systems.venues import route_visit
         route_visit(c, world, action)
 
+    elif action_type == "want_to_buy":
+        from systems.wants import want_action
+        want_action(c, world, action.get("about") or action.get("detail") or action.get("reason") or "")
+
     elif action_type in ("raise_life_plan", "research_life_plan", "update_life_plan", "book_advisor",
                          "formal_suggestion", "cast_vote"):
         words = action.get("about") or action.get("detail") or action.get("reason") or ""

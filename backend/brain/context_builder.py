@@ -1333,7 +1333,7 @@ def build_available_actions(c, world):
         _h = (world.get("households") or {}).get(c.get("household_id"))
         _age = c.get("age") if isinstance(c.get("age"), (int, float)) else 30
         if _h and _age >= 13:
-            action_types.append("raise_life_plan")
+            action_types += ["raise_life_plan", "want_to_buy"]
         if _h and _age >= 18:
             action_types += ["book_advisor", "formal_suggestion"]
             if _lp.active(_h):
@@ -2415,6 +2415,13 @@ def _sec_household_plans(c, world):
     """The household's budget, long-term plans and open votes (household_budget / life_plans / formal_suggestions).
     A core section: the finances section is skipped in brief mode, and these are what the sims decide together."""
     lines = []
+    try:
+        from systems.wants import prompt_line
+        w = prompt_line(c, world)
+        if w:
+            lines.append(w)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[context] wants: {exc!r}")
     for mod in ("formal_suggestions", "life_plans", "household_budget"):
         try:
             lines.extend(__import__(f"systems.{mod}", fromlist=["prompt_lines"]).prompt_lines(c, world))
