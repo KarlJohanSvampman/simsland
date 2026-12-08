@@ -674,6 +674,25 @@ def _movement_blocked(c):
     return False
 
 
+def _tell_busy(c, world, action):
+    """A move refused because they're in the middle of something was dropped silently, so the model asked again and
+    again (live 2026-12-08: Daniel, "move to the armchair" three times in a minute while sitting in it)."""
+    act = c.get("activity") or {}
+    what = str(act.get("interaction") or act.get("type") or "something").replace("_", " ")
+    target = action.get("target")
+    if target and target in (act.get("target_id"), c.get("seat_prop_id")):
+        line = f"You're already there -- you're in the middle of {what} at it."
+    else:
+        seated = str(act.get("anchor_name") or "").startswith("anchor_sit") or act.get("interaction") in ("sit", "sit_down_seat")
+        line = (f"You're sitting down ({what}) -- stand up first, then go." if seated
+                else f"You can't walk off right now: you're in the middle of {what}. Finish or stop that first.")
+    try:
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": line})
+    except Exception:                                   # noqa: BLE001
+        pass
+
+
 def _route_move(c, world, action, mode="walk"):
     """
     action: {"type": "move"|"jog_to"|"sneak_to", "target": id}
@@ -684,6 +703,8 @@ def _route_move(c, world, action, mode="walk"):
     flight, not a voluntary pace choice.
     """
     if _movement_blocked(c):
+        if c.get("activity") and c.get("alive") is not False:
+            _tell_busy(c, world, action)
         return
 
     # Moving always clears a leaning posture
@@ -954,6 +975,45 @@ def _seat_near_point(world, x, y):
     return None
 
 
+def _own_seat_anchor(prop, interaction):
+    """The prop's own free seat anchor for this interaction (anchor_sit*), if it has one."""
+    for a in prop.get("anchors") or []:
+        if (a.get("interaction") == interaction and str(a.get("name") or "").startswith("anchor_sit")
+                and not a.get("occupied_by")):
+            return a
+    return None
+
+
+def _sit_on_prop(c, world, prop, anchor, interaction):
+    """Walk (standing) to the seat anchor and sit down on arrival -- systems/activities.py sits anyone arriving at an
+    anchor_sit* anchor; already there, sit straight away."""
+    from systems.occupancy import reserve_anchor
+    from systems.posture import set_posture
+    from systems.props import prop_distance
+    reserve_anchor(c, prop, anchor)
+    c["seat_prop_id"] = prop["id"]
+    act = {"type": "interact", "target_id": prop["id"], "interaction": interaction, "anchor_name": anchor["name"],
+           "duration": _INTERACTION_DURATIONS.get(interaction, _FALLBACK_INTERACTION_DURATION), "state": {},
+           "phase_started_tick": world.get("tick", 0)}
+    if prop_distance(c, prop) > INTERACT_WALK_RADIUS:
+        if c.get("posture") != "standing":
+            set_posture(c, world, "standing")
+        from systems.navigation import plan_character_route
+        wx, wy = _walk_target_for(prop, interaction)
+        if plan_character_route(world, c, wx, wy):
+            c["animation_state"] = "walk"
+            from systems.movement import start_moving
+            start_moving(c, world)
+        c["activity"] = _occupy(c, world, {**act, "phase": "walking"})
+    else:
+        set_posture(c, world, "sitting_seat")
+        c["building_id"] = prop.get("building_id")
+        c["activity"] = _occupy(c, world, _scaffold(c, world, "interact", target_id=prop["id"], interaction=interaction))
+        c["activity"]["anchor_name"] = anchor["name"]
+        c["animation_state"] = get_phase_animation(interaction, "using")
+    prop["occupied_by"] = c["id"]
+
+
 def _sit_in(c, world, seat):
     """Reserve and enter a seat directly (character already close enough, or
     close enough after the caller's own walk) -- shared by _route_interact's
@@ -1045,6 +1105,14 @@ def _route_interact(c, world, action, definitions):
     # not a proximity check. Real walk when they're not already there, and
     # drop out of a seated/lying posture the moment they set off, rather than
     # letting it silently persist through an unrelated activity.
+    # Sitting IN this chair/sofa/armchair (its own seat anchor): the chair is the seat. Live (2026-12-08): Daniel's
+    # "sit" on an armchair ran as a plain interact with no seat, so he stood beside it for the whole activity,
+    # "Posture: standing / Doing: sit".
+    sit_anchor = _own_seat_anchor(prop, interaction)
+    if sit_anchor:
+        _sit_on_prop(c, world, prop, sit_anchor, interaction)
+        return
+
     seat = _seat_near(world, prop, interaction)
     if seat:
         from systems.occupancy import find_free_anchor, reserve_anchor
@@ -5869,7 +5937,8 @@ def _route_stand_up(c, world, action):
     release_anchor(c, world)
     c.pop("seat_prop_id", None)
     act = c.get("activity", {})
-    if act.get("interaction") in ("sit_down_seat", "lie_down", "sleep"):
+    if act.get("interaction") in ("sit_down_seat", "sit", "lie_down", "sleep") or \
+            str(act.get("anchor_name") or "").startswith("anchor_sit"):
         c["activity"] = None
 
 
