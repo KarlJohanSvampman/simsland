@@ -68,6 +68,10 @@ SEVERITY = {
     "resource_conflict":  5.0,
     "ignored_me":         3.0,
     "romantic_envy":     10.0,
+    # systems/relationship_strain.py -- going without romance/intimacy, held against the partner (and the partner's
+    # side of it)
+    "partner_avoidance":  7.0,
+    "partner_selfish":    5.0,
     "partner_jealousy":   9.0,
     "status_envy":        5.0,
     "career_envy":        6.0,
