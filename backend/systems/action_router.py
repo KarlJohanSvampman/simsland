@@ -4800,7 +4800,8 @@ def _route_feed_child(c, world, action):
     body = child.setdefault("body", {})
     body["hunger"] = max(0.0, body.get("hunger", 0) - 60)
     child.pop("_awaiting_caregiver", None)
-    _clear_parent_intention(c, f"feed_child_{child['id']}")
+    from systems.child_care import _drop_for_parents
+    _drop_for_parents(world, child, f"feed_child_{child['id']}", how=f"{c.get('first_name') or c.get('name', 'someone')} fed them")
 
 
 def _route_remind_child(c, world, action):

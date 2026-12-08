@@ -17,12 +17,59 @@ SMELL_RADIUS = 4
 ODOR_NOTICE_THRESHOLD = 40   # "noticeably unpleasant"
 ODOR_STRONG_THRESHOLD = 65   # "strongly unpleasant"
 
+# Live (2026-12-08): suggest_hygiene was raised 88 times a day and done 13 -- toward anyone who came within four
+# tiles, again and again, and it sat on the list (blocked: "no plan that could work") long after they'd gone. Now:
+# only someone close enough to say it to (household, under the same roof, or a friend), once per person per COOLDOWN, and it goes when
+# they've washed (done) or aren't around any more.
+COOLDOWN_TICKS = 6 * 3600
+CLOSE_FRIENDSHIP = 30
+STALE_RADIUS = SMELL_RADIUS * 3
+
+
+def _may_suggest(c, other_id, world):
+    other = (world.get("characters") or {}).get(other_id) or {}
+    if not other:
+        return False
+    close = ((other.get("household_id") and other.get("household_id") == c.get("household_id"))
+             or (other.get("building_id") and other.get("building_id") == c.get("building_id")))   # under one roof
+    rel = (c.get("relationships") or {}).get(other_id) or {}
+    if not close and (rel.get("friendship", 0) or 0) < CLOSE_FRIENDSHIP:
+        return False
+    last = (c.get("_hygiene_suggested") or {}).get(other_id, -10 ** 9)
+    if world.get("tick", 0) - last < COOLDOWN_TICKS:
+        return False
+    c.setdefault("_hygiene_suggested", {})[other_id] = world.get("tick", 0)
+    return True
+
+
+def settle_hygiene_intentions(c, world):
+    """A suggest_hygiene whose target has washed is done; one whose target isn't around any more goes."""
+    from brain.intention_history import mark
+    chars = world.get("characters") or {}
+    keep = []
+    for i in c.get("active_intentions") or []:
+        if i.get("type") != "suggest_hygiene":
+            keep.append(i)
+            continue
+        other = chars.get(i.get("target_id")) or {}
+        odor = (other.get("body") or {}).get("odor", 0) or 0
+        far = (other.get("x") is None or c.get("x") is None or other.get("off_grid")
+               or abs(other["x"] - c["x"]) + abs(other["y"] - c["y"]) > STALE_RADIUS)
+        if odor < ODOR_NOTICE_THRESHOLD:
+            mark(c, world, "suggest_hygiene", "done", "they've washed", target=i.get("target_id"))
+        elif far:
+            mark(c, world, "suggest_hygiene", "dropped", "they weren't around any more", target=i.get("target_id"))
+        else:
+            keep.append(i)
+    c["active_intentions"] = keep
+
 
 def generate_odor_social_intentions(c, world):
     """
     Scan nearby characters. If anyone smells strongly enough, generate
     a low-priority intention to address it (comment, suggest shower, move away).
     """
+    settle_hygiene_intentions(c, world)
     perception = c.get("perception", {})
     visible    = perception.get("visible_people", [])
 
@@ -40,7 +87,7 @@ def generate_odor_social_intentions(c, world):
         other_id   = person_snapshot.get("id")
         odor_label = get_odor_label(odor)
 
-        if odor >= ODOR_STRONG_THRESHOLD:
+        if odor >= ODOR_STRONG_THRESHOLD and _may_suggest(c, other_id, world):
             # Strong smell: suggest shower or move away
             add_intention(c, {
                 "type":       "suggest_hygiene",
@@ -86,6 +133,8 @@ def apply_odor_social_pressure(smelly_c, world):
         dx = abs(other_c.get("x", 0) - smelly_c.get("x", 0))
         dy = abs(other_c.get("y", 0) - smelly_c.get("y", 0))
         if dx + dy > SMELL_RADIUS:
+            continue
+        if not _may_suggest(other_c, cid, world):
             continue
         add_intention(other_c, {
             "type":      "suggest_hygiene",

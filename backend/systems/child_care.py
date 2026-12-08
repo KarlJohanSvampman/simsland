@@ -196,12 +196,17 @@ def _recently_reminded(c, world, need):
     return False
 
 
-def _drop_for_parents(world, child, intention_type):
+def _drop_for_parents(world, child, intention_type, how="the child was seen to"):
+    """The child's need has been met (by this parent or another): the duty goes from every parent, logged as done -- it
+    was only ever removed, so the intention history counted a fed child as a dropped feed_child (1 "done" of 25)."""
+    from brain.intention_history import mark
     chars = world.get("characters", {})
     household = (world.get("households") or {}).get(child.get("household_id")) or {}
     for mid in household.get("members", []):
         p = chars.get(mid)
         if p and p.get("active_intentions"):
+            if any(i.get("type") == intention_type for i in p["active_intentions"]):
+                mark(p, world, intention_type, "done", how, target=child.get("id"))
             p["active_intentions"] = [i for i in p["active_intentions"] if i.get("type") != intention_type]
 
 

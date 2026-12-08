@@ -22,7 +22,7 @@ def _key(i):
 
 
 def track(c, world):
-    now = {_key(i): i for i in c.get("active_intentions") or [] if i.get("type")}
+    now = {_key(i): i for i in c.get("active_intentions") or [] if i.get("type") and i.get("source") != "social_urge"}
     seen = c.setdefault("_intention_seen", {})
     tick = world.get("tick", 0)
     for k, i in now.items():
