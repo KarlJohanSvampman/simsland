@@ -84,3 +84,11 @@ def test_fed_child_is_done():
     w["tick"] = 6
     H.track(p, w)
     assert p["intention_history"][-1]["outcome"] == "done"
+
+
+def test_old_inquiry_retired(monkeypatch):
+    monkeypatch.setattr(SI, "generate_social_intentions", lambda c, o, w: None)
+    c = {"id": "a", "relationships": {"b": {}}, "social_intentions": [],
+         "active_intentions": [{"type": "inquire_about_contract", "target_id": "b", "priority": 35, "reason": "missed x"}]}
+    SI.update_social_intentions(c, {"tick": 1, "characters": {"b": {"id": "b"}}})
+    assert not c["active_intentions"] and c["social_intentions"][0]["intention"] == "resolve_tension"
