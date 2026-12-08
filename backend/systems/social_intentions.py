@@ -28,6 +28,7 @@ def update_social_intentions(
     if not relationships:
         return
 
+    _retire_inquiries(c, world)
     before = [i for i in c.get("active_intentions") or [] if i.get("type") in URGE_TYPES and i.get("target_id")]
     for i in before:                        # rebuilt from scratch below, then cut back to the strongest few
         c["active_intentions"].remove(i)
@@ -651,3 +652,15 @@ def chemistry_modifier(rel):
     )
 
     return chemistry * 0.25
+
+def _retire_inquiries(c, world):
+    """inquire_about_contract was an action intention until 2026-12-08 (now a conversation intention, see
+    systems/social_memory.py); ones saved before then are turned into the conversation intention they should be."""
+    old = [i for i in c.get("active_intentions") or [] if i.get("type") == "inquire_about_contract"]
+    if not old:
+        return
+    from systems.conversation_motivation import raise_intention
+    for i in old:
+        c["active_intentions"].remove(i)
+        if i.get("target_id"):
+            raise_intention(c, world, "resolve_tension", i["target_id"], 0.4, str(i.get("reason") or "")[:160])
