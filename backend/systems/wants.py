@@ -55,11 +55,37 @@ def want_action(c, world, words):
         return None
     parts = re.split(r"\s*(?:,| -- | because | since )\s*", text, maxsplit=1)
     what, why = parts[0], (parts[1] if len(parts) > 1 else "")
+    if not is_a_thing(world, what):
+        c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+            f"\"{what[:60]}\" isn't something you can buy in a shop -- want_to_buy is for things.")
+        return None
     w = add_want(c, world, what, why, source="self")
     if w:
         c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
             f"You'll pick up {w['what']} next time you're out shopping.")
     return w
+
+
+# Live (2026-12-08): Rebecca's wants held "need to get Anthony to help with dinner" -- a task given to want_to_buy.
+_TASK = re.compile(r"^(?:i\s+)?(?:need|want|have|got|ought|should|must|to|get\s+\w+\s+to|make\s+\w+|ask|tell|talk|help|"
+                   r"remind|go|call|visit|find\s+out|figure|clean|fix\s+things|spend|be\b)", re.I)
+
+
+def is_a_thing(world, what):
+    """Is this something to buy (rather than something to do)? A match in the shops' catalog says yes; otherwise it
+    mustn't read as a task or name anyone."""
+    what = str(what or "").strip()
+    if not what:
+        return False
+    if matches(world, {"what": what}):
+        return True
+    if _TASK.match(what):
+        return False
+    names = set()
+    for o in (world.get("characters") or {}).values():
+        names |= {str(n).lower() for n in (o.get("first_name"), o.get("name")) if n}
+    low = re.split(r"\s+for\s+", what.lower(), maxsplit=1)[0]        # "flowers for Anthony" is a thing
+    return not any(n and re.search(rf"\b{re.escape(n)}\b", low) for n in names)
 
 
 def refresh(c, world):

@@ -80,3 +80,13 @@ def test_want_action():
     c = {"id": "p"}
     W.want_action(c, w, "a phone charger, mine broke")
     assert c["wants"][0]["what"] == "a phone charger" and c["wants"][0]["why"] == "mine broke"
+
+
+def test_want_to_buy_is_for_things():
+    from systems import wants as W
+    w = {"tick": 1, "characters": {"a": {"first_name": "Anthony", "name": "Anthony Carter"}},
+         "market": {"catalog": {"jacket_warm": {"name": "Warm jacket", "category": "clothing", "current_price": 60}}}}
+    c = {"id": "r"}
+    assert W.want_action(c, w, "need to get Anthony to help with dinner") is None
+    assert W.want_action(c, w, "warm jacket, it's cold") and W.want_action(c, w, "flowers for Anthony")
+    assert [x["what"] for x in c["wants"]] == ["warm jacket", "flowers for Anthony"]
