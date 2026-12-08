@@ -503,11 +503,16 @@ def maybe_react_to_mess(c, world):
             return
         # Nobody to blame (lives alone, etc.) -- fall through to self-clean.
 
+    # Dirtier = more pressing: 45 just under their threshold, up to 80 for a filthy room -- at a flat 45 it lost its
+    # place on the list to everything else (62 dropped, 5 done in a day) and the mess became the top conversation.
+    threshold = c.get("cleanliness_threshold", 40) or 40
+    level = get_room_cleanliness(world, zone_key)
+    priority = int(45 + 35 * max(0.0, min(1.0, (threshold - level) / threshold)))
     from brain.intentions import add_intention
     add_intention(c, {
         "type":     "clean_zone",
         "category": "chores",
-        "priority": 45,
+        "priority": priority,
         "reason":   "mess",
         "zone_key": zone_key,
     })

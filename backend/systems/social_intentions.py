@@ -28,6 +28,10 @@ def update_social_intentions(
     if not relationships:
         return
 
+    before = [i for i in c.get("active_intentions") or [] if i.get("type") in URGE_TYPES and i.get("target_id")]
+    for i in before:                        # rebuilt from scratch below, then cut back to the strongest few
+        c["active_intentions"].remove(i)
+
     for other_id in relationships:
 
         other = world[
@@ -55,6 +59,36 @@ def update_social_intentions(
 
             world
         )
+
+    _keep_strongest_urges(c)
+
+
+# Pairwise urges (one per kind per person: contact, visit, flirt, comfort, avoid, apologize, gossip, compliments) were
+# all added to active_intentions -- live (2026-12-08) Rebecca had ~60 of them (eight "gossip"), most at priority 60-100,
+# which pushed real goals like cleaning (45) off the 20-intention list over and over ("crowded out": 123 a day) and
+# were never done themselves. Conversations already carry these as conversation intentions
+# (systems/conversation_motivation.py); here only the strongest few stay, one per kind, at a priority that leaves
+# room for chores and obligations.
+URGE_TYPES = {"contact_person", "visit_person", "flirt", "compliment_looks", "compliment_character", "seek_comfort",
+              "avoid_person", "apologize", "gossip", "ask_about_pattern"}
+URGE_SLOTS = 3
+URGE_MAX_PRIORITY = 55
+
+
+def _keep_strongest_urges(c):
+    ints = c.get("active_intentions") or []
+    urges = sorted((i for i in ints if i.get("type") in URGE_TYPES and i.get("target_id")),
+                   key=lambda i: -(i.get("priority") or 0))
+    keep, kinds = [], set()
+    for i in urges:
+        if i["type"] in kinds or len(keep) >= URGE_SLOTS:
+            continue
+        kinds.add(i["type"])
+        i["priority"] = min(URGE_MAX_PRIORITY, int(i.get("priority") or 0))
+        i["source"] = "social_urge"
+        keep.append(i)
+    drop = {id(i) for i in urges} - {id(i) for i in keep}
+    c["active_intentions"] = [i for i in ints if id(i) not in drop]
 
 
 # =========================================================

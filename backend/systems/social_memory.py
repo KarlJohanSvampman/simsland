@@ -94,28 +94,27 @@ def memories_about(c, other_id, world, limit=MEMORY_RECALL_LIMIT):
     return out
 
 
-def _maybe_apologize(c, other, violation):
+def _maybe_apologize(c, other, violation, world=None):
     if not _wants_to_apologize(c):
         return
-    from brain.intentions import add_intention
-    add_intention(c, {
-        "type":      "apologize",
-        "category":  "social",
-        "priority":  50,
-        "target_id": other["id"],
-        "reason":    f"you missed {violation.get('commitment', 'something you agreed to')} with {other.get('name', 'them')}",
-    })
+    what = violation.get("commitment", "something you agreed to")
+    _say(c, other, world, "make_amends", 0.5, f"you missed {what} with {other.get('name', 'them')}", what)
 
 
-def _maybe_inquire(c, other, violation):
-    from brain.intentions import add_intention
-    add_intention(c, {
-        "type":      "inquire_about_contract",
-        "category":  "social",
-        "priority":  35,
-        "target_id": other["id"],
-        "reason":    f"{other.get('name', 'they')} missed {violation.get('commitment', 'something they agreed to')} -- you might ask what happened",
-    })
+def _maybe_inquire(c, other, violation, world=None):
+    what = violation.get("commitment", "something they agreed to")
+    _say(c, other, world, "resolve_tension", 0.4,
+         f"{other.get('name', 'they')} missed {what} -- you might ask what happened", what)
+
+
+def _say(c, other, world, intention, strength, reason, subject):
+    """Something to bring up with them: a conversation intention (systems/conversation_motivation.py), spent when they
+    talk. As an action intention ("inquire_about_contract", "apologize") it sat at the top of the list for hours and
+    was never once done -- 27 dropped in a day."""
+    if world is None:
+        return
+    from systems.conversation_motivation import raise_intention
+    raise_intention(c, world, intention, other["id"], strength, reason, subject=str(subject)[:80])
 
 
 def _review_social_contracts(c, other, world):
@@ -133,9 +132,9 @@ def _review_social_contracts(c, other, world):
                 continue
             violator = violation.get("violator")
             if violator == c["id"]:
-                _maybe_apologize(c, other, violation)
+                _maybe_apologize(c, other, violation, world)
             elif violator == other_id:
-                _maybe_inquire(c, other, violation)
+                _maybe_inquire(c, other, violation, world)
             else:
                 continue
             # Marked surfaced regardless of whether the personality roll
