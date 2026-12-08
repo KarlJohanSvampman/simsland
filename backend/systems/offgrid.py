@@ -569,7 +569,7 @@ def _seed_lie_for_private_event(c, world, event):
 # garage and drive yourself" would be narratively wrong.
 _TRAVEL_ELIGIBLE_REASONS = {
     "work", "shopping", "leisure", "gym", "cafe", "doctor", "pharmacy",
-    "interview", "sign_contract", "driving_lesson", "driving_test",
+    "interview", "sign_contract", "driving_lesson", "driving_test", "performance_review",
     # "practice_driving" deliberately excluded -- the point of that trip is
     # the driving itself (a companion's car, off-screen), not travelling to
     # a destination, so it resolves via the plain immediate off-grid path.
@@ -583,7 +583,7 @@ DEFAULT_REPEAT_GAP_SECONDS = 2 * 3600
 REPEAT_GAP_SECONDS = {"practice_driving": 20 * 3600}
 REPEAT_EXEMPT = {
     "work", "school", "jail", "held_pending_trial", "hospital", "hospital_treatment", "surgery", "cps_care", "temporary_separation",
-    "interview", "sign_contract", "driving_test", "driving_lesson", "credit_card_application", "account_setup", "loan_application",
+    "interview", "sign_contract", "driving_test", "driving_lesson", "credit_card_application", "account_setup", "loan_application", "performance_review",
     "attend_game", "play_local_match", "doctor", "pharmacy",
 }
 
@@ -806,6 +806,9 @@ def go_to_work(c, world):
     their work block."""
     if not c.get("employed") or not _work_block_open(c, world):
         return False
+    from systems import work_attendance
+    if work_attendance.called_in(c, world, "work"):
+        return False                                  # called in sick / to look after someone: staying home today
     # Per the user's explicit ask: a job whose template defines an
     # optional work_uniform (slot -> item template id) gets worn for
     # the trip -- restored back to whatever they had on before, on
@@ -817,6 +820,9 @@ def go_to_work(c, world):
     if send_offgrid(c, world, "work", 8 * 60):
         from systems import lateness
         lateness.departed(c, world, "work")
+        block = next((b for b in _todays_schedule_blocks(c, world) if b.get("activity") == "work"), None)
+        if block:
+            work_attendance.note_departure(c, world, int(block["start"][:2]) * 60 + int(block["start"][3:5]))
         return True
     return False
 
@@ -846,6 +852,9 @@ def school_starting_now(c, world):
     block = _school_block(c, world)
     if not block or c.get("_school_day") == _day_key(world):
         return False
+    from systems import work_attendance
+    if work_attendance.called_in(c, world, "school"):
+        return False                                  # too unwell for school today
     now_minute = world.get("calendar", {}).get("minute_of_day", -1)
     start, end = int(block["start"][:2]) * 60, int(block["end"][:2]) * 60
     return start <= now_minute < min(start + SCHOOL_LATE_WINDOW_MINUTES, end - SCHOOL_LAST_DEPARTURE_BEFORE_END)
@@ -983,7 +992,7 @@ def worked_today(c, world):
 
 def _would_miss_shift(c, world, minutes):
     """The trip would still be going at the start of today's work block (or during it), and they haven't worked today."""
-    if not c.get("employed") or worked_today(c, world):
+    if not c.get("employed") or worked_today(c, world) or _called_in(c, world):
         return False
     now = world.get("calendar", {}).get("minute_of_day", -1)
     back = now + int(minutes or 0) + SHIFT_MARGIN_MIN
@@ -996,10 +1005,15 @@ def _would_miss_shift(c, world, minutes):
     return False
 
 
+def _called_in(c, world):
+    from systems import work_attendance
+    return work_attendance.called_in(c, world, "work")
+
+
 def late_for_shift(c, world):
     """Their shift started without them (they were out, asleep, busy) and they're free now, early enough in it to
     still go: go late. Before, a missed start was a missed day -- nobody ever set off for work late."""
-    if not c.get("employed") or worked_today(c, world):
+    if not c.get("employed") or worked_today(c, world) or _called_in(c, world):
         return False
     now = world.get("calendar", {}).get("minute_of_day", -1)
     block = next((b for b in _todays_schedule_blocks(c, world) if b.get("activity") == "work"), None)
@@ -1084,7 +1098,7 @@ def _errand_hours_ok(reason, world):
 def notice_missed_shift(c, world):
     """Past the point where they could still go late and they haven't worked today: they KNOW they missed it, why, and
     that work will want an explanation -- an intention to call in with an excuse (or the truth). Once a day."""
-    if not c.get("employed") or worked_today(c, world):
+    if not c.get("employed") or worked_today(c, world) or _called_in(c, world):
         return False
     cal = world.get("calendar", {})
     day = (cal.get("year"), cal.get("month"), cal.get("day"))
@@ -1121,6 +1135,8 @@ def notice_missed_shift(c, world):
     add_intention(c, {"type": "explain_absence", "category": "work", "priority": 55 + 10 * min(2, recent - 1),
                       "source": "offgrid", "reason": f"You missed your shift today ({why}). Call or message your boss "
                                                       f"and explain -- the truth, or an excuse."})
+    from systems import work_attendance                  # the ledger; two in a row and the boss calls
+    work_attendance.note_no_show(c, world, why, minutes=end - start)
     try:
         from brain.memory import store_memory
         store_memory(c, f"I missed work today: {why}.", importance=0.5, tags=["work", "missed_work"],
@@ -1668,6 +1684,8 @@ def process_return(c, world):
         satisfy_expectation(c, "go_to_work", world)
         from brain.intentions import remove_intention
         remove_intention(c, "explain_absence")     # back at work: the missed day is behind them
+        from systems import work_attendance        # a shift that ran over is overtime on the ledger
+        work_attendance.note_shift_done(c, world)
 
         # The contract's own synthesized "show up for shifts"
         # responsibility (systems/jobs.py::_synthesize_contract_

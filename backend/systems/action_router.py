@@ -263,12 +263,8 @@ def apply_speech(c, world, speech):
             from cpl import shadow as _cpl_shadow
             if _cpl_shadow.active(world):
                 _cpl_shadow.on_unreachable(world, c, listener, medium, topic, utterance)
-            from systems.inbox import get_character_inbox, add_message as add_inbox_message
-            add_inbox_message(
-                get_character_inbox(listener), "voicemail", c["id"], target_id,
-                utterance, tick, metadata={"topic": topic, "missed_call": True},
-            )
-            _talk.alert(world, listener, "missed_call", c["id"], utterance)     # shown on their phone (and above them)
+            from systems import voicemail          # who called and what about, in their inbox and in what they know
+            voicemail.leave(world, c, listener, said=utterance, topic=topic)
             return
 
     if listener:
@@ -346,13 +342,8 @@ def apply_speech(c, world, speech):
                     # busy phone) rather than the caller's words vanishing
                     # with no trace -- the excuse is the *reason* they
                     # didn't pick up, not something the caller ever hears.
-                    from systems.inbox import get_character_inbox, add_message as add_inbox_message
-                    add_inbox_message(
-                        get_character_inbox(listener), "voicemail", c["id"], target_id,
-                        utterance, tick, metadata={"topic": topic, "missed_call": True,
-                                                    "decline_reason": excuse},
-                    )
-                    _talk.alert(world, listener, "missed_call", c["id"], utterance)
+                    from systems import voicemail
+                    voicemail.leave(world, c, listener, said=utterance, topic=topic, excuse=excuse)
                 else:
                     from systems.incidental_speech import fire_incidental
                     fire_incidental(listener, "decline", excuse, world, target_id=c["id"])

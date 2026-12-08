@@ -202,6 +202,31 @@
     ]
    ]
   },
+  "performance_review": {
+   "kind": "appointment",
+   "label": "Performance review",
+   "distance_km": [
+    2,
+    15
+   ],
+   "key_events": [
+    [
+     "Waiting outside the office",
+     0.15,
+     "Waited to be called in."
+    ],
+    [
+     "The review",
+     0.7,
+     "Went through how the last six months had gone."
+    ],
+    [
+     "Wrapping up",
+     0.15,
+     "Heard the outcome and left."
+    ]
+   ]
+  },
   "sign_contract": {
    "kind": "appointment",
    "label": "Signing a contract",

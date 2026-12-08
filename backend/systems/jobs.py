@@ -290,6 +290,11 @@ def maybe_fire(c, world):
     env        = world.get("environment", {})
     unemp      = env.get("unemployment_rate", 5.5) / 100
     fire_chance = 0.001 + unemp * 0.002
+    try:                    # behind on hours / on a warning: more likely; ahead with overtime: less (systems/work_attendance.py)
+        from systems.work_attendance import layoff_factor
+        fire_chance *= layoff_factor(c, world)
+    except Exception:                                     # noqa: BLE001
+        pass
     if random.random() < fire_chance:
         _record_job_end(c, world, reason="laid_off")
         c["employed"]      = False

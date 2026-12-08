@@ -334,11 +334,8 @@ def initiate(world, a, b, medium="call"):
 
 
 def _missed(world, a, b, excuse):
-    from systems.inbox import get_character_inbox, add_message as add_inbox_message
-    tick = world.get("tick", 0)
-    add_inbox_message(get_character_inbox(b), "voicemail", a["id"], b["id"], "", tick,
-                      metadata={"missed_call": True, "decline_reason": excuse})
-    alert(world, b, "missed_call", a["id"], None)
+    from systems import voicemail             # who called and why, not an empty message (systems/voicemail.py)
+    voicemail.leave(world, a, b, excuse=excuse)
 
 
 def _submit(entry):
