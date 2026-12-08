@@ -219,7 +219,13 @@ def escalation_score(world, conf, cid):
         "situation": situation,
         "hostility": clamp((r.get("hostility") or 0) / 100, 0, 1),
     }
-    return round(sum(ESCALATION_WEIGHTS[k] * v for k, v in parts.items()), 3)
+    score = sum(ESCALATION_WEIGHTS[k] * v for k, v in parts.items())
+    try:        # a row with the partner while starved of romance/intimacy is primed to blow up (relationship_strain.py)
+        from systems.relationship_strain import escalation_bonus
+        score += escalation_bonus(world, conf, cid)
+    except Exception:                                     # noqa: BLE001
+        pass
+    return round(min(1.0, score), 3)
 
 
 def _set_stage(world, conf, idx, by, why):
@@ -238,6 +244,11 @@ def _set_stage(world, conf, idx, by, why):
                                     "direction": "up" if up else "down"})
     if up:
         emit("conflict_escalated", {"conflict_id": conf["id"], "stage": conf["stage"], "parties": conf["parties"]})
+        try:    # between partners, whatever it started about, it turns into what it's really about
+            from systems.relationship_strain import surface
+            surface(world, conf)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[confrontations] surface: {exc!r}")
 
 
 def on_line(world, conf, speaker_id, social, utterance=None, listeners=None):

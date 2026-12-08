@@ -62,6 +62,8 @@ import systems.idle_filler  # noqa: F401 -- registers the idle filler sweep
 import systems.venues  # noqa: F401 -- registers the town places' sweep and the daily lot leases
 import systems.trades  # noqa: F401 -- registers the trade appointments' sweep
 import systems.work_attendance  # noqa: F401 -- calling in sick, the boss's ultimatum, performance reviews
+import systems.coping  # noqa: F401 -- distress -> smoking, drinking, using
+import systems.relationship_strain  # noqa: F401 -- unmet intimacy -> rows with the partner, affairs
 import systems.household_budget  # noqa: F401 -- the monthly savings transfer, allowances
 import systems.formal_suggestions  # noqa: F401 -- household meetings and votes
 import systems.life_plans  # noqa: F401 -- long-term plans: funding, carrying out, ideas

@@ -44,6 +44,7 @@ DORMANT_AFTER = 14 * 86400
 
 # grievance event types (systems/grievances.py) -> the kind of problem they are
 _GRIEVANCE_CATEGORY = {
+    "partner_avoidance": "relationship_problem", "partner_selfish": "relationship_problem",
     "insulted": "disrespect", "disrespected": "disrespect", "ignored_me": "disrespect", "excluded": "disrespect",
     "threatened": "interpersonal_boundary", "sexual_harassment": "interpersonal_boundary",
     "verbal_harassment": "interpersonal_boundary", "partner_harassed": "interpersonal_boundary",
