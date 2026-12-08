@@ -362,6 +362,9 @@ def _has_school_run_today(c, world):
     for m in hh.get("members") or []:
         kid = chars.get(m)
         if kid and m != c.get("id") and (kid.get("age") or 99) < 18 and kid.get("current_school") and _school_block(kid, world):
+            from systems.work_attendance import called_in
+            if called_in(kid, world, "school"):
+                continue                               # home sick today: no school run for them
             return True
     return False
 
@@ -376,6 +379,11 @@ def _has_scheduled_work_today(c, world):
     weekday = (world.get("calendar", {}).get("weekday") or "").lower()
     day_blocks = (c.get("schedule") or {}).get("week", {}).get(weekday, [])
     return any(b.get("activity") == "work" for b in day_blocks)
+
+
+def _called_in_today(c, world):
+    from systems import work_attendance
+    return work_attendance.called_in(c, world, "work")
 
 
 def update_expectations(c, world):
@@ -473,6 +481,10 @@ def update_expectations(c, world):
             # weekend, or not enrolled anywhere -- "missed" it every single day.
             if nd["template_id"] == "get_kids_to_school" and not _has_school_run_today(c, world):
                 nd["satisfied_this_period"] = True
+                nd["status"] = "satisfied"
+                nd["not_applicable"] = True
+            if nd["template_id"] == "go_to_work" and _called_in_today(c, world):
+                nd["satisfied_this_period"] = True       # called in sick (systems/work_attendance.py): excused
                 nd["status"] = "satisfied"
                 nd["not_applicable"] = True
             if nd["template_id"] == "go_to_work" and not _has_scheduled_work_today(c, world):

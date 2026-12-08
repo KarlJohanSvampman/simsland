@@ -2422,7 +2422,7 @@ def _sec_household_plans(c, world):
             lines.append(w)
     except Exception as exc:                              # noqa: BLE001
         print(f"[context] wants: {exc!r}")
-    for mod in ("formal_suggestions", "life_plans", "household_budget"):
+    for mod in ("formal_suggestions", "life_plans", "household_budget", "work_attendance"):
         try:
             lines.extend(__import__(f"systems.{mod}", fromlist=["prompt_lines"]).prompt_lines(c, world))
         except Exception as exc:                          # noqa: BLE001
