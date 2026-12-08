@@ -92,3 +92,19 @@ def test_old_inquiry_retired(monkeypatch):
          "active_intentions": [{"type": "inquire_about_contract", "target_id": "b", "priority": 35, "reason": "missed x"}]}
     SI.update_social_intentions(c, {"tick": 1, "characters": {"b": {"id": "b"}}})
     assert not c["active_intentions"] and c["social_intentions"][0]["intention"] == "resolve_tension"
+
+def test_escalation_ceiling_and_lapse():
+    from brain import intentions as I
+    c = {"id": "a", "active_intentions": [
+        {"type": "express_concern", "category": "social", "priority": 40, "deadline_tick": 0, "target_id": "b"},
+        {"type": "eat_food", "category": "survival", "priority": 80, "deadline_tick": 0},
+        {"type": "clean_zone", "category": "chores", "priority": 60, "deadline_tick": 0}]}
+    w = {"tick": 0, "characters": {}}
+    for n in range(1, 8):
+        w["tick"] = n * 100000
+        for i in c["active_intentions"]:
+            i["deadline_tick"] = w["tick"] - 1
+        I.check_intention_deadlines(c, w)
+    by = {i["type"]: i for i in c["active_intentions"]}
+    assert "express_concern" not in by                               # let go once red and still ignored
+    assert by["eat_food"]["priority"] == 100 and by["clean_zone"]["priority"] == 85

@@ -53,7 +53,18 @@ INTENTION_DEADLINE_TICKS_BY_CATEGORY = {
 INTENTION_DEFAULT_DEADLINE_TICKS = 3600
 INTENTION_STAGE_COLORS = ("yellow", "orange", "red")   # index 0 = brand new
 INTENTION_MAX_STAGE = len(INTENTION_STAGE_COLORS) - 1
-INTENTION_PRIORITY_ESCALATION = 15   # per missed deadline, capped at 100
+INTENTION_PRIORITY_ESCALATION = 15   # per missed deadline, up to the ceiling below
+
+# How high a missed deadline can push an intention. Needs, health, the calendar and children go all the way; the rest
+# rise at most ESCALATION_HEADROOM above where they started (a chore up to 85, anything else up to 75). Live
+# (2026-12-08): every unanswered intention climbed to 100 within hours -- express_concern, invite_out_concerned,
+# call_person, relieve_worry, gossip -- so lists held a dozen ties at 100 and a dirty kitchen (45..80) never got a look.
+ESCALATION_CEILING = {"survival": 100, "health": 100, "schedule": 100, "chores": 85}
+ESCALATION_DEFAULT_CEILING = 75
+ESCALATION_HEADROOM = 30
+# ...and these, once red, are let go at the next missed deadline rather than kept for ever: whatever raised them raises
+# them again, fresh, if it still matters.
+LAPSING_CATEGORIES = {"social", "identity", "leisure", "private"}
 
 _intention_seq = 0
 
@@ -383,10 +394,24 @@ def check_intention_deadlines(c, world):
             # "feed the child" and "suggest a shower" went red overnight while everyone slept) -- re-armed, not escalated
             i["deadline_tick"] = tick + _deadline_window(i, c)
             continue
+        if i.get("stage", 0) >= INTENTION_MAX_STAGE and i.get("category") in LAPSING_CATEGORIES and not i.get("child_id"):
+            i["_lapsed"] = True
+            continue
+        base = i.setdefault("base_priority", i.get("priority", 0))
+        cat = i.get("category")
+        ceiling = ESCALATION_CEILING.get(cat) or min(ESCALATION_DEFAULT_CEILING, base + ESCALATION_HEADROOM)
+        if i.get("child_id"):
+            ceiling = 100
         i["stage"] = min(INTENTION_MAX_STAGE, i.get("stage", 0) + 1)
-        i["priority"] = min(100, i.get("priority", 0) + INTENTION_PRIORITY_ESCALATION)
+        i["priority"] = max(i.get("priority", 0), min(ceiling, i.get("priority", 0) + INTENTION_PRIORITY_ESCALATION))
         i["deadline_tick"] = tick + _deadline_window(i, c)
         record_checkin(c, world, i)
+    lapsed = [i for i in c.get("active_intentions", []) if i.get("_lapsed")]
+    if lapsed:
+        from brain.intention_history import mark
+        for i in lapsed:
+            mark(c, world, i.get("type"), "dropped", "left too long -- you let it go for now", target=i.get("target_id"))
+        c["active_intentions"] = [i for i in c.get("active_intentions", []) if not i.get("_lapsed")]
     # the next deadline is checked when it comes, not on every look (brain/agent_wake.py)
     upcoming = [i["deadline_tick"] for i in c.get("active_intentions", [])
                 if i.get("deadline_tick") is not None and not str(i.get("type", "")).startswith("expectation:")]
