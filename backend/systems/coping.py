@@ -26,6 +26,8 @@ import random
 from core import scheduler as _scheduler
 
 OWNER = "coping"
+# c["habits"] belongs to the activity-habit learner (brain: "activity@hour" -> weight); substance habits live apart.
+KEY = "substance_habits"
 SWEEP_S = 2 * 3600
 START_AT = 0.4                    # distress below this: no new habit
 START_RATE = 0.05                 # x how far past START_AT (0-1) x susceptibility, per 2-hour sweep (12 a day):
@@ -72,7 +74,7 @@ def _traits(c):
 
 def uses(c):
     """Substances they already use: a habit picked up here, or any usage on record."""
-    out = set((c.get("habits") or {}).keys())
+    out = set((c.get(KEY) or {}).keys())
     for k, a in (c.get("addictions") or {}).items():
         if k in HABITS and (a or {}).get("usages", 0):
             out.add(k)
@@ -141,8 +143,8 @@ def _feeling(c, world):
 def start_habit(c, world, key, rng=random):
     """They're going to try it: a habit, an intention to go and get it, a want for the shops."""
     h = HABITS[key]
-    prev = (c.get("habits") or {}).get(key) or {}
-    c.setdefault("habits", {})[key] = {"since": prev.get("since", world.get("tick", 0)), "source": OWNER,
+    prev = (c.get(KEY) or {}).get(key) or {}
+    c.setdefault(KEY, {})[key] = {"since": prev.get("since", world.get("tick", 0)), "source": OWNER,
                                        "asked": world.get("tick", 0)}
     why = _feeling(c, world)
     got = where_to_get(c, world, key)
@@ -237,17 +239,25 @@ def restock(c, world):
     from brain.intention_history import mark
     ints = c.get("active_intentions") or []
     d = distress(c, world)
-    for key in list((c.get("habits") or {}).keys()):
+    for key in list((c.get(KEY) or {}).keys()):
         mine = [i for i in ints if i.get("type") == f"get_{key}"]
         if _carried(c, world, key):
             for i in mine:
                 ints.remove(i)
                 mark(c, world, i["type"], "done", "got some")
             continue
-        h = c["habits"][key]
+        h = c[KEY][key]
         if not mine and d >= START_AT and world.get("tick", 0) - h.get("asked", h.get("since", 0)) >= 86400:
             h["asked"] = world.get("tick", 0)
             start_habit(c, world, key)
+
+
+def _migrate(c):
+    """#89 wrote substance habits into c["habits"] (the activity-habit weights): move any back out."""
+    h = c.get("habits")
+    if isinstance(h, dict):
+        for k in [k for k, v in h.items() if k in HABITS and isinstance(v, dict)]:
+            c.setdefault(KEY, {})[k] = h.pop(k)
 
 
 def sweep(world, entry=None):
@@ -255,6 +265,7 @@ def sweep(world, entry=None):
         if c.get("alive") is False:
             continue
         try:
+            _migrate(c)
             maybe_start(c, world)
             restock(c, world)
             maybe_use(c, world)
