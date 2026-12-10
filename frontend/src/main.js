@@ -4641,6 +4641,18 @@ function updateIK(id) {
         model.rotation.y = lerpAngle(model.rotation.y, Math.atan2(dx, dz), 0.12);
       }
     }
+
+    // ── Turning toward a sound or someone speaking (backend systems/attention.py::attend sets c.attend_to for
+    // someone idle or in a conversation): the body turns when they're free to, the head when seated.
+    const at = c.attend_to;
+    const atKey = at ? `${at.x},${at.y},${at.until_tick}` : null;
+    if (atKey && atKey !== data.attendKey) { data.attendKey = atKey; data.attendPt = { x: at.x, y: at.y }; data.attendUntil = now + 6000; }
+    data.attending = !!(data.attendPt && now < (data.attendUntil || 0) && !other);
+    if (data.attending && !seatPropId && c.activity?.phase !== "walking") {
+      const dx = (data.attendPt.x - 10) - model.position.x;
+      const dz = (data.attendPt.y - 7) - model.position.z;
+      if (Math.hypot(dx, dz) > 0.3) model.rotation.y = lerpAngle(model.rotation.y, Math.atan2(dx, dz), 0.08);
+    }
   }
 
   // ---- Head look IK ---------------------------------------------------
@@ -4648,7 +4660,7 @@ function updateIK(id) {
   // We apply a clamped Y-rotation in the bone's local space so it blends
   // naturally with whatever animation is playing.
   const headBone = data.bones?.head || data.bones?.neck;
-  const lookTarget = c.look_target;
+  const lookTarget = c.look_target || (data.attending ? data.attendPt : null);   // seated: the head turns to a sound
 
   if (headBone) {
     let desiredYaw = 0; // neutral
