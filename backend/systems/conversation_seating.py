@@ -45,6 +45,9 @@ def _try_seat_or_lean(c, world):
 
 
 def tick_conversation_seating(world):
+    """Superseded by systems/stance.py (sitting/leaning in conversations by tiredness, age, the other person sitting,
+    a host offering a seat). Kept as a no-op for the scheduled job's sake."""
+    return
     tick = world.get("tick", 0)
     chars = world.get("characters", {})
 

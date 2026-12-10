@@ -119,4 +119,5 @@ def sweep(world, timer=None):
             print(f"[idle_filler] {c.get('id')}: {exc!r}")
 
 
-scheduler.register_recurring("idle_filler", sweep, SWEEP_S, 3)
+# Superseded by systems/stance.py (sitting and leaning as posture, not a "sit_and_relax" activity): the helpers here
+# (nearest_seat, SEAT_USES) are still used, the sweep no longer runs.

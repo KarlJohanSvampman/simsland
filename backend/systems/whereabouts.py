@@ -114,10 +114,15 @@ def check_ask_whereabouts(c, world):
 
     cooldowns[f"{candidate_id}:{target_id}"] = tick
 
-    # Pausing the current activity takes priority, per the user's own
-    # framing ("should most times warrant pausing any current activity").
-    from systems.occupancy import interrupt_activity
-    interrupt_activity(c, world)
+    # Asking is just a question: anything you can carry on with while talking (sitting and relaxing, watching TV,
+    # reading...) carries on -- the user, 2026-12-10: a sit-and-relax was cut off after a minute "to ask where someone
+    # was". Only an activity you'd actually have to stop is paused.
+    from brain.agent_loop import LISTENING_ACTIVITIES
+    from systems.stance import SEATABLE_ACTIVITIES
+    act_type = (c.get("activity") or {}).get("type")
+    if act_type and act_type not in LISTENING_ACTIVITIES and act_type not in SEATABLE_ACTIVITIES:
+        from systems.occupancy import interrupt_activity
+        interrupt_activity(c, world)
 
     target_name = target.get("name", target_id)
     try:

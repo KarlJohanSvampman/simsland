@@ -126,6 +126,11 @@ def start_moving(c, world):
     """Set c walking along the route it has been given: is_moving, and a member of the movement loop
     (core/active_loops.py), which advances only the people who are moving. Every place that starts a walk goes through
     here (tests/test_movement_loop.py checks); safety_sweep() picks up -- and reports -- any that doesn't."""
+    try:                    # sitting or leaning: they get up first (the seat they're walking TO stays theirs)
+        from systems.stance import get_up
+        get_up(c, world, keep_prop=(c.get("move_target") or {}).get("target_id"))
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[movement] get_up: {exc!r}")
     c["is_moving"] = True
     from core import active_loops
     active_loops.add(world, "movement", c.get("id"))

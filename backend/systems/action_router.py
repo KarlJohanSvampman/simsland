@@ -3237,6 +3237,8 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
     # ── Posture ──────────────────────────────────────────────────────────
     elif action_type == "sit_down":
         _route_sit_down(c, world, action)
+    elif action_type == "sit_and_relax":
+        _route_sit_and_relax(c, world, action)
     elif action_type == "stand_up":
         _route_stand_up(c, world, action)
     elif action_type == "lie_down":
@@ -5887,38 +5889,49 @@ def _route_charge_device(c, world, action):
 # =========================================================
 
 def _route_sit_down(c, world, action):
-    """A plain rest break (5 min, see _INTERACTION_DURATIONS["sit_down_seat"]),
-    NOT a stand-in for a real seated leisure activity -- per the user's
-    explicit ask, sitting down should really be something a character does
-    IN ORDER to eat/watch TV/use the computer/read, with the seat picked for
-    that purpose (empty seat with a TV in view, a proper eating surface,
-    ...), and dropping to the floor instead when fatigued and nothing
-    proper is free. That seat-selection layer isn't built yet -- this is
-    only ever a deliberate short pause today."""
-    from systems.posture import set_posture
+    """Sit down -- posture on its own, not an activity (systems/stance.py, the user 2026-12-10: "sit down whenever and
+    combine that with other activities"): the seat they named, else the nearest free one to what they named, else
+    near them. Walks there if needed; once seated there's no activity, so whatever they do next is done sitting."""
+    from systems import stance
     from systems.props import get_prop_by_id
-    from systems.occupancy import find_free_anchor, reserve_anchor
+    target = get_prop_by_id(world, action.get("target")) if action.get("target") else None
+    seat = None
+    if target:
+        own = _own_seat_anchor(target, "sit") or next(
+            (a for a in target.get("anchors") or [] if str(a.get("name", "")).startswith("anchor_sit")
+             and not a.get("occupied_by")), None)
+        seat = (target, own) if own else stance.seat_for(c, world, near=target, radius=stance.VIEW_RADIUS)
+    seat = seat or stance.seat_for(c, world)
+    if not seat:
+        _tell(c, "There's nowhere free to sit around here.")
+        return
+    if c.get("activity") and (c["activity"].get("type") not in stance.SEATABLE_ACTIVITIES):
+        from systems.occupancy import interrupt_activity
+        interrupt_activity(c, world, reason="they sat down")
+    c["activity"] = None if (c.get("activity") or {}).get("type") not in stance.SEATABLE_ACTIVITIES else c["activity"]
+    view = target["id"] if target and target is not seat[0] else None
+    stance.sit(c, world, seat, view_target_id=view)
 
-    target_id = action.get("target")
-    c["activity"] = _occupy(c, world, _scaffold(c, world, "sit_down_seat",
-                               target_id=target_id,
-                               interaction="sit_down_seat"))
-    set_posture(c, world, "sitting_seat")
 
-    # Anchor onto the seat prop (if any) so the frontend snaps the
-    # character's position/facing to the chair's anchor_sit node, the same
-    # anchor-reservation dance _execute_use_seat() does for the queue-based
-    # seating flow — see updateIK() in main.js, which reads c.seat_prop_id.
-    prop = get_prop_by_id(world, target_id) if target_id else None
-    if prop:
-        anchor = find_free_anchor(prop, "sit")
-        if anchor:
-            reserve_anchor(c, prop, anchor)
-        c["seat_prop_id"] = target_id
-        # Assumes-already-there, same as _route_interact -- see that
-        # route's own building_id note for why this needs stamping here
-        # directly rather than relying on a walk that never happens.
-        c["building_id"] = prop.get("building_id")
+def _route_sit_and_relax(c, world, action):
+    """Sit and unwind BY something (the TV, a window, the fireplace): the nearest free seat in view of it, facing it.
+    Seated and relaxing -- no activity to interrupt; systems/stance.py eases their stress while they stay put."""
+    from systems import stance
+    from systems.props import get_prop_by_id
+    target = get_prop_by_id(world, action.get("target")) if action.get("target") else None
+    seat = stance.seat_for(c, world, near=target or c, radius=stance.VIEW_RADIUS if target else stance.NEAR_SEAT)
+    if not seat:
+        _tell(c, "There's no free seat " + ("in view of that." if target else "nearby."))
+        return
+    if c.get("activity"):
+        from systems.occupancy import interrupt_activity
+        interrupt_activity(c, world, reason="they sat down to relax")
+    if stance.sit(c, world, seat, view_target_id=target["id"] if target and target is not seat[0] else None):
+        c["_relaxing"] = {"since": world.get("tick", 0), "by": (target or {}).get("id")}
+
+
+def _tell(c, line):
+    c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(line)
 
 
 def _route_stand_up(c, world, action):
@@ -5927,6 +5940,8 @@ def _route_stand_up(c, world, action):
     set_posture(c, world, "standing")
     release_anchor(c, world)
     c.pop("seat_prop_id", None)
+    c.pop("view_target_id", None)
+    c.pop("_relaxing", None)
     act = c.get("activity", {})
     if act.get("interaction") in ("sit_down_seat", "sit", "lie_down", "sleep") or \
             str(act.get("anchor_name") or "").startswith("anchor_sit"):
