@@ -412,7 +412,8 @@ def apply_speech(c, world, speech):
 
         if _script_this and not _no_script:
             _talk.start(world, conv, c, listener, medium, opener=utterance, engagement=engagement,
-                        opener_said=not _defer_opener, first_answer=_first_answer)
+                        opener_said=not _defer_opener, first_answer=_first_answer,
+                        opener_act=speech_act, opener_topic=speech.get("subject") or topic)
             _script_started = True
 
     # =====================================================

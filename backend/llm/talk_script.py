@@ -393,19 +393,38 @@ def _make_believe(a, b):
         return []
 
 
-def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, place=None):
-    """Plain data (JSON-safe) for write(): it runs on a worker and must not touch the world."""
-    act, a_aim = _act(a, b, world)
+def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, place=None, opener_act=None,
+                  opener_topic=None):
+    """Plain data (JSON-safe) for write(): it runs on a worker and must not touch the world.
+
+    With an opener (what a actually said to start it, from their own AI): THAT sets what the conversation is about and
+    what a is going for. Live (2026-12-10): Patrick opened with a complaint about Anthony and the garden; the writer was
+    separately told he was going for a flirt, that it was "about" his homework routine with Alexander (his top
+    intention), and the third line was about a French book -- the opener was answered with "What's going on?" and then
+    dropped."""
+    if opener:
+        act = opener_act if opener_act in ACTS else guess_act(opener)
+        a_aim = None
+    else:
+        act, a_aim = _act(a, b, world)
     _b_act, b_aim = _act(b, a, world, replying_to=act)
     brief = engagement == "engage_briefly"
     lo, hi = {"in_person": (5, 12), "call": (6, 14), "text": (4, 12), "email": (2, 4)}.get(medium, (5, 12))
     if brief:
         hi = max(lo, hi // 2)
     plans = _plans(world, a, b, medium)
+    a_lines = person(a, world, b)
+    if opener:
+        # the opener is what's on their mind; their other agenda waits until it's dealt with
+        a_lines = [x for x in a_lines if not x.startswith("On their mind:")]
+        plans["topic"] = dict(plans.get("topic") or {}, subject=opener_topic or f"what {_first(a)} opened with",
+                              opener=True)
+        if plans.get("a_plan"):
+            plans["a_plan"] = dict(plans["a_plan"], later=True)
     return {
         "a_id": a["id"], "a_name": a.get("name") or a["id"], "b_id": b["id"], "b_name": b.get("name") or b["id"],
         "medium": medium, "place": place, "opener": opener, "ack": ack, "brief": brief,
-        "a": person(a, world, b), "b": person(b, world, a),
+        "a": a_lines, "b": person(b, world, a),
         "between": [_feelings(a, b, world), _feelings(b, a, world)] + _history(a, b, world, plans),
         "a_aim": a_aim, "b_aim": b_aim, "act": act, "lines": [lo, hi],
         "make_believe": _make_believe(a, b),
@@ -520,7 +539,10 @@ def _prompt(req):
             why = f" ({plan['reason']})" if plan.get("reason") else ""
             about = f" -- about {plan['subject']}" if plan.get("subject") else ""
             agenda = "" if key == "a" else " (their own agenda: they may steer toward it)"
-            parts.append(f"What {name} wants from this{agenda}: {plan['wants']}{why}{about}.")
+            if plan.get("later"):
+                agenda = " later, only once what they opened with has been dealt with, if at all"
+            parts.append(f"What else {name} wants from this{agenda}: {plan['wants']}{why}{about}." if plan.get("later")
+                         else f"What {name} wants from this{agenda}: {plan['wants']}{why}{about}.")
         if plan.get("moves"):
             line = f"{name} leans toward: {', '.join(plan['moves'])}"
             if plan.get("avoid"):
@@ -544,7 +566,13 @@ def _prompt(req):
             else:
                 parts.append(f"Something in it may remind {name} of {r['text']} -- they might relate it, if it fits.")
     topic = req.get("topic") or {}
-    if topic.get("subject") or topic.get("label"):
+    if topic.get("opener") and req.get("opener"):
+        parts.append(f"What it's about: what {af} opened with -- \"{req['opener']}\""
+                     + (f" ({topic['subject']})" if topic.get("subject") and not str(topic["subject"]).startswith("what ") else "")
+                     + f". {af} raised it, so {af} follows it up: the next lines are about THAT -- what's going on, "
+                     f"what {af} means by it, how {bf} takes it. Other subjects come up only once it's been dealt with "
+                     f"or dropped, and never as a sudden change of subject.")
+    elif topic.get("subject") or topic.get("label"):
         parts.append(f"What it's about: {topic.get('subject') or topic.get('label')}"
                      + (f" ({topic['label']})" if topic.get("label") and topic.get("subject") else "") + ".")
     if req.get("threads"):

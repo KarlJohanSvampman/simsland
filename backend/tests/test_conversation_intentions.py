@@ -163,7 +163,7 @@ req = TS.build_request(w, k, r, "in_person", opener="Guess what!", ack="What?")
 check("G: the brief carries both plans, the topic and the depth", req.get("a_plan", {}).get("intention") == "share_excitement"
       and req.get("b_plan", {}).get("moves") and req.get("depth") in (1, 2, 3) and "topic" in req, {k2: req.get(k2) for k2 in ("a_plan", "b_plan", "topic", "depth")})
 prompt = TS._prompt(req)
-check("G: the prompt asks for act|move labels and shows what she wants", "[act|move]" in prompt and "What Kathleen wants" in prompt
+check("G: the prompt asks for act|move labels and shows what she wants", "[act|move]" in prompt and ("What Kathleen wants" in prompt or "What else Kathleen wants" in prompt)
       and "leans toward" in prompt and "How deep it goes" in prompt, prompt[-900:])
 out = TS.parse(req, "Kathleen [share|disclose]: I got the part!\nRobert [praise|empathize]: That's amazing, love.\nKathleen [smalltalk]: Thanks.")
 check("G: lines come back with their move", [x.get("move") for x in out] == ["disclose", "empathize", None], out)
