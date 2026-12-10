@@ -96,3 +96,30 @@ def test_corner_and_doorframe_preferred():
     allw = [plain, corner, corner_v]
     assert W.lean_score({}, corner, 5, 6, set(), allw) < W.lean_score({}, plain, 5, 6, set(), allw)
     assert W.lean_score({}, plain, 5, 6, {(5, 4)}, allw) < W.lean_score({}, plain, 5, 6, set(), allw)
+
+
+def test_lying_talks_and_gets_up_when_heated_or_told(monkeypatch):
+    _quiet(monkeypatch)
+    monkeypatch.setattr("systems.occupancy.interrupt_activity", lambda c, w, reason=None, outcome=None: c.__setitem__("activity", None))
+    w, a, g = _world()
+    a.update(posture="lying", activity={"type": "lie_down"}, emotional_temperature=30, traits=["patient"])
+    conv = {"id": "c1", "active": True, "participants": ["a", "g"], "history": [
+        {"tick": 990, "speaker": "g", "utterance": "Did you see the game?"}]}
+    w["conversations"]["c1"] = conv
+    assert S.get_up_from_lying(a, w) is None and a["posture"] == "lying"           # talks lying down
+    conv["history"].append({"tick": 995, "speaker": "g", "utterance": "Get up, this is serious."})
+    assert S.get_up_from_lying(a, w) and a["posture"] == "standing"
+    b = dict(a, id="b", posture="lying", activity={"type": "lie_down"}, traits=["short_tempered"], _getup_seen=[])
+    w["characters"]["b"] = b
+    w["conversations"]["c2"] = {"id": "c2", "active": True, "participants": ["b", "g"], "history": [
+        {"tick": 996, "speaker": "g", "utterance": "Get up!"}]}
+    del w["conversations"]["c1"]
+    assert S.get_up_from_lying(b, w) is None and b["posture"] == "lying"            # refuses to be ordered about
+    b["emotional_temperature"] = 80
+    assert S.get_up_from_lying(b, w) and b["posture"] == "standing"                 # but it got heated
+
+
+def test_asleep_is_not_lying_awake():
+    w, a, g = _world()
+    a.update(posture="lying", activity={"type": "sleep"})
+    assert not S.lying_awake(a)

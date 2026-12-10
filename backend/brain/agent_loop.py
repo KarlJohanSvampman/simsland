@@ -1443,6 +1443,7 @@ def _holding_for_decision(c, world):
 LISTENING_ACTIVITIES = {
     "socialize", "speak", "wait", "sit_and_relax", "watch_tv", "listen_to_music", "read_newspaper",
     "browse_news", "hangout", "meditate", "daydream", "reflect", "make_drawing",
+    "lie_down",            # lying awake (in bed, on the sofa): talks without getting up (systems/stance.py)
 }
 SPOKEN_TO_WAKES = {"heard_speech", "floor_unnoticed", "floor_unanswered", "door_signal"}
 # asleep, in the shower or bath, on the toilet: no answering from there

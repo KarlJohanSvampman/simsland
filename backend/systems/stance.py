@@ -34,7 +34,7 @@ SEATED_STATES = ("sitting_seat", "sitting_floor")
 # activities you can carry on with from a chair (or leaning) -- comfort may seat them; nothing interrupts them for it
 SEATABLE_ACTIVITIES = {"socialize", "speak", "wait", "read_newspaper", "browse_news", "browse_phone", "phone_call",
                        "phone_answer", "phone_send_text", "phone_check", "phone_read_text", "daydream", "reflect",
-                       "journal", "meditate", "hangout", "listen_to_music"}
+                       "journal", "meditate", "hangout", "listen_to_music", "lie_down"}
 
 
 def _posture(c):
@@ -284,11 +284,75 @@ def comfort(c, world, rng=random):
     return None
 
 
+# ── lying down and talking ───────────────────────────────────────────────────────────────────────────────────────────
+# The user (2026-12-10): someone lying down can hold a conversation -- two people sharing a bed talk without getting up
+# -- and gets up only if it turns frustrating or emotional, or someone asks them to.
+
+import re as _re
+
+GET_UP_ASKED = _re.compile(r"\b(get up|sit up|get out of (bed|that bed|the bed)|up you get|on your feet)\b", _re.I)
+UPSET_TEMP = 70                       # emotional temperature at which lying there talking stops being possible
+ASLEEP = {"sleep", "nap", "take_nap"}
+
+
+def lying_awake(c):
+    return _posture(c) == "lying" and (c.get("activity") or {}).get("type") not in ASLEEP
+
+
+def _patience(c):
+    t = {str(x).lower() for x in c.get("traits") or []}
+    p = 0.5 + 0.25 * len(t & {"patient", "calm", "compassionate", "easygoing"}) \
+        - 0.25 * len(t & {"impatient", "short_tempered", "irritable", "hot_tempered"})
+    return max(0.0, min(1.0, p))
+
+
+def _asked_to_get_up(c, world, conv):
+    """The last few lines: did the other person tell them to get up? (Each line counted once.)"""
+    seen = c.setdefault("_getup_seen", [])
+    for h in (conv.get("history") or [])[-4:]:
+        key = f"{conv.get('id')}:{h.get('tick')}:{h.get('speaker')}"
+        if h.get("speaker") != c.get("id") and key not in seen and GET_UP_ASKED.search(str(h.get("utterance") or "")):
+            seen.append(key)
+            del seen[:-20]
+            return h.get("speaker")
+    return None
+
+
+def get_up_from_lying(c, world):
+    """Lying awake in a conversation: get up if it has turned emotional, or if they're told to (and comply).
+    Returns why, or None."""
+    if not lying_awake(c):
+        return None
+    conv = _conv_of(c, world)
+    if not conv:
+        return None
+    why = None
+    if float(c.get("emotional_temperature") or 0) >= UPSET_TEMP:
+        why = "it got too heated to lie there"
+    else:
+        asker = _asked_to_get_up(c, world, conv)
+        if asker:
+            if _patience(c) >= 0.4:
+                why = "they were told to get up"
+            else:
+                c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+                    "You were told to get up -- and you don't feel like being ordered about.")
+                c["stress"] = min(100.0, float(c.get("stress") or 0) + 3)
+    if not why:
+        return None
+    from systems.posture import set_posture
+    if (c.get("activity") or {}).get("type") == "lie_down":
+        from systems.occupancy import interrupt_activity
+        interrupt_activity(c, world, reason=why, outcome="interrupted")
+    set_posture(c, world, "standing")
+    return why
+
+
 def sweep(world, entry=None):
     for c in list((world.get("characters") or {}).values()):
         try:
             _relax(c, world)
-            if _arrived_to_lean(c, world) or comfort(c, world):
+            if get_up_from_lying(c, world) or _arrived_to_lean(c, world) or comfort(c, world):
                 try:
                     from sim_loop import _mark_dirty
                     _mark_dirty(world, char_ids=[c["id"]])
