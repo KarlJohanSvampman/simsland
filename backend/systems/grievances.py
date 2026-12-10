@@ -72,6 +72,7 @@ SEVERITY = {
     # side of it)
     "partner_avoidance":  7.0,
     "partner_selfish":    5.0,
+    "misunderstood_remark": 3.0,     # systems/misunderstanding.py -- something they (it seems) said
     "partner_jealousy":   9.0,
     "status_envy":        5.0,
     "career_envy":        6.0,

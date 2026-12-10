@@ -846,10 +846,9 @@ def generate_character(defs, overrides=None, world=None):
 
     # Speech/writing quirk (see speech_style_registry) -- most characters
     # have none; a minority talk/write distinctly differently.
-    try:
-        pool = list(defs.get("speech_style_registry", {}).keys())
-        if pool and random.random() < SPEECH_STYLE_CHANCE:
-            character["speech_style"] = random.choice(pool)
+    try:                    # everyone gets one now; most draw plain_spoken (systems/voice.py::ensure_style)
+        from systems.voice import ensure_style
+        ensure_style(character, {"definitions": defs}, random)
     except Exception:
         pass
 

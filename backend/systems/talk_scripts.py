@@ -378,6 +378,13 @@ def _collect(world, entry):
         seq += 1
     entry["total"] = seq
     entry["status"] = "playing"
+    mc = next((ln.get("misconception") for ln in lines if ln.get("misconception") is not None), None)
+    if mc is not None and (entry.get("req") or {}).get("misunderstanding"):
+        try:                                              # what one of them still wrongly believes (misunderstanding.py)
+            from systems.misunderstanding import record
+            record(world, entry["req"]["misunderstanding"], mc)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[talk_scripts] misconception: {exc!r}")
     _stats(world)["written"] += 1
     if entry.get("next_due") is None:
         _schedule_next(world, entry)

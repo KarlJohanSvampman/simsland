@@ -69017,6 +69017,46 @@
     "old_timey_sayings": {
       "name": "Old-Timey Sayings",
       "description": "Peppers speech with old proverbs, idioms, and sayings, often slightly mangled."
+    },
+    "plain_spoken": {
+      "name": "Plain-Spoken",
+      "description": "No particular quirk: talks the way most people do."
+    },
+    "streetslang": {
+      "name": "Street Slang",
+      "description": "Street slang and current urban expressions, dropped g's and contractions; formal words sound wrong in their mouth."
+    },
+    "formal": {
+      "name": "Formal",
+      "description": "Correct, complete sentences and polite forms even with family; avoids contractions and slang."
+    },
+    "immigrant": {
+      "name": "Second Language",
+      "description": "English isn't their first language: simpler constructions, the odd word order or missing article, a word from their own language now and then, and literal translations of their own sayings."
+    },
+    "countryside": {
+      "name": "Countryside",
+      "description": "Rural, down-home talk: drawled contractions ('fixin' to', 'y'all', 'ain't'), farm and weather comparisons, unhurried."
+    },
+    "robotic": {
+      "name": "Robotic",
+      "description": "Flat, literal and precise: states facts, misses subtext and idiom, little emotional colouring."
+    },
+    "childlike_adult": {
+      "name": "Childlike",
+      "description": "An adult who talks like a much younger person: simple words, enthusiasm, 'super' and 'really really', easily distracted."
+    },
+    "intimidating": {
+      "name": "Intimidating",
+      "description": "Low, measured and loaded: short statements, pointed questions, pauses that make people uneasy; rarely raises their voice because they don't need to."
+    },
+    "pragmatic_instructive": {
+      "name": "Pragmatic and Instructive",
+      "description": "Gets to what needs doing: steps, who does what and when, practical advice whether or not it was asked for."
+    },
+    "disorganized": {
+      "name": "Disorganized",
+      "description": "Unstructured: starts sentences and abandons them, jumps between points, comes back to things out of order."
     }
   },
   "orgasm_animations": {
