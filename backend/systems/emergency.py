@@ -36,6 +36,11 @@ def create_911_call(world, caller, emergency_type, report, incident_id=None):
     world.setdefault("calls", []).append(call)
     store_memory(caller, f"Called 911: {report}", .8, ["911", emergency_type], "emergency", world["tick"])
     emit("emergency_call_created", {"call_id": call["id"], "type": emergency_type})
+    try:                    # the call itself, written by the AI and kept as a conversation (systems/emergency_calls.py)
+        from systems.emergency_calls import start
+        start(world, caller, call)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[emergency] transcript: {exc!r}")
     return call
 
 
