@@ -180,11 +180,13 @@ def sound_modifier(
 AMBIENT_SOUND_DURATION_TICKS = 3
 
 
-def emit_ambient_sound(world, x, y, sound, volume=DEFAULT_VOLUME, duration=AMBIENT_SOUND_DURATION_TICKS):
+def emit_ambient_sound(world, x, y, sound, volume=DEFAULT_VOLUME, duration=AMBIENT_SOUND_DURATION_TICKS, consider=None):
+    """consider: worth thinking about if heard (systems/attention.py::consider); default: loud or louder."""
     tick = world.get("tick", 0)
     world.setdefault("ambient_sounds", []).append({
         "x": x, "y": y, "sound": sound, "volume": volume,
         "tick": tick, "expires_at_tick": tick + duration,
+        "consider": (volume in ("loud", "intense")) if consider is None else bool(consider),
     })
     from core import active_loops
     active_loops.add(world, "ambient_sounds", "sounds")
@@ -933,6 +935,15 @@ def perceive_audio(
         # sound's volume-tiered range (see volume_range() -- bakes in
         # sense-trait/night multipliers same as before).
         clarity = max(0.0, 1 - (effective / hrange)) if hrange else 0.0
+        # ... then what they're busy with and the noise in the room (systems/attention.py)
+        from systems.attention import adjust as _attend
+        clarity, _dulled = _attend(c, world, clarity, volume, other["id"])
+        if clarity <= 0.05:
+            continue
+        if speech.get("consider") and speech.get("utterance"):
+            from systems.attention import consider as _consider
+            _consider(c, world, f"speech:{other['id']}:{speech.get('tick')}",
+                      f'You hear {other.get("name", "someone")} say: "{speech["utterance"]}"', clarity)
 
         real_topic = speech.get("topic")
 
@@ -1003,7 +1014,7 @@ def perceive_audio(
     # see emit_ambient_sound()/cleanup_ambient_sounds() below. Both go
     # through the same distance/volume/direction math.
 
-    def _hear_ambient(x, y, sound, volume):
+    def _hear_ambient(x, y, sound, volume, source_id=None):
         if is_asleep and VOLUME_TIERS.get(volume, VOLUME_TIERS[DEFAULT_VOLUME]) < sleep_min_tier:
             return None
         hrange = volume_range(c, volume)
@@ -1011,6 +1022,10 @@ def perceive_audio(
         if d > hrange:
             return None
         clarity = max(0.0, 1 - (d / hrange)) if hrange else 0.0
+        from systems.attention import adjust as _attend
+        clarity, _dulled = _attend(c, world, clarity, volume, source_id)
+        if clarity <= 0.05:
+            return None
         direction = sound_direction(c, {"x": x, "y": y}) if clarity >= 0.3 else None
         return {
             "type":     "ambient",
@@ -1039,7 +1054,16 @@ def perceive_audio(
         if not sound:
             continue
 
-        event = _hear_ambient(p["x"], p["y"], sound, p.get("active_sound_volume", DEFAULT_VOLUME))
+        event = _hear_ambient(p["x"], p["y"], sound, p.get("active_sound_volume", DEFAULT_VOLUME), p.get("id"))
+        if event:
+            heard.append(event)
+
+    # what other people's activities sound like (systems/attention.py SOUNDS: a shower running, a vacuum cleaner)
+    for o in world.get("characters", {}).values():
+        snd = o.get("active_sound")
+        if not snd or o is c or o.get("x") is None:
+            continue
+        event = _hear_ambient(o["x"], o["y"], snd.get("sound"), snd.get("volume", DEFAULT_VOLUME), o.get("id"))
         if event:
             heard.append(event)
 
@@ -1050,6 +1074,10 @@ def perceive_audio(
         event = _hear_ambient(entry["x"], entry["y"], entry["sound"], entry.get("volume", DEFAULT_VOLUME))
         if event:
             heard.append(event)
+            if entry.get("consider"):
+                from systems.attention import consider as _consider
+                _consider(c, world, f"sound:{entry.get('tick')}:{entry['sound']}",
+                          f"You hear {entry['sound']}.", event.get("clarity", 0))
 
     # context_builder.py only renders audible_events[:4] into narrative
     # (a token-budget cap), so without a relevance sort a suspicious

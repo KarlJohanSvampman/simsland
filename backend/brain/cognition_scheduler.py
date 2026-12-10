@@ -69,6 +69,7 @@ WAKE_PRIORITY = {
                                  # knock; ranks just under actually being
                                  # spoken to, above a body need
     "urgent_need": 90,
+    "heard_notable": 78,       # systems/attention.py::consider -- heard something tagged worth thinking about
     "noticed_commotion": 75,   # systems/curiosity.py -- a curious character just noticed something worth investigating
     "activity_aborted": 80,
     # Confirmed live bug: a violated social contract (systems/
@@ -249,6 +250,7 @@ _WAKE_LINE_TEMPLATES = {
     "activity_aborted": "You couldn't get anywhere with what you were doing and gave up on it for now.",
     "gave_up_waiting": "You gave up waiting -- it's taken too long, so you're moving on for now.",
     "noticed_commotion": "{summary}",
+    "heard_notable": "{line}",
     "door_signal": "You hear someone at the door -- {visitor_name} is here.",
     "house_guest": "{message}",
     "asked_to_leave": "{message}",

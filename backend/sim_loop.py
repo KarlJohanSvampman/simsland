@@ -67,6 +67,7 @@ import systems.relationship_strain  # noqa: F401 -- unmet intimacy -> rows with 
 import systems.emergency_calls  # noqa: F401 -- 911 calls written out and kept as conversations
 import systems.stance  # noqa: F401 -- sitting / leaning as posture: conversations, idling, age and tiredness
 import systems.tv_news  # noqa: F401 -- a watched TV reads out the latest news
+import systems.attention  # noqa: F401 -- activity focus/senses, activity sounds, room noise
 import systems.household_budget  # noqa: F401 -- the monthly savings transfer, allowances
 import systems.formal_suggestions  # noqa: F401 -- household meetings and votes
 import systems.life_plans  # noqa: F401 -- long-term plans: funding, carrying out, ideas
