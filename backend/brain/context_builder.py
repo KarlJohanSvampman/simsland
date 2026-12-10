@@ -1835,7 +1835,7 @@ def _sec_identity(c, world):
             bits.append(f"How you talk and write: {style['description']}")
     # a voice of their own, rolled once, and the lines they said lately so they don't keep reusing them (systems/voice.py)
     from systems.voice import prompt_lines as voice_lines
-    bits.extend(voice_lines(c))
+    bits.extend(voice_lines(c, world))
 
     # Developmental profile -- same "registry id -> behavioral prose"
     # pattern as speech_style just above, keyed by age_group instead of a

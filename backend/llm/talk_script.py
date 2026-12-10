@@ -192,9 +192,14 @@ def person(c, world, other):
         lines.append("On their mind: " + want)
     try:
         from systems.voice import describe
-        v = describe(c).replace("How you talk:", "How they talk:")
+        v = describe(c, world).replace("How you talk:", "How they talk:")
+        v = re.sub(r"\bYour\b", "Their", v)
         v = re.sub(r"\byou're\b", "they're", re.sub(r"\byour\b", "their", re.sub(r"\byou\b", "they", v)))
         lines.append(v)
+        from systems.voice import recent_lines
+        said = recent_lines(c, 4)
+        if said:
+            lines.append("Said lately (not to be reused word for word): " + " / ".join(f'"{s}"' for s in said))
     except Exception:                                     # noqa: BLE001
         pass
     prof = ((world.get("definitions") or {}).get("developmental_profile_registry") or {}).get(c.get("age_group"))
@@ -384,6 +389,24 @@ def _act(c, other, world, replying_to=None):
     return None, None
 
 
+def _misunderstanding(world, a, b, medium, intention):
+    try:
+        from systems.misunderstanding import plan
+        return plan(world, a, b, medium, intention)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[talk_script] misunderstanding: {exc!r}")
+        return None
+
+
+def _authority(speaker, listener, world):
+    try:
+        from systems.voice import authority_effect
+        return authority_effect(speaker, listener, world)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[talk_script] authority: {exc!r}")
+        return None
+
+
 def _make_believe(a, b):
     """A grown-up and a young child: the child's stories are stories (systems/family_address.py)."""
     try:
@@ -428,6 +451,8 @@ def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, p
         "between": [_feelings(a, b, world), _feelings(b, a, world)] + _history(a, b, world, plans),
         "a_aim": a_aim, "b_aim": b_aim, "act": act, "lines": [lo, hi],
         "make_believe": _make_believe(a, b),
+        "authority": [x for x in (_authority(a, b, world), _authority(b, a, world)) if x],
+        "misunderstanding": _misunderstanding(world, a, b, medium, (plans.get("a_plan") or {}).get("intention")),
         "roles": _roles(world, a, b),
         **plans,
     }
@@ -585,6 +610,10 @@ def _prompt(req):
         parts.append(f"{bf} only has a minute -- it stays short.")
     for line in req.get("make_believe") or []:
         parts.append(line)
+    for line in req.get("authority") or []:
+        parts.append(line)
+    if req.get("misunderstanding"):
+        parts.append(req["misunderstanding"]["brief"])
     parts += ["", _STYLE.get(req["medium"], _STYLE["in_person"]), ""]
     if said:
         parts += ["Already said:", *said, ""]
@@ -595,6 +624,10 @@ def _prompt(req):
         parts.append(f"Write the whole conversation from {af}'s first line: about {lo} to {hi} lines, until it ends "
                      f"naturally.")
     parts += [
+        f"Keep their voices clearly apart: {af} and {bf} must never sound alike -- each line in its speaker's own "
+        "vocabulary, length, style, swearing and overused words as described above. Avoid stock lines nobody really "
+        "says (\"I'm here for you\", \"I really appreciate it\", \"I understand\", \"what's going on\", "
+        "\"we need to talk\", \"let's take a step back\", \"calm down\") unless one of them truly talks like that.",
         "Make it coherent and specific to these two people: each speaks in their own voice, from how they feel right now "
         "and what they are to each other; they talk about the actual thing, answer what was said, and the conversation "
         "goes somewhere -- no one restates or confirms the same point twice. If they agree on something concrete "
@@ -654,7 +687,12 @@ def parse(req, text):
         names[full.lower()] = key
         names[full.split(" ")[0].lower()] = key
     out = []
+    misconception = None
     for raw in text.strip().split("\n"):
+        mc = re.match(r"\s*\**\s*MISCONCEPTION\s*\**\s*:\s*(.*)$", raw, re.I)
+        if mc:
+            misconception = mc.group(1).strip()
+            continue
         m = _LINE.match(raw.strip())
         if not m:
             continue
@@ -672,7 +710,10 @@ def parse(req, text):
     said = [x for x in (req.get("opener"), req.get("ack")) if x]
     while out and said and any(_same(out[0]["line"], s) for s in said):
         out.pop(0)
-    return out[:MAX_LINES]
+    out = out[:MAX_LINES]
+    if out and misconception is not None and req.get("misunderstanding"):
+        out[-1]["misconception"] = misconception          # systems/talk_scripts.py::_collect hands it on
+    return out
 
 
 def _same(a, b):
