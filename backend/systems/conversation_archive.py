@@ -281,7 +281,8 @@ def _rewrite_memories(world, entry, tags):
         text = f"Talked with {names}{medium} about {subject}{how}."
         for m in c.get("memories") or []:
             if m.get("conv_id") == entry["id"] and str(m.get("text", "")).startswith("Talked with"):
-                m["text"] = text
+                from systems.dialogue_memory import render
+                render(m, base=text)                   # keeps the lines quoted word for word (dialogue_memory.py)
                 m.setdefault("tags", []).append(subject)
 
 
