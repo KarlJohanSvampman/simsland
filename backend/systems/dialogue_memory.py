@@ -54,76 +54,73 @@ def extract_keywords(text, limit=5):
     return (proper + other)[:limit]
 
 
-def remember_dialogue(speaker, listener, utterance, world, speech_act=None, conversation_type=None):
-    """Stores the exchange into BOTH participants' own memory, each from
-    their own perspective -- the speaker remembers what they said, the
-    listener remembers what they heard -- tagged with keywords so either
-    can later recall it by subject.
+MAX_QUOTES = 3                     # exact lines kept on one conversation's memory
 
-    Per the user's explicit ask: real memory is imperfect, and what
-    makes less impression should be remembered in vaguer terms. A
-    routine exchange is kept only as "the gist" (a topic keyword, not
-    the verbatim line); a salient one (a threat, an argument, someone
-    clearly upset) is kept as the real, exact words -- and keeps more of
-    its keyword tags too, same randomized-detail spirit as sightings."""
-    from brain.memory import store_memory
-    from systems.memory_detail import compute_salience, select_details, relationship_closeness
 
-    tick = world.get("tick", 0)
+def remember_dialogue(speaker, listener, utterance, world, speech_act=None, conversation_type=None, conv=None):
+    """What was said, kept on the ONE memory each person has of the conversation (brain/conversations.py writes it at
+    their first line; systems/conversation_archive.py rewrites it with the subject once the AI has read the talk).
+
+    The user (2026-12-10): "I don't think we need to log every line said as an event ... there should never be more
+    than one event relating to the same conversation." Before, every line wrote two more memories ("Patrick told you
+    something about sure, yeah", "You told Patrick something about patrick"), a dozen a minute.
+
+    Now a routine line adds only its keywords to that memory's tags (so "that talk about X" can still be recalled). A
+    salient line -- a threat, an argument, someone clearly upset -- adds its exact words to it (the last MAX_QUOTES).
+    Someone who only listened gets their one memory of the conversation here, the first time a line reaches them."""
+    from systems.memory_detail import compute_salience
+
     keywords = extract_keywords(utterance)
-    speaker_name = speaker.get("name", "Someone")
-    listener_name = listener.get("name", "someone") if listener else "someone"
+    high_salience = compute_salience(conversation_type=conversation_type, emotion=speaker.get("emotion"),
+                                     other_emotion=listener.get("emotion") if listener else None)
+    for who, other, said in ((speaker, listener, True), (listener, speaker, False)):
+        if not who or not other:
+            continue
+        m = _conversation_memory(who, other, world, conv)
+        if m is None:
+            continue
+        tags = m.setdefault("tags", [])
+        for k in keywords:
+            if k not in tags:
+                tags.append(k)
+        if high_salience and utterance:
+            quote = f'I said: "{utterance}"' if said else f'{other.get("name", "They")} said: "{utterance}"'
+            quotes = m.setdefault("quotes", [])
+            quotes.append(quote)
+            del quotes[:-MAX_QUOTES]
+            render(m)
+            m["importance"] = max(float(m.get("importance") or 0), 0.4)
+            m["aggregate"] = False                        # kept word for word, not blurred into the hourly summary
 
-    high_salience = compute_salience(
-        conversation_type=conversation_type,
-        emotion=speaker.get("emotion"),
-        other_emotion=listener.get("emotion") if listener else None,
-    )
 
-    # Each side's own closeness to the OTHER person -- the speaker
-    # remembers more detail about someone they're close to, and
-    # separately so does the listener, not necessarily the same amount.
-    speaker_closeness = relationship_closeness(speaker, listener["id"] if listener else None)
-    listener_closeness = relationship_closeness(listener, speaker["id"]) if listener else 0.0
+def render(m, base=None):
+    """The memory's text = what the conversation was (its base) + the lines worth keeping word for word."""
+    if base is not None:
+        m["base_text"] = base
+    m.setdefault("base_text", m.get("text") or "")
+    m["text"] = " ".join([m["base_text"]] + list(m.get("quotes") or []))
 
-    kept_keywords = list(select_details({k: k for k in keywords}, high_salience,
-                                         closeness=max(speaker_closeness, listener_closeness)).keys())
-    topic = ", ".join(kept_keywords) if kept_keywords else "something"
 
-    if high_salience:
-        said_text = f'You told {listener_name}, "{utterance}"'
-        heard_text = f'{speaker_name} told you, "{utterance}"'
-    else:
-        said_text = f"You told {listener_name} something about {topic}."
-        heard_text = f"{speaker_name} told you something about {topic}."
-
-    from systems.memory_detail import compute_drop_probability
-
-    store_memory(
-        speaker,
-        said_text,
-        importance=0.4 if high_salience else 0.2,
-        tags=["dialogue", "said"] + kept_keywords,
-        kind="dialogue",
-        tick=tick,
-        people=[listener["id"]] if listener else [],
-        # A salient exchange (a threat, an argument, ...) is important
-        # enough to skip the hourly blur-into-a-summary pass entirely and
-        # move to long-term memory word for word -- see memory_
-        # consolidation.py's aggregate handling.
-        aggregate=not high_salience,
-        drop_probability=compute_drop_probability(high_salience, speaker_closeness),
-    )
-
-    if listener:
-        store_memory(
-            listener,
-            heard_text,
-            importance=0.4 if high_salience else 0.2,
-            tags=["dialogue", "heard"] + kept_keywords,
-            kind="dialogue",
-            tick=tick,
-            aggregate=not high_salience,
-            drop_probability=compute_drop_probability(high_salience, listener_closeness),
-            people=[speaker["id"]],
-        )
+def _conversation_memory(c, other, world, conv):
+    """c's memory of this conversation: the one with its conv_id; written now for someone who hasn't spoken yet."""
+    if not conv or not conv.get("id"):
+        return None
+    for m in reversed(c.get("memories") or []):
+        if m.get("conv_id") == conv["id"]:
+            return m
+    written = conv.setdefault("_mem_written", [])
+    if c.get("id") in written:
+        return None                                       # written and since pruned: nothing to add to
+    written.append(c["id"])
+    from brain.memory import store_memory
+    names = [((world.get("characters") or {}).get(p) or {}).get("name") or "someone"
+             for p in conv.get("participants") or [] if p != c.get("id")]
+    medium = " on the phone" if conv.get("medium") in ("phone", "call") else ""
+    store_memory(c, f"Talked with {' and '.join(names) or other.get('name', 'someone')}{medium}.",
+                 importance=0.3, tags=["conversation"], kind="conversation", tick=world.get("tick", 0),
+                 people=[p for p in conv.get("participants") or [] if p != c.get("id")], conv_id=conv["id"],
+                 source="conversation")
+    for m in reversed(c.get("memories") or []):
+        if m.get("conv_id") == conv["id"]:
+            return m
+    return None

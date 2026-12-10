@@ -103,7 +103,7 @@ def dialogue_memory(world, d):
     # tagged so it's searchable later.
     from systems.dialogue_memory import remember_dialogue
     remember_dialogue(c, listener, utterance, world,
-                       speech_act=speech_act, conversation_type=conversation_type)
+                       speech_act=speech_act, conversation_type=conversation_type, conv=d.get("conv"))
 
 
 @on_delivered

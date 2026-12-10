@@ -210,6 +210,22 @@ def _is_violent_or_illegal(other, world):
     return False
 
 
+def _talking_with(c, other_id, world):
+    for conv in (world.get("conversations") or {}).values():
+        if isinstance(conv, dict) and conv.get("active") and c.get("id") in (conv.get("participants") or []) \
+                and other_id in (conv.get("participants") or []):
+            return True
+    return False
+
+
+def _recent_sighting(c, other_id, tick):
+    for m in (c.get("memories") or [])[-80:]:
+        if m.get("kind") == "sighting" and other_id in (m.get("people") or []) \
+                and (m.get("tick") or 0) >= tick - SIGHTING_OBSERVATION_GAP_TICKS:
+            return True
+    return False
+
+
 def maybe_log_sighting_observation(c, other, world):
     other_id = other.get("id")
     if not other_id or other_id == c.get("id"):
@@ -229,6 +245,12 @@ def maybe_log_sighting_observation(c, other, world):
     key = "_last_urgent_sighting_tick" if urgent else "_last_sighting_observation_tick"
     last = rel.get(key)
     if last is not None and tick - last < SIGHTING_OBSERVATION_GAP_TICKS:
+        return
+    # Talking with them right now: the conversation is the memory of it (the user, 2026-12-10: three "You saw
+    # Patrick Moore" in the same minute as the conversation with him). And the gate above lives on the relationship,
+    # which another process's copy may not have: the memories themselves say whether one was written lately.
+    if not urgent and (_talking_with(c, other_id, world) or _recent_sighting(c, other_id, tick)):
+        rel[key] = tick
         return
     rel[key] = tick
 
