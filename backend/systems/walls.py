@@ -149,7 +149,38 @@ def is_load_bearing(world, wall_id):
     return bool(wall and wall.get("load_bearing"))
 
 
-def find_leanable_wall(c, world):
+def door_tiles(world, building_id):
+    """World tiles of the building's doors (its floorplan's "doors", local -> world)."""
+    from systems.navigation import local_to_world
+    from systems.templates import resolve_floorplan
+    out = set()
+    for b in world.get("buildings") or []:
+        if b.get("id") != building_id:
+            continue
+        fp = resolve_floorplan(world, b) or {}
+        for d in fp.get("doors") or []:
+            try:
+                x, y = local_to_world(b, d["x"], d["y"])
+                out.add((int(x), int(y)))
+            except Exception:                              # noqa: BLE001
+                pass
+    return out
+
+
+def lean_score(world, wall, cx, cy, doors=None, building_walls=None):
+    """Lower is better: near, and -- the user, 2026-12-10 -- corners and doorframes preferred over a plain wall."""
+    d = abs(wall["x"] - cx) + abs(wall["y"] - cy)
+    s = float(d)
+    others = building_walls if building_walls is not None else walls_in_building(world, wall.get("building_id"))
+    if any(o is not wall and o.get("orientation") != wall.get("orientation")
+           and abs(o["x"] - wall["x"]) + abs(o["y"] - wall["y"]) <= 1 for o in others):
+        s -= 1.5                                           # a corner
+    if doors and any(abs(dx - wall["x"]) + abs(dy - wall["y"]) <= 1 for dx, dy in doors):
+        s -= 2.0                                           # a doorframe
+    return s
+
+
+def find_leanable_wall(c, world, radius=1):
     """
     Find a wall the character can lean against.
 
@@ -166,12 +197,14 @@ def find_leanable_wall(c, world):
     cx, cy = int(c.get("x", 0)), int(c.get("y", 0))
     bid    = c.get("building_id")
 
-    # 1. Real wall entities
-    nearby = walls_near(world, cx, cy, radius=1)
+    # 1. Real wall entities -- the best within radius: near, and a corner or a doorframe before a plain wall
+    nearby = walls_near(world, cx, cy, radius=radius)
     if bid:
         nearby = [w for w in nearby if w.get("building_id") == bid]
     if nearby:
-        w = nearby[0]
+        doors = door_tiles(world, bid) if bid else set()
+        allw = walls_in_building(world, bid) if bid else nearby
+        w = min(nearby, key=lambda w: lean_score(world, w, cx, cy, doors, allw))
         return {"wall_id": w["id"], "x": w["x"], "y": w["y"], "virtual": False}
 
     # 2. Virtual fallback — only inside a building

@@ -172,7 +172,8 @@ ACTION_SPECS = {
     "order_taxi":      {"group": "household", "target": "none", "doc": "Order a taxi, walk to the pickup spot, and wait for it to arrive -- uses order_taxi_by_phone_call/order_taxi_by_phone_app internally."},
 
     # ---- posture ------------------------------------------------------
-    "sit_down":            {"group": "posture", "target": "prop", "doc": "Sit down on a seatable prop."},
+    "sit_down":            {"group": "posture", "target": "prop", "doc": "Sit down -- on a chair/sofa/bench you name, or the nearest free seat to whatever you name (or near you, with no target). You stay seated through whatever you do next from there (talk, read, use your phone) until you stand up or walk off."},
+    "sit_and_relax":       {"group": "posture", "target": "prop", "doc": "Sit down and unwind by something -- the TV, a window, the fireplace, the radio: takes the nearest free seat in view of it, facing it."},
     "stand_up":            {"group": "posture", "target": "none", "doc": "Get back on your feet."},
     "lie_down":            {"group": "posture", "target": "prop", "doc": "Lie down on a sleepable prop."},
     "lean_against_wall":   {"group": "posture", "target": "wall", "doc": "Lean against a nearby wall."},
