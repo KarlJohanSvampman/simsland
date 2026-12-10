@@ -187,10 +187,65 @@ def _now_ts(c, world):
     return c.get("_emotion_seen_ts", 0.0)
 
 
+# Live (2026-12-09): "everyone is depressed". The Depressed mood needs stress > 60 and 3+ long-term needs unmet -- and
+# nearly everyone has 4-6 unmet (exercise, creativity, nature, learning, romance), so ANY spike over 60 (a row, a bad
+# night) locked them in for a full day; Anthony and Rebecca were Depressed at stress 11 and 5. Now a long mood
+# (a day or more) is triggered by stress that has stayed high (a slow average over ~6 h, not a moment), and any
+# negative mood lifts once what brought it on has passed (after MOOD_MIN_S).
+SLOW_STRESS_TAU_S = 6 * 3600
+LONG_MOOD_TICKS = 12 * 3600
+MOOD_MIN_S = 3 * 3600
+LIFT_MARGIN = 10                     # stress must fall this far below the trigger before a mood lifts
+AFTER_LIFT_COOLDOWN_S = 3600
+
+
+def _slow_stress(c, world):
+    """A slow average of stress (time constant SLOW_STRESS_TAU_S)."""
+    import math
+    now = _now_ts(c, world)
+    s = float(c.get("stress", 0) or 0)
+    prev, at = c.get("_stress_slow"), c.get("_stress_slow_ts")
+    if prev is None or at is None or now < at:
+        c["_stress_slow"], c["_stress_slow_ts"] = s, now
+        return s
+    a = 1 - math.exp(-(now - at) / SLOW_STRESS_TAU_S)
+    c["_stress_slow"] = round(prev + (s - prev) * a, 3)
+    c["_stress_slow_ts"] = now
+    return c["_stress_slow"]
+
+
+def _stress_for(tmpl, c):
+    long_mood = (tmpl.get("duration_ticks") or 0) >= LONG_MOOD_TICKS
+    return float(c.get("_stress_slow", c.get("stress", 0)) if long_mood else c.get("stress", 0) or 0)
+
+
+def _mood_passed(c, world, mood):
+    """Has what brought this (negative) mood on passed? Its template's triggers no longer hold, with a margin on
+    stress."""
+    if mood.get("polarity") != "negative":
+        return False
+    tmpl = ((world or {}).get("definitions", {}).get("mood_templates") or {}).get(mood.get("id")) or {}
+    triggers = dict(tmpl.get("triggers") or {})
+    if not triggers:
+        return False
+    if "stress_above" in triggers:
+        triggers["stress_above"] = triggers["stress_above"] - LIFT_MARGIN
+    return not _check_triggers(triggers, _stress_for(tmpl, c), float(c.get("emotional_temperature", 20)),
+                               c.get("body", {}), c.get("lt_needs", {}), c)
+
+
 def update_emotion(c, world=None):
     relax(c, world)
+    if world is not None:
+        _slow_stress(c, world)
     temp        = float(c.get("emotional_temperature", 20))
     active_mood = c.get("mood")
+    if active_mood and world is not None:
+        now = _now_ts(c, world)
+        started = active_mood.get("started_ts", now - MOOD_MIN_S)
+        if now - started >= MOOD_MIN_S and _mood_passed(c, world, active_mood):
+            c["mood"] = active_mood = None                  # it has lifted
+            c["_mood_cooldown_until_ts"] = now + AFTER_LIFT_COOLDOWN_S
     c["emotion"] = _temp_to_emotion(temp, active_mood)
 
     # A mood lasts until its expiry time (sim seconds) -- a lazy value, not a per-tick countdown, so it ends at the same
@@ -237,7 +292,7 @@ def _maybe_trigger_mood(c, world):
     candidates = []
     for mood_id, tmpl in templates.items():
         triggers = tmpl.get("triggers", {})
-        if not _check_triggers(triggers, stress, temp, body, lt_needs, c):
+        if not _check_triggers(triggers, _stress_for(tmpl, c), temp, body, lt_needs, c):
             continue
         candidates.append((mood_id, tmpl))
 
@@ -260,6 +315,7 @@ def _maybe_trigger_mood(c, world):
         "emotional_temperature_range":chosen.get("emotional_temperature_range", [0, 100]),
         "polarity":                   chosen.get("polarity", "neutral"),
         "expires_ts":                 _now_ts(c, world) + chosen.get("duration_ticks", 3600) * TICK_RATE_SECONDS,
+        "started_ts":                 _now_ts(c, world),
     }
 
     # what it is about (emotion_causes): the heaviest grievance for an angry mood, else the mood itself
