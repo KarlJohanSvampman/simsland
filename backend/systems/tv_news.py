@@ -77,14 +77,37 @@ def say(world, tv, item, viewers):
     speaking = world.setdefault("_tv_speaking", [])
     if tv["id"] not in speaking:
         speaking.append(tv["id"])
-    for c in viewers:
-        c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(f"On the TV: {text}")
+    for c, clarity in hearers(world, tv, viewers):
+        # tagged worth considering: whoever catches it (not too absorbed in something else) gets to think about it
+        from systems.attention import consider
+        line = f"On the TV: {text}" if c in viewers else f"The TV in the room says: {text}"
+        if not consider(c, world, f"news:{item.get('id')}", line, clarity):
+            if c in viewers:
+                c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(line)
         seen = c.setdefault("_news_seen", [])
         if item.get("id") not in seen:
             seen.append(item.get("id"))
             del seen[:-30]
     _dirty(world, tv)
     return text
+
+
+def hearers(world, tv, viewers):
+    """[(character, clarity)]: the viewers, and anyone else in the room who catches it -- by distance, walls, what
+    they're busy with and the noise around them (systems/attention.py)."""
+    from systems.attention import adjust
+    out = [(c, adjust(c, world, 1.0, "medium", tv.get("id"))[0]) for c in viewers]
+    for c in (world.get("characters") or {}).values():
+        if c in viewers or c.get("off_grid") or c.get("x") is None or c.get("building_id") != tv.get("building_id"):
+            continue
+        if tv.get("room_id") and c.get("room_id") and c.get("room_id") != tv.get("room_id"):
+            continue
+        d = abs((c.get("x") or 0) - (tv.get("x") or 0)) + abs((c.get("y") or 0) - (tv.get("y") or 0))
+        base = max(0.0, 1 - d / 6.0)
+        clarity, _ = adjust(c, world, base, "medium", tv.get("id"))
+        if clarity >= 0.3:
+            out.append((c, clarity))
+    return out
 
 
 def _dirty(world, tv):
@@ -117,6 +140,11 @@ def sweep(world, entry=None, rng=random):
     by_tv = watchers(world)
     for tv in _props(world):
         viewers = by_tv.get(tv.get("id"))
+        on = bool(viewers)                            # a TV being watched is a sound in the room (perception, attention)
+        if bool(tv.get("active_sound")) != on and (on or tv.get("active_sound") == "the TV"):
+            tv["active_sound"] = "the TV" if on else None
+            tv["active_sound_volume"] = "medium"
+            _dirty(world, tv)
         if not viewers:
             continue
         if tick - (tv.get("_tv_news_tick") or -10 ** 9) < MIN_GAP_S or rng.random() >= CHANCE:

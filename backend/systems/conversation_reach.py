@@ -24,6 +24,7 @@ INCIDENTS_KEPT = 100
 # a yell carries (perception's own test: VOLUME_TIERS, muffled by walls).
 TALK_RANGE_TILES = 4.0
 YELL_VOLUMES = ("high", "loud", "intense")
+UNHEARD_CLARITY = 0.12        # below this, after the listener's activity and the room's noise, it isn't heard
 
 
 def check_pair(world, speaker, listener, volume=None):
@@ -56,6 +57,16 @@ def check_pair(world, speaker, listener, volume=None):
         heard = False
         needs = "in another room" if ra != rb else f"{d:.0f} tiles away -- too far to talk normally"
         issues.append("too far to talk normally (" + ("another room" if ra != rb else f"{d:.1f} tiles") + ")")
+    if heard:          # within reach -- but busy (the shower, a call) or drowned out (a vacuum): systems/attention.py
+        try:
+            from systems.attention import adjust
+            base = max(0.0, 1 - effective / carries) if carries else 0.0
+            clarity, dulled = adjust(listener, world, base, volume, speaker.get("id"))
+            if clarity < UNHEARD_CLARITY:
+                heard, needs = False, f"they couldn't hear you over {dulled or 'everything else'}"
+                issues.append(f"not heard ({dulled or 'noise'})")
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[conversation_reach] attention: {exc!r}")
     hit = trace.get("hit")
     return {"ok": not issues, "issues": issues, "distance": round(d, 2), "volume": volume,
             "hit": [round(hit[0], 2), round(hit[1], 2)] if hit else None, "by": trace.get("by"),
