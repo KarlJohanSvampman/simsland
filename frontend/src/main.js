@@ -2482,6 +2482,10 @@ async function updateProps(state){
       // and systems/transit.py.
       props[prop.id].visible = !prop.hidden;
 
+      // A prop that speaks (a TV reading out the news -- backend systems/tv_news.py): the same bubble a character
+      // gets, over the prop, while prop.current_speech is set.
+      updatePropSpeech(prop);
+
       // Lighting on/off visual sync (systems/lighting.py) -- fallback-
       // cylinder props only (see createFallbackProp/isLightingTemplate);
       // a real lamp/switch GLB model would need its own emissive-material
@@ -2973,6 +2977,25 @@ function updateResponders(state){
 // =========================================================
 // SPEECH BUBBLES
 // =========================================================
+
+function updatePropSpeech(prop){
+  const obj = props[prop.id];
+  const text = prop.current_speech?.utterance?.trim();
+  const key = "prop:" + prop.id;
+  if(!text && !speechBubbles[key]) return;
+  const { cssObject, div } = getOrCreateBubble(key);
+  if(obj && !obj.getObjectById(cssObject.id)){
+    obj.add(cssObject);
+    cssObject.position.set(0, 1.2, 0);
+  }
+  if(text){
+    div.textContent = "\u{1F4FA} " + text;
+    div.style.maxWidth = "220px";
+    cssObject.visible = true;
+  } else {
+    cssObject.visible = false;
+  }
+}
 
 function getOrCreateBubble(id){
 
