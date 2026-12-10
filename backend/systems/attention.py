@@ -113,6 +113,52 @@ SOUNDS = {
     "exercise": [{"phase": "using", "sound": "heavy breathing and thuds", "volume": "low", "mode": "sustained"}],
 }
 
+# ── what a sound is like: how alarming, how easy to tell what (and where) it is ────────────────────────────────────
+# The user (2026-12-10): "yelling, profanity and reactions to pain should mean the more attention ... sounds should also
+# have a value that says ... if it is alarming and to what level, and also whether a sound is more or less easy to
+# identify or hard to place." alarm 0-1: an alarming sound cuts through focus, noise and dulled hearing, and gets
+# thought about (consider); identify 0-1: a hard-to-identify sound, or one only faintly heard, is perceived as a vague
+# noise with no clear direction.
+SOUND_TRAITS = {
+    "toilet flushing": (0.0, 0.95), "shower running": (0.0, 0.85), "tap running": (0.0, 0.8),
+    "tap running, dishes clinking": (0.0, 0.8), "pans sizzling": (0.0, 0.7), "microwave humming": (0.0, 0.6),
+    "microwave beeping": (0.05, 0.9), "vacuum cleaner": (0.05, 0.95), "washing machine": (0.0, 0.7),
+    "dishes clattering": (0.05, 0.7), "music playing": (0.0, 0.9), "the TV": (0.0, 0.9), "a film playing": (0.0, 0.85),
+    "loud music and voices": (0.1, 0.8), "raised voices": (0.5, 0.75), "shouting and crashing": (0.85, 0.5),
+    "sobbing": (0.45, 0.5), "a bin lid banging": (0.15, 0.5), "heavy breathing and thuds": (0.15, 0.3),
+    "snoring": (0.0, 0.8), "breaking_glass": (0.8, 0.6), "smoke_alarm": (0.95, 0.95), "gunshot": (1.0, 0.4),
+    "scream": (0.9, 0.6), "doorbell": (0.2, 0.95), "knocking": (0.25, 0.7), "footsteps": (0.2, 0.3),
+    "a thud": (0.4, 0.2), "car crash": (0.95, 0.5),
+}
+VOLUME_ALARM = {"low": 0.0, "medium": 0.0, "high": 0.15, "loud": 0.35, "intense": 0.6}
+_SWEAR = __import__("re").compile(r"\b(fuck\w*|shit\w*|damn\w*|hell|bastard|bitch\w*|crap|asshole|goddamn\w*)\b", 2)
+_PAIN = __import__("re").compile(r"(\b(ow+|ouch|argh+|aagh+|aah+|help( me)?|it hurts|stop it|get off( me)?)\b|!{2,})", 2)
+
+
+def sound_traits(sound, volume="medium"):
+    """(alarm, identify) for a sound by name; unknown sounds: alarm from loudness, middling identify."""
+    s = str(sound or "").strip().lower()
+    a, i = SOUND_TRAITS.get(s, (None, None))
+    if a is None:
+        a, i = VOLUME_ALARM.get(volume, 0.0), 0.5
+    return min(1.0, a + VOLUME_ALARM.get(volume, 0.0) * 0.5), i
+
+
+def speech_alarm(speech):
+    """How alarming a line is: yelling, swearing, cries of pain or for help."""
+    if not speech:
+        return 0.0
+    text = str(speech.get("utterance") or "")
+    a = {"high": 0.3, "loud": 0.5, "intense": 0.7}.get(speech.get("volume") or "medium", 0.0)
+    if _SWEAR.search(text):
+        a += 0.2
+    if _PAIN.search(text) or speech.get("speech_act") in ("scream", "cry_out", "plead"):
+        a += 0.45
+    if text.isupper() and len(text) > 6:
+        a += 0.15
+    return round(min(1.0, a), 2)
+
+
 # how loud each volume tier is, 0-1 (brain/perception.py VOLUME_TIERS, as a share of the loudest)
 LEVEL = {"low": 0.15, "medium": 0.3, "high": 0.55, "loud": 0.75, "intense": 1.0}
 MASKING = 0.8                     # how much a room as loud as the sound itself drowns it out
@@ -190,16 +236,19 @@ def room_loudness(world, c, exclude=None):
     return round(1 - quiet, 3)
 
 
-def adjust(c, world, clarity, volume="medium", source_id=None):
+def adjust(c, world, clarity, volume="medium", source_id=None, alarm=0.0):
     """Clarity (0-1, from distance and walls) after what they're doing and the noise around them. Returns
-    (clarity, why or None) -- why it was dulled, in words, when it was by much."""
+    (clarity, why or None) -- why it was dulled, in words, when it was by much. An alarming sound (alarm 0-1: a
+    scream, a crash, someone yelling and swearing) cuts through all three."""
     if clarity <= 0:
         return 0.0, None
     prof = profile(c)
     noise = room_loudness(world, c, exclude=source_id)
     signal = LEVEL.get(volume, LEVEL["medium"])
     masked = MASKING * max(0.0, min(1.0, noise / max(signal, 0.05)))
-    out = clarity * (1 - prof["hearing"]) * (1 - FOCUS_DULLS * prof["focus"]) * (1 - min(0.95, masked))
+    through = 1 - max(0.0, min(1.0, alarm))
+    out = (clarity * (1 - prof["hearing"] * through) * (1 - FOCUS_DULLS * prof["focus"] * through)
+           * (1 - min(0.95, masked) * (1 - 0.5 * alarm)))
     why = None
     if out < clarity * 0.6:
         parts = []
@@ -218,12 +267,27 @@ def adjust(c, world, clarity, volume="medium", source_id=None):
 
 CONSIDER_CLARITY = 0.35
 CONSIDER_MAX_FOCUS = 0.65
+ALARMING = 0.5                    # an alarming sound or line is always worth thinking about, if heard
 
 
-def consider(c, world, key, line, clarity=1.0):
-    """They heard something worth thinking about: wake their AI with it (once per key). Returns True if woken."""
-    if clarity < CONSIDER_CLARITY or profile(c)["focus"] > CONSIDER_MAX_FOCUS:
+def home_alone(c, world):
+    """At home with no one else from the household there."""
+    h = (world.get("households") or {}).get(c.get("household_id")) or {}
+    home = h.get("building_id") or h.get("home_building_id")
+    if not home or c.get("building_id") != home:
         return False
+    chars = world.get("characters") or {}
+    return not any(m != c.get("id") and (chars.get(m) or {}).get("building_id") == home
+                   and not (chars.get(m) or {}).get("off_grid") for m in h.get("members", []))
+
+
+def consider(c, world, key, line, clarity=1.0, alarm=0.0):
+    """They heard something worth thinking about: wake their AI with it (once per key). Returns True if woken.
+    Home alone, a strange or alarming noise says so -- it may need looking into."""
+    if clarity < CONSIDER_CLARITY or profile(c)["focus"] * (1 - alarm) > CONSIDER_MAX_FOCUS:
+        return False
+    if alarm >= ALARMING and home_alone(c, world):
+        line += " You're home alone -- and you weren't expecting anyone to be making noise."
     if (c.get("activity") or {}).get("type") in ("sleep", "nap", "take_nap"):
         return False
     seen = c.setdefault("_considered", [])
@@ -238,6 +302,49 @@ def consider(c, world, key, line, clarity=1.0):
     except Exception:                                     # noqa: BLE001
         pass
     return True
+
+
+# ── turning toward what they hear ─────────────────────────────────────────────────────────────────────────────────
+# The user (2026-12-10): "sound or people talking ... will make a character face that character or sound in case they
+# are either engaged in conversation or idle". perception picks the most noticeable thing heard and, for someone idle
+# or talking, sets c["attend_to"] = {"x", "y", "until_tick", "source_id"?}; the frontend turns them toward it (the
+# body when free to turn, the head when seated or busy).
+ATTEND_TICKS = 8
+FREE_TO_TURN = {"socialize", "speak", "hangout", "wait", "sit_and_relax", "daydream", "reflect"}
+
+
+def free_to_attend(c):
+    act = (c.get("activity") or {}).get("type")
+    return not act or act in FREE_TO_TURN or act in ("watch_tv",)
+
+
+def attend(c, world, heard):
+    """From perception's heard events: turn toward the most noticeable (clarity x alarm, the person speaking to you
+    first), if they're idle or in conversation and it has a place."""
+    if not free_to_attend(c) or c.get("is_moving"):
+        return None
+    best, score = None, 0.0
+    for e in heard:
+        if e.get("clarity", 0) < 0.3 or not e.get("direction"):
+            continue
+        s = e.get("clarity", 0) * (0.5 + e.get("alarm", 0))
+        if e.get("type") == "speech" and e.get("to_me"):
+            s += 0.5
+        if (c.get("activity") or {}).get("type") == "watch_tv" and e.get("alarm", 0) < ALARMING:
+            continue                                          # only an alarming sound pulls them off the screen
+        if s > score:
+            best, score = e, s
+    if not best:
+        return None
+    x, y = best.get("x"), best.get("y")
+    if x is None and best.get("source_id"):
+        o = (world.get("characters") or {}).get(best["source_id"]) or {}
+        x, y = o.get("x"), o.get("y")
+    if x is None:
+        return None
+    c["attend_to"] = {"x": x, "y": y, "until_tick": world.get("tick", 0) + ATTEND_TICKS,
+                      **({"source_id": best["source_id"]} if best.get("source_id") else {})}
+    return c["attend_to"]
 
 
 # ── activity sounds ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -258,7 +365,9 @@ def _step_sounds(c, world):
         if s.get("phase", "using") != act.get("phase"):
             continue
         if s.get("mode") == "sustained":
-            c["active_sound"] = {"sound": s["sound"], "volume": s.get("volume", "medium")}
+            c["active_sound"] = {"sound": s["sound"], "volume": s.get("volume", "medium"),
+                                 **({"alarm": s["alarm"]} if "alarm" in s else {}),
+                                 **({"identify": s["identify"]} if "identify" in s else {})}
         else:
             from brain.perception import emit_ambient_sound
             emit_ambient_sound(world, c["x"], c["y"], s["sound"], s.get("volume", "medium"))
