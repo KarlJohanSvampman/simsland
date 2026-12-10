@@ -253,7 +253,8 @@ def _occupy_talk(world, c, other, activity, expected_ticks):
         print(f"[talk_scripts] occupy {activity}: {exc!r}")
 
 
-def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=True, first_answer=None):
+def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=True, first_answer=None,
+          opener_act=None, opener_topic=None):
     """a started a conversation with b and b will talk: b's first answer, and the rest is written. Returns the entry.
     first_answer: b's own answer to what a said, when there is one (systems/conversation_interest.py::check_and_answer)
     -- otherwise a stock one (ack_line), which only fits a greeting or a call being picked up."""
@@ -273,7 +274,8 @@ def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=T
              "status": "writing", "attempt": 0, "requested_tick": tick, "engagement": engagement,
              "next_seq": 0, "next_due": None, "read_due": None, "last_tick": tick, "total": None, "waits": 0,
              "opener": opener, "ack": ack}
-    entry["req"] = build_request(world, a, b, medium, opener, ack, engagement, _place(world, a) if medium == "in_person" else None)
+    entry["req"] = build_request(world, a, b, medium, opener, ack, engagement, _place(world, a) if medium == "in_person" else None,
+                                 opener_act=opener_act, opener_topic=opener_topic)
     _scripts(world)[conv["id"]] = entry
     conv["scripted"] = True
     req = entry["req"]
