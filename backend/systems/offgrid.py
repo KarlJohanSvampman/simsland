@@ -611,6 +611,36 @@ def repeat_blocked(c, world, reason):
     return last is not None and world.get("tick", 0) - last < REPEAT_GAP_SECONDS.get(reason, DEFAULT_REPEAT_GAP_SECONDS)
 
 
+YOUNG_ALONE_ALWAYS = 6       # under this age, never left home alone for an optional trip
+YOUNG_ALONE_EVENING = 10     # under this age, not in the evening or at night
+
+
+def young_left_alone(c, world):
+    """The young dependents an optional trip would leave with no grown-up of theirs at home."""
+    chars = world.get("characters") or {}
+    hour = (world.get("calendar") or {}).get("hour", 12)
+    evening = hour >= 18 or hour < 8
+    out = []
+    for cid in c.get("dependents") or []:
+        k = chars.get(cid)
+        if not k or k.get("alive") is False or k.get("off_grid") or k.get("_temp_caretaker"):
+            continue
+        try:
+            age = float(k.get("age") or 99)
+        except (TypeError, ValueError):
+            continue
+        if not (age < YOUNG_ALONE_ALWAYS or (evening and age < YOUNG_ALONE_EVENING)):
+            continue
+        hh = (world.get("households") or {}).get(k.get("household_id")) or {}
+        minder = any(m != c["id"] and (chars.get(m) or {}).get("age_group") in ("adult", "elderly")
+                     and not (chars.get(m) or {}).get("off_grid")
+                     and (chars.get(m) or {}).get("building_id") == k.get("building_id")
+                     for m in hh.get("members") or [])
+        if not minder:
+            out.append(k)
+    return out
+
+
 def send_offgrid(c, world, reason, duration_minutes):
     """duration_minutes: how long this trip should take, in minutes (see
     _minutes_to_ticks/MAX_OFFGRID_MINUTES above) -- converted to ticks and
@@ -641,6 +671,17 @@ def send_offgrid(c, world, reason, duration_minutes):
         # three days running.
         c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
             f"You can't go {reason.replace('_', ' ')} now -- you'd miss your shift.")
+        return False
+
+    left = young_left_alone(c, world) if (reason.split(":")[0] in DISCRETIONARY_TRIPS
+                                         or reason.startswith(("leisure:", "watch:"))) else []
+    if left:
+        # Live 2026-12-11: both Carters were out at 22:40 (shopping, a leisure trip), leaving Christopher (9) and
+        # Alexander (6) home alone -- he ended up planning dinner with the neighbour. An optional trip waits.
+        names = " and ".join((k.get("name") or "the kids").split(" ")[0] for k in left)
+        c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+            f"You can't go {reason.split(':')[-1].replace('_', ' ')} now -- {names} would be home alone. "
+            f"Wait until someone's home to watch them, or arrange a sitter.")
         return False
 
     # Real check, every departure reason included (work shifts too, per

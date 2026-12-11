@@ -208,6 +208,16 @@ ACTION_SPECS = {
     "respond_item_sale":      {"group": "proposal", "target": "proposal", "doc": "Respond to a pending item-sale/trade offer."},
     "advance_item_sale_round": {"group": "proposal", "target": "proposal", "doc": "Push a stalled item-sale/trade negotiation forward."},
 
+    # ---- romances (systems/romances.py): the couple's record -------------------------------------------------------
+    "ask_out":              {"group": "core", "target": "character", "detail": "about", "doc": "Ask someone out on a date (and where, if you have an idea)."},
+    "answer_romance":       {"group": "core", "target": "none", "detail": "about", "doc": "Answer yes or no to what your date or partner just asked of you (a date, a proposal, getting back together, more commitment)."},
+    "define_relationship":  {"group": "core", "target": "character", "detail": "about", "doc": "Say what you want the two of you to be: exclusive, open, just having fun, serious -- in your own words."},
+    "propose_marriage":     {"group": "core", "target": "character", "detail": "about", "doc": "Ask your partner to marry you."},
+    "ask_for_commitment":   {"group": "core", "target": "character", "detail": "about", "doc": "Ask your partner to show more commitment, and how (move in, meet your family, stop seeing an ex...)."},
+    "confess_affair":       {"group": "core", "target": "character", "detail": "about", "doc": "Tell your partner about an affair you've kept from them."},
+    "file_for_divorce":     {"group": "core", "target": "character", "detail": "about", "doc": "File for divorce from your spouse (and why)."},
+    "get_back_together":    {"group": "core", "target": "character", "detail": "about", "doc": "Ask an ex to get back together."},
+    "end_fling":            {"group": "core", "target": "character", "detail": "about", "doc": "End a fling or a short romance (and why)."},
     # ---- projects (systems/projects.py): anything done together, or alone, that recurs or needs following up ----
     "start_project":        {"group": "core", "target": "none", "detail": "about", "doc": "Start a project of your own: in your own words, what you mean to do (a film, a band, a garden, a weekly game night, a school assignment, something at work), how often or by when, and who you'd like to do it with."},
     "invite_to_project":    {"group": "core", "target": "character", "detail": "about", "doc": "Ask someone to join one of your projects (say which)."},

@@ -792,6 +792,11 @@ def _execute_touch(proposer, recipient, template_id, world):
 
     _set_touch_activity(proposer, init_anim, recipient["id"])
     _set_touch_activity(recipient, recv_anim, proposer["id"])
+    try:                                                  # a kiss or a cuddle: on the romance's record
+        from systems.romances import on_touch
+        on_touch(world, proposer, recipient, template_id)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[intimacy] romance: {exc!r}")
 
     # Intimacy gains — comfort + progress toward next stage
     pid = proposer["id"]

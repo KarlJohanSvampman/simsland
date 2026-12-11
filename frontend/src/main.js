@@ -9699,6 +9699,10 @@ function _updateHouseVisibility(){
       model.visible = show;
       model.userData.ignoreRaycast = !show;
     }
+    // sex and masturbation: blurred behind a soft cloud for as long as it lasts (the user, 2026-12-11; the look
+    // gets refined later)
+    _setPrivacyBlur(model, !!(c && model.visible && (c.active_intercourse_session_id
+      || c.activity?.interaction === "masturbate" || c.activity?.type === "masturbate")));
     // bubbles: only for characters on screen (CSS2DRenderer skips objects whose layer the camera doesn't see)
     let onScreen = model.visible;
     if(onScreen){
@@ -9709,6 +9713,35 @@ function _updateHouseVisibility(){
   }
   for(const pid in props) _setHouseHidden(props[pid], closed(_objBuilding(props[pid])));
   for(const iid in placedItems) _setHouseHidden(placedItems[iid], closed(_objBuilding(placedItems[iid])));
+}
+
+let _privacyTexture = null;
+function _privacyTex(){
+  if(_privacyTexture) return _privacyTexture;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 128;
+  const g = cv.getContext("2d");
+  const grad = g.createRadialGradient(64, 64, 8, 64, 64, 62);
+  grad.addColorStop(0, "rgba(214,196,184,0.97)");
+  grad.addColorStop(0.55, "rgba(200,182,170,0.9)");
+  grad.addColorStop(1, "rgba(190,170,160,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  _privacyTexture = new THREE.CanvasTexture(cv);
+  return _privacyTexture;
+}
+function _setPrivacyBlur(model, on){
+  let sp = model.userData._privacySprite;
+  if(on && !sp){
+    sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: _privacyTex(), transparent: true, depthWrite: false }));
+    sp.scale.set(2.2, 2.4, 1);
+    sp.position.set(0, 0.9, 0);
+    sp.userData.ignoreRaycast = true;
+    sp.renderOrder = 5;
+    model.add(sp);
+    model.userData._privacySprite = sp;
+  }
+  if(sp) sp.visible = !!on;
 }
 
 function setHouseSeeThrough(bid, on){

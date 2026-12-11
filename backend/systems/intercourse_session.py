@@ -104,7 +104,13 @@ def _get_or_create_session(a, b, world):
         "suggested_climax_act": False,
         "ended": False,
     }
+    sess["initiator"] = a["id"]
     sessions[sid] = sess
+    try:                                                  # on the romance's record (systems/romances.py)
+        from systems.romances import on_sex_started
+        on_sex_started(world, a, b)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[intercourse] romance: {exc!r}")
     from core.flow import wake_duty
     wake_duty(world, "intercourse_sessions")
     a["active_intercourse_session_id"] = sid
@@ -324,6 +330,11 @@ def _end_session(sess, world, aborted=False):
     a, b = _chars(sess, world)
     total_score = sum(sess["points"].values())
     sess["ended"] = True
+    try:                                                  # this time, as an occasion on the romance's record
+        from systems.romances import record_occasion
+        record_occasion(world, sess, aborted=aborted)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[intercourse] occasion: {exc!r}")
 
     for c, other in ((a, b), (b, a)):
         if not c:
