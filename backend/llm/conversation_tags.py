@@ -64,6 +64,8 @@ def _ctx_block(ctx):
         lines.append(f"- thread {t['id']}: {whose}{t['subject']} ({t['state'].replace('_', ' ')})")
     for r in ctx.get("rumours") or []:
         lines.append(f"- rumour {r['id']} going round about {r['about']}: {r['claim']}")
+    for pj in ctx.get("projects") or []:
+        lines.append(f"- project {pj['id']}: {pj['title']} ({pj['state']})")
     if ctx.get("structured"):
         lines.append("- recorded as it happened (take this as given, don't guess it from the lines):")
         lines += [f"    {l}" for l in ctx["structured"]]
@@ -133,7 +135,18 @@ Describe it. STRICT JSON with exactly these keys:
   "depth_reached": <how personal it got at its deepest: 1 surface, 2 personal, 3 meaningful>,
   "disclosures": <personal things someone revealed that they'd usually keep to themselves:
      [{{"by": <name>, "to": <name>, "what": <a few words>}}], or []>,
-  "shared_interests": <interests or tastes they found out they share, a few words each, or []>}}
+  "shared_interests": <interests or tastes they found out they share, a few words each, or []>,
+  "project": <null, or -- if they talked about something they're doing or mean to do together (or one of them on their
+     own) that recurs or needs following up: a film they're making, a band, a weekly game night, a garden, a school
+     assignment, something at work; not a one-off errand or a passing idea --
+     {{"same_as": <the id of a project on record if it's that one, else null>,
+       "title": <2-6 words>, "description": <what they mean to do, one sentence>,
+       "kind": <"private" (leisure, a hobby), "school" or "work">,
+       "class": <"on_demand", "recurring" (a fixed rhythm) or "one_time_deadline" (done by a date)>,
+       "goal": <what "done" means, or null>, "deadline": <YYYY-MM-DD or null>,
+       "started_by": <whose idea it is (a name)>, "joined": <names of the others who said they're in, []>,
+       "update": <for a project on record: what was said about it now, one sentence, else null>,
+       "views": {{<name>: <what they think of it, a few words>}}}}>}}
 
 Topic ids: {", ".join(ctx.get("topic_ids") or []) or "(none)"}
 """
@@ -276,7 +289,25 @@ def _clean(data, earlier_ids, ctx):
                    and (not names or str(d.get("by")).lower() in names)][:3]
     shared = [_s(x, 40) for x in data.get("shared_interests") or [] if _s(x, 40)][:3]
 
-    return {"threads": threads[:4], "depth_reached": depth, "disclosures": disclosures, "shared_interests": shared,
+    proj = data.get("project")
+    project_ids = {pj["id"] for pj in ctx.get("projects") or []}
+    if isinstance(proj, dict) and (proj.get("same_as") in project_ids or _s(proj.get("title"), 60)):
+        k, cl = str(proj.get("kind") or "").lower(), str(proj.get("class") or "").lower()
+        dl = _s(proj.get("deadline"), 10) or ""
+        proj = {"same_as": proj.get("same_as") if proj.get("same_as") in project_ids else None,
+                "title": _s(proj.get("title"), 60), "description": _s(proj.get("description"), 240),
+                "kind": k if k in ("private", "school", "work") else "private",
+                "class": cl if cl in ("on_demand", "recurring", "one_time_deadline") else "on_demand",
+                "goal": _s(proj.get("goal"), 200) or None,
+                "deadline": dl if len(dl) == 10 and dl[4] == "-" else None,
+                "started_by": _s(proj.get("started_by"), 60), "update": _s(proj.get("update"), 240) or None,
+                "joined": [_s(x, 60) for x in proj.get("joined") or [] if _s(x, 60)][:5],
+                "views": {_s(a, 60): _s(b, 120) for a, b in (proj.get("views") or {}).items() if _s(b, 120)}
+                if isinstance(proj.get("views"), dict) else {}}
+    else:
+        proj = None
+
+    return {"project": proj, "threads": threads[:4], "depth_reached": depth, "disclosures": disclosures, "shared_interests": shared,
             "subject": subject, "opening": opening if opening in OPENINGS else "small_talk", "tags": tags,
             "interaction_tags": itags, "tone": tone if tone in TONES else "neutral",
             "relates_to": data.get("relates_to") if data.get("relates_to") in earlier_ids else None,
