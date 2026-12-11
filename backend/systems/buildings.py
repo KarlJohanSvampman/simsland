@@ -53,6 +53,7 @@ def instantiate_floorplan(
 
         projected["x"] = wx
         projected["y"] = wy
+        projected["building_id"] = building["id"]     # the client closes / opens houses by it
 
         # All tiles from a floorplan are interior by definition;
         # floor=True for any tile whose type is "floor"
