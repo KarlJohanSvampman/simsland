@@ -454,6 +454,28 @@ def get_view(
 # the real live world, not replicated in JS, to avoid a two-language
 # drift bug between the Python formula and a client-side copy.
 
+def _prop_label(p):
+    return p.get("name") or p.get("label") or str(p.get("template") or p.get("type") or "").replace("_", " ") or None
+
+
+@router.get("/view/names")
+def get_names(sim_id: str = "default"):
+    """id -> display name for every character (workplace contacts and people out of view included, which the client
+    never receives) and every prop / placed item -- so the inspector shows names, not ids (the user, 2026-12-11)."""
+    world = load_world(sim_id)
+    chars = {cid: c.get("name") for cid, c in (world.get("characters") or {}).items() if c.get("name")}
+    props = {}
+    for p in world.get("props") or []:
+        if p.get("id") and _prop_label(p):
+            props[p["id"]] = _prop_label(p)
+    for iid, i in (world.get("placed_items") or {}).items():
+        if _prop_label(i):
+            props[iid] = _prop_label(i)
+    buildings = {b["id"]: b.get("address") or b.get("name") for b in world.get("buildings") or []
+                 if b.get("id") and (b.get("address") or b.get("name"))}
+    return {"characters": chars, "props": props, "buildings": buildings}
+
+
 @router.get("/view/perception-range/{char_id}")
 def get_perception_range(
     char_id: str,

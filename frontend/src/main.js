@@ -5160,7 +5160,7 @@ function _appendActivityTrace(body, steps, timeline){
   };
   add("Steps", (steps || []).map(s => [s.done_clock || "—", `${s.done_tick != null ? "✓" : "…"} ${s.label}`, s.done_tick != null]));
   add("Timeline", (timeline || []).map(t => {
-    const extra = [t.target && `at ${t.target}`, t.planned_minutes && `planned ${t.planned_minutes} min`, t.reason].filter(Boolean).join(" — ");
+    const extra = [t.target && `at ${_charName(t.target)}`, t.planned_minutes && `planned ${t.planned_minutes} min`, t.reason].filter(Boolean).join(" — ");
     return [t.clock || "", `${t.step}${extra ? ": " + extra : ""}`];
   }));
 }
@@ -5183,7 +5183,7 @@ function openActivityModal(charId){
     ["Interaction", act.interaction],
     ["Phase", act.phase],
     ["Target", act.target_id
-      ? `${prop?.template?.replace(/_/g, " ") || targetChar?.name || "unknown"} (${act.target_id})` : null],
+      ? `${prop?.template?.replace(/_/g, " ") || targetChar?.name || _charName(act.target_id) || "unknown"}` : null],
     ["Anchor", act.anchor_name],
     ["Eating", act.state?.food_name],
     ["Started", act.phase_started_tick != null ? _dateTimeAt(act.phase_started_tick) : null],
@@ -5305,7 +5305,7 @@ function renderCharacterInspector(id){
         const tick = _worldState.tick;
         if(lat && tick != null && tick <= lat.expires_at_tick){
           const label = lat.action_type.replace(/_/g, " ");
-          return `State: ${c.animation_state || "idle"} — ${label} (${lat.target_name || lat.target_id})`;
+          return `State: ${c.animation_state || "idle"} — ${label} (${lat.target_name || _charName(lat.target_id)})`;
         }
         return `State: ${c.animation_state || "idle"}`;
       })();
@@ -5563,9 +5563,46 @@ document.getElementById("viewerStandingTab")?.addEventListener("click", (e) => {
 // Small shared helpers for the new category tabs below.
 // =========================================================
 
+// id -> name for everyone and everything, including what the client never receives (workplace contacts, people
+// out of view, props elsewhere): GET /view/names, loaded at start, every minute, and soon after an unknown id is
+// asked for. Before, the inspector showed "npc_colleague_486b4acd" and prop ids (the user, 2026-12-11).
+const _names = { characters: {}, props: {}, buildings: {}, loaded: 0, pending: false };
+async function _loadNames(){
+  if(_names.pending) return;
+  _names.pending = true;
+  try{
+    const r = await fetch("/view/names?sim_id=default");
+    if(r.ok){
+      const d = await r.json();
+      Object.assign(_names, { characters: d.characters || {}, props: d.props || {}, buildings: d.buildings || {}, loaded: Date.now() });
+    }
+  } catch(e){ /* keep the last names */ }
+  _names.pending = false;
+}
+_loadNames();
+setInterval(_loadNames, 60000);
+function _unknownName(){
+  if(Date.now() - _names.loaded > 5000) setTimeout(_loadNames, 300);   // something new: look again shortly
+}
+
+function _propName(id){
+  if(!id) return null;
+  const p = _worldState._propsMap?.[id] || (_worldState.props || []).find(x => x.id === id);
+  const n = p && (p.name || p.label || String(p.template || p.type || "").replace(/_/g, " "));
+  if(n) return n;
+  if(_names.props[id]) return _names.props[id];
+  _unknownName();
+  return null;
+}
+
 function _charName(id){
   if(!id) return null;
-  return _worldState.characters?.[id]?.name || id;
+  const n = _worldState.characters?.[id]?.name || _names.characters[id];
+  if(n) return n;
+  const p = _propName(id) || _names.buildings[id];
+  if(p) return p;
+  _unknownName();
+  return id;
 }
 
 // =========================================================
@@ -6570,7 +6607,7 @@ function openMemoryModal(m){
     ["Activity type", m.activity_type],
     ["Interaction", m.interaction],
     ["Anchor", m.anchor_name],
-    ["Target", m.target_name ? `${m.target_name} (${m.target_id})` : m.target_id],
+    ["Target", m.target_name || _charName(m.target_id)],
     ["With", peopleNames.length ? peopleNames.join(", ") : null],
     ["Source", m.source],
     ["Emotional impact", m.emotional_impact],
