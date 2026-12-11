@@ -198,7 +198,7 @@ def remove_member(sim_id: str, payload: dict):
 def list_households(sim_id: str):
     with read_world(sim_id) as world:
         households = [
-            {"id": hid, "name": h.get("name"), "member_count": len(h.get("members", []))}
+            {"id": hid, "name": h.get("name"), "member_count": len(h.get("members", [])), "home_id": h.get("home_id")}
             for hid, h in world.get("households", {}).items()
         ]
     return {"ok": True, "households": households}

@@ -808,6 +808,19 @@ const props = {};
 const propNodes = {};        // prop.id → { anchors, targets, ikHands } Maps of named Object3Ds
 const propAnimations = {};   // prop.id → { mixer, actions, currentState }
 const placedItems = {};      // item.id → THREE object (dropped/delivered items, e.g. a newspaper)
+// houses closed unless someone in them is selected (see "HOUSES: CLOSED UNLESS ..." below)
+const _tileBuilding = {};          // "x_y" -> building id (from the floor tiles)
+const _houseTiles = {};            // building id -> {"x_y": [x, y]}
+const _ceilings = {};              // building id -> InstancedMesh
+const _ceilingCount = {};
+const _seeThroughHouses = new Set((() => { try { return JSON.parse(localStorage.getItem("houses.seeThrough") || "[]"); } catch(e){ return []; } })());
+let _openHousesCache = new Set();
+const _CEILING_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const _CEILING_MAT = new THREE.MeshStandardMaterial({ color: 0x5c4f45, roughness: 0.9 });
+const _NEIGHBOUR = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] };
+const _ndc = new THREE.Vector3();
+let _houseFrame = 0;
+let _ghosted = false;
 const loadingPlacedItems = {};
 const worldObjects = {};     // world_object.id → THREE object (service-worker-spawned props, e.g. mail bundles)
 const loadingWorldObjects = {};
@@ -2208,6 +2221,7 @@ function updateFloorplanFloors(state){
       `${tile.x}_${tile.y}`;
 
     active.add(worldKey);
+    if(tile.building_id) _noteHouseTile(worldKey, tile.building_id, tile.x, tile.y);
 
     if(!floorRegistry[worldKey]){
 
@@ -2218,11 +2232,13 @@ function updateFloorplanFloors(state){
           tile.floor
         );
 
+      mesh.userData.building_id = tile.building_id || null;
       scene.add(mesh);
 
       floorRegistry[worldKey] = mesh;
     }
   }
+  _rebuildCeilings();
 
   // cleanup
   for(const key in floorRegistry){
@@ -3884,7 +3900,7 @@ function openDebugSettingsModal(){
 // stale fully-visible mesh for anyone who connected while they were
 // already away.
 function _isCharacterHidden(c){
-  return !!(c.travel_hidden || c.off_grid);
+  return !!(c.travel_hidden || c.off_grid || _inClosedHouse(c));
 }
 
 function createFallbackCharacter(c){
@@ -4771,7 +4787,7 @@ renderer.domElement.addEventListener(
       camera
     );
 
-    const hits =
+    let hits =
       raycaster
         .intersectObjects(
           selectable,
@@ -4783,30 +4799,24 @@ renderer.domElement.addEventListener(
             ?.ignoreRaycast
         );
 
-    // Per the user's explicit ask: ctrl+click a character standing on a
-    // prop/item/tile selects THAT instead -- the ray from the camera
-    // through the click point already passes through everything at that
-    // screen position in depth order (the character, then whatever's on
-    // the ground under them), so this just looks further down the same
-    // hit list rather than only ever taking the frontmost (character)
-    // hit. Props/items are preferred over a bare tile, per spec; only
-    // hits close to the character's own hit point count as "the same
-    // square", not some unrelated object the ray happened to also pass
-    // through.
-    if(event.ctrlKey && hits.length > 1){
-      let topObj = hits[0].object;
-      while(topObj && !topObj.userData?.type) topObj = topObj.parent;
-      if(topObj?.userData?.type === "character"){
-        const charPoint = hits[0].point;
-        const resolved = hits.slice(1).map(h => {
-          let o = h.object;
-          while(o && !o.userData?.type) o = o.parent;
-          return o ? { obj: o, point: h.point } : null;
-        }).filter(h => h && h.point.distanceTo(charPoint) < 1.0);
-        const chosen =
-          resolved.find(h => ["prop", "placed_item", "world_object"].includes(h.obj.userData.type))
-          || resolved.find(h => h.obj.userData.type === "tile");
-        if(chosen) hits.unshift({ object: chosen.obj, point: chosen.point });
+    // Per the user's ask (2026-12-11): a plain click selects only characters -- props, items and tiles are ignored;
+    // with Ctrl held it never selects a character, but the prop / item on that spot, or else the tile (the
+    // characters are see-through while Ctrl is down). Things hidden inside a closed house can't be picked.
+    {
+      const typed = [];
+      for(const h of hits){
+        let o = h.object;
+        while(o && !o.userData?.type) o = o.parent;
+        if(!o || o.userData?.ignoreRaycast || !_shownInScene(o)) continue;
+        typed.push({ object: o, point: h.point });
+      }
+      if(event.ctrlKey){
+        const rest = typed.filter(x => x.object.userData.type !== "character");
+        const chosen = rest.find(x => ["prop", "placed_item", "world_object"].includes(x.object.userData.type))
+          || rest.find(x => x.object.userData.type === "tile");
+        hits = chosen ? [chosen] : [];
+      } else {
+        hits = typed.filter(x => x.object.userData.type === "character").slice(0, 1);
       }
     }
 
@@ -9511,6 +9521,17 @@ function renderOutliner(data){
     count.className = "outlinerGroupCount";
     count.textContent = `(${filteredMembers.length})`;
     header.appendChild(count);
+    const home = (data.households.find(h => h.id === g.id) || {}).home_id;
+    if(home){                                         // the house's ceiling see-through (off by default)
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.className = "outlinerSeeThrough";
+      box.title = "See through this household's ceiling";
+      box.checked = _seeThroughHouses.has(home);
+      box.style.marginLeft = "6px";
+      box.addEventListener("click", (ev) => { ev.stopPropagation(); setHouseSeeThrough(home, box.checked); });
+      header.appendChild(box);
+    }
     header.addEventListener("click", () => {
       if(_outlinerCollapsedGroups.has(g.id)) _outlinerCollapsedGroups.delete(g.id);
       else _outlinerCollapsedGroups.add(g.id);
@@ -9581,6 +9602,148 @@ setInterval(fetchOutliner, 5000);
 // =========================================================
 
 // =========================================================
+// HOUSES: CLOSED UNLESS SOMEONE IN THEM IS SELECTED
+// =========================================================
+// Per the user's ask (2026-12-11): a house is drawn closed -- a ceiling over its floor, and nothing inside it
+// (characters, props, items, inner walls, their speech and thought bubbles) -- unless the selected character is in
+// it, or its "see through" box is ticked in the household list (off by default). Bubbles of characters outside the
+// view aren't laid out either.
+
+
+function _noteHouseTile(key, bid, x, y){
+  _tileBuilding[key] = bid;
+  (_houseTiles[bid] = _houseTiles[bid] || {})[key] = [x, y];
+}
+
+function _buildingAt(x, y){
+  return _tileBuilding[`${Math.round(x)}_${Math.round(y)}`] || null;
+}
+
+
+function _rebuildCeilings(){
+  const m4 = new THREE.Matrix4();
+  for(const bid in _houseTiles){
+    const tiles = Object.values(_houseTiles[bid]);
+    if(_ceilingCount[bid] === tiles.length) continue;
+    if(_ceilings[bid]){ scene.remove(_ceilings[bid]); _ceilings[bid].dispose?.(); }
+    const mesh = new THREE.InstancedMesh(_CEILING_GEO, _CEILING_MAT, tiles.length);
+    tiles.forEach(([x, y], i) => { m4.makeTranslation(x - 10, WALL_HEIGHT + 0.02, y - 7); mesh.setMatrixAt(i, m4); });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.userData.ignoreRaycast = true;
+    mesh.userData.building_id = bid;
+    mesh.visible = !_openHousesCache.has(bid);
+    scene.add(mesh);
+    _ceilings[bid] = mesh;
+    _ceilingCount[bid] = tiles.length;
+  }
+}
+
+function _openHouses(){
+  const open = new Set(_seeThroughHouses);
+  const sel = selectedCharacterId ? _worldState.characters?.[selectedCharacterId] : null;
+  if(sel && !sel.off_grid){
+    const bid = sel.building_id || _buildingAt(sel.x, sel.y);
+    if(bid) open.add(bid);
+  }
+  return open;
+}
+
+function _inClosedHouse(c){
+  if(!c) return false;
+  const bid = c.building_id || _buildingAt(c.x ?? -1e9, c.y ?? -1e9);
+  return !!(bid && _houseTiles[bid] && !_openHousesCache.has(bid));
+}
+
+function _shownInScene(o){
+  for(let x = o; x; x = x.parent) if(x.visible === false) return false;
+  return true;
+}
+
+function _setHouseHidden(obj, hidden){
+  if(hidden){
+    if(obj.visible){ obj.visible = false; obj.userData._houseHidden = true; }
+  } else if(obj.userData._houseHidden){
+    obj.visible = true;
+    delete obj.userData._houseHidden;
+  }
+}
+
+function _objBuilding(obj){
+  return obj.userData?.building_id || _buildingAt(obj.position.x + 10, obj.position.z + 7);
+}
+
+
+function _updateHouseVisibility(){
+  if((_houseFrame++ % 6) !== 0) return;          // ten times a second is plenty
+  _openHousesCache = _openHouses();
+  const open = _openHousesCache;
+  const closed = (bid) => !!(bid && _houseTiles[bid] && !open.has(bid));
+
+  for(const bid in _ceilings) _ceilings[bid].visible = !open.has(bid);
+  for(const key in floorRegistry){
+    const m = floorRegistry[key];
+    _setHouseHidden(m, closed(m.userData.building_id || _tileBuilding[key]));
+  }
+  for(const key in wallRegistry){                  // inner walls go with the inside; outer walls stay
+    const [x, y, side] = key.split("_");
+    const bid = _tileBuilding[`${x}_${y}`];
+    const d = _NEIGHBOUR[side];
+    const outer = !d || _tileBuilding[`${+x + d[0]}_${+y + d[1]}`] !== bid;
+    _setHouseHidden(wallRegistry[key], !outer && closed(bid));
+  }
+  for(const id in sims){
+    const c = _worldState.characters?.[id];
+    const model = sims[id];
+    if(c){
+      const show = !_isCharacterHidden(c);
+      model.visible = show;
+      model.userData.ignoreRaycast = !show;
+    }
+    // bubbles: only for characters on screen (CSS2DRenderer skips objects whose layer the camera doesn't see)
+    let onScreen = model.visible;
+    if(onScreen){
+      model.getWorldPosition(_ndc).project(camera);
+      onScreen = Math.abs(_ndc.x) <= 1.1 && Math.abs(_ndc.y) <= 1.1;
+    }
+    for(const child of model.children) if(child.isCSS2DObject) child.layers.set(onScreen ? 0 : 7);
+  }
+  for(const pid in props) _setHouseHidden(props[pid], closed(_objBuilding(props[pid])));
+  for(const iid in placedItems) _setHouseHidden(placedItems[iid], closed(_objBuilding(placedItems[iid])));
+}
+
+function setHouseSeeThrough(bid, on){
+  if(!bid) return;
+  if(on) _seeThroughHouses.add(bid); else _seeThroughHouses.delete(bid);
+  try { localStorage.setItem("houses.seeThrough", JSON.stringify([..._seeThroughHouses])); } catch(e){}
+  _houseFrame = 0;
+}
+
+// Ctrl held: characters go see-through (a Ctrl-click picks what they stand on)
+function _ghostCharacters(on){
+  if(on === _ghosted) return;
+  _ghosted = on;
+  for(const id in sims){
+    sims[id].traverse(o => {
+      if(!o.isMesh || !o.material) return;
+      for(const m of (Array.isArray(o.material) ? o.material : [o.material])){
+        if(on){
+          if(m.userData._ghost === undefined) m.userData._ghost = { t: m.transparent, o: m.opacity, d: m.depthWrite };
+          m.transparent = true; m.opacity = 0.18; m.depthWrite = false;
+        } else if(m.userData._ghost){
+          const g = m.userData._ghost;
+          m.transparent = g.t; m.opacity = g.o; m.depthWrite = g.d;
+          delete m.userData._ghost;
+        }
+        m.needsUpdate = true;
+      }
+    });
+  }
+}
+window.addEventListener("keydown", (e) => { if(e.key === "Control") _ghostCharacters(true); });
+window.addEventListener("keyup", (e) => { if(e.key === "Control") _ghostCharacters(false); });
+window.addEventListener("blur", () => _ghostCharacters(false));
+
+// =========================================================
 // WALL CAMERA OCCLUSION
 // =========================================================
 // Fade any wall/door/window segment that sits between the camera and a
@@ -9626,6 +9789,7 @@ function updateWallOcclusion() {
   const RAY_BACK_DISTANCE = 50;
 
   for (const id in sims) {
+    if (!sims[id].visible) continue;             // inside a closed house, off the grid: nothing to see through to
     sims[id].getWorldPosition(_target);
     _target.y += 1.0; // aim roughly torso/head height, not the feet
 
@@ -9748,6 +9912,7 @@ function animate() {
     propAnimations[id].mixer.update(delta);
   }
 
+  _updateHouseVisibility();
   updateWallOcclusion();
 
   const activeCamera = presenting ? xrCamera : camera;
