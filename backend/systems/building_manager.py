@@ -39,6 +39,28 @@ def prime_nav_cache(world, force=False):
         floorplan = get_floorplan_template(world, building)
         if floorplan:
             cache_floorplan(building["id"], floorplan)
+    _tile_buildings(world)
+
+
+def _tile_buildings(world):
+    """A world saved before runtime tiles carried their building_id (systems/buildings.py): fill it in from the rooms
+    (room ids are "<building>:<room>"), and failing that from the nearest building origin."""
+    tiles = world.get("runtime_tiles") or []
+    if not tiles or all(t.get("building_id") for t in tiles):
+        return
+    by_xy = {}
+    for r in world.get("runtime_rooms") or []:
+        bid = r.get("building_id") or str(r.get("id") or "").split(":")[0]
+        for t in r.get("tiles") or []:
+            by_xy[(t.get("x"), t.get("y"))] = bid
+    origins = [(b["id"], b.get("x", 0), b.get("y", 0)) for b in world.get("buildings") or []]
+    for t in tiles:
+        if t.get("building_id"):
+            continue
+        bid = by_xy.get((t.get("x"), t.get("y")))
+        if not bid and origins:
+            bid = min(origins, key=lambda o: abs(o[1] - t["x"]) + abs(o[2] - t["y"]))[0]
+        t["building_id"] = bid
 
 
 # =========================================================
