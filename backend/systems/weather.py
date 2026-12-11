@@ -171,7 +171,8 @@ _EXPOSURE_RISE_PER_TICK = 0.4    # at CADENCE["weather"] cadence, scaled by how 
 _EXPOSURE_DECAY_PER_TICK = 2.0   # recovery once sheltered/comfortable again
 
 _EXPOSURE_SICKNESS_THRESHOLD = 80
-_EXPOSURE_SICKNESS_CHANCE_PER_TICK = 0.02
+_EXPOSURE_SICKNESS_CHANCE_PER_TICK = 0.0005   # was 0.02 a tick (a second): ~12 points a minute, 100 in minutes
+_EXPOSURE_SICKNESS_CAP = 65                   # a chill or heat exhaustion, not a deadly illness
 
 
 def _resolve_effective_building_id(c, world):
@@ -274,7 +275,9 @@ def _apply_exposure_consequences(c, world):
 
     if worst >= _EXPOSURE_SICKNESS_THRESHOLD:
         if random.random() < _EXPOSURE_SICKNESS_CHANCE_PER_TICK:
-            body["sickness"] = min(100, body.get("sickness", 0) + random.uniform(5, 15))
+            if body.get("sickness", 0) < _EXPOSURE_SICKNESS_CAP:
+                body["sickness"] = min(_EXPOSURE_SICKNESS_CAP, body.get("sickness", 0) + random.uniform(5, 15))
+                body["sickness_cause"] = "caught a chill from the cold" if cold >= heat else "heat exhaustion"
 
         from systems.reactions import trigger_reaction
         trigger_reaction(c, world, "shivering" if cold >= heat else "sweating")
