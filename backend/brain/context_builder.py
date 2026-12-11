@@ -937,39 +937,13 @@ def build_available_actions(c, world):
         action_types.append("leave_conversation")
         action_types.append("dismiss_conversation")
 
-    # Social projects (see systems/social_projects.py) — propose_project is
-    # always offered (same "route handler validates the rest" shape as
-    # propose_chore/propose_rule above, both also unconditional); the
-    # others only appear once there's real state to act on.
-    action_types.append("propose_project")
-
-    from systems.social_projects import (
-        get_pending_project_proposals_for_character,
-        get_projects_for_character,
-        get_open_tasks_for_character,
-    )
-    if get_pending_project_proposals_for_character(world, c["id"]):
-        action_types.append("respond_project")
-
-    my_projects = get_projects_for_character(world, c["id"])
-    if any(
-        c["id"] == p.get("organizer_id")
-        and any(world.get("project_tasks", {}).get(tid, {}).get("status") == "unassigned"
-                for tid in p.get("task_ids", []))
-        for p in my_projects
-    ):
-        action_types.append("assign_project_task")
-
-    # Only offered for a task with no completion_action_type mapped --
-    # one WITH a mapping should complete for real the moment the matching
-    # action is actually taken (action_router.py's route_action() central
-    # hook), so offering the self-reported fallback alongside it would
-    # just invite skipping the real evidence path for no reason.
-    if any(not t.get("completion_action_type") for t in get_open_tasks_for_character(world, c["id"])):
-        action_types.append("complete_project_task")
-
-    if any(p.get("status") not in ("completed", "failed", "cancelled", "abandoned") for p in my_projects):
-        action_types.append("withdraw_from_project")
+    # Projects (systems/projects.py) -- the one way sims start and run projects now; systems/social_projects.py's
+    # propose/respond/assign actions are no longer offered (its engine stays for sports fixtures and world events).
+    try:
+        from systems.projects import offered_actions as _project_actions
+        action_types.extend(_project_actions(c, world))
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[context] projects: {exc!r}")
 
     # Touch proposals (see systems/intimacy.py) — the six propose-touch
     # types listed whenever someone's nearby, same "route handler
@@ -2422,7 +2396,7 @@ def _sec_household_plans(c, world):
             lines.append(w)
     except Exception as exc:                              # noqa: BLE001
         print(f"[context] wants: {exc!r}")
-    for mod in ("formal_suggestions", "life_plans", "household_budget", "work_attendance"):
+    for mod in ("formal_suggestions", "life_plans", "household_budget", "work_attendance", "projects"):
         try:
             lines.extend(__import__(f"systems.{mod}", fromlist=["prompt_lines"]).prompt_lines(c, world))
         except Exception as exc:                          # noqa: BLE001

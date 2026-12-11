@@ -580,6 +580,13 @@ def update_schedule_runtime(c, world):
         except Exception as exc:                        # noqa: BLE001
             print(f"[scheduling] household plans: {exc!r}")
 
+    if current["activity"] == "project_meeting":
+        try:
+            from systems.projects import on_meeting as _project_meeting
+            _project_meeting(c, world, current)
+        except Exception as exc:                        # noqa: BLE001
+            print(f"[scheduling] project meeting: {exc!r}")
+
     if current["activity"] == "performance_review":
         try:
             from systems.work_attendance import on_review

@@ -188,6 +188,7 @@ SLEEP_MAX_DURATION_TICKS = 11 * 3600    # 11h ceiling
 # once hunger is already critical (now correctly much rarer), and
 # stamina wasn't part of the reported symptom.
 HUNGER_RATE_PER_TICK        = 100 / (10 * 3600)
+SICKNESS_RECOVERY_PER_TICK  = 100 / (4 * 86400)
 HYDRATION_RATE_PER_TICK     = 100 / (10 * 3600)
 BLADDER_BASE_RATE_PER_TICK  = 0.012
 BOWELS_RATE_PER_TICK        = 100 / (16 * 3600)
@@ -299,6 +300,13 @@ def update_body_needs(c, dt=1.0, world=None, asleep=None, stimulant=None, check_
         wake_at = b.get("_wake_sim_time")
         if wake_at is not None:
             b["hours_awake"] = max(0.0, (world.get("sim_time", 0.0) - wake_at) / 3600.0)
+
+    # ── SICKNESS  (recovers: nothing used to bring it down, so one cold spell left a sim "severely ill" for good --
+    #    the user, 2026-12-11: "what is Rebecca sick from?"). Gone in about four days, faster asleep.
+    if b.get("sickness", 0) > 0:
+        b["sickness"] = max(0.0, b["sickness"] - SICKNESS_RECOVERY_PER_TICK * (2.5 if is_asleep else 1.0) * dt)
+        if b["sickness"] <= 0:
+            b.pop("sickness_cause", None)
 
     # ── HUNGER ───────────────────────────────────────────────────────────────
     rate = HUNGER_RATE_PER_TICK

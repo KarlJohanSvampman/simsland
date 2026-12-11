@@ -7906,8 +7906,9 @@ function renderBodyTab(c){
   // generally unwell with zero named diseases, same as Dennis was here.
   const body = c?.body || {};
   const sickness = body.sickness || 0;
-  if(sickness >= 85) summaryBits.push(`<span style="color:#d33">Severely ill (sickness ${Math.round(sickness)})</span>`);
-  else if(sickness >= 60) summaryBits.push(`<span style="color:#e80">Quite sick (sickness ${Math.round(sickness)})</span>`);
+  const sickWhy = body.sickness_cause ? ` -- ${String(body.sickness_cause).replace(/[<>&]/g, "")}` : "";
+  if(sickness >= 85) summaryBits.push(`<span style="color:#d33">Severely ill (sickness ${Math.round(sickness)}${sickWhy})</span>`);
+  else if(sickness >= 60) summaryBits.push(`<span style="color:#e80">Quite sick (sickness ${Math.round(sickness)}${sickWhy})</span>`);
   else if(sickness >= 35) summaryBits.push(`<span style="color:#e80">Sick (sickness ${Math.round(sickness)})</span>`);
   else if(sickness >= 15) summaryBits.push(`Feeling a bit under the weather (sickness ${Math.round(sickness)})`);
 

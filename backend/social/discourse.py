@@ -187,7 +187,12 @@ def context_for_reader(world, entry):
         threads, topic_ids = _threads(world, ps), sorted(_REG.topics())
     except Exception:                          # noqa: BLE001
         threads, topic_ids = [], []
-    return {"issues": list(issues.values())[:8], "threads": threads, "topic_ids": topic_ids,
+    try:
+        from systems.projects import for_reader as _projects
+        projects = _projects(world, ps)
+    except Exception:                          # noqa: BLE001
+        projects = []
+    return {"issues": list(issues.values())[:8], "threads": threads, "topic_ids": topic_ids, "projects": projects,
             "names": list((entry.get("names") or {}).values()),
             "confrontation": {"id": conf["id"], "type": conf["confrontation_type"], "problem": conf["problem_statement"],
                               "initiator": name(world, conf["initiator_id"]),
@@ -311,6 +316,16 @@ def after(world, entry, tags):
             standing.change(cs[obs], subj, world, ev["kind"], cause=ev.get("why") or entry.get("subject"))
 
     _told_subjects(world, entry, tags, pid)
+
+    # a project: something they're doing (or mean to do) that recurs or needs following up (systems/projects.py)
+    if tags.get("project"):
+        try:
+            from systems.projects import from_conversation
+            pj = from_conversation(world, entry, tags["project"], pid)
+            if pj:
+                entry["project_id"] = pj["id"]
+        except Exception as exc:               # noqa: BLE001
+            print(f"[discourse] project: {exc!r}")
 
     # what was said about people who weren't there
     for item in tags.get("about_others") or []:

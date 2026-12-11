@@ -2597,6 +2597,9 @@ def _route_hire_service(c, world, action):
 # MAIN ROUTER
 # =========================================================
 
+from systems.projects import ACTIONS as _PROJECT_ACTIONS  # noqa: E402
+
+
 def route_action(c, world, action, speech, definitions=None, available_actions=None):
     """
     Dispatch the LLM's action and speech into world state.
@@ -2848,6 +2851,10 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
     elif action_type == "visit_place":
         from systems.venues import route_visit
         route_visit(c, world, action)
+
+    elif action_type in _PROJECT_ACTIONS:
+        from systems.projects import route as _project_route
+        _project_route(c, world, action)
 
     elif action_type == "want_to_buy":
         from systems.wants import want_action

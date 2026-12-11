@@ -102,6 +102,17 @@ def get_state(sim_id: str = DEFAULT_SIM_ID):
     }
 
 
+@router.get("/projects")
+def get_projects(sim_id: str = DEFAULT_SIM_ID, all: bool = False):
+    """Projects (systems/projects.py), newest first; concluded ones only with all=1."""
+    world = load_world(sim_id)
+    ps = [p for p in (world.get("projects") or {}).values() if all or p.get("state") != "concluded"]
+    ps.sort(key=lambda p: -(p.get("created_tick") or 0))
+    names = {k: v.get("name") for k, v in (world.get("characters") or {}).items()}
+    return {"projects": [dict({k: v for k, v in p.items() if not k.startswith("_")},
+                              member_names={m: names.get(m) for m in p.get("members") or {}}) for p in ps]}
+
+
 @router.get("/police_reports")
 def get_police_reports(limit: int = 20, sim_id: str = DEFAULT_SIM_ID):
     """The newest police reports first, each with the statements taken (systems/police_report.py)."""
