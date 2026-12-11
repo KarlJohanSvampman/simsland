@@ -47,6 +47,57 @@ APPS = {
 }
 
 
+# Activities that are on a device but started without one of the actions above (picked by the AI as an activity, or
+# started by a routine): logged when they start (the user, 2026-12-10: "a kid uses the computer for journal, but it's
+# never logged"). Desk activities count only when done at a computer.
+ACTIVITY_APPS = {
+    "doomscroll": ("phone", "Social media"), "browse_phone": ("phone", "Home screen"),
+    "pay_bills": ("computer", "Online bank"), "apply_job": ("computer", "Job site"),
+    "look_for_job": ("computer", "Job site"), "work_from_home": ("computer", "Work"),
+    "text_person": ("phone", "Messages"), "texting": ("phone", "Messages"),
+    "call_person": ("phone", "Phone"), "invite_over": ("phone", "Messages"),
+}
+AT_A_COMPUTER = {"journal": "Diary", "write": "Word processor", "study": "Encyclopedia", "do_homework": "Homework"}
+ACTIVITY_WHAT = {"journal": "writing in their journal", "write": "writing", "study": "studying",
+                 "do_homework": "doing homework", "doomscroll": "scrolling social media", "browse_phone": "looking at their phone",
+                 "pay_bills": "paying bills", "apply_job": "applying for a job", "look_for_job": "looking at job ads",
+                 "work_from_home": "working from home"}
+
+
+def on_activity_started(data, world):
+    """A device activity that didn't come through after_route(): on the log too."""
+    data = data or {}
+    t = data.get("activity_type")
+    c = (world.get("characters") or {}).get(data.get("character_id"))
+    if not c or not t or t in APPS:
+        return None
+    if t in ACTIVITY_APPS:
+        device, app = ACTIVITY_APPS[t]
+    elif t in AT_A_COMPUTER:
+        try:
+            from systems.traces import _computer_near
+            if not _computer_near(c, world, data.get("target_id")):
+                return None
+        except Exception:                                 # noqa: BLE001
+            return None
+        device, app = "computer", AT_A_COMPUTER[t]
+    else:
+        return None
+    tick = world.get("tick", 0)
+    what = ACTIVITY_WHAT.get(t) or t.replace("_", " ")
+    act = c.get("activity") or {}
+    reason = str(act.get("reason") or "").strip()
+    entry = {"device": device, "app": app, "what": what, "activity": t, "since_tick": tick}
+    if reason:
+        entry["in_their_words"] = reason[:160]
+    c["screen"] = entry
+    log = c.setdefault("screen_log", [])
+    rec = dict(entry, id=f"scr{tick}_{len(log)}", action=t, source="started")
+    log.append(rec)
+    del log[:-SCREEN_LOG_KEPT]
+    return rec
+
+
 def _who(world, action):
     chars = world.get("characters") or {}
     t = action.get("target_id") or action.get("target")
@@ -183,6 +234,8 @@ def after_route(c, world, action):
         except Exception:                                 # noqa: BLE001
             pass
     log = c.setdefault("screen_log", [])
+    if log and log[-1].get("source") == "started" and log[-1].get("since_tick") == world.get("tick", 0):
+        log.pop()                                         # the same thing, just logged as it started: this says more
     rec = {k: entry[k] for k in ("device", "app", "what", "since_tick")}
     rec.update(id=f"scr{world.get('tick', 0)}_{len(log)}", action=t, activity=entry["activity"])
     who = action.get("target_id") or action.get("target")
@@ -306,6 +359,7 @@ def on_activity_finished(data, world):
 
 from core.event_bus import subscribe as _subscribe       # noqa: E402
 _subscribe("activity_finished", on_activity_finished)
+_subscribe("activity_started", on_activity_started)
 
 
 def current(c):

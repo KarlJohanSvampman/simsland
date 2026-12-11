@@ -1515,7 +1515,11 @@ function _glideCharacters() {
     const k = Math.min(1, (now - g.t0) / g.interval);
     mesh.position.x = g.fromX + (g.toX - g.fromX) * k;
     mesh.position.z = g.fromZ + (g.toZ - g.fromZ) * k;
-    if (rec.targetYaw !== undefined) {
+    // Only while actually travelling: once they've stopped, the direction they last walked in no longer holds the
+    // body (it used to pull 25% a frame forever, outweighing updateIK()'s turn toward who they talk with -- the user,
+    // 2026-12-10: "they say they turn to face people... they never actually do that").
+    const travelling = k < 1 && Math.hypot(g.toX - g.fromX, g.toZ - g.fromZ) > 0.01;
+    if (rec.targetYaw !== undefined && travelling) {
       // shortest-way turn towards the direction of travel instead of snapping
       let d = rec.targetYaw - mesh.rotation.y;
       d = Math.atan2(Math.sin(d), Math.cos(d));

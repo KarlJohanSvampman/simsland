@@ -44,7 +44,7 @@ export async function showComms(el, c, ctx, force = false) {
   if (force || _last.id !== c.id || now - _last.at > REFRESH_MS) {
     _last = { id: c.id, at: now, rows: _last.id === c.id ? _last.rows : [] };
     try {
-      const r = await fetch(`/admin/convtrace/${encodeURIComponent(c.id)}?sim_id=default&limit=60`);
+      const r = await fetch(`/admin/convtrace/${encodeURIComponent(c.id)}?sim_id=default&limit=60&remote=1`);
       if (r.ok) _last.rows = ((await r.json()).conversations || []).filter(x => (x.medium || "in_person") !== "in_person");
     } catch { /* keep what we had */ }
   }

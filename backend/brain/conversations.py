@@ -1198,7 +1198,8 @@ def add_to_conversation_log(c, entry):
         for l in e.get("lines", []):
             l["utterance"] = clean_utterance(l.get("utterance"))
     merged.sort(key=lambda e: e.get("ended_tick") or 0)
-    c["conversation_log"] = merged[-CONVERSATION_LOG_CAP:]
+    from systems.conversation_archive import trim_log
+    c["conversation_log"] = trim_log(merged, CONVERSATION_LOG_CAP)
 
 
 def _archive_conversation(world, conv):

@@ -269,6 +269,10 @@ def _feelings(c, other, world=None):
     if k:
         bits.append(f"{_first(c)} is {_first(other)}'s {str(k).replace('_', ' ')}"
                     if k not in ("spouse",) else f"married to {_first(other)}")
+    if not k and c.get("household_id") and c.get("household_id") != other.get("household_id"):
+        # Live 2026-12-10: Alexander, 6, and Margaret, the neighbour, were written planning tonight's dinner and
+        # tidying "this room" like a mother and son -- nothing said they weren't family.
+        bits.append(f"not family -- they don't live together")
     if labels:
         bits.append(", ".join(labels))
     fr, tr, rs = _n(rel.get("friendship")), _n(rel.get("trust")), _n(rel.get("respect"))
