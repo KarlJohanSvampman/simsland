@@ -25,8 +25,8 @@ from systems.libido import wants_release, note_denied, note_released
 FWB_MIN_INTIMACY_STAGE = 3
 FWB_ATTEMPT_CAP = 2
 
-_MASTURBATE_COMPATIBLE_PROP_KEYWORDS = (
-    "bed", "sofa", "armchair", "shower", "toilet", "computer_desk",
+_MASTURBATE_COMPATIBLE_PROP_KEYWORDS = (     # only these four (the user, 2026-12-11)
+    "bed", "shower", "toilet", "computer",
 )
 
 # Duration: 5-15 min normally, 15-45 min if intoxicated (alcohol+drugs).
@@ -166,6 +166,11 @@ def _propose_and_resolve(c, target, world):
         note_released(target, world)
         return True
 
+    try:                                                  # turned down: on the romance's record
+        from systems.romances import note_refusal
+        note_refusal(world, c, target)
+    except Exception:                                     # noqa: BLE001
+        pass
     note_denied(c, world)
     return False
 

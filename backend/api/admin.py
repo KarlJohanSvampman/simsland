@@ -113,6 +113,16 @@ def get_projects(sim_id: str = DEFAULT_SIM_ID, all: bool = False):
                               member_names={m: names.get(m) for m in p.get("members") or {}}) for p in ps]}
 
 
+@router.get("/romances")
+def get_romances(sim_id: str = DEFAULT_SIM_ID, char_id: str = None):
+    """Romances (systems/romances.py), live ones first; char_id= only theirs."""
+    world = load_world(sim_id)
+    rs = [r for r in (world.get("romances") or {}).values() if not char_id or char_id in r.get("partners", [])]
+    live = ("exploratory", "dating", "committed", "engaged", "married", "separated")
+    rs.sort(key=lambda r: (r.get("stage") not in live, -(r.get("created_tick") or 0)))
+    return {"romances": [{k: v for k, v in r.items() if not k.startswith("_")} for r in rs]}
+
+
 @router.get("/police_reports")
 def get_police_reports(limit: int = 20, sim_id: str = DEFAULT_SIM_ID):
     """The newest police reports first, each with the statements taken (systems/police_report.py)."""

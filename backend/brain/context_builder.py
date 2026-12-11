@@ -942,6 +942,8 @@ def build_available_actions(c, world):
     try:
         from systems.projects import offered_actions as _project_actions
         action_types.extend(_project_actions(c, world))
+        from systems.romances import offered_actions as _romance_actions
+        action_types.extend(a for a in _romance_actions(c, world) if a not in action_types)
     except Exception as exc:                              # noqa: BLE001
         print(f"[context] projects: {exc!r}")
 
@@ -2396,7 +2398,7 @@ def _sec_household_plans(c, world):
             lines.append(w)
     except Exception as exc:                              # noqa: BLE001
         print(f"[context] wants: {exc!r}")
-    for mod in ("formal_suggestions", "life_plans", "household_budget", "work_attendance", "projects"):
+    for mod in ("formal_suggestions", "life_plans", "household_budget", "work_attendance", "projects", "romances"):
         try:
             lines.extend(__import__(f"systems.{mod}", fromlist=["prompt_lines"]).prompt_lines(c, world))
         except Exception as exc:                          # noqa: BLE001

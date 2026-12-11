@@ -2598,6 +2598,7 @@ def _route_hire_service(c, world, action):
 # =========================================================
 
 from systems.projects import ACTIONS as _PROJECT_ACTIONS  # noqa: E402
+from systems.romances import ACTIONS as _ROMANCE_ACTIONS  # noqa: E402
 
 
 def route_action(c, world, action, speech, definitions=None, available_actions=None):
@@ -2851,6 +2852,10 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
     elif action_type == "visit_place":
         from systems.venues import route_visit
         route_visit(c, world, action)
+
+    elif action_type in _ROMANCE_ACTIONS:
+        from systems.romances import route as _romance_route
+        _romance_route(c, world, action)
 
     elif action_type in _PROJECT_ACTIONS:
         from systems.projects import route as _project_route
