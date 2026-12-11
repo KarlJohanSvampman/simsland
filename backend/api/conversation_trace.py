@@ -48,12 +48,13 @@ def _script_state(world, conv):
 
 
 @router.get("/{char_id}")
-def convtrace(char_id: str, sim_id: str = "default", limit: int = 40, reach: bool = False):
-    """reach=1: for a conversation going on in person, whether they can really see and hear each other now (the VR
+def convtrace(char_id: str, sim_id: str = "default", limit: int = 40, reach: bool = False, remote: bool = False):
+    """remote=1: only calls, texts and emails, picked before the limit (the Comms tab; live 2026-12-10 the last 60
+    were all in person, so the tab showed none). reach=1: for a conversation going on in person, whether they can really see and hear each other now (the VR
     view). That needs the map, so it's worked out on a copy of the world, outside the lock -- live 2026-11-28, done on
     the live world under read_world() it hung the gateway. Everything else is read in place: a copy costs seconds."""
     with read_world(sim_id) as world:
-        out = _convtrace(world, char_id=char_id, limit=limit)
+        out = _convtrace(world, char_id=char_id, limit=limit, remote=remote)
     if reach and any(r.get("medium") == "in_person" and r.get("active") for r in out["conversations"]):
         from db import load_world
         _add_reach(load_world(sim_id), char_id, out)
@@ -78,7 +79,7 @@ def _add_reach(world, char_id, out):
                                                                   "distance": r["distance"]}
 
 
-def _convtrace(world, char_id, limit):
+def _convtrace(world, char_id, limit, remote=False):
     chars = world.get("characters") or {}
     c = chars.get(char_id)
     if not c:
@@ -87,6 +88,8 @@ def _convtrace(world, char_id, limit):
     rows, seen = [], set()
     for conv in (world.get("conversations") or {}).values():
         if not conv.get("active") or char_id not in (conv.get("participants") or []) or conv.get("_archived"):
+            continue
+        if remote and conv.get("medium", "in_person") == "in_person":
             continue
         lines = _lines(conv.get("history"), names, chars, conv["id"])
         if not lines and not _script_state(world, conv):
@@ -101,7 +104,7 @@ def _convtrace(world, char_id, limit):
         seen.add(conv["id"])
     for e in reversed(c.get("conversation_log") or []):
         cid = e.get("id") or e.get("conv_id")
-        if cid in seen:
+        if cid in seen or (remote and e.get("medium", "in_person") == "in_person"):
             continue
         seen.add(cid)
         nm = dict(names, **(e.get("names") or {}))

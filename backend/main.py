@@ -608,7 +608,7 @@ def _tick_watchdog():
 
 # Keys of a character the client never uses -- server-side bookkeeping that would only add weight to every patch:
 # what they've noticed (systems/spotted.py), where they last saw people, and the per-tick trackers.
-_NOT_SENT_CHAR_KEYS = frozenset({"spotted", "last_seen", "_room_tile", "_in_building", "_step", "_move_purpose",
+_NOT_SENT_CHAR_KEYS = frozenset({"spotted", "last_seen", "_room_tile", "_door_checked", "_in_building", "_step", "_move_purpose",
                                  "_stuck_last_pos", "_daily_observations"})
 
 

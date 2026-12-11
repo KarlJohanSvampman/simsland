@@ -121,6 +121,49 @@ def taken_for(c, world, room_key, interaction):
     return any(not _partners(c, o) for o in others_in_room(world, c, room_key))
 
 
+def _young_child_of(c, o):
+    """o is c's own child, young enough to be helped in the bathroom."""
+    try:
+        age = float(o.get("age") or 99)
+    except (TypeError, ValueError):
+        age = 99
+    if age >= 6:
+        return False
+    rel = ((c.get("relationships") or {}).get(o.get("id")) or {}).get("kinship")
+    return rel in ("child", "son", "daughter") or c.get("id") in (o.get("parent_ids") or [])
+
+
+def closed_to(c, world, room_key):
+    """c shouldn't walk into this room now: it's locked against them, or it's a bathroom where someone (not their
+    partner, not their own small child) is on the toilet, in the shower or the bath. The user, 2026-12-10: "kids still
+    walk straight into the bathroom" -- a route planned before the door was locked, a plain move to the bathroom, or
+    a trip to the sink went straight in."""
+    if not room_key or c.get("room_id") == room_key:
+        return False
+    if world.get("room_locks") and locked_against(c, world, room_key):
+        return True
+    if room_kind(room_key) not in BATHROOM_KINDS:
+        return False
+    for o in others_in_room(world, c, room_key):
+        kind = _activity_kind(o)
+        if kind and (kind in PRIVACY or kind in PRIVATE_FIXTURE_USES) and not _partners(c, o) and not _young_child_of(c, o):
+            return True
+    return False
+
+
+def stop_at_door(c, world, room_key):
+    """Stopped outside a closed room: knock, and wait a little before thinking again."""
+    c["route"] = []
+    c["route_segment_index"] = 0
+    c["path_index"] = 0
+    c["is_moving"] = False
+    c["animation_state"] = "idle"
+    tick = world.get("tick", 0)
+    c["activity"] = {"type": "wait", "phase": "using", "phase_started_tick": tick, "duration": 45,
+                     "reason": f"the {room_kind(room_key).replace('_', ' ')} is occupied", "state": {"door_of": room_key}}
+    _log(c, world, f"knocked on the {room_kind(room_key).replace('_', ' ')} door -- someone's in there")
+
+
 # ── locks ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def locks(world):

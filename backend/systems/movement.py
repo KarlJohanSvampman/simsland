@@ -354,6 +354,22 @@ def _advance(c, world, state):
 
     tx, ty = path[path_index]
 
+    # At a doorway into a room that's closed to them (systems/privacy.py): stop outside and knock. Looked at once
+    # per tile, only indoors.
+    if c.get("building_id") and c.get("_door_checked") != [segment_index, path_index]:
+        c["_door_checked"] = [segment_index, path_index]
+        try:
+            from systems.room_assignment import room_at
+            from systems.privacy import closed_to, stop_at_door
+            nxt = room_at(world, tx, ty)
+            if nxt and nxt != c.get("room_id") and closed_to(c, world, nxt):
+                stop_at_door(c, world, nxt)
+                from systems.path_debug import finish
+                finish(c, world, "door closed")
+                return "stop"
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[movement] door check: {exc!r}")
+
     dx = tx - c["x"]
     dy = ty - c["y"]
 

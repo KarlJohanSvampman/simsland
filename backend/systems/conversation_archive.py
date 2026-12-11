@@ -172,7 +172,21 @@ def _to_log(c, entry):
     log = [e for e in log if e.get("id", e.get("conv_id")) != entry["id"]]
     log.append(_log_copy(entry, c["id"]))
     log.sort(key=lambda e: e.get("ended_tick") or 0)
-    c["conversation_log"] = log[-LOG_CAP:]
+    c["conversation_log"] = trim_log(log)
+
+
+REMOTE_LOG_CAP = 30
+
+
+def trim_log(log, cap=None):
+    """The last `cap` in-person conversations and, kept apart, the last REMOTE_LOG_CAP calls, texts and emails --
+    live 2026-12-10 a busy household's talk pushed every call and text out of a single shared cap, and the Comms tab
+    was empty."""
+    cap = cap or LOG_CAP
+    remote = [e for e in log if (e.get("medium") or "in_person") != "in_person"]
+    near = [e for e in log if (e.get("medium") or "in_person") == "in_person"]
+    keep = {id(e) for e in near[-cap:] + remote[-REMOTE_LOG_CAP:]}
+    return [e for e in log if id(e) in keep]
 
 
 def _refresh_logs(world, entry):

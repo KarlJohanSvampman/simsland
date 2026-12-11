@@ -184,6 +184,63 @@ _DOING_IT = {"bladder": ("use_toilet", "go_to_toilet"), "bowels": ("use_toilet",
              "fatigue": ("sleep", "nap", "take_nap", "go_to_sleep"), "clean_room": ("clean_zone", "dust_and_wipe", "clean")}
 
 
+YOUNG_ALONE_AGE = 9          # younger than this, out at someone else's home with none of their own grown-ups
+ALONE_NOTICE_S = 30 * 60     # ... for this long, a parent who's up notices
+ALONE_AGAIN_S = 2 * 3600
+
+
+def _home_of(world, c):
+    return ((world.get("households") or {}).get(c.get("household_id")) or {}).get("home_id")
+
+
+def _send_home(c, world, need):
+    """A hungry child at a neighbour's: go home -- that's where they get fed. The user, 2026-12-10: a 6-year-old
+    hadn't eaten all day, planning dinner with the neighbour; his parents, at home, could never feed him there."""
+    home = _home_of(world, c)
+    if not home or c.get("building_id") == home:
+        return
+    from brain.intentions import add_intention
+    add_intention(c, {"type": "go_home_to_eat", "category": "health", "priority": 82,
+                      "reason": f"you're hungry -- go home, Mum or Dad will make you something ({need})",
+                      "target_building": home})
+
+
+def _check_whereabouts(c, parents, world):
+    """A young child at someone else's home with none of their own grown-ups: after a while a parent who's up notices,
+    and goes to get them or calls them home."""
+    try:
+        age = float(c.get("age") or 99)
+    except (TypeError, ValueError):
+        return
+    home = _home_of(world, c)
+    bid = c.get("building_id")
+    tick = world.get("tick", 0)
+    if bid == home:                                       # home again: nobody needs to fetch them, nor them to go
+        c["active_intentions"] = [i for i in c.get("active_intentions") or [] if i.get("type") != "go_home_to_eat"]
+    at_school = (c.get("activity") or {}).get("type") in ("school", "attend_school")
+    household = {p["id"] for p in (world.get("characters") or {}).values() if p.get("household_id") == c.get("household_id")
+                 and p["id"] != c["id"] and float(p.get("age") or 0) >= 18}
+    with_own = any((world.get("characters") or {}).get(h, {}).get("building_id") == bid for h in household)
+    if age >= YOUNG_ALONE_AGE or not home or not bid or bid == home or c.get("off_grid") or at_school or with_own:
+        if c.pop("_away_since", None) is not None:
+            _drop_for_parents(world, c, f"fetch_child_{c['id']}", how="the child was back with them")
+        return
+    since = c.setdefault("_away_since", tick)
+    if tick - since < ALONE_NOTICE_S or tick - c.get("_away_noticed", -10**9) < ALONE_AGAIN_S:
+        return
+    awake = [p for p in parents if (p.get("activity") or {}).get("type") != "sleep" and not p.get("off_grid")]
+    if not awake:
+        return
+    c["_away_noticed"] = tick
+    from brain.intentions import add_intention
+    where = next((b.get("address") or b.get("name") for b in world.get("buildings") or [] if b.get("id") == bid), None) or "someone else's house"
+    for p in awake:
+        add_intention(p, {"type": f"fetch_child_{c['id']}", "category": "family", "priority": 70,
+                          "reason": f"{c.get('name', 'your child').split(' ')[0]} ({int(age)}) has been over at {where} on their own "
+                                    f"for a while -- go and get them, or call them home",
+                          "child_id": c["id"], "target_building": bid})
+
+
 def _recently_reminded(c, world, need):
     """Reminded about this need a moment ago, or already seeing to it (on the way to the toilet, in bed)."""
     t = world.get("tick", 0)
@@ -264,6 +321,7 @@ def tick_child_needs(world):
         _ensure_bedtime_check_contract(c, parents, world)
 
         _check_child_room_mess(c, parents, world)
+        _check_whereabouts(c, parents, world)
 
         body = c.get("body", {})
         for need, cfg in CHILD_NEED_CONFIG.items():
@@ -279,6 +337,9 @@ def tick_child_needs(world):
             if not awake:
                 continue
             parents_now = awake
+            if cfg["mode"] == "parent_serves" and not any(p.get("building_id") and p.get("building_id") == c.get("building_id")
+                                                          for p in awake):
+                _send_home(c, world, need)              # away from them: home to be fed (a parent can't feed them there)
             if cfg["mode"] == "parent_serves":
                 if c.get("_awaiting_caregiver", {}).get("need") == need:
                     continue
