@@ -255,7 +255,13 @@ def get_view(
         for t in world.get("runtime_tiles", [])
     }
 
-    tile_lookup = world.get("world_tile_lookup", {})
+    tile_lookup = world.get("world_tile_lookup") or {}
+    if not tile_lookup:
+        # A gateway builds the page's snapshot from its replica world in place (main.py::_in_place), and the replica
+        # holds no static map data -- that lives in the process-local static cache (core/replication.py::_install).
+        # Without this the page got no grass, roads or sidewalks at all (live 2026-12-13).
+        import db as _db
+        tile_lookup = (_db._static_world_cache.get(sim_id) or {}).get("world_tile_lookup") or {}
     for wx in range(cx - radius, cx + radius + 1):
         for wy in range(cy - radius, cy + radius + 1):
             if (wx, wy) in building_footprint:

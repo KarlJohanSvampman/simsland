@@ -49,12 +49,22 @@ const mouse =
 
 let meshbank = {};
 
+// Retried until it loads: when the server was restarting (502/503) the page used to give up, every model name was
+// then fetched as a file ("/adult_female" 404) and every character stayed a capsule (live 2026-12-13). Once it
+// loads after a failure, the capsules are dropped so the next update loads the real models.
+let _meshbankTries = 0;
 async function loadMeshbank() {
   try {
     const res = await fetch('/api/meshbank');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     meshbank = await res.json();
+    if (_meshbankTries > 0) {
+      for (const id of Object.keys(sims)) if (sims[id]?.userData?.fallback) _dropCharacterMesh(id);
+    }
   } catch (e) {
-    console.warn('Meshbank unavailable', e);
+    _meshbankTries++;
+    console.warn('Meshbank unavailable, retrying', e);
+    setTimeout(loadMeshbank, Math.min(15000, 1000 * _meshbankTries));
   }
 }
 
@@ -210,8 +220,8 @@ function resolveModel(modelRef) {
   // If it's a meshbank key, return the mesh path
   const asset = meshbank[modelRef];
   if (asset?.mesh) return asset.mesh;
-  // Backward compat: raw paths pass through
-  return modelRef;
+  // Backward compat: raw paths pass through -- a bare meshbank key isn't one (the meshbank hasn't loaded yet)
+  return /[\/.]/.test(modelRef) ? modelRef : null;
 }
 
 // Confirmed live bug: meshbank.html's editor lets you set a per-asset
@@ -816,11 +826,14 @@ const _ceilingCount = {};
 const _seeThroughHouses = new Set((() => { try { return JSON.parse(localStorage.getItem("houses.seeThrough") || "[]"); } catch(e){ return []; } })());
 let _openHousesCache = new Set();
 const _CEILING_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-const _CEILING_MAT = new THREE.MeshStandardMaterial({ color: 0x5c4f45, roughness: 0.9 });
+const _CEILING_MAT = new THREE.MeshStandardMaterial({ color: 0x5c4f45, roughness: 0.9,
+  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });   // drawn over the wall tops, no z-fighting
 const _NEIGHBOUR = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] };
 const _ndc = new THREE.Vector3();
 let _houseFrame = 0;
 let _ghosted = false;
+const _houseNames = {};             // building id -> household name (from the household list)
+const _houseLabels = {};            // building id -> CSS2DObject over the house
 const loadingPlacedItems = {};
 const worldObjects = {};     // world_object.id → THREE object (service-worker-spawned props, e.g. mail bundles)
 const loadingWorldObjects = {};
@@ -3928,7 +3941,9 @@ function createFallbackCharacter(c){
 
     id: c.id,
 
-    name: c.name
+    name: c.name,
+
+    fallback: true
   };
 
   mesh.visible = !_isCharacterHidden(c);
@@ -4372,6 +4387,13 @@ delete loadingCharacters[id];
 
     if(active.has(id)) continue;
 
+    _dropCharacterMesh(id);
+  }
+}
+
+// Remove a character's mesh and everything hung on it (bubbles, badges, overlays).
+function _dropCharacterMesh(id){
+  if(!sims[id]) return;
     const mesh = sims[id];
 
     // Speech bubbles are CSS2DObject children of the character mesh —
@@ -4406,7 +4428,6 @@ delete loadingCharacters[id];
     removeSelectable(mesh);
     delete characterAnimations[id];
     delete sims[id];
-  }
 }
 // =========================================================
 // NODE SCANNING HELPERS
@@ -9481,6 +9502,7 @@ async function fetchOutliner(){
         characters: charsData.characters || [],
         tick: charsData.tick || 0,
       };
+      for(const h of _outlinerLastData.households) if(h.home_id) _houseNames[h.home_id] = h.name;
       renderOutliner(_outlinerLastData);
     }
   } catch(e){
@@ -9636,7 +9658,7 @@ function _rebuildCeilings(){
     if(_ceilingCount[bid] === tiles.length) continue;
     if(_ceilings[bid]){ scene.remove(_ceilings[bid]); _ceilings[bid].dispose?.(); }
     const mesh = new THREE.InstancedMesh(_CEILING_GEO, _CEILING_MAT, tiles.length);
-    tiles.forEach(([x, y], i) => { m4.makeTranslation(x - 10, WALL_HEIGHT + 0.02, y - 7); mesh.setMatrixAt(i, m4); });
+    tiles.forEach(([x, y], i) => { m4.makeTranslation(x - 10, WALL_HEIGHT + 0.08, y - 7); mesh.setMatrixAt(i, m4); });
     mesh.instanceMatrix.needsUpdate = true;
     mesh.userData.ignoreRaycast = true;
     mesh.userData.building_id = bid;
@@ -9644,6 +9666,30 @@ function _rebuildCeilings(){
     scene.add(mesh);
     _ceilings[bid] = mesh;
     _ceilingCount[bid] = tiles.length;
+  }
+}
+
+// The household's name over each house (the user, 2026-12-13), in the venue labels' style, above the ceiling.
+function _updateHouseLabels(){
+  for(const bid in _houseTiles){
+    const name = _houseNames[bid];
+    if(!name){ continue; }
+    const tiles = Object.values(_houseTiles[bid]);
+    if(!tiles.length) continue;
+    let lab = _houseLabels[bid];
+    if(!lab){
+      const div = document.createElement("div");
+      div.style.cssText = `background: rgba(20,20,20,0.75); color: #fff; padding: 2px 6px; border-radius: 6px;
+        font: 11px sans-serif; white-space: nowrap; pointer-events: none;`;
+      lab = new CSS2DObject(div);
+      lab.userData.ignoreRaycast = true;
+      scene.add(lab);
+      _houseLabels[bid] = lab;
+    }
+    if(lab.element.textContent !== name) lab.element.textContent = name;
+    const cx = tiles.reduce((a, t) => a + t[0], 0) / tiles.length;
+    const cy = tiles.reduce((a, t) => a + t[1], 0) / tiles.length;
+    lab.position.set(cx - 10, WALL_HEIGHT + 0.7, cy - 7);
   }
 }
 
@@ -9668,13 +9714,17 @@ function _shownInScene(o){
   return true;
 }
 
+// Hidden inside a closed house by render layer, not .visible: other code (wall fading, prop updates) sets .visible
+// every frame, and the two writers made inner walls, floors and props flicker (live 2026-12-13). The camera and the
+// raycaster only see layer 0, so a thing on HOUSE_HIDDEN_LAYER is neither drawn nor picked.
+const HOUSE_HIDDEN_LAYER = 3;
 function _setHouseHidden(obj, hidden){
-  if(hidden){
-    if(obj.visible){ obj.visible = false; obj.userData._houseHidden = true; }
-  } else if(obj.userData._houseHidden){
-    obj.visible = true;
-    delete obj.userData._houseHidden;
-  }
+  if(!!obj.userData._houseHidden === !!hidden) return;
+  obj.userData._houseHidden = !!hidden;
+  obj.traverse(o => {
+    if(o.isCSS2DObject) return;                     // bubbles have their own layer (on/off screen)
+    if(hidden) o.layers.set(HOUSE_HIDDEN_LAYER); else o.layers.set(0);
+  });
 }
 
 function _objBuilding(obj){
@@ -9689,6 +9739,7 @@ function _updateHouseVisibility(){
   const closed = (bid) => !!(bid && _houseTiles[bid] && !open.has(bid));
 
   for(const bid in _ceilings) _ceilings[bid].visible = !open.has(bid);
+  if(_houseFrame % 60 === 1) _updateHouseLabels();     // about once a second
   for(const key in floorRegistry){
     const m = floorRegistry[key];
     _setHouseHidden(m, closed(m.userData.building_id || _tileBuilding[key]));
