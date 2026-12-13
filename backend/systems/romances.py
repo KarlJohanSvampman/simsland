@@ -506,7 +506,7 @@ def _place(world, c):
         return "somewhere"
 
 
-def on_sex_started(world, a, b):
+def on_sex_started(world, a, b, sess=None):
     """systems/intercourse_session.py: a scene between a and b has begun."""
     if not (_adult(a) and _adult(b)):
         return None
@@ -515,7 +515,8 @@ def on_sex_started(world, a, b):
         return None
     story(world, r, "first_time", f"{_first(world, a['id'])} and {_first(world, b['id'])} slept together for the first "
                                   f"time ({_place(world, a).replace('_', ' ')}).")
-    sess = (world.get("intercourse_sessions") or {}).get(a.get("active_intercourse_session_id")) or {}
+    if sess is None:
+        sess = (world.get("intercourse_sessions") or {}).get(a.get("active_intercourse_session_id")) or {}
     sess["protection"] = protection_for(world, r, a, b)
     return r
 
@@ -582,14 +583,27 @@ def record_occasion(world, sess, aborted=False):
            "pace": pace, "tenderness": tenderness, "kinkiness": min(5, kinky), "rounds": sess.get("round", 1),
            "aborted": bool(aborted), "reasons": {}, "finished": {}, "satisfaction": {},
            "protection": sess.get("protection") or "none"}
+    enc = sess.get("encounter") or {}
+    if sess.get("mode") == "encounter":
+        occ["place"] = sess.get("place") or place
+        occ["pace"] = occ["pace"] if enc.get("minutes") else (sess.get("pace") or occ["pace"])
+        if sess.get("interrupted_by"):
+            occ["interrupted_by"] = sess["interrupted_by"]
+        if enc.get("accounts"):
+            occ["accounts"] = enc["accounts"]
     for c, o in ((a, b), (b, a)):
-        occ["reasons"][c["id"]] = _reason(world, r, c, o, initiator, place)
+        occ["reasons"][c["id"]] = (sess.get("reasons") or {}).get(c["id"]) or _reason(world, r, c, o, initiator, place)
         occ["finished"][c["id"]] = bool((sess.get("climaxed") or {}).get(c["id"])) or \
             float((sess.get("orgasm") or {}).get(c["id"], 0) or 0) >= 100
     for c, o in ((a, b), (b, a)):
         occ["satisfaction"][c["id"]] = _satisfaction(occ, c["id"], o["id"])
-    for c, o in ((a, b), (b, a)):                         # "to please": pleased if the other was
-        if occ["reasons"][c["id"]] == "to_please":
+    for c in (a, b):                                      # the written account's own satisfaction, when it gave one
+        v = (enc.get("satisfaction") or {}).get(c["id"])
+        if v is not None and not aborted:
+            occ["satisfaction"][c["id"]] = round(_clamp(float(v)), 1)
+    given = set((enc.get("satisfaction") or {}).keys()) if not aborted else set()
+    for c, o in ((a, b), (b, a)):                         # "to please": pleased if the other was (unless written)
+        if occ["reasons"][c["id"]] == "to_please" and c["id"] not in given:
             occ["satisfaction"][c["id"]] = round(_clamp(occ["satisfaction"][o["id"]]), 1)
     r["occasions"].append(occ)
     del r["occasions"][:-OCCASIONS_KEPT]
