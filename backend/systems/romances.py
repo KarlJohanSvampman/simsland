@@ -44,6 +44,8 @@ LOG_KEPT = 120
 OCCASIONS_KEPT = 60
 STORY_KEPT = 80
 ADULT = 18
+PARTNER = {"partner", "girlfriend", "boyfriend"}
+SPOUSE = {"spouse", "married", "husband", "wife"}
 
 
 # ── basics ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -191,7 +193,13 @@ def ensure(world, a, b, stage="exploratory", why=None, secret=False):
 
 
 def _first_met(world, r, a, b):
-    """When they first met: their first conversation on record, or before the sim began."""
+    """When they first met: their first conversation on record -- unless they were already a couple when their record
+    was made (live 2026-12-13: the Carters' "first met" was their first conversation in the sim, and no backstory
+    was written), in which case it's part of their backstory, before the sim began."""
+    if r["stage"] in ("committed", "engaged", "married", "separated") or \
+            _labels(a, b["id"]) & (SPOUSE | PARTNER | {"fiance", "fiancee", "engaged"}):
+        r["needs_backstory"] = True
+        return
     first = None
     for e in a.get("conversation_log") or []:
         if b["id"] in (e.get("participants") or []) or b["id"] == e.get("with"):
@@ -200,8 +208,6 @@ def _first_met(world, r, a, b):
                 first = t
     if first is not None:
         story(world, r, "first_met", "They first met and talked.", tick=first)
-    elif _labels(a, b["id"]) & {"spouse", "partner", "married", "husband", "wife"}:
-        r["needs_backstory"] = True
 
 
 def set_stage(world, r, stage, why="", by=None, quiet=False):
@@ -266,10 +272,6 @@ def story_lines(r, n=5):
 
 # ── keeping in step with the relationship labels ────────────────────────────────────────────────────────────────────
 
-PARTNER = {"partner", "girlfriend", "boyfriend"}
-SPOUSE = {"spouse", "married", "husband", "wife"}
-
-
 def _stage_from_labels(a, b):
     la, lb = _labels(a, b["id"]), _labels(b, a["id"])
     both = la | lb
@@ -332,8 +334,9 @@ def sync(world):
 
 def _sync_household(world, r, a, b):
     same = a.get("household_id") and a.get("household_id") == b.get("household_id")
-    if same and not any(s["kind"] == "moved_in" for s in r["story"]):
-        story(world, r, "moved_in", "They live together.", tick=r["created_tick"] if r.get("needs_backstory") else None)
+    if same and not any(s["kind"] == "moved_in" for s in r["story"]) and not r.get("needs_backstory") \
+            and not r.get("_backstory_asked"):
+        story(world, r, "moved_in", "They moved in together.")
     if r["stage"] == "married" and not same and any(s["kind"] == "moved_in" for s in r["story"]):
         set_stage(world, r, "separated", "they don't live together any more")
     if r["stage"] == "separated" and same:
@@ -566,13 +569,16 @@ def _fulfilment(world, r, cid):
     side = r["sides"][cid]
     now = _tick(world)
     recent = [o for o in r["occasions"] if now - o["tick"] < 2 * WEEK and not o.get("aborted")]
-    want = _desired_per_week(c) * 2
-    how_often = _clamp(10 * min(1.0, len(recent) / max(0.5, want)) if want else 5)
+    weeks = min(2.0, (now - r.get("created_tick", now)) / WEEK)
+    want = _desired_per_week(c) * weeks
+    # only the time on record counts: a couple whose record is a day old hasn't "never" had sex (live 2026-12-13:
+    # everyone started at 3.9/10)
+    how_often = 6.0 if want < 1.0 and not recent else _clamp(10 * min(1.0, len(recent) / max(0.5, want)))
     started_by_other = sum(1 for o in recent if o["initiator"] == oid)
     refused_me = sum(1 for x in r.get("refusals") or [] if x["by"] == oid and now - x["tick"] < 2 * WEEK)
     who_starts = _clamp(5 + 2 * started_by_other - 1.5 * refused_me)
     sats = side.get("satisfaction_recent") or []
-    satisfaction = sum(sats[-5:]) / len(sats[-5:]) if sats else 5.0
+    satisfaction = sum(sats[-5:]) / len(sats[-5:]) if sats else 6.0
     prefs = c.get("sexual_preferences") or {}
     liked = set(prefs.get("positions_liked") or []) | set(prefs.get("kinks") or [])
     ex = ((prefs.get("partner_experience") or {}).get(oid) or {})
@@ -631,6 +637,7 @@ def daily(world, entry=None):
 
 
 def sweep(world, entry=None):
+    _repair(world)
     try:
         sync(world)
     except Exception as exc:                              # noqa: BLE001
@@ -639,6 +646,22 @@ def sweep(world, entry=None):
         if r.get("needs_backstory") and not r.get("_backstory_asked"):
             _ask_backstory(world, r)
         _take_backstory(world, r)
+
+
+def _repair(world):
+    """Records made before the 2026-12-13 fix: a couple already together then gets its backstory after all, in place
+    of the "first met" / "moved in" lines dated in the sim."""
+    if world.get("_romances_repaired"):
+        return
+    world["_romances_repaired"] = True
+    for r in all_romances(world).values():
+        if r["stage"] in ("committed", "engaged", "married", "separated") and not r.get("_backstory_asked") \
+                and not any(s["kind"] == "before_sim" for s in r["story"]) and r["created_tick"] >= _tick(world) - 3 * DAY:
+            r["story"] = [s for s in r["story"] if s["kind"] not in ("first_met", "moved_in")]
+            r["needs_backstory"] = True
+        for cid in r["partners"]:
+            if cid in _chars(world):
+                _fulfilment(world, r, cid)
 
 
 # ── the backstory of a couple who started out together ─────────────────────────────────────────────────────────────
@@ -685,12 +708,21 @@ def _take_backstory(world, r):
         if c and res.get("summary"):
             _remember(world, c, f"How {_first(world, other(r, cid))} and I got together: {res['summary']}", 0.6,
                       [other(r, cid)])
+    _lived_together_before(world, r)
     log(world, r, "their story before the sim began: " + (res.get("summary") or ""))
 
 
 def _plain_backstory(world, r):
     r["needs_backstory"] = False
     story(world, r, "before_sim", "They were together before the sim began.", tick=r["created_tick"] - 1)
+    _lived_together_before(world, r)
+
+
+def _lived_together_before(world, r):
+    a, b = (_chars(world).get(x) or {} for x in r["partners"])
+    if a.get("household_id") and a.get("household_id") == b.get("household_id") \
+            and not any(s["kind"] == "moved_in" for s in r["story"]):
+        story(world, r, "moved_in", "They already lived together when the sim began.", tick=r["created_tick"] - 1)
 
 
 # ── actions ─────────────────────────────────────────────────────────────────────────────────────────────────────────

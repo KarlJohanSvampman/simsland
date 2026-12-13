@@ -5590,9 +5590,19 @@ async function _loadNames(){
   _names.pending = false;
 }
 _loadNames();
-setInterval(_loadNames, 60000);
-function _unknownName(){
-  if(Date.now() - _names.loaded > 5000) setTimeout(_loadNames, 300);   // something new: look again shortly
+setInterval(() => { _namesMissed.clear(); _loadNames(); }, 120000);
+// An id we can't name: look again -- but only for an id not yet missed since the last load, and at most every
+// 30 s. (Before: any unresolvable id, asked for every frame, reloaded the whole list every few seconds from every
+// open browser, and the server slowed to a crawl -- 2026-12-13.)
+const _namesMissed = new Set();
+let _namesRetryAt = 0;
+function _unknownName(id){
+  if(!id || _namesMissed.has(id)) return;
+  _namesMissed.add(id);
+  const now = Date.now();
+  if(now < _namesRetryAt || _names.pending) return;
+  _namesRetryAt = now + 30000;
+  setTimeout(_loadNames, 300);
 }
 
 function _propName(id){
@@ -5601,7 +5611,6 @@ function _propName(id){
   const n = p && (p.name || p.label || String(p.template || p.type || "").replace(/_/g, " "));
   if(n) return n;
   if(_names.props[id]) return _names.props[id];
-  _unknownName();
   return null;
 }
 
@@ -5611,7 +5620,7 @@ function _charName(id){
   if(n) return n;
   const p = _propName(id) || _names.buildings[id];
   if(p) return p;
-  _unknownName();
+  _unknownName(id);
   return id;
 }
 
