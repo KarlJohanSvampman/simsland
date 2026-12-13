@@ -470,17 +470,18 @@ def get_names(sim_id: str = "default"):
     hit = _NAMES_CACHE.get(sim_id)
     if hit and _time.time() - hit[0] < NAMES_CACHE_S:
         return hit[1]                                     # many browsers, one world read
-    world = load_world(sim_id)
-    chars = {cid: c.get("name") for cid, c in (world.get("characters") or {}).items() if c.get("name")}
-    props = {}
-    for p in world.get("props") or []:
-        if p.get("id") and _prop_label(p):
-            props[p["id"]] = _prop_label(p)
-    for iid, i in (world.get("placed_items") or {}).items():
-        if _prop_label(i):
-            props[iid] = _prop_label(i)
-    buildings = {b["id"]: b.get("address") or b.get("name") for b in world.get("buildings") or []
-                 if b.get("id") and (b.get("address") or b.get("name"))}
+    from db import read_world                             # a few fields: no copy of the whole world
+    with read_world(sim_id) as world:
+        chars = {cid: c.get("name") for cid, c in (world.get("characters") or {}).items() if c.get("name")}
+        props = {}
+        for p in world.get("props") or []:
+            if p.get("id") and _prop_label(p):
+                props[p["id"]] = _prop_label(p)
+        for iid, i in (world.get("placed_items") or {}).items():
+            if _prop_label(i):
+                props[iid] = _prop_label(i)
+        buildings = {b["id"]: b.get("address") or b.get("name") for b in world.get("buildings") or []
+                     if b.get("id") and (b.get("address") or b.get("name"))}
     out = {"characters": chars, "props": props, "buildings": buildings}
     _NAMES_CACHE[sim_id] = (_time.time(), out)
     return out
