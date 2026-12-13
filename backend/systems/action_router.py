@@ -287,12 +287,12 @@ def apply_speech(c, world, speech):
         from brain.conversations import _recently_ended
         # Scripted (systems/talk_scripts.py): any new conversation -- in person, a call, a text, an email -- is asked first
         # and then written as a whole.
-        _script_this = _scripted and medium in _talk.SCRIPTED_MEDIUMS and not find_conversation(world, [c["id"], target_id])
+        _script_this = _scripted and medium in _talk.SCRIPTED_MEDIUMS and not find_conversation(world, [c["id"], target_id], medium)
         _defer_opener = _script_this and medium == "call"       # said once they pick up, after their "Hello?"
         _no_script = False
         is_new_conversation = _script_this or (
-            medium in ("in_person", "call") and not find_conversation(world, [c["id"], target_id])
-            and not _recently_ended(world, [c["id"], target_id]))
+            medium in ("in_person", "call") and not find_conversation(world, [c["id"], target_id], medium)
+            and not _recently_ended(world, [c["id"], target_id], medium))
 
         # Still waiting on an answer from someone else: don't open a second conversation in the same minute (a line
         # to somebody new while your question hangs is you not waiting for the reply).

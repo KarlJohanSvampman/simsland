@@ -188,7 +188,9 @@ def find_conversation(
 
     world,
 
-    participant_ids
+    participant_ids,
+
+    medium=None
 ):
     """Matches by exact participant SET -- a 3-person conversation is a
     different conversation from any 2-person subset of it, same as
@@ -209,7 +211,7 @@ def find_conversation(
             conv["participants"]
         )
 
-        if participants == target:
+        if participants == target and (medium is None or _same_medium(conv, medium)):
 
             return conv
 
@@ -250,11 +252,17 @@ def get_or_create_conversation(
     medium="in_person"
 ):
 
+    # Only a conversation of the same kind carries on: a call or a text to someone you were just talking to face to
+    # face is a new call / text thread, not more of that talk (live 2026-12-13: every call and text joined the
+    # in-person conversation it followed -- "you walked off, where did you go?" -- and was filed as in person, so the
+    # Comms tab never showed any).
     conv = find_conversation(
 
         world,
 
-        participant_ids
+        participant_ids,
+
+        medium
     )
 
     if conv:
@@ -263,7 +271,7 @@ def get_or_create_conversation(
     # The same people again within the same minute: that is the talk that just ended (an unanswered question
     # ended as "ignored", a line that came a moment too late), carried on -- not a new conversation. Lines a few
     # seconds apart were showing up as three separate conversations.
-    conv = _recently_ended(world, participant_ids)
+    conv = _recently_ended(world, participant_ids, medium)
     if conv:
         reopen_conversation(world, conv)
         return conv
@@ -283,12 +291,18 @@ def get_or_create_conversation(
 REOPEN_TICKS = 60
 
 
-def _recently_ended(world, participant_ids):
+def _same_medium(conv, medium):
+    return (conv.get("medium") or "in_person") == (medium or "in_person")
+
+
+def _recently_ended(world, participant_ids, medium=None):
     target = set(participant_ids)
     t = world.get("tick", 0)
     best = None
     for conv in (world.get("conversations") or {}).values():
         if conv.get("active") or set(conv.get("participants") or []) != target:
+            continue
+        if medium is not None and not _same_medium(conv, medium):
             continue
         if conv.get("end_reason") in ("left", "resolved") or t - (conv.get("last_update") or 0) > REOPEN_TICKS:
             continue
