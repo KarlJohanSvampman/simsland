@@ -5322,7 +5322,7 @@ function renderCharacterInspector(id){
         }
         const prop = _findProp(targetId);
         const targetChar = _worldState.characters?.[targetId];
-        const targetName = prop?.template?.replace(/_/g, " ") || targetChar?.name || targetId;
+        const targetName = prop?.template?.replace(/_/g, " ") || targetChar?.name || _charName(targetId);
         return `${verb}: ${label} (${targetName})${link}`;
       })()
     : (() => {
@@ -5396,7 +5396,7 @@ function renderCharacterInspector(id){
   }
   // Agreements: what they agreed to, what others agreed to do for them, rules agreed on (backend/systems/agreements.py)
   if((c.agreements || []).length){
-    const nameOf = id => ((_worldState?.characters || {})[id]?.name || id || "").split(" ")[0];
+    const nameOf = id => (_charName(id) || "").split(" ")[0];      // names for people out of view too
     const mark = {pending: "○", kept: "✓", done: "✓", missed: "✗"};
     const color = {pending: "#ccc", kept: "#8d8", done: "#8d8", missed: "#f88"};
     const lines = c.agreements.slice(0, 8).map(a => {
@@ -7633,7 +7633,7 @@ function renderWorkTab(c){
     const rows = contactIds.map(id => {
       const contact = _worldState.characters?.[id];
       const rel = (c.relationships || {})[id] || {};
-      const name = contact?.name || id;
+      const name = contact?.name || _charName(id);
       const role = contact?.role || "colleague";
       const rep = rel.workplace_reputation != null ? _signed(rel.workplace_reputation, 0) : "0";
       const dep = rel.workplace_dependency != null ? rel.workplace_dependency.toFixed(0) : "0";
