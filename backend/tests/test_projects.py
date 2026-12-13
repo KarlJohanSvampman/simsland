@@ -168,3 +168,27 @@ check("leaving: gone, tasks back on the list", "chris" not in p["members"]
       and next(x for x in p["tasks"] if x["title"] == "paint the cave")["status"] == "open")
 
 print("ALL PASSED" if not FAILED else f"FAILED: {len(FAILED)}")
+
+# 2026-12-13 fixes
+w9 = world()
+a9, c9 = w9["characters"]["anth"], w9["characters"]["chris"]
+pp = P.start(w9, a9, "a greenhouse for the school garden", kind="work")
+check("a school greenhouse is school, not work, no company", pp["kind"] == "school" and not pp.get("company_id"))
+a9["employment_contract"] = {"company_id": "co_x"}
+pw = P.start(w9, a9, "the product launch", kind="work")
+check("with a job: work, on the employer's books", pw["kind"] == "work" and pw["company_id"] == "co_x")
+check("children can't join work projects", P._join(w9, pw, c9) is False)
+pq = P.start(w9, a9, "a treehouse", members_now=["chris"])
+check("two members: planning", pq["state"] == "planning")
+P.leave(w9, pq, a9, "busy")
+check("one left: back to recruiting, the child leads only because nobody else is left", pq["state"] == "concept")
+entry = {"id": "c9", "participants": ["anth", "sam"], "initiator": "sam"}
+sam9 = w9["characters"]["sam"]
+sam9["relationships"]["anth"] = {}
+pg = P.start(w9, a9, "community garden")
+n = len(P.all_projects(w9))
+got = P.from_conversation(w9, entry, {"same_as": None, "title": "Community Garden Project", "description": "x",
+                                      "kind": "private", "class": "recurring", "started_by": "Sam", "joined": []},
+                          lambda nm: P._id_by_name(w9, nm))
+check("the same idea from another chat joins the one on record", got is pg and len(P.all_projects(w9)) == n)
+print("ALL PASSED" if not FAILED else f"FAILED: {len(FAILED)}")

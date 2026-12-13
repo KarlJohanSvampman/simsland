@@ -454,6 +454,10 @@ def get_view(
 # the real live world, not replicated in JS, to avoid a two-language
 # drift bug between the Python formula and a client-side copy.
 
+_NAMES_CACHE = {}
+NAMES_CACHE_S = 60
+
+
 def _prop_label(p):
     return p.get("name") or p.get("label") or str(p.get("template") or p.get("type") or "").replace("_", " ") or None
 
@@ -462,6 +466,10 @@ def _prop_label(p):
 def get_names(sim_id: str = "default"):
     """id -> display name for every character (workplace contacts and people out of view included, which the client
     never receives) and every prop / placed item -- so the inspector shows names, not ids (the user, 2026-12-11)."""
+    import time as _time
+    hit = _NAMES_CACHE.get(sim_id)
+    if hit and _time.time() - hit[0] < NAMES_CACHE_S:
+        return hit[1]                                     # many browsers, one world read
     world = load_world(sim_id)
     chars = {cid: c.get("name") for cid, c in (world.get("characters") or {}).items() if c.get("name")}
     props = {}
@@ -473,7 +481,9 @@ def get_names(sim_id: str = "default"):
             props[iid] = _prop_label(i)
     buildings = {b["id"]: b.get("address") or b.get("name") for b in world.get("buildings") or []
                  if b.get("id") and (b.get("address") or b.get("name"))}
-    return {"characters": chars, "props": props, "buildings": buildings}
+    out = {"characters": chars, "props": props, "buildings": buildings}
+    _NAMES_CACHE[sim_id] = (_time.time(), out)
+    return out
 
 
 @router.get("/view/perception-range/{char_id}")

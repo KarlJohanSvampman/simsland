@@ -197,6 +197,8 @@ def start(world, c, words, title=None, kind=None, cls=None, description=None, in
          "approvals": [], "log": [], "source": source, "last_activity_tick": _tick(world)}
     all_projects(world)[pid] = p
     log(world, p, f"{_first(world, c['id'])} started it: {p['description']}", by=c["id"])
+    if p["kind"] == "work" and (not _can_work(c, source) or "school" in (p["title"] + p["description"]).lower()):
+        p["kind"] = "school" if _age(c) < 19 or "school" in (p["title"] + p["description"]).lower() else "private"
     if p["kind"] == "work":
         _attach_company(world, p, c, company_id)
     for oid in members_now:
@@ -215,6 +217,15 @@ def start(world, c, words, title=None, kind=None, cls=None, description=None, in
         _set_state(world, p, "planning", "they're in it together")
         _begin_planning(world, p)
     return p
+
+
+def _can_work(c, source="action"):
+    """A work project needs an adult; one picked up from a conversation also needs someone who already has a job
+    (live 2026-12-13: a school greenhouse from a chat between Patrick and 6-year-old Alexander was filed as work, a
+    company was founded, and Alexander ended up leading it). Starting one on purpose may found a company."""
+    if _age(c) < 18:
+        return False
+    return source != "conversation" or bool((c.get("employment_contract") or {}).get("company_id") or c.get("job"))
 
 
 def _home_of(world, c):
@@ -301,6 +312,8 @@ def _id_by_name(world, name, near=None):
 
 
 def _join(world, p, c, quiet=False):
+    if p.get("kind") == "work" and _age(c) < 18:
+        return False                                      # children aren't part of work projects
     if c["id"] in p["members"]:
         p["members"][c["id"]]["paused"] = False
         return False
@@ -370,8 +383,13 @@ def leave(world, p, c, why=""):
             _setback(world, o, p, f"{_first(world, c['id'])} left \"{p['title']}\"")
     if not p["members"]:
         _set_state(world, p, "concluded", "everyone left")
+    elif p["state"] == "planning" and len(members(p)) < 2 and not p.get("solo"):
+        _set_state(world, p, "concept", "only one left -- looking for people again")
+        p["intention"] = "recruit someone to join"
+        _recruit_intention(world, p)
     elif p["leader"] == c["id"]:
-        nxt = max(p["members"], key=lambda m: p["members"][m].get("involvement", 0))
+        nxt = max(p["members"], key=lambda m: (_age(_chars(world).get(m) or {}) >= 18,
+                                               p["members"][m].get("involvement", 0)))
         p["leader"] = nxt
         p["members"][nxt]["role"] = "leader"
         log(world, p, f"{_first(world, nxt)} leads it now")
@@ -383,6 +401,7 @@ def go_solo(world, p, c):
     if p["state"] != "concept" or p["leader"] != c["id"]:
         return False
     log(world, p, f"{_first(world, c['id'])} decided to do it on their own", by=c["id"])
+    p["solo"] = True
     _set_state(world, p, "planning", "going solo")
     _begin_planning(world, p)
     return True
@@ -1155,9 +1174,33 @@ def daily(world, entry=None):
 
 # ── the sweep ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
+def _repair(world):
+    """Projects made before the 2026-12-13 fixes: work without a working adult -> private/school; a child leading
+    while an adult is a member -> the adult; planning with one member -> recruiting again."""
+    if world.get("_projects_repaired"):
+        return
+    world["_projects_repaired"] = True
+    for p in all_projects(world).values():
+        if p["state"] == "concluded":
+            continue
+        ms = [_chars(world).get(m) or {} for m in members(p)]
+        if p.get("kind") == "work" and (not any(_can_work(m, p.get("source", "action")) for m in ms)
+                                        or "school" in (p["title"] + p["description"]).lower()):
+            p["kind"] = "school" if "school" in (p["title"] + p["description"]).lower() else "private"
+            co = (world.get("companies") or {}).get(p.get("company_id")) or {}
+            if co.get("kind") == "sim_company" and co.get("projects") == [p["id"]]:
+                world["companies"].pop(p["company_id"], None)
+            p["company_id"] = None
+            log(world, p, f"filed as {p['kind']}, not work")
+        if p["state"] == "planning" and len(members(p)) < 2 and not p.get("solo"):
+            _set_state(world, p, "concept", "only one left -- looking for people again")
+            p["intention"] = "recruit someone to join"
+
+
 def sweep(world, entry=None):
     tick = _tick(world)
     _migrate(world)
+    _repair(world)
     for p in list(all_projects(world).values()):
         st = p["state"]
         if st == "concluded":
@@ -1240,7 +1283,7 @@ def _apply_structure(world, p, s):
     c = _chars(world).get(p["created_by"]) or {}
     p["title"] = s.get("title") or p["title"]
     p["description"] = s.get("description") or p["description"]
-    if s.get("kind") and s["kind"] != p["kind"]:
+    if s.get("kind") and s["kind"] != p["kind"] and (s["kind"] != "work" or _can_work(c, p.get("source", "action"))):
         p["kind"] = s["kind"]
         if p["kind"] == "work" and not p.get("company_id") and c:
             _attach_company(world, p, c)
@@ -1326,6 +1369,14 @@ def from_conversation(world, entry, tag, pid_of):
             if mid and mid not in p["members"]:
                 _join(world, p, _chars(world)[mid])
         return p
+    if not p:
+        p = _similar(world, tag, ps)                      # the same idea, already on record for someone close
+        if p:
+            tag = dict(tag, same_as=p["id"])
+            for x in ps:
+                if x not in p["members"] and x in _chars(world) and not any(i.get("id") == x for i in p["invitees"]):
+                    invite(world, p, _chars(world).get(p["leader"]) or _chars(world)[x], x, quiet=True)
+            return from_conversation(world, entry, tag, pid_of)
     starter = pid_of(tag.get("started_by")) or entry.get("initiator")
     if starter not in _chars(world):
         return None
@@ -1344,6 +1395,34 @@ def from_conversation(world, entry, tag, pid_of):
         p["deadline"] = tag["deadline"]
     log(world, p, f"came up in a conversation between {' and '.join(_first(world, x) for x in ps)}")
     return p
+
+
+_STOP = {"the", "a", "an", "and", "of", "for", "our", "my", "project", "plan", "with", "to", "in", "on", "new"}
+
+
+def _words(t):
+    return {w for w in re.findall(r"[a-z]{3,}", str(t or "").lower()) if w not in _STOP}
+
+
+def _similar(world, tag, participants):
+    """An active project with much the same title, belonging to someone in these people's households or circles
+    (live 2026-12-13: "Community Garden" and "Community Garden Project" came from two conversations)."""
+    tw = _words(tag.get("title"))
+    if not tw:
+        return None
+    close = set(participants)
+    for x in participants:
+        c = _chars(world).get(x) or {}
+        close |= set((c.get("relationships") or {}).keys())
+    best, score = None, 0.0
+    for p in all_projects(world).values():
+        if p["state"] == "concluded" or not (close & set(p.get("members") or {})):
+            continue
+        pw = _words(p["title"])
+        j = len(tw & pw) / max(1, len(tw | pw))
+        if j > score:
+            best, score = p, j
+    return best if score >= 0.5 else None
 
 
 # ── migration from systems/social_projects.py ───────────────────────────────────────────────────────────────────────
