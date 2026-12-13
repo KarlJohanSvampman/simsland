@@ -95,11 +95,12 @@ DEFAULT_SIM_ID = "default"
 
 @router.get("/state")
 def get_state(sim_id: str = DEFAULT_SIM_ID):
-    world = load_world(sim_id)
-    return {
-        "time_scale": world.get("time_scale", 1),
-        "calendar":   world.get("calendar", {}),
-    }
+    from db import read_world                             # polled twice a cycle: no copy of the whole world
+    with read_world(sim_id) as world:
+        return {
+            "time_scale": world.get("time_scale", 1),
+            "calendar":   dict(world.get("calendar", {})),
+        }
 
 
 @router.get("/projects")
