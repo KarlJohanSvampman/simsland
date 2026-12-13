@@ -432,9 +432,43 @@ def on_touch(world, a, b, template_id):
         return
     if template_id.startswith("kiss"):
         story(world, r, "first_kiss", f"{_first(world, a['id'])} kissed {_first(world, b['id'])}.")
+    for x, y in ((a, b), (b, a)):
+        _seen_with_someone_else(world, x, y, template_id)
     for cid in r["partners"]:
         side = r["sides"][cid]
         side["contentment"]["affection"] = _clamp(side["contentment"]["affection"] + 0.15)
+
+
+def _seen_with_someone_else(world, x, y, what):
+    """x kissed / cuddled y; a partner of x's who's in the room sees it: jealousy, a trigger learned, trust down, an
+    issue -- and, unless the arrangement is open, the affair is out."""
+    for rid in x.get("romance_ids") or []:
+        rr = get(world, rid)
+        if not rr or rr["stage"] not in ("committed", "engaged", "married", "separated") or y["id"] in rr["partners"]:
+            continue
+        pid = other(rr, x["id"])
+        p = _chars(world).get(pid)
+        if not p or not p.get("room_id") or p.get("room_id") != x.get("room_id") or p.get("off_grid"):
+            continue
+        side = rr["sides"][pid]
+        side["jealousy_now"] = round(min(1.0, side.get("jealousy_now", 0) + 0.3 + 0.5 * side.get("jealousy", 0.3)), 2)
+        trig = f"{_first(world, y['id'])}"
+        if trig not in side["triggers"]:
+            side["triggers"].append(trig)
+            del side["triggers"][:-8]
+        if rr.get("arrangement") == "open":
+            log(world, rr, f"{_first(world, pid)} saw {_first(world, x['id'])} with {_first(world, y['id'])} (they're open)")
+            continue
+        side["contentment"]["trust"] = _clamp(side["contentment"]["trust"] - 2.5)
+        add_issue(world, rr, pid, f"saw {_first(world, x['id'])} {what.replace('_', ' ')} {_first(world, y['id'])}")
+        found_out(world, rr, x["id"], how="saw it")
+        _tell(p, f"You just saw {x.get('name')} {what.replace('_', ' ')} {y.get('name')}.")
+        try:
+            from brain.cognition_scheduler import wake_character
+            wake_character(p, world, "heard_notable",
+                           {"line": f"You just saw {x.get('name')} {what.replace('_', ' ')} {y.get('name')} -- your {status_of(rr)}."})
+        except Exception:                                 # noqa: BLE001
+            pass
 
 
 def _reason(world, r, c, o, initiator, place):
@@ -481,7 +515,48 @@ def on_sex_started(world, a, b):
         return None
     story(world, r, "first_time", f"{_first(world, a['id'])} and {_first(world, b['id'])} slept together for the first "
                                   f"time ({_place(world, a).replace('_', ' ')}).")
+    sess = (world.get("intercourse_sessions") or {}).get(a.get("active_intercourse_session_id")) or {}
+    sess["protection"] = protection_for(world, r, a, b)
     return r
+
+
+CAUTIOUS = {"responsible", "cautious", "careful", "conscientious", "anxious"}
+CARELESS = {"impulsive", "reckless", "low_self_control", "hedonistic", "thrill_seeker"}
+
+
+def _traits(c):
+    return set((c.get("traits") or []) + (c.get("personality_traits") or []))
+
+
+def protection_for(world, r, a, b):
+    """This time: "pill" (on the record once they use it), "condom", or "none" -- from how cautious they are, how well
+    they know each other, whether they're trying for a child, and the heat of the moment. Replaces pregnancy.py's
+    stand-in (anyone "responsible" always used something)."""
+    if r.get("trying_for_child"):
+        return "none"
+    if "pill" in (r.get("protection_methods") or []):
+        return "pill"
+    cautious = bool((_traits(a) | _traits(b)) & CAUTIOUS)
+    careless = bool((_traits(a) | _traits(b)) & CARELESS)
+    new = r["stage"] in ("exploratory", "dating") or r.get("cheats_on")
+    p = (0.75 if new else 0.35) + (0.2 if cautious else 0) - (0.25 if careless else 0)
+    drunk = max(float((a.get("intoxication_state") or {}).get("alcohol_level", 0) or 0),
+                float((b.get("intoxication_state") or {}).get("alcohol_level", 0) or 0))
+    p -= 0.4 * drunk
+    if r["stage"] in ("committed", "engaged", "married") and cautious and random.random() < 0.5:
+        r.setdefault("protection_methods", []).append("pill")      # a steady couple settles on the pill
+        log(world, r, "they use the pill now")
+        return "pill"
+    return "condom" if random.random() < max(0.05, min(0.95, p)) else "none"
+
+
+def current_protection(world, x, y):
+    """pregnancy.py: the protection of the scene x and y are in now (None when they aren't in one)."""
+    sid = x.get("active_intercourse_session_id")
+    sess = (world.get("intercourse_sessions") or {}).get(sid) or {}
+    if set(sess.get("participants") or []) == {x.get("id"), y.get("id")}:
+        return sess.get("protection") or "none"
+    return None
 
 
 def record_occasion(world, sess, aborted=False):
@@ -505,7 +580,8 @@ def record_occasion(world, sess, aborted=False):
     tenderness = round(_clamp(3 + 5 * fq + (2 if not aborted else 0), 0, 10), 1)
     occ = {"tick": _tick(world), "date": _today(world), "minutes": minutes, "initiator": initiator, "place": place,
            "pace": pace, "tenderness": tenderness, "kinkiness": min(5, kinky), "rounds": sess.get("round", 1),
-           "aborted": bool(aborted), "reasons": {}, "finished": {}, "satisfaction": {}}
+           "aborted": bool(aborted), "reasons": {}, "finished": {}, "satisfaction": {},
+           "protection": sess.get("protection") or "none"}
     for c, o in ((a, b), (b, a)):
         occ["reasons"][c["id"]] = _reason(world, r, c, o, initiator, place)
         occ["finished"][c["id"]] = bool((sess.get("climaxed") or {}).get(c["id"])) or \
@@ -646,6 +722,15 @@ def sweep(world, entry=None):
         if r.get("needs_backstory") and not r.get("_backstory_asked"):
             _ask_backstory(world, r)
         _take_backstory(world, r)
+        if r["stage"] in LIVE:
+            if _review_due(world, r):
+                _start_review(world, r)
+            _take_review(world, r)
+            _check_talk(world, r)
+            for cid in r["partners"]:                     # fresh jealousy cools over a few hours
+                side = r["sides"].get(cid) or {}
+                if side.get("jealousy_now"):
+                    side["jealousy_now"] = round(max(0.0, side["jealousy_now"] - 0.002 * SWEEP_S / 30), 3)
 
 
 def _repair(world):
@@ -662,6 +747,171 @@ def _repair(world):
         for cid in r["partners"]:
             if cid in _chars(world):
                 _fulfilment(world, r, cid)
+
+
+# ── the weekly review and the honest talk ───────────────────────────────────────────────────────────────────────────
+
+REVIEW_EVERY = WEEK
+FIRST_REVIEW_AFTER = 3 * DAY
+TALK_WINDOW = 3 * DAY
+REVIEW_STAGES = ("dating", "committed", "engaged", "married", "separated")
+
+
+def _rkey(r, cid):
+    return f"romance:review:{r['id']}:{cid}"
+
+
+def _review_due(world, r):
+    if r["stage"] not in REVIEW_STAGES or r.get("_review_pending"):
+        return False
+    last = r.get("last_review_tick")
+    due = (last + REVIEW_EVERY) if last else (r["created_tick"] + FIRST_REVIEW_AFTER)
+    return _tick(world) >= due and all(cid in _chars(world) and _chars(world)[cid].get("alive") is not False
+                                       for cid in r["partners"])
+
+
+def _review_req(world, r, cid):
+    c = _chars(world)[cid]
+    oid = other(r, cid)
+    side = r["sides"][cid]
+    since = r.get("last_review_tick") or r["created_tick"]
+    week = [e["text"] for e in r["log"] if e["tick"] >= since][-20:]
+    occ = [o for o in r["occasions"] if o["tick"] >= since]
+    asked = [q for q in (r.get("questions") or {}).get(oid, [])][-2:]
+    return {"name": c.get("name"), "age": int(_age(c)), "partner": (r.get("names") or {}).get(oid) or _first(world, oid),
+            "stage": r["stage"], "arrangement": r.get("arrangement"), "traits": sorted(_traits(c))[:12],
+            "week": week, "sex": _occasion_summary(world, r, cid) if occ or r["occasions"] else "No sex recorded.",
+            "fulfilment": side.get("fulfilment"), "fulfilment_parts": side.get("fulfilment_parts"),
+            "contentment": side.get("contentment"), "issues": [i["what"] for i in r["issues"] if not i.get("resolved")][:6],
+            "secrets": [f"seeing {_first(world, s['with'])}" for s in side.get("secrets") or []
+                        if s.get("partner_knows") in ("no", "suspects")],
+            "jealous_of": side.get("triggers")[-3:], "asked_by_partner": asked, "story": story_lines(r, 4)}
+
+
+def _start_review(world, r):
+    r["_review_pending"] = True
+    r["_review_started"] = _tick(world)
+    try:
+        from systems import bg_llm
+        from llm.romances import review
+        for cid in r["partners"]:
+            bg_llm.submit(_rkey(r, cid), review, _review_req(world, r, cid))
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[romances] review: {exc!r}")
+        _finish_review(world, r, {})
+
+
+def _take_review(world, r):
+    if not r.get("_review_pending"):
+        return
+    got = r.setdefault("_review_got", {})
+    try:
+        from systems import bg_llm
+        for cid in r["partners"]:
+            if cid in got:
+                continue
+            ready, res = bg_llm.take(_rkey(r, cid))
+            if ready:
+                got[cid] = res or {}
+    except Exception:                                     # noqa: BLE001
+        got = {cid: got.get(cid, {}) for cid in r["partners"]}
+    if len(got) == 2 or _tick(world) - r.get("_review_started", 0) > DAY:
+        _finish_review(world, r, got)
+
+
+def _plain_review(world, r, cid):
+    """Without the model: the numbers from events, and the lowest aspect raised if it's low."""
+    side = r["sides"][cid]
+    cs = side["contentment"]
+    worst = min(ASPECTS, key=lambda a: cs.get(a, 6))
+    return {"ratings": {}, "raise": [f"I'm not happy about our {worst}"] if cs.get(worst, 6) < 4 else [],
+            "keep_quiet": [], "question": None, "willing": cs.get(worst, 6) < 5, "feeling": None}
+
+
+def _finish_review(world, r, got):
+    r.pop("_review_pending", None)
+    r.pop("_review_got", None)
+    r["last_review_tick"] = _tick(world)
+    entry = {"tick": _tick(world), "date": _today(world), "by": {}}
+    for cid in r["partners"]:
+        res = got.get(cid) or _plain_review(world, r, cid)
+        side = r["sides"][cid]
+        for a, (score, why) in (res.get("ratings") or {}).items():
+            if a in ASPECTS:
+                side["contentment"][a] = round(_clamp(0.5 * side["contentment"].get(a, 6) + 0.5 * float(score)), 2)
+                side.setdefault("why", {})[a] = why
+        if res.get("rating_of_them"):
+            side["rating"] = res["rating_of_them"]
+        for x in res.get("raise") or []:
+            add_issue(world, r, cid, x)
+        if res.get("question"):
+            r.setdefault("questions", {}).setdefault(cid, []).append(res["question"])
+            r["questions"][cid] = r["questions"][cid][-4:]
+        entry["by"][cid] = {"overall": contentment(r, cid), "feeling": res.get("feeling"), "raise": res.get("raise") or [],
+                            "keep_quiet": res.get("keep_quiet") or [], "question": res.get("question"),
+                            "willing": bool(res.get("willing"))}
+        c = _chars(world).get(cid)
+        if c and res.get("feeling"):
+            _remember(world, c, f"Thinking about me and {_first(world, other(r, cid))} this week: {res['feeling']}", 0.45,
+                      [other(r, cid)])
+    r["reviews"].append(entry)
+    del r["reviews"][:-12]
+    log(world, r, "weekly review: " + "; ".join(f"{_first(world, x)} {v['overall']:.1f}/10" for x, v in entry["by"].items()))
+    # the honest talk: when both are willing and neither is too angry to talk
+    willing = [cid for cid, v in entry["by"].items() if v["willing"]]
+    angry = any(float((_chars(world).get(cid) or {}).get("emotional_temperature", 0) or 0) > 75 for cid in r["partners"])
+    if len(willing) == 2 and not angry:
+        r["talk"] = {"since": _tick(world), "done": False}
+        for cid in r["partners"]:
+            v = entry["by"][cid]
+            oid = other(r, cid)
+            bits = v["raise"][:3]
+            q = (r.get("questions") or {}).get(oid, [])[-1:] if (r.get("questions") or {}).get(oid) else []
+            reason = ("an honest talk about how things are between you"
+                      + (f": you want to bring up {'; '.join(bits)}" if bits else "")
+                      + (f"; and ask: {v['question']}" if v.get("question") else "")
+                      + (f". They want to know: {q[0]}" if q else ""))
+            try:
+                from systems.conversation_motivation import raise_intention
+                raise_intention(_chars(world)[cid], world, "relationship_talk", oid, 0.75, reason,
+                                subject="how we're doing")
+            except Exception as exc:                      # noqa: BLE001
+                print(f"[romances] talk intention: {exc!r}")
+    elif len(willing) == 1:
+        cid = willing[0]
+        add_issue(world, r, cid, f"wants to talk about us; {_first(world, other(r, cid))} doesn't")
+
+
+def _check_talk(world, r):
+    """Did they have the honest talk (a real conversation, in person, after the review)? Issues raised get marked talked
+    through, communication goes up; three days without it, it counts against them."""
+    t = r.get("talk")
+    if not t or t.get("done"):
+        return
+    a = _chars(world).get(r["partners"][0]) or {}
+    oid = r["partners"][1]
+    for e in reversed(a.get("conversation_log") or []):
+        if (e.get("ended_tick") or 0) < t["since"]:
+            break
+        if oid in (e.get("participants") or []) and (e.get("medium") or "in_person") == "in_person" \
+                and len(e.get("lines") or []) >= 6:
+            t["done"] = True
+            t["conv_id"] = e.get("id")
+            for i in r["issues"]:
+                if not i.get("resolved") and i["tick"] >= t["since"] - 60:
+                    i["talked_through"] = True
+            for cid in r["partners"]:
+                cs = r["sides"][cid]["contentment"]
+                cs["communication"] = _clamp(cs["communication"] + 0.8)
+            log(world, r, "they had their honest talk")
+            return
+    if _tick(world) - t["since"] > TALK_WINDOW:
+        t["done"] = True
+        t["missed"] = True
+        for cid in r["partners"]:
+            cs = r["sides"][cid]["contentment"]
+            cs["communication"] = _clamp(cs["communication"] - 0.5)
+        log(world, r, "the honest talk never happened")
 
 
 # ── the backstory of a couple who started out together ─────────────────────────────────────────────────────────────
@@ -949,6 +1199,11 @@ def prompt_lines(c, world):
             mine = [e["what"] for e in r["expectations"] if e["of"] == c["id"]][:3]
             if mine:
                 bits.append("They expect of you: " + "; ".join(mine) + ".")
+            if side.get("jealousy_now", 0) > 0.3:
+                bits.append(f"You're jealous right now" + (f" (of {side['triggers'][-1]})" if side.get("triggers") else "") + ".")
+            rev = (r.get("reviews") or [])[-1:]
+            if rev and (rev[0]["by"].get(c["id"]) or {}).get("feeling"):
+                bits.append(f"This week you've felt: {rev[0]['by'][c['id']]['feeling']}")
             secs = [s for s in side.get("secrets") or [] if s.get("partner_knows") in ("no", "suspects")]
             if secs:
                 bits.append("Your secret: " + ", ".join(f"you're seeing {_first(world, s['with'])}" for s in secs)

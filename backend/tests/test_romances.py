@@ -132,6 +132,58 @@ check("a kiss between adults: exploratory, a first kiss", (R.find(w, "jo", "dan"
 
 print("ALL PASSED" if not FAILED else f"FAILED: {len(FAILED)}")
 
+# ── phase 2: protection, jealousy, weekly review and the honest talk ──
+w3 = {"tick": 50 * 86400, "calendar": {"year": 2026, "month": 12, "day": 11, "hour": 20, "minute": 0},
+      "characters": {}, "households": {}, "intercourse_sessions": {}}
+al = char("al", "Al Grey", 30, "hx")
+bo = char("bo", "Bo Grey", 31, "hx")
+cy = char("cy", "Cy Fox", 29, "hy")
+for c in (al, bo, cy):
+    w3["characters"][c["id"]] = c
+label(al, bo, "spouse")
+R.sync(w3)
+rr = R.find(w3, "al", "bo")
+R._plain_backstory(w3, rr)
+rr["needs_backstory"] = False
+al["traits"] = ["cautious"]
+prot = {R.protection_for(w3, rr, al, bo) for _ in range(40)}
+check("protection is decided (a cautious steady couple goes on the pill)", "pill" in prot)
+rr["trying_for_child"] = True
+check("trying for a child: no protection", R.protection_for(w3, rr, al, bo) == "none")
+rr["trying_for_child"] = False
+w3["intercourse_sessions"]["s1"] = {"participants": ["al", "bo"], "protection": "condom"}
+al["active_intercourse_session_id"] = "s1"
+check("pregnancy reads this time's protection", R.current_protection(w3, al, bo) == "condom")
+# jealousy: Bo sees Al kiss Cy
+al["room_id"] = bo["room_id"] = cy["room_id"] = "hx:living_room_1"
+R.on_touch(w3, al, cy, "kiss_deep")
+sb = rr["sides"]["bo"]
+check("seeing a partner kiss someone else: jealous, a trigger, an issue, trust down",
+      sb["jealousy_now"] > 0.3 and "Cy" in sb["triggers"] and rr["issues"] and sb["contentment"]["trust"] < 5)
+check("... and it's in Bo's prompt", "jealous" in " ".join(R.prompt_lines(bo, w3)))
+# weekly review (no model: plain review), both willing -> the honest talk
+rr["created_tick"] = w3["tick"] - 4 * 86400
+rr["sides"]["al"]["contentment"]["fun"] = 2
+rr["sides"]["bo"]["contentment"]["trust"] = 2
+import systems.bg_llm as _bg                                   # noqa: E402
+_bg.submit = lambda key, fn, req: None
+_bg.take = lambda key: (True, None)
+check("a review is due after the first days", R._review_due(w3, rr))
+R._start_review(w3, rr)
+R._take_review(w3, rr)
+check("the review is recorded, issues raised", rr["reviews"] and rr["last_review_tick"] == w3["tick"]
+      and any("fun" in i["what"] or "trust" in i["what"] for i in rr["issues"]))
+from systems import conversation_motivation as CM          # noqa: E402
+check("both willing: each wants an honest talk", rr.get("talk") and any(
+    i["intention"] == "relationship_talk" for i in CM.intentions_of(al)))
+al["conversation_log"] = [{"id": "cv", "participants": ["al", "bo"], "medium": "in_person",
+                           "ended_tick": w3["tick"] + 100, "lines": [{}] * 8}]
+w3["tick"] += 200
+R._check_talk(w3, rr)
+check("the talk happened: issues talked through, communication up", rr["talk"]["done"] and not rr["talk"].get("missed")
+      and any(i.get("talked_through") for i in rr["issues"]))
+check("no second review the same week", not R._review_due(w3, rr))
+
 # family never gets a romance record
 w2 = {"tick": 1, "characters": {}}
 mum = char("mum", "Mum", 50, "h9")

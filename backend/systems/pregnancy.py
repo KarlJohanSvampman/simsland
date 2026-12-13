@@ -47,6 +47,8 @@ BASE_CONCEPTION_CHANCE      = 0.04    # per explicit act (no contraception)
 TEEN_CONCEPTION_MULTIPLIER  = 1.30    # teens slightly higher (less reliable protection)
 FERTILITY_WEIGHT            = 0.60    # how much fertility_appeal score affects chance
 CONTRACEPTION_REDUCTION     = 0.85    # effectiveness when contraception is used
+CONDOM_REDUCTION            = 0.87    # a condom, as typically used
+PILL_REDUCTION              = 0.93    # the pill, as typically taken
 
 DISCOVERY_DELAY_MIN_WEEKS   = 4
 DISCOVERY_DELAY_MAX_WEEKS   = 8
@@ -129,8 +131,16 @@ def maybe_conceive(female, male, world):
     if f_age < 20:
         chance *= TEEN_CONCEPTION_MULTIPLIER
 
-    # Contraception reduces chance significantly
-    if _has_contraception(female, male):
+    # Protection: what this couple used this time (systems/romances.py decides it at the start of the scene); the
+    # old trait stand-in only when there's no scene on record.
+    try:
+        from systems.romances import current_protection
+        used = current_protection(world, female, male)
+    except Exception:                                     # noqa: BLE001
+        used = None
+    if used in ("condom", "pill"):
+        chance *= (1.0 - (CONDOM_REDUCTION if used == "condom" else PILL_REDUCTION))
+    elif used is None and _has_contraception(female, male):
         chance *= (1.0 - CONTRACEPTION_REDUCTION)
     else:
         # No contraception: male intoxication & low impulse control → more likely to

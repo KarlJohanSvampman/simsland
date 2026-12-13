@@ -53,3 +53,71 @@ STRICT JSON:
 def backstory(req):
     r = run_llm_call(_backstory(req), priority=PRIORITY_BACKGROUND)
     return r if isinstance(r, dict) else None
+
+
+# ── the weekly review: one partner, in private ──────────────────────────────────────────────────────────────────────
+
+ASPECTS = ("affection", "sex", "trust", "communication", "fairness", "fun", "commitment", "future")
+
+
+async def _review(req):
+    cs = req.get("contentment") or {}
+    prompt = f"""{req['name']} ({req['age']}; {', '.join(req.get('traits') or []) or 'no notable traits'}) thinks back, in private, over the last week with {req['partner']} ({req['stage']}{', ' + req['arrangement'] if req.get('arrangement') not in (None, 'undefined') else ''}).
+
+Their story: {' | '.join(req.get('story') or []) or '(nothing recorded)'}
+This week: {' | '.join(req.get('week') or []) or 'nothing much happened between them'}
+Sex: {req.get('sex')} How fulfilled they've felt as a lover: {req.get('fulfilment')}/10 ({json.dumps(req.get('fulfilment_parts') or {})}).
+How they've rated things so far (0-10): {json.dumps({k: round(v, 1) for k, v in cs.items()})}
+Open issues: {'; '.join(req.get('issues') or []) or 'none'}
+{('Their own secret: ' + '; '.join(req['secrets'])) if req.get('secrets') else ''}
+{('They have been jealous of: ' + ', '.join(req['jealous_of'])) if req.get('jealous_of') else ''}
+{('Their partner asked them: ' + ' / '.join(req['asked_by_partner'])) if req.get('asked_by_partner') else ''}
+
+As {req['name']}, honestly and in character. STRICT JSON:
+{{"ratings": {{<each of {', '.join(ASPECTS)}>: [<0-10>, <why, a few words>]}},
+  "rating_of_them": {{"attraction": <0-10>, "treats_me": <0-10>, "reliable": <0-10>}},
+  "feeling": <one sentence, how they feel about the relationship this week>,
+  "raise": [<things they want to bring up with {req['partner']}, 0-3 short lines>],
+  "keep_quiet": [<things they'd rather not say, 0-2 short lines>],
+  "question": <one thing they want {req['partner']} to answer, or null>,
+  "willing": <true if they're up for an honest talk this week>}}"""
+    messages = [{"role": "system", "content": "You voice a character in a life simulation reflecting privately on "
+                                              "their relationship. Honest, specific, in character; no explicit detail. "
+                                              "Return STRICT JSON only."},
+                {"role": "user", "content": prompt}]
+    res = await call_llm_safe(messages, session={"history": []}, char_id=None, max_tokens=700)
+    if isinstance(res, dict) and res.get("error"):
+        return None
+    text = res.get("text", "") if isinstance(res, dict) else res
+    if not isinstance(text, str) or "{" not in text:
+        return None
+    try:
+        d = json.loads(text[text.index("{"):text.rindex("}") + 1])
+    except Exception:                                     # noqa: BLE001
+        return None
+    ratings = {}
+    for a, v in (d.get("ratings") or {}).items() if isinstance(d.get("ratings"), dict) else []:
+        if a not in ASPECTS:
+            continue
+        try:
+            score, why = (v[0], v[1] if len(v) > 1 else "") if isinstance(v, list) else (v, "")
+            ratings[a] = [max(0.0, min(10.0, float(score))), str(why)[:80]]
+        except (TypeError, ValueError):
+            continue
+    rot = {}
+    for k in ("attraction", "treats_me", "reliable"):
+        try:
+            rot[k] = max(0.0, min(10.0, float((d.get("rating_of_them") or {}).get(k))))
+        except (TypeError, ValueError):
+            pass
+    lines = lambda v, n: [str(x).strip()[:120] for x in (v or []) if str(x).strip()][:n]
+    q = d.get("question")
+    return {"ratings": ratings, "rating_of_them": rot, "feeling": str(d.get("feeling") or "").strip()[:200] or None,
+            "raise": lines(d.get("raise"), 3), "keep_quiet": lines(d.get("keep_quiet"), 2),
+            "question": str(q).strip()[:160] if q and str(q).strip().lower() not in ("null", "none") else None,
+            "willing": bool(d.get("willing"))}
+
+
+def review(req):
+    r = run_llm_call(_review(req), priority=PRIORITY_BACKGROUND)
+    return r if isinstance(r, dict) else None
