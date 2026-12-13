@@ -2025,6 +2025,44 @@
      "developing"
     ]
    }
+  },
+  {
+   "id": "how_are_we",
+   "intention": "relationship_talk",
+   "act": "inquiry",
+   "topics": [
+    "people.between_us"
+   ],
+   "tones": [
+    "serious",
+    "calm",
+    "warm"
+   ],
+   "examples": [
+    "Can we talk about us? How do you think we're doing?",
+    "I've been thinking about us this week. Can we be honest with each other for a minute?",
+    "Do you have a moment? I want to talk about how things are between us."
+   ],
+   "when": {}
+  },
+  {
+   "id": "something_to_change",
+   "intention": "relationship_talk",
+   "act": "compromise",
+   "topics": [
+    "people.between_us"
+   ],
+   "tones": [
+    "serious",
+    "warm"
+   ],
+   "examples": [
+    "I want us to work on {subject}.",
+    "Something's been bothering me about {subject} -- can we figure it out together?"
+   ],
+   "when": {
+    "has_subject": true
+   }
   }
  ]
 }

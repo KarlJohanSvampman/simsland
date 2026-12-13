@@ -362,6 +362,27 @@
    ],
    "depth": 1,
    "half_life_hours": 12
+  },
+  "relationship_talk": {
+   "label": "Talk about us",
+   "wants": "an honest talk about how things are between them as a couple: what's working, what isn't, what to change",
+   "acts": {
+    "inquiry": 2,
+    "criticism": 1,
+    "compromise": 2,
+    "negotiate": 1
+   },
+   "moves": [
+    "acknowledge",
+    "challenge",
+    "advise"
+   ],
+   "topics": [
+    "people.between_us"
+   ],
+   "depth": 3,
+   "half_life_hours": 72,
+   "min_age": 16
   }
  },
  "moves": {
