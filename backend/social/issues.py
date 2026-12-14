@@ -40,7 +40,19 @@ STANCES = ("favourable", "opposed", "neutral", "uncertain")
 LOG_CAP = 40
 EVIDENCE_CAP = 40
 EVENTS_CAP = 80
-DORMANT_AFTER = 14 * 86400
+DORMANT_AFTER = 14 * 86400          # (kept for older callers) -- see QUIET_AFTER
+QUIET_AFTER = 5 * 86400             # not talked about for this long and not still eating at them: it goes quiet
+STILL_FRUSTRATED = 25               # frustration over it (social/frustration.py) that keeps an untalked issue open
+MAX_OPEN = 6                        # open issues a person carries at once; past that the least pressing go quiet
+TALKED = ("conversation", "position", "confrontation", "fight", "opened", "reopened")   # events that count as it being
+                                                                                       # dealt with, not just added to
+# how much a kind of problem weighs, for keeping the pressing ones (the user, 2026-12-14: "prioritize so less important
+# things fall out to make place for more relevant issues")
+_CATEGORY_WEIGHT = {"betrayal": 16, "interpersonal_boundary": 12, "abuse_of_authority": 12, "dishonesty": 10,
+                    "relationship_problem": 8, "broken_promise": 8, "financial_dispute": 7, "disrespect": 6,
+                    "unfair_treatment": 5, "public_reputation": 5, "household_responsibility": 4,
+                    "unmet_expectation": 4, "ideological_disagreement": 3, "misunderstanding": 3,
+                    "social_norm_violation": 3, "personal_habit": 2, "competition": 2, "other": 1}
 
 # grievance event types (systems/grievances.py) -> the kind of problem they are
 _GRIEVANCE_CATEGORY = {
@@ -125,20 +137,32 @@ def find(world, a, b, subject=None, category=None, include_closed=False):
     return None
 
 
+def _find_own(world, a, subject):
+    """An issue only `a` is party to (about someone who isn't in it, say) with much the same subject."""
+    pool = [i for i in store(world).values() if i["involved_parties"] == [a] and i["status"] != "resolved"]
+    return next((i for i in sorted(pool, key=lambda i: -(i.get("last_activity") or 0))
+                 if _same_subject(i["subject"], subject)), None)
+
+
 def find_or_open(world, involved, subject, category, created_by=None, **kw):
     a, b = (list(involved) + [None, None])[:2]
-    issue = find(world, a, b, subject, category) if a and b else None
+    issue = find(world, a, b, subject, category) if a and b else (_find_own(world, a, subject) if a else None)
     if issue:
         if issue["status"] in ("dormant", "resolved"):
             reopen(world, issue, f"it came up again: {subject}")
         return issue, False
-    return open_issue(world, subject, category, involved, created_by=created_by, **kw), True
+    issue = open_issue(world, subject, category, involved, created_by=created_by, **kw)
+    for cid in issue["involved_parties"]:
+        enforce_cap(world, cid, keep=issue["id"])
+    return issue, True
 
 
 def event(world, issue, what, detail=None, ref=None):
     issue["events"].append({"tick": now(world), "what": what, "detail": str(detail or "")[:200], "ref": ref})
     del issue["events"][:-EVENTS_CAP]
     issue["last_activity"] = now(world)
+    if what in TALKED:
+        issue["last_talked"] = now(world)
     sync(world, issue)
 
 
@@ -164,6 +188,65 @@ def reopen(world, issue, why):
     issue["resolved_at"] = None
     event(world, issue, "reopened", why)
     emit("SocialIssueUpdated", {"issue_id": issue["id"], "status": "reopened", "why": why})
+    for cid in issue["involved_parties"]:
+        enforce_cap(world, cid, keep=issue["id"])
+
+
+# =========================================================
+# WHAT MATTERS MOST (the cap)
+# =========================================================
+
+def _frustration(world, issue, cid):
+    from social import frustration
+    c = chars(world).get(cid)
+    if not c:
+        return 0.0
+    return max([frustration.value(c, o, world, issue["id"]).get("score", 0.0)
+                for o in issue["involved_parties"] if o != cid] or [0.0])
+
+
+def priority(world, issue, cid):
+    """How pressing this issue is for cid: how much they care, how frustrated it has them, how recently it was actually
+    talked about, how much bears on it, what kind of problem it is, and a confrontation going on about it."""
+    import math
+    t = now(world)
+    pos = position(issue, cid) or {}
+    talked = issue.get("last_talked") or issue.get("created_at") or t
+    score = 40 * float(pos.get("emotional_investment", 0.3) or 0.3)
+    score += 0.5 * _frustration(world, issue, cid)
+    score += 30 * math.exp(-max(0, t - talked) / (4 * 86400))
+    score += min(12, len(issue.get("evidence") or []))
+    score += _CATEGORY_WEIGHT.get(issue.get("category"), 1)
+    try:
+        from social import confrontations as X
+        if any(issue["id"] == x.get("issue_id") for x in X.active(world)):
+            score += 25
+    except Exception:                                     # noqa: BLE001
+        pass
+    return round(score, 1)
+
+
+def open_for(world, cid):
+    return [i for i in store(world).values() if cid in i["involved_parties"] and i["status"] in ("open", "reopened")]
+
+
+def enforce_cap(world, cid, keep=None):
+    """More than MAX_OPEN open at once for cid: the least pressing go quiet (not resolved -- they can come back)."""
+    mine = open_for(world, cid)
+    if len(mine) <= MAX_OPEN:
+        return []
+    mine.sort(key=lambda i: (i["id"] == keep, priority(world, i, cid)), reverse=True)
+    quiet = []
+    for issue in mine[MAX_OPEN:]:
+        issue["status"] = "dormant"
+        event(world, issue, "set aside", f"{name(world, cid).split(' ')[0]} has more pressing things on their mind")
+        quiet.append(issue["id"])
+    return quiet
+
+
+def ranked_between(world, a, b, status=("open", "reopened", "dormant")):
+    """The issues between a and b, the most pressing for a first (their prompt)."""
+    return sorted(between(world, a, b, status=status), key=lambda i: (i["status"] == "dormant", -priority(world, i, a)))
 
 
 def resolve_between(world, a, b, how):
@@ -172,12 +255,56 @@ def resolve_between(world, a, b, how):
 
 
 def tick_dormancy(world):
-    """An open issue nobody has touched in a while goes quiet (it isn't resolved; it can come back)."""
+    """An open issue nobody has talked about in a while, and that isn't still eating at anyone, goes quiet (it isn't
+    resolved; it can come back). Grievances piling onto it no longer keep it open (live 2026-12-14: none of 212
+    issues had ever gone quiet -- every small irritation counted as activity -- and 199 were open)."""
+    _tidy_once(world)
     t = now(world)
     for issue in store(world).values():
-        if issue["status"] in ("open", "reopened") and t - (issue.get("last_activity") or t) > DORMANT_AFTER:
-            issue["status"] = "dormant"
-            event(world, issue, "went quiet", "nobody has brought it up in two weeks")
+        if issue["status"] not in ("open", "reopened"):
+            continue
+        talked = issue.get("last_talked") or issue.get("created_at") or t
+        if t - talked <= QUIET_AFTER:
+            continue
+        if any(_frustration(world, issue, cid) >= STILL_FRUSTRATED for cid in issue["involved_parties"]):
+            continue
+        issue["status"] = "dormant"
+        event(world, issue, "went quiet", "nobody has brought it up in days")
+
+
+def _tidy_once(world):
+    """Once, for issues from before the cap: the same subject between the same people merged into the older one, then
+    each person's open ones capped."""
+    if world.get("_issues_tidied"):
+        return
+    world["_issues_tidied"] = True
+    live = [i for i in store(world).values() if i["status"] != "resolved"]
+    live.sort(key=lambda i: i.get("created_at") or 0)
+    for n, a in enumerate(live):
+        if a["status"] == "resolved":
+            continue
+        for b in live[n + 1:]:
+            if b["status"] == "resolved" or b["involved_parties"] != a["involved_parties"]:
+                continue
+            if not _same_subject(a["subject"], b["subject"]):
+                continue
+            for k in ("conversation_ids", "confrontation_ids", "fight_ids"):
+                a[k] = list(dict.fromkeys((a.get(k) or []) + (b.get(k) or [])))
+            have = {e.get("ref") for e in a["evidence"] if e.get("ref")}
+            a["evidence"] = (a["evidence"] + [e for e in b["evidence"] if not e.get("ref") or e["ref"] not in have])[-EVIDENCE_CAP:]
+            for cid, pos in (b.get("positions") or {}).items():
+                if cid not in a["positions"] or (pos.get("last_updated") or 0) > (a["positions"][cid].get("last_updated") or 0):
+                    a["positions"][cid] = pos
+            a["last_talked"] = max(a.get("last_talked") or 0, b.get("last_talked") or 0, b.get("created_at") or 0)
+            if b["status"] in ("open", "reopened") and a["status"] == "dormant":
+                a["status"] = "open"
+            b["status"] = "resolved"
+            b["resolution"] = f"the same as \"{a['subject']}\""
+            b["resolved_at"] = now(world)
+            event(world, b, "merged", a["subject"], ref=a["id"])
+            event(world, a, "merged in", b["subject"], ref=b["id"])
+    for cid in list(chars(world)):
+        enforce_cap(world, cid)
 
 
 # =========================================================
@@ -280,6 +407,8 @@ def file_conversation(world, issue, conv_entry):
         ids.append(issue["id"])
     if issue["status"] == "dormant":
         issue["status"] = "open"
+        for cid in issue["involved_parties"]:
+            enforce_cap(world, cid, keep=issue["id"])
 
 
 def file_fight(world, fight):
