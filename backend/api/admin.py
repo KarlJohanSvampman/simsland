@@ -72,7 +72,7 @@ POST /admin/preview_mentality       -> given a list of held_beliefs ids,
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
-from db import load_world, save_world, world_lock
+from db import load_world, save_world, world_lock, reads_world
 
 from core.commands import command, core_only
 
@@ -104,10 +104,17 @@ def get_state(sim_id: str = DEFAULT_SIM_ID):
 
 
 @router.get("/projects")
-def get_projects(sim_id: str = DEFAULT_SIM_ID, all: bool = False):
-    """Projects (systems/projects.py), newest first; concluded ones only with all=1."""
+@reads_world
+def get_projects(sim_id: str = DEFAULT_SIM_ID, all: bool = False, char_id: str = None):
+    """Projects (systems/projects.py), newest first; concluded ones only with all=1; char_id= theirs (and their
+    household's, which they can see)."""
     world = load_world(sim_id)
     ps = [p for p in (world.get("projects") or {}).values() if all or p.get("state") != "concluded"]
+    if char_id:
+        c = (world.get("characters") or {}).get(char_id) or {}
+        hid = c.get("household_id")
+        kin = {k for k, v in (world.get("characters") or {}).items() if hid and v.get("household_id") == hid}
+        ps = [p for p in ps if char_id in (p.get("members") or {}) or (kin & set(p.get("members") or {}))]
     ps.sort(key=lambda p: -(p.get("created_tick") or 0))
     names = {k: v.get("name") for k, v in (world.get("characters") or {}).items()}
     return {"projects": [dict({k: v for k, v in p.items() if not k.startswith("_")},
@@ -115,6 +122,7 @@ def get_projects(sim_id: str = DEFAULT_SIM_ID, all: bool = False):
 
 
 @router.get("/romances")
+@reads_world
 def get_romances(sim_id: str = DEFAULT_SIM_ID, char_id: str = None):
     """Romances (systems/romances.py), live ones first; char_id= only theirs."""
     world = load_world(sim_id)

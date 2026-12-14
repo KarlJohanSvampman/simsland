@@ -6120,7 +6120,7 @@ function renderRelationshipsTab(c){
   const rels = c.relationships || {};
   const entries = Object.entries(rels);
   if(!entries.length){
-    el.innerHTML = _section("Relationships", _empty("No relationships yet."));
+    el.innerHTML = _renderRomancesSection(c) + _section("Relationships", _empty("No relationships yet."));
     return;
   }
 
@@ -6172,7 +6172,7 @@ function renderRelationshipsTab(c){
       </div>`;
   });
 
-  el.innerHTML = _section(`Relationships (${entries.length})`, cards.join(""));
+  el.innerHTML = _renderRomancesSection(c) + _section(`Relationships (${entries.length})`, cards.join(""));
   el.querySelectorAll("[data-pair-other]").forEach(card => {
     card.addEventListener("click", (ev) => {
       if(ev.target.closest(".pairPanel")) return;                       // clicks inside the open panel don't collapse it
@@ -7105,6 +7105,137 @@ function _scheduleBarSegments(blocks){
   });
 }
 
+// =========================================================
+// PROJECTS (Plans tab) and THE COUPLE'S PAGE (Relations tab) -- systems/projects.py and systems/romances.py, read from
+// GET /admin/projects?char_id= and /admin/romances?char_id=. Fetched when the tab is drawn (at most every 15 s per
+// character), and drawn again when the answer comes.
+// =========================================================
+
+const _inspCache = {};          // url -> {at, data}
+function _inspFetch(url, redraw){
+  const hit = _inspCache[url];
+  if(hit && Date.now() - hit.at < 15000) return hit.data;
+  if(!hit || !hit.loading){
+    _inspCache[url] = Object.assign(hit || {}, { loading: true });
+    fetch(url).then(r => r.ok ? r.json() : null).then(data => {
+      _inspCache[url] = { at: Date.now(), data, loading: false };
+      if(data) redraw();
+    }).catch(() => { _inspCache[url].loading = false; });
+  }
+  return hit ? hit.data : undefined;
+}
+
+function _redrawSelected(fn){
+  return () => {
+    const c = selectedCharacterId && _worldState.characters?.[selectedCharacterId];
+    if(c) fn(c);
+  };
+}
+
+const _DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+function _rhythmText(r){            // systems/projects.py::rhythm_text
+  if(typeof r === "string") return r;
+  const days = r.days || [];
+  return `${days.length === 7 ? "every day" : days.map(i => _DAY_NAMES[i] + "s").join(", ")} at ${r.start || "?"}`;
+}
+
+const _PROJECT_STATE_CLS = { concept: "", planning: "viewerWarn", ongoing: "viewerPos", inactive: "", concluded: "" };
+
+function _renderProjectsView(c){
+  const data = _inspFetch(`/admin/projects?char_id=${encodeURIComponent(c.id)}&all=1`, _redrawSelected(renderPlansTab));
+  if(data === undefined) return _section("Projects", _empty("Loading…"));
+  const ps = (data && data.projects) || [];
+  if(!ps.length) return _section("Projects", _empty("No projects."));
+  const esc = _escapeHTML;
+  const cards = ps.map(p => {
+    const mine = (p.members || {})[c.id];
+    const names = p.member_names || {};
+    const who = Object.keys(p.members || {}).map(m => esc(names[m] || _charName(m))
+      + (m === p.leader ? " (leads)" : "") + ((p.members[m] || {}).paused ? " (put aside)" : "")).join(", ");
+    const nm = p.next_meeting && !p.next_meeting.held ? `${p.next_meeting.date} ${p.next_meeting.start}` : null;
+    const tasks = (p.tasks || []).filter(t => t.status === "open" || t.status === "taken");
+    const done = (p.tasks || []).filter(t => t.status === "done").length;
+    const taskRows = tasks.slice(0, 6).map(t => `<div>• ${esc(t.title)} — ${t.assignee ? esc(_charName(t.assignee)) : "open"}</div>`).join("");
+    const blockers = (p.blockers || []).map(b => `<div class="viewerWarn">Held up: ${esc(_charName(b.by))} — ${esc(b.what)}</div>`).join("");
+    const hold = p.on_hold ? `<div class="viewerWarn">On hold${p.on_hold.waiting_for ? `, waiting for ${esc(p.on_hold.waiting_for)}` : ""}</div>` : "";
+    const votes = (p.votes || []).filter(v => v.status === "open").map(v => `<div>Vote open: ${esc(v.what)} (${Object.keys(v.votes || {}).length} voted)</div>`).join("");
+    // systems/projects.py::balance: contributions and earnings in, costs paid from the pot out
+    const bal = (p.ledger || []).length ? (p.ledger || []).reduce((s, e) => s + (["contribution", "earning"].includes(e.kind) ? 1
+      : e.kind === "cost" && e.from === "project" ? -1 : 0) * (Number(e.amount) || 0), 0) : null;
+    const log = (p.log || []).slice(-4).reverse().map(e => `<div style="opacity:.75">${esc(e.date || "")} ${esc(e.text || "")}</div>`).join("");
+    const mineLine = mine ? `<div class="viewerStatRow">${esc(c.name?.split(" ")[0] || "")}: ${mine.role || "member"} · involvement ${Math.round(100 * (mine.involvement || 0))}%`
+      + ((mine.responsibilities || []).length ? ` · their part: ${esc(mine.responsibilities.join("; "))}` : "")
+      + (mine.view ? ` · thinks: “${esc(mine.view)}”` : "") + `</div>` : `<div style="opacity:.7">(their household's)</div>`;
+    return `<div class="viewerCard">
+      <div class="viewerCardTitle">${esc(p.title || "Project")} <span class="${_PROJECT_STATE_CLS[p.state] || ""}" style="font-weight:normal">${esc(p.state || "")}</span></div>
+      <div style="opacity:.8">${esc(p.kind || "")}${p.class ? " · " + esc(p.class) : ""}${p.rhythm ? " · " + esc(_rhythmText(p.rhythm)) : ""}</div>
+      <div>${esc(p.description || "")}</div>
+      ${p.goal ? `<div>Goal: ${esc(p.goal)}${p.deadline ? ` by ${esc(p.deadline)}` : ""}</div>` : ""}
+      <div class="viewerStatRow">With: ${who || "nobody yet"}</div>
+      ${mineLine}
+      ${nm ? `<div>Next meeting: ${esc(nm)}</div>` : ""}
+      ${p.intention ? `<div>Next: ${esc(p.intention)}</div>` : ""}
+      ${blockers}${hold}${votes}
+      ${tasks.length || done ? `<div style="margin-top:4px">Tasks (${done} done):</div>${taskRows}` : ""}
+      ${bal != null ? `<div>Money: $${bal.toFixed(0)} in the pot</div>` : ""}
+      ${log ? `<details><summary>Log</summary>${log}</details>` : ""}
+    </div>`;
+  });
+  return _section(`Projects (${ps.length})`, cards.join(""));
+}
+
+const _ASPECTS = ["affection", "sex", "trust", "communication", "fairness", "fun", "commitment", "future"];
+
+function _scoreBar(v){
+  const n = Math.max(0, Math.min(10, Number(v) || 0));
+  const hue = n < 4 ? "#e5534b" : n < 6 ? "#d29922" : "#3fb950";
+  return `<span style="display:inline-block;width:60px;height:7px;background:#333;border-radius:3px;vertical-align:middle">`
+    + `<span style="display:block;width:${n * 10}%;height:100%;background:${hue};border-radius:3px"></span></span> ${n.toFixed(1)}`;
+}
+
+function _renderRomancesSection(c){
+  const data = _inspFetch(`/admin/romances?char_id=${encodeURIComponent(c.id)}`, _redrawSelected(renderRelationshipsTab));
+  if(data === undefined) return "";
+  const rs = ((data && data.romances) || []).filter(r => r.stage && !["ended", "divorced", "widowed"].includes(r.stage)
+    || (r.story || []).length);
+  if(!rs.length) return "";
+  const esc = _escapeHTML;
+  const cards = rs.slice(0, 4).map(r => {
+    const oid = (r.partners || []).find(x => x !== c.id);
+    const me = (r.sides || {})[c.id] || {}, them = (r.sides || {})[oid] || {};
+    const first = id => esc((_charName(id) || "").split(" ")[0] || "?");
+    const aspects = _ASPECTS.map(a => `<tr><td>${a}</td><td>${_scoreBar((me.contentment || {})[a])}</td><td>${_scoreBar((them.contentment || {})[a])}</td></tr>`).join("");
+    const occ = (r.occasions || []);
+    const recent = occ.filter(o => (_worldState.tick || 0) - (o.tick || 0) < 14 * 86400);
+    const last = occ[occ.length - 1];
+    const story = (r.story || []).slice(-6).map(s => `<div>${esc(s.date || "")} ${esc(s.text || "")}</div>`).join("");
+    const issues = (r.issues || []).filter(i => !i.resolved).slice(-5).map(i => `<div class="viewerWarn">• ${esc(i.what)}${i.talked_through ? " (talked through)" : ""}</div>`).join("");
+    const exps = (r.expectations || []).slice(-5).map(e => `<div>• ${first(e.by)} expects of ${first(e.of)}: ${esc(e.what)}</div>`).join("");
+    const ag = r.intimacy_agreement || {};
+    const agree = (ag.helpers || []).length || (ag.set_times || []).length
+      ? `<div>Agreed in bed: ${esc([...(ag.helpers || []), ...(ag.set_times || []).slice(-1)].join("; "))}</div>` : "";
+    const secrets = (me.secrets || []).map(x => `<div class="viewerNeg">${first(c.id)}'s secret: seeing ${first(x.with)} (${esc(x.partner_knows || "no")} — does ${first(oid)} know)</div>`)
+      .concat((them.secrets || []).map(x => `<div class="viewerNeg">${first(oid)}'s secret: seeing ${first(x.with)} (${esc(x.partner_knows || "no")})</div>`)).join("");
+    const sus = [[c.id, me], [oid, them]].filter(([, s]) => (s.suspects || []).length)
+      .map(([id, s]) => `<div class="viewerWarn">${first(id)} suspects ${s.suspects.map(first).join(", ")}</div>`).join("");
+    const lastLine = last ? `last ${esc(last.date || "")}: ${esc(last.pace || "")}, ${esc(String(last.place || "").replace(/_/g, " "))}`
+      + `, ${esc(last.protection || "none")}` + (last.interrupted_by ? `, walked in on by ${first(last.interrupted_by)}` : "")
+      + ` — ${first(c.id)} ${(last.satisfaction || {})[c.id] ?? "?"}/10 (${esc(((last.reasons || {})[c.id] || "").replace(/_/g, " "))}),`
+      + ` ${first(oid)} ${(last.satisfaction || {})[oid] ?? "?"}/10 (${esc(((last.reasons || {})[oid] || "").replace(/_/g, " "))})` : "nothing on record";
+    return `<div class="viewerCard">
+      <div class="viewerCardTitle">${first(c.id)} &amp; ${esc(_charName(oid) || oid)} <span style="font-weight:normal;opacity:.8">${esc(r.stage)}${r.arrangement && r.arrangement !== "undefined" ? " · " + esc(r.arrangement) : ""}${r.secret ? " · secret" : ""}${(r.cheats_on || []).length ? " · an affair" : ""}</span></div>
+      ${story ? `<details open><summary>Their story</summary>${story}</details>` : ""}
+      <table style="font-size:11px;margin-top:4px"><tr><th></th><th>${first(c.id)}</th><th>${first(oid)}</th></tr>${aspects}
+        <tr><td>as a lover</td><td>${_scoreBar(me.fulfilment)}</td><td>${_scoreBar(them.fulfilment)}</td></tr>
+        <tr><td>jealous now</td><td>${Math.round(100 * (me.jealousy_now || 0))}%</td><td>${Math.round(100 * (them.jealousy_now || 0))}%</td></tr></table>
+      <div class="viewerStatRow">Sex: ${recent.length} time${recent.length === 1 ? "" : "s"} in two weeks · ${lastLine}</div>
+      ${(r.protection_methods || []).length ? `<div>Protection: ${esc(r.protection_methods.join(", "))}</div>` : ""}
+      ${agree}${issues}${exps}${secrets}${sus}
+    </div>`;
+  });
+  return _section(`Romance${rs.length > 1 ? "s" : ""}`, cards.join(""));
+}
+
 function renderPlansTab(c){
   const el = document.getElementById("viewerPlansTab");
   if(!el) return;
@@ -7118,11 +7249,14 @@ function renderPlansTab(c){
     <div class="plansViewToggle">
       <button class="plansViewBtn${_plansView === "schedule" ? " active" : ""}" data-plans-view="schedule">Schedule</button>
       <button class="plansViewBtn${_plansView === "expectations" ? " active" : ""}" data-plans-view="expectations">Expectations</button>
+      <button class="plansViewBtn${_plansView === "projects" ? " active" : ""}" data-plans-view="projects">Projects</button>
     </div>`;
 
   let body;
   if(_plansView === "expectations"){
     body = _renderExpectationsView(c);
+  } else if(_plansView === "projects"){
+    body = _renderProjectsView(c);
   } else {
     const week = c.schedule?.week;
     if(!week){
@@ -9775,7 +9909,7 @@ function _updateHouseVisibility(){
     }
     // sex and masturbation: blurred behind a soft cloud for as long as it lasts (the user, 2026-12-11; the look
     // gets refined later)
-    _setPrivacyBlur(model, !!(c && model.visible && (c.active_intercourse_session_id
+    _setPrivacyBlur(model, !!(c && model.visible && !c.intimacy_walking && (c.active_intercourse_session_id
       || c.activity?.interaction === "masturbate" || c.activity?.type === "masturbate")));
     // bubbles: only for characters on screen (CSS2DRenderer skips objects whose layer the camera doesn't see)
     let onScreen = model.visible;
