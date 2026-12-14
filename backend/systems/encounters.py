@@ -102,12 +102,30 @@ def begin(world, sess, a, b):
            "protection": sess.get("protection") or "none", "stage": (r or {}).get("stage"),
            "story": _story(r), "initiator": _first(a if sess.get("initiator", a["id"]) == a["id"] else b)}
     try:
+        from systems import romance_intimacy as RI
+        req["kink_range"] = {c["id"]: list(RI.kink_range(c)) for c in (a, b)}
+        ag = RI.agreement(r) if r else {}
+        req["agreed"] = {"helpers": list(ag.get("helpers") or []), "set_times": list(ag.get("set_times") or [])[-2:]}
+        req["helpers_at_hand"] = sorted({h for c in (a, b) for h in _helpers_at_hand(c)})
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[encounters] intimacy: {exc!r}")
+    try:
         from systems import bg_llm
         from llm.romances import encounter
         bg_llm.submit(_key(sess), encounter, req)
         sess["_asked"] = True
     except Exception as exc:                              # noqa: BLE001
         print(f"[encounters] submit: {exc!r}")
+
+
+def _helpers_at_hand(c):
+    """Toys they own (systems/sexual_release.py's aids) as helper kinds; lingerie, roleplay and watching something
+    need nothing."""
+    out = {"lingerie", "roleplay", "watching something"}
+    if any(str(i.get("template_id") or "") in ("vibrator", "fleshlight", "strapon") or str(i.get("template_id") or "").startswith("dildo")
+           for i in c.get("inventory") or []):
+        out.add("toys")
+    return out
 
 
 def _key(sess):

@@ -102,14 +102,17 @@ def wants_release(c):
 
 def release_share(c):
     """0-1: how much of what they want is release rather than intimacy -- grows with every day it goes unmet."""
-    days = int((c.get("libido_state") or {}).get("unmet_days") or 0)
-    return round(min(1.0, 0.2 + 0.2 * days), 2)
+    state = c.get("libido_state") or {}
+    days = int(state.get("unmet_days") or 0)
+    tilt = float(state.get("romance_tilt") or 0.0)     # resentment / an unmet score -> release; warmth -> closeness
+    return round(max(0.0, min(1.0, 0.2 + 0.2 * days + tilt)), 2)
 
 
 def tension_rate_per_day(c):
     lib = max(0.0, min(1.0, (c.get("attraction_profile") or {}).get("libido", 0.5)))
     rate = TENSION_PER_DAY_MIN + TENSION_PER_DAY_LIBIDO * lib
-    return rate * (SPIKE_TENSION_FACTOR if is_spiking(c) else 1.0)
+    from systems.romance_intimacy import drive_factor    # mood: stress, sadness, tiredness slow it; a good mood speeds it
+    return rate * (SPIKE_TENSION_FACTOR if is_spiking(c) else 1.0) * drive_factor(c, None)
 
 
 def tick_libido(world, entry=None):

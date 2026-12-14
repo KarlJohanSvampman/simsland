@@ -611,6 +611,14 @@ def record_occasion(world, sess, aborted=False):
         v = (enc.get("satisfaction") or {}).get(c["id"])
         if v is not None and not aborted:
             occ["satisfaction"][c["id"]] = round(_clamp(float(v)), 1)
+    if enc.get("kinkiness") is not None:
+        occ["kinkiness"] = int(enc["kinkiness"])
+    if not aborted:
+        try:
+            from systems import romance_intimacy as RI
+            RI.judge(world, r, occ, enc)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[romances] judge: {exc!r}")
     given = set((enc.get("satisfaction") or {}).keys()) if not aborted else set()
     for c, o in ((a, b), (b, a)):                         # "to please": pleased if the other was (unless written)
         if occ["reasons"][c["id"]] == "to_please" and c["id"] not in given:
@@ -728,12 +736,20 @@ def on_conflict_escalated(data, world):
 
 def daily(world, entry=None):
     """Fulfilment drifts with time; a little affection for couples who live together and get on."""
+    from systems import romance_intimacy as RI
     for r in all_romances(world).values():
         if r["stage"] not in LIVE:
             continue
         for cid in r["partners"]:
             if cid in _chars(world):
                 _fulfilment(world, r, cid)
+        try:
+            RI.daily(world, r)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[romances] intimacy daily: {exc!r}")
+    for c in _chars(world).values():                      # the romance's pull on release vs closeness (libido.py)
+        if c.get("romance_ids") and isinstance(c.get("libido_state"), dict):
+            c["libido_state"]["romance_tilt"] = RI.release_tilt(c, world)
 
 
 def sweep(world, entry=None):
@@ -906,6 +922,23 @@ def _finish_review(world, r, got):
         add_issue(world, r, cid, f"wants to talk about us; {_first(world, other(r, cid))} doesn't")
 
 
+_AGREE = re.compile(r"\b(let'?s|we (could|should|can)|how about|agreed?|deal|okay|ok|promise|from now on)\b", re.I)
+
+
+def _agreed_in_talk(world, r, conv):
+    """What they agreed about their sex life in the talk: helpers and set times onto the intimacy agreement
+    (systems/romance_intimacy.py), and as an expectation of both."""
+    from systems import romance_intimacy as RI
+    lines = conv.get("lines") or []
+    for i, ln in enumerate(lines):
+        text = str(ln.get("text") if isinstance(ln, dict) else ln)
+        nxt = str((lines[i + 1].get("text") if isinstance(lines[i + 1], dict) else lines[i + 1]) if i + 1 < len(lines) else "")
+        if _AGREE.search(text) and (re.search(r"\b(yes|yeah|ok|okay|sure|deal|agreed|let's)\b", nxt, re.I) or _AGREE.search(nxt)):
+            if RI.note_agreed(world, r, text):
+                for cid in r["partners"]:
+                    add_expectation(world, r, cid, other(r, cid), text[:140])
+
+
 def _check_talk(world, r):
     """Did they have the honest talk (a real conversation, in person, after the review)? Issues raised get marked talked
     through, communication goes up; three days without it, it counts against them."""
@@ -928,6 +961,7 @@ def _check_talk(world, r):
                 cs = r["sides"][cid]["contentment"]
                 cs["communication"] = _clamp(cs["communication"] + 0.8)
             log(world, r, "they had their honest talk")
+            _agreed_in_talk(world, r, e)
             return
     if _tick(world) - t["since"] > TALK_WINDOW:
         t["done"] = True
@@ -1050,6 +1084,8 @@ def answer(world, c, r, yes, words=""):
     elif p["kind"] == "commitment":
         if yes:
             add_expectation(world, r, c["id"], p["by"], p["what"].split(": ", 1)[-1])
+            from systems import romance_intimacy as _RI
+            _RI.note_agreed(world, r, p["what"])
             r["sides"][p["by"]]["contentment"]["commitment"] = _clamp(r["sides"][p["by"]]["contentment"]["commitment"] + 1)
         else:
             add_issue(world, r, p["by"], f"wants more commitment from {_first(world, c['id'])}")
@@ -1223,6 +1259,12 @@ def prompt_lines(c, world):
             mine = [e["what"] for e in r["expectations"] if e["of"] == c["id"]][:3]
             if mine:
                 bits.append("They expect of you: " + "; ".join(mine) + ".")
+            ag = r.get("intimacy_agreement") or {}
+            if ag.get("helpers") or ag.get("set_times"):
+                bits.append("In bed you've agreed on: " + "; ".join(
+                    ([", ".join(ag["helpers"])] if ag.get("helpers") else []) + list(ag.get("set_times") or [])[-1:]) + ".")
+            if side.get("suspects"):
+                bits.append(f"You suspect {_first(world, side['suspects'][-1])} of seeing someone else.")
             if side.get("jealousy_now", 0) > 0.3:
                 bits.append(f"You're jealous right now" + (f" (of {side['triggers'][-1]})" if side.get("triggers") else "") + ".")
             rev = (r.get("reviews") or [])[-1:]
