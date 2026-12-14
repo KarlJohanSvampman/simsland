@@ -12,7 +12,7 @@ government_budget.py, media.py) -- no new computation happens here.
 
 from fastapi import APIRouter
 
-from db import load_world
+from db import load_world, reads_world
 from core.definitions import load_definitions
 
 router = APIRouter()
@@ -37,6 +37,7 @@ _INCIDENTS_LIMIT = 50
 
 
 @router.get("/overview/stocks")
+@reads_world
 def get_overview_stocks(sim_id: str = "default"):
     world = load_world(sim_id)
     stocks = world.get("stocks", {})
@@ -59,6 +60,7 @@ def get_overview_stocks(sim_id: str = "default"):
 
 
 @router.get("/overview/statistics")
+@reads_world
 def get_overview_statistics(sim_id: str = "default"):
     world = load_world(sim_id)
     defs = load_definitions(sim_id)
@@ -80,6 +82,7 @@ def get_overview_statistics(sim_id: str = "default"):
 
 
 @router.get("/overview/crime")
+@reads_world
 def get_overview_crime(sim_id: str = "default"):
     world = load_world(sim_id)
     env = world.get("environment", {})
@@ -101,6 +104,7 @@ def get_overview_crime(sim_id: str = "default"):
 
 
 @router.get("/overview/politics")
+@reads_world
 def get_overview_politics(sim_id: str = "default"):
     world = load_world(sim_id)
     election = world.get("election", {})
@@ -122,6 +126,7 @@ def get_overview_politics(sim_id: str = "default"):
 
 
 @router.get("/overview/budget")
+@reads_world
 def get_overview_budget(sim_id: str = "default"):
     world = load_world(sim_id)
     gov = world.get("government", {})
@@ -134,6 +139,7 @@ def get_overview_budget(sim_id: str = "default"):
 
 
 @router.get("/overview/news")
+@reads_world
 def get_overview_news(sim_id: str = "default", limit: int = _NEWS_LIMIT):
     world = load_world(sim_id)
     news = list(reversed(world.get("news", [])[-limit:]))  # newest-first

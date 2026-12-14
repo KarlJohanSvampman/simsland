@@ -14,12 +14,13 @@ api/overview.py's shape, not a WS addition.
 
 from fastapi import APIRouter
 
-from db import load_world
+from db import load_world, reads_world
 
 router = APIRouter()
 
 
 @router.get("/finances/{character_id}")
+@reads_world
 def get_character_finances(character_id: str, sim_id: str = "default"):
     world = load_world(sim_id)
     c = world.get("characters", {}).get(character_id)

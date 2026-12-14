@@ -1,3 +1,4 @@
+import "./fetchShare.js";
 import { showPersona } from "./personaTab.js";
 import * as THREE from "three";
 import { renderMovementTab, updateRouteOverlay } from "./movementLog.js";

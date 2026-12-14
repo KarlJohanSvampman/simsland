@@ -160,6 +160,9 @@ def is_resident(sim_id, world):
 
 
 def load(sim_id):
+    over = getattr(_local, "overlay", None)
+    if over is not None and sim_id in over:
+        return over[sim_id]
     if holding():
         return resident(sim_id)
     return snapshot(sim_id)
@@ -174,6 +177,32 @@ def _render(entry):
     except TypeError:
         from core.cache import safe_json_dumps
         return safe_json_dumps(body)         # raises with the path of the offending value
+
+
+@contextmanager
+def read_view(sim_id):
+    """While held (with the world lock), load_world(sim_id) gives the live world with the static map and the
+    definitions alongside, as a snapshot has them: on a gateway the replica world carries neither (they're kept in
+    db._static_world_cache). A shallow copy of the top level -- a hundred-odd keys -- nothing below it; the caller
+    must not change it. In the core the resident world has them already and is given as it is."""
+    import db
+    world = resident(sim_id)
+    if REPLICA:
+        view = dict(world)
+        cached = db._static_world_cache.get(sim_id) or {}
+        for k in _static_keys():
+            if k in cached:
+                view[k] = cached[k]
+        if "definitions" not in view:
+            from core.definitions import load_definitions
+            view["definitions"] = load_definitions(sim_id)
+        world = view
+    prev = getattr(_local, "overlay", None)
+    _local.overlay = dict(prev or {}, **{sim_id: world})
+    try:
+        yield world
+    finally:
+        _local.overlay = prev
 
 
 def snapshot(sim_id):

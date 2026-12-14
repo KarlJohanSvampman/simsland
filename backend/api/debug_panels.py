@@ -17,7 +17,7 @@ panel can show what the browser is never sent (logs, history, memories).
 
 from fastapi import APIRouter, HTTPException
 
-from db import load_world
+from db import load_world, reads_world
 from systems import debug_panels as dp
 
 router = APIRouter(prefix="/admin/panels", tags=["panels"])
@@ -58,6 +58,7 @@ def _check_kind(kind):
 
 
 @router.get("/for/{kind}/{eid}")
+@reads_world
 def for_entity(kind: str, eid: str, sim_id: str = "default"):
     _check_kind(kind)
     return dp.for_entity(dp.load(sim_id), kind, eid)
@@ -83,6 +84,7 @@ def _entity(kind, eid, sim_id):
 
 
 @router.get("/data/{kind}/{eid}")
+@reads_world
 def data(kind: str, eid: str, path: str = "", limit: int = 500, sim_id: str = "default"):
     value = dp.data_at(_entity(kind, eid, sim_id), path)
     total = None
@@ -93,6 +95,7 @@ def data(kind: str, eid: str, path: str = "", limit: int = 500, sim_id: str = "d
 
 
 @router.get("/fields/{kind}/{eid}")
+@reads_world
 def fields(kind: str, eid: str, path: str = "", depth: int = 2, sim_id: str = "default"):
     root = dp.data_at(_entity(kind, eid, sim_id), path) if path else _entity(kind, eid, sim_id)
     if isinstance(root, list):
@@ -101,6 +104,7 @@ def fields(kind: str, eid: str, path: str = "", depth: int = 2, sim_id: str = "d
 
 
 @router.get("/entities")
+@reads_world
 def entities(kind: str = "character", sim_id: str = "default"):
     _check_kind(kind)
     w = load_world(sim_id)

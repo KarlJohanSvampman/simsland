@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from db import load_world
+from db import load_world, reads_world
 
 from core.definitions import (
     load_definitions
@@ -494,6 +494,7 @@ def get_names(sim_id: str = "default"):
 
 
 @router.get("/view/perception-range/{char_id}")
+@reads_world
 def get_perception_range(
     char_id: str,
     sim_id: str
@@ -517,6 +518,7 @@ def get_perception_range(
 
 
 @router.get("/view/relationship-impact")
+@reads_world
 def relationship_impact(a: str, b: str, sim_id: str = "default", limit: int = 40):
     """The impact ledger for one pair: derived scores/percentages plus the most recent
     entries (systems/relationship_ledger.py). `intent` entries are what the source

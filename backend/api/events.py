@@ -11,7 +11,7 @@ WS snapshot/delta protocol.
 
 from fastapi import APIRouter
 
-from db import load_world, read_world
+from db import load_world, read_world, reads_world
 
 router = APIRouter()
 
@@ -101,6 +101,7 @@ def get_events(sim_id: str = "default", limit: int = 50):
 
 
 @router.get("/conversation/{conv_id}")
+@reads_world
 def get_conversation(conv_id: str, sim_id: str = "default", participants: str = ""):
     """
     Full transcript for a conv_id surfaced on a timeline event (see

@@ -11,12 +11,13 @@ See systems/personality_profile.py.
 from fastapi import APIRouter
 
 from core.commands import command
-from db import load_world, save_world, world_lock
+from db import load_world, save_world, world_lock, reads_world
 
 router = APIRouter()
 
 
 @router.get("/characters/{char_id}/persona")
+@reads_world
 def get_persona(char_id: str, sim_id: str = "default"):
     world = load_world(sim_id)
     c = (world.get("characters") or {}).get(char_id)
