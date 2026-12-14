@@ -149,9 +149,9 @@ pid = lambda nm: P._id_by_name(w, nm)
 n_before = len(P.all_projects(w))
 P.from_conversation(w, entry, {"same_as": p["id"], "update": "they'll film on Sunday too", "joined": [], "views": {}}, pid)
 check("talking about it logs an update", "film on Sunday" in p["log"][-1]["text"] and len(P.all_projects(w)) == n_before)
-np_ = P.from_conversation(w, {"id": "c2", "participants": ["chris", "anth"], "initiator": "chris"},
+np_ = P.from_conversation(w, {"id": "c2", "participants": ["alex", "anth"], "initiator": "alex"},
                           {"same_as": None, "title": "Treehouse", "description": "build a treehouse",
-                           "kind": "private", "class": "one_time_deadline", "started_by": "Christopher",
+                           "kind": "private", "class": "one_time_deadline", "started_by": "Alexander",
                            "joined": ["Anthony"], "goal": "a finished treehouse", "deadline": "2027-03-01"}, pid)
 check("a new one from a conversation, with the one who said they're in", np_ and np_["state"] == "planning"
       and "anth" in np_["members"] and np_["goal"] == "a finished treehouse")
@@ -178,7 +178,7 @@ a9["employment_contract"] = {"company_id": "co_x"}
 pw = P.start(w9, a9, "the product launch", kind="work")
 check("with a job: work, on the employer's books", pw["kind"] == "work" and pw["company_id"] == "co_x")
 check("children can't join work projects", P._join(w9, pw, c9) is False)
-pq = P.start(w9, a9, "a treehouse", members_now=["chris"])
+pq = P.start(w9, a9, "a treehouse", members_now=["alex"])
 check("two members: planning", pq["state"] == "planning")
 P.leave(w9, pq, a9, "busy")
 check("one left: back to recruiting, the child leads only because nobody else is left", pq["state"] == "concept")
@@ -191,4 +191,50 @@ got = P.from_conversation(w9, entry, {"same_as": None, "title": "Community Garde
                                       "kind": "private", "class": "recurring", "started_by": "Sam", "joined": []},
                           lambda nm: P._id_by_name(w9, nm))
 check("the same idea from another chat joins the one on record", got is pg and len(P.all_projects(w9)) == n)
+
+# 2026-12-14: chores aren't projects; children with their own household or near-age kids; planning meetings held
+w10 = world()
+a10, al10, c10, s10 = (w10["characters"][k] for k in ("anth", "alex", "chris", "sam"))
+check("a household chore isn't a project", P.start(w10, al10, "clean the house, starting with my room",
+                                                      title="Cleaning the house") is None)
+check("... a beach clean-up is", P.start(w10, s10, "a clean-up of the beach every Saturday") is not None)
+pk = P.start(w10, al10, "a greenhouse for school", kind="school")
+check("a neighbour adult can't join a 6-year-old's project", P._join(w10, pk, s10) is False and "sam" not in pk["members"])
+check("... his dad can", P._join(w10, pk, a10) is True)
+check("... a kid from next door near his age can", P._join(w10, pk, c10) is True)
+w10["characters"]["teen"] = char("teen", "Pamela Martinez", 15, "h3", "b3")
+check("... a teen from another house can't", P._join(w10, pk, w10["characters"]["teen"]) is False)
+check("and isn't even invited", P.invite(w10, pk, al10, "teen") is False)
+
+# the 2026-12-14 repair, on projects made before the rules
+w11 = world()
+a11, al11, c11, s11 = (w11["characters"][k] for k in ("anth", "alex", "chris", "sam"))
+chore = P.start(w11, s11, "a garden for the street")
+chore["title"], chore["description"] = "Cleaning the house", "clean the house together"
+g1 = P.start(w11, al11, "a greenhouse at school", title="Community Garden Project", kind="school")
+g1["members"]["sam"] = P._member_record(w11)
+g1["members"]["anth"] = P._member_record(w11)
+g2 = P.start(w11, s11, "a community garden", title="Community Garden")
+world_flags = w11.pop("_projects_repaired2", None)
+P._repair2(w11)
+check("repair: a chore concluded", chore["state"] == "concluded")
+check("repair: the neighbour leaves the 6-year-old's project, his dad stays", "sam" not in g1["members"]
+      and "anth" in g1["members"])
+check("repair: the same idea twice is merged", (g1["state"] == "concluded") != (g2["state"] == "concluded"))
+
+# a meeting booked in planning is held, and the plan follows
+w12 = world()
+a12, al12 = w12["characters"]["anth"], w12["characters"]["alex"]
+pm = P.start(w12, a12, "a treehouse", members_now=["alex"])
+check("planning", pm["state"] == "planning")
+asked = []
+P._submit = lambda world, k, req: asked.append(k)
+P.book_meeting(w12, pm, P._today(w12), 10 * 60 + 5, 45, where="b1")
+w12["calendar"]["minute"] = 25
+for c in (a12, al12):
+    c["building_id"] = "b1"
+P.sweep(w12)
+check("the meeting in planning is held", pm["next_meeting"].get("held") and pm["next_meeting"].get("present"))
+check("... and the plan is asked for", ("plan", pm["id"]) in asked)
+
 print("ALL PASSED" if not FAILED else f"FAILED: {len(FAILED)}")
