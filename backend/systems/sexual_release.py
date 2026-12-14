@@ -48,6 +48,13 @@ def attempt_release(c, world):
     if not wants_release(c):
         return False
 
+    try:                                               # an unmet score: release alone first, more secretly
+        from systems.romance_intimacy import prefers_alone
+        if prefers_alone(c, world) and _try_masturbate(c, world):
+            c.setdefault("libido_state", {})["secret_solo"] = int(c["libido_state"].get("secret_solo", 0)) + 1
+            return True
+    except Exception as exc:                           # noqa: BLE001
+        print(f"[sexual_release] alone first: {exc!r}")
     if _try_partner(c, world):
         return True
     if _try_booty_call(c, world):

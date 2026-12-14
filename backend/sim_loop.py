@@ -69,6 +69,8 @@ import systems.stance  # noqa: F401 -- sitting / leaning as posture: conversatio
 import systems.tv_news  # noqa: F401 -- a watched TV reads out the latest news
 import systems.attention  # noqa: F401 -- activity focus/senses, activity sounds, room noise
 import systems.projects  # noqa: F401 -- projects: meetings, votes, deadlines, involvement
+import systems.stis  # noqa: F401 -- sexually transmitted infections: carried, passed on, found out
+import systems.condoms  # noqa: F401 -- condoms as things: bought, kept, used up, found
 import systems.romances  # noqa: F401 -- romantic relationships: the couple's record, story, occasions
 import systems.household_budget  # noqa: F401 -- the monthly savings transfer, allowances
 import systems.formal_suggestions  # noqa: F401 -- household meetings and votes

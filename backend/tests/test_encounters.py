@@ -105,4 +105,31 @@ w["props"] = [{"id": "s1", "template": "sofa_3seat", "x": 5, "y": 6, "building_i
 sess = IS._get_or_create_session(a, b, w)
 check("no bed needed: the sofa", sess["place"] == "sofa")
 
+# the bed is in another room: they walk there first, and the time starts when they arrive
+w, a, b = setup()
+w["props"] = [{"id": "bed1", "template": "double_bed", "x": 15, "y": 5, "building_id": "h", "room_id": "h:bedroom_1"},
+              {"id": "c1", "template": "kitchen_counter", "x": 6, "y": 5, "building_id": "h", "room_id": "h:kitchen_1"}]
+import systems.navigation as NAV                            # noqa: E402
+import systems.movement as MOV                              # noqa: E402
+NAV.plan_character_route = lambda world, c, x, y: (c.update(route=[(x, y)], _to=(x, y)) or True)
+MOV.start_moving = lambda c, world: c.update(is_moving=True)
+for c in (a, b):
+    c["activity"] = {"type": "idle"}
+sess = IS._get_or_create_session(a, b, w)
+check("a bed further off is still preferred to the counter", sess["place"] == "bed")
+check("they walk there first", sess.get("walking_since") is not None and a.get("is_moving") and a.get("intimacy_walking"))
+ends = sess["ends_tick"]
+w["tick"] += 90
+for c in (a, b):
+    c.update(is_moving=False, x=15, y=5)
+E.tick(w, sess, a, b)
+check("arrived: lying down, the time starts now", sess.get("walking_since") is None and a.get("posture") == "lying"
+      and not a.get("intimacy_walking") and sess["ends_tick"] == ends + 90)
+
+# in a hurry: the counter right there
+w, a, b = setup()
+w["props"] = [{"id": "bed1", "template": "double_bed", "x": 15, "y": 5, "building_id": "h", "room_id": "h:bedroom_1"},
+              {"id": "c1", "template": "kitchen_counter", "x": 6, "y": 5, "building_id": "h", "room_id": "h:kitchen_1"}]
+check("in a hurry, whatever's at hand", E._place(w, a, b, hasty=True)[0] == "kitchen counter")
+
 print("ALL PASSED" if not FAILED else f"FAILED: {len(FAILED)}")

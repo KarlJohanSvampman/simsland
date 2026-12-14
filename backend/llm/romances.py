@@ -138,6 +138,10 @@ async def _encounter(req):
 - {who(b)}
 Where: {req['place']}. Pace they're heading for: {req['pace']}. Protection: {req['protection']}.
 Their story: {' | '.join(req.get('story') or []) or '(nothing recorded)'}
+How kinky each can enjoy it, on a 0-5 scale (below the first number they can't really get into it; above the second
+they're uncomfortable): {', '.join(f"{p['name']} {kr[0]:g}-{kr[1]:g}" for p in (a, b) for kr in [(req.get('kink_range') or {}).get(p['id'], [0, 2])])}.
+Helpers they've agreed on together: {', '.join((req.get('agreed') or {}).get('helpers') or []) or 'none yet'}. Could be at hand: {', '.join(req.get('helpers_at_hand') or []) or 'nothing'}.
+Using a helper they haven't agreed on is pushing a boundary.
 
 Decide how it goes, true to who they are and why each is there. Someone there "to please" the other is satisfied
 when the other is pleased. Write each side's account the way that person would remember it afterwards: a few
@@ -147,6 +151,8 @@ STRICT JSON:
   "accounts": {{"{a['id']}": <{a['name']}'s account>, "{b['id']}": <{b['name']}'s account>}},
   "satisfaction": {{"{a['id']}": <0-10>, "{b['id']}": <0-10>}},
   "finished": {{"{a['id']}": <true/false>, "{b['id']}": <true/false>}},
+  "kinkiness": <0-5, how kinky it actually got>,
+  "helpers": [<helpers they actually used, from: toys, lingerie, roleplay, watching something>],
   "cuddle": <true/false>,
   "after": {{"{a['id']}": <what they say afterwards, a few words, or null>, "{b['id']}": <same>}}}}"""
     messages = [{"role": "system", "content": "You write tasteful, non-explicit accounts of intimate moments between "
@@ -168,6 +174,12 @@ STRICT JSON:
         out["minutes"] = max(3, min(120, int(d.get("minutes"))))
     except (TypeError, ValueError):
         out["minutes"] = None
+    try:
+        out["kinkiness"] = max(0, min(5, int(d.get("kinkiness"))))
+    except (TypeError, ValueError):
+        pass
+    known = ("toys", "lingerie", "roleplay", "watching something")
+    out["helpers"] = [h for h in (d.get("helpers") or []) if isinstance(h, str) and h in known][:3]
     for i in ids:
         acc = str(((d.get("accounts") or {}).get(i)) or "").strip()
         if acc:

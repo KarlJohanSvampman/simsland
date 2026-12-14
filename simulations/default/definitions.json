@@ -11439,6 +11439,19 @@
       ],
       "icon": "adult"
     },
+    "condoms": {
+      "name": "Condoms",
+      "category": "adult",
+      "slot": "accessory",
+      "description": "A pack of condoms. Used one at a time.",
+      "material": "latex",
+      "price_new": 12,
+      "price_range": "budget",
+      "used_price": null,
+      "consumable": true,
+      "uses": 12,
+      "icon": "adult"
+    },
     "vibrator": {
       "name": "Vibrator",
       "category": "adult",
@@ -69757,6 +69770,11 @@
           "item_template": "cigarette_pack",
           "price": 12,
           "min_age": 18
+        },
+        {
+          "item_template": "condoms",
+          "price": 12,
+          "min_age": 16
         }
       ],
       "description": "Snacks, drinks, a few groceries."

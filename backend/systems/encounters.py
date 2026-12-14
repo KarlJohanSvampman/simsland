@@ -43,22 +43,37 @@ def _first(c):
     return (c.get("name") or "someone").split(" ")[0]
 
 
-def _place(world, a):
-    """The prop they're at (or nearest in the room) that works, and the pose it takes."""
-    best, best_d = None, 9e9
+HASTY = ("quickie", "thrill", "lapse")
+WALK_LIMIT_S = 4 * 60                   # whoever isn't there after this long just starts where they are
+POSTURE = {"lying": "lying", "sitting": "sitting_seat", "standing": "standing"}
+
+
+def _place(world, a, b=None, hasty=False):
+    """Where it happens: the bed is preferred (theirs, free), never required; somewhere else nearby is likelier when it's
+    hasty (a quickie, a thrill, a lapse). Anywhere in the building they're in. (place name, pose, prop id)."""
+    best, best_score = None, 9e9
+    ids = {a["id"], (b or {}).get("id")}
     for p in world.get("props") or []:
-        if p.get("building_id") and p.get("building_id") != a.get("building_id"):
-            continue
-        if p.get("room_id") and a.get("room_id") and p.get("room_id") != a.get("room_id"):
+        if p.get("building_id") != a.get("building_id"):
             continue
         t = str(p.get("template") or p.get("type") or "").lower()
         hit = next(((k, pose) for k, pose in PLACE_PROPS if k in t), None)
         if not hit:
             continue
+        occ = p.get("occupied_by")
+        if occ and occ not in ids:
+            continue
         d = abs((p.get("x") or 0) - (a.get("x") or 0)) + abs((p.get("y") or 0) - (a.get("y") or 0))
-        if d < best_d:
-            best, best_d = (hit[0].replace("_", " "), hit[1], p.get("id")), d
-    if best and best_d <= 4:
+        if d > 30:
+            continue
+        score = d
+        if hit[0] != "bed":
+            score += 1.5 if hasty else 15.0               # a bed is worth a walk; in a hurry, whatever's at hand
+        elif p.get("owner_id") and p.get("owner_id") not in ids:
+            score += 12.0                                 # someone else's bed: only if nothing else will do
+        if score < best_score:
+            best, best_score = (hit[0].replace("_", " "), hit[1], p.get("id")), score
+    if best:
         return best
     try:
         from systems.privacy import room_kind
@@ -66,6 +81,61 @@ def _place(world, a):
     except Exception:                                     # noqa: BLE001
         rk = "somewhere"
     return (rk.replace("_", " ") + (" floor" if a.get("building_id") else ""), "lying", None)
+
+
+def _go_to(world, sess, a, b):
+    """Both walk to the place, if it isn't where they are; the time itself starts when they're there."""
+    p = next((x for x in world.get("props") or [] if x.get("id") == sess.get("place_prop")), None)
+    if not p:
+        return False
+    try:
+        from systems.action_router import _walk_target_for
+        from systems.navigation import plan_character_route
+        from systems.movement import start_moving
+    except Exception:                                     # noqa: BLE001
+        return False
+    wx, wy = _walk_target_for(p, "sleep" if "bed" in str(sess.get("place")) else "sit")
+    moving = False
+    for c in (a, b):
+        if abs((c.get("x") or 0) - wx) + abs((c.get("y") or 0) - wy) <= 1:
+            continue
+        if plan_character_route(world, c, wx, wy):
+            c["animation_state"] = "walk"
+            start_moving(c, world)
+            c["intimacy_walking"] = True
+            moving = True
+    if moving:
+        sess["walking_since"] = _tick(world)
+    return moving
+
+
+def _arrived(world, sess, a, b):
+    """They're there (or it's taken too long): take the pose, and the time starts now."""
+    now = _tick(world)
+    if any(c.get("is_moving") for c in (a, b)) and now - sess.get("walking_since", now) < WALK_LIMIT_S:
+        return False
+    sess.pop("walking_since", None)
+    shift = now - sess["play_from"]
+    sess["play_from"] = now
+    sess["ends_tick"] += shift
+    sess["next_moan"] = {a["id"]: now + 20, b["id"]: now + 35}
+    _take_pose(world, sess, a, b)
+    return True
+
+
+def _take_pose(world, sess, a, b):
+    try:
+        from systems.posture import set_posture
+    except Exception:                                     # noqa: BLE001
+        set_posture = None
+    for c in (a, b):
+        c.pop("intimacy_walking", None)
+        c["is_moving"] = False
+        c["route"] = []
+        if set_posture:
+            want = POSTURE.get(sess.get("pose") or "lying", "lying")
+            if c.get("posture") != want:
+                set_posture(c, world, want)
 
 
 def _prefs(c):
@@ -81,7 +151,6 @@ def begin(world, sess, a, b):
         r = find(world, a["id"], b["id"])
     except Exception:                                     # noqa: BLE001
         r = None
-    place, pose, prop_id = _place(world, a)
     reasons = {}
     for c, o in ((a, b), (b, a)):
         try:
@@ -93,14 +162,25 @@ def begin(world, sess, a, b):
     lo, hi = PACE_MINUTES[pace]
     est = random.randint(lo, hi)
     now = _tick(world)
+    place, pose, prop_id = _place(world, a, b, hasty=pace == "quickie" or bool(set(reasons.values()) & set(HASTY)))
     sess.update(mode="encounter", place=place, pose=pose, place_prop=prop_id, pace=pace, reasons=reasons,
                 ends_tick=now + est * TICKS_PER_MINUTE, next_moan={a["id"]: now + 20, b["id"]: now + 35},
-                heard_by=[], encounter=None)
+                heard_by=[], encounter=None, play_from=now)
     for c in (a, b):
         c["intimate_pose"] = pose
+    if not _go_to(world, sess, a, b):
+        _take_pose(world, sess, a, b)
     req = {"a": _person(world, a, r), "b": _person(world, b, r), "reasons": reasons, "place": place, "pace": pace,
            "protection": sess.get("protection") or "none", "stage": (r or {}).get("stage"),
            "story": _story(r), "initiator": _first(a if sess.get("initiator", a["id"]) == a["id"] else b)}
+    try:
+        from systems import romance_intimacy as RI
+        req["kink_range"] = {c["id"]: list(RI.kink_range(c)) for c in (a, b)}
+        ag = RI.agreement(r) if r else {}
+        req["agreed"] = {"helpers": list(ag.get("helpers") or []), "set_times": list(ag.get("set_times") or [])[-2:]}
+        req["helpers_at_hand"] = sorted({h for c in (a, b) for h in _helpers_at_hand(c)})
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[encounters] intimacy: {exc!r}")
     try:
         from systems import bg_llm
         from llm.romances import encounter
@@ -108,6 +188,16 @@ def begin(world, sess, a, b):
         sess["_asked"] = True
     except Exception as exc:                              # noqa: BLE001
         print(f"[encounters] submit: {exc!r}")
+
+
+def _helpers_at_hand(c):
+    """Toys they own (systems/sexual_release.py's aids) as helper kinds; lingerie, roleplay and watching something
+    need nothing."""
+    out = {"lingerie", "roleplay", "watching something"}
+    if any(str(i.get("template_id") or "") in ("vibrator", "fleshlight", "strapon") or str(i.get("template_id") or "").startswith("dildo")
+           for i in c.get("inventory") or []):
+        out.add("toys")
+    return out
 
 
 def _key(sess):
@@ -143,20 +233,23 @@ def _take(world, sess):
     sess["encounter"] = res or {}
     if res and res.get("minutes"):
         m = max(MIN_MINUTES, min(MAX_MINUTES, int(res["minutes"])))
-        sess["ends_tick"] = max(_tick(world) + 60, sess["started_tick"] + m * TICKS_PER_MINUTE)
+        sess["ends_tick"] = max(_tick(world) + 60, (sess.get("play_from") or sess["started_tick"]) + m * TICKS_PER_MINUTE)
 
 
 def tick(world, sess, a, b):
     """Every scene tick while it lasts (intercourse_session.tick_intercourse_sessions)."""
     _take(world, sess)
     now = _tick(world)
+    if sess.get("walking_since") is not None and not _arrived(world, sess, a, b):
+        return                                            # still on their way there
     intruder = _walked_in(world, a, b)
     if intruder:
         interrupt(world, sess, a, b, intruder)
         return
     _heard(world, sess, a, b)
-    total = max(1, sess["ends_tick"] - sess["started_tick"])
-    done = (now - sess["started_tick"]) / total
+    start = sess.get("play_from") or sess["started_tick"]
+    total = max(1, sess["ends_tick"] - start)
+    done = (now - start) / total
     for c in (a, b):
         if now >= (sess.get("next_moan") or {}).get(c["id"], 0):
             tier = 1 if done < 0.5 else 2 if done < 0.85 else 3
@@ -192,10 +285,19 @@ def finish(world, sess, a, b):
         if f:
             _moan(world, c, 3)
     _maybe_conceive(world, a, b, sess)
+    if sess.get("protection") == "condom":
+        from systems import condoms
+        condoms.leave_used(world, sess, a, b, _chars(world).get(sess.get("condom_owner")))
+    try:
+        from systems import stis
+        stis.after_sex(world, a, b, sess.get("protection") or "none")
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[encounters] stis: {exc!r}")
     from systems.intercourse_session import _end_session
     _end_session(sess, world)
     for c in (a, b):
         c.pop("intimate_pose", None)
+        c.pop("intimacy_walking", None)
         side = (enc.get("accounts") or {}).get(c["id"])
         if side:
             try:
@@ -272,6 +374,7 @@ def interrupt(world, sess, a, b, intruder):
         print(f"[encounters] frustration: {exc!r}")
     for c in (a, b):
         c.pop("intimate_pose", None)
+        c.pop("intimacy_walking", None)
         _tell(c, f"{intruder.get('name')} just walked in on you and {(b if c is a else a).get('name')}.")
         _remember(world, c, f"{intruder.get('name')} walked in on me and {(b if c is a else a).get('name')}. "
                             f"So embarrassing -- and we had to stop.", [intruder["id"], (b if c is a else a)["id"]])
