@@ -9624,10 +9624,7 @@ function _outlinerStatus(c, tick){
     return { text: `${reason} — ${backIn}`, cls: "offgrid" };
   }
   if(c.travel_state) return { text: "traveling", cls: "traveling" };
-  if(c.asleep){                     // in bed: like a trip, with when they'll be up (backend/api/household.py::_asleep)
-    const wake = c.wakes_tick != null ? ` — up around ${_dateTimeAt(c.wakes_tick)}` : "";
-    return { text: (c.asleep === "nap" ? "napping" : "asleep") + wake, cls: "asleep" };
-  }
+  if(c.asleep) return { text: "sleeping", cls: "asleep" };   // in bed, a nap too (backend/api/household.py::_asleep)
   return { text: "home", cls: "" };
 }
 
