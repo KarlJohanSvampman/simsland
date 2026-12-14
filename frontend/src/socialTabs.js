@@ -142,19 +142,26 @@ export function openArgumentModal(c, issueId, ctx) {
       || `<div style="opacity:.6">Nothing recorded yet.</div>`);
     const convs = (c.conversation_log || []).filter(e => (i.conversation_ids || []).includes(e.id || e.conv_id))
       .sort((x, y) => (x.ended_tick || 0) - (y.ended_tick || 0));
-    html += `<div class="viewerSectionTitle" style="margin-top:12px">Conversations (${convs.length})</div>` + (convs.map(e => {
+    // older ones have dropped out of their own log (60 kept): still in the archive, opened from the server
+    const inLog = new Set(convs.map(e => e.id || e.conv_id));
+    const older = (i.conversation_ids || []).filter(id => !inLog.has(id));
+    const olderCards = older.map(id => `<div class="viewerCard viewerCardClickable" data-modal-conv="${ctx.esc(id)}" data-older="1">
+        <div style="opacity:.6">an earlier conversation</div><div style="opacity:.6;font-size:.85em">open to read</div></div>`).join("");
+    html += `<div class="viewerSectionTitle" style="margin-top:12px">Conversations (${convs.length + older.length})</div>` + olderCards + (convs.map(e => {
       const t = e.tags || {};
       return `<div class="viewerCard viewerCardClickable" data-modal-conv="${ctx.esc(e.id || e.conv_id)}">
         <div style="opacity:.6">${ctx.fmt(e.ended_tick) || ""} · ${ctx.esc(ctx.name(e.initiator))} opened with ${ctx.esc(pretty(t.opening || "?"))}</div>
         <div><b>${ctx.esc(t.subject || e.subject || "")}</b></div>
         ${(e.line_count ?? (e.lines || []).length) ? `<div style="opacity:.6;font-size:.85em">${e.line_count ?? e.lines.length} lines -- open to read</div>` : ""}
       </div>`;
-    }).join("") || `<div style="opacity:.6">None of ${ctx.esc(c.name)}'s logged conversations are filed here.</div>`);
+    }).join("") || (older.length ? "" : `<div style="opacity:.6">No conversations are filed here.</div>`));
     body.innerHTML = html;
     body.onclick = (ev) => {
       const card = ev.target.closest("[data-modal-conv]");
       if (!card) return;
-      const entry = (c.conversation_log || []).find(e => (e.id || e.conv_id) === card.dataset.modalConv);
+      const entry = (c.conversation_log || []).find(e => (e.id || e.conv_id) === card.dataset.modalConv)
+        || (card.dataset.older ? { id: card.dataset.modalConv, summary_only: true,
+             with: (i.involved_parties || []).filter(p => p !== c.id).map(p => ({ id: p })) } : null);
       if (entry) ctx.openConversation(entry);
     };
   });
