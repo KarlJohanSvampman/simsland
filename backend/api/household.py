@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from db import read_world, load_world, save_world, world_lock
+from db import read_world, load_world, save_world, world_lock, reads_world
 from systems.props import get_prop_by_id
 from systems.building_entrances import get_building_by_id
 from systems.household_manager import (
@@ -255,6 +255,7 @@ def _all_characters(world):
 # for a different purpose, left untouched.
 
 @router.get("/household/{household_id}/admin")
+@reads_world
 def admin_detail(household_id: str, sim_id: str):
     world = load_world(sim_id)
 

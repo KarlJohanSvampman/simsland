@@ -246,6 +246,32 @@ def read_world(sim_id, timeout=2.0):
         _world_lock.release()
 
 
+def reads_world(fn):
+    """For a read-only GET route: run it with the LIVE world held (so load_world() inside it returns the resident
+    world, no copy), and hand back a private copy of only what it returns.
+
+    load_world() outside the lock builds a private copy of the whole world: about 3 s of CPU per call on the live
+    sim (2026-12-14), and Python runs one thing at a time, so two open pages polling such routes stalled the gateway
+    for minutes (the WS light went red, the model status light never got an answer). The answer is copied because
+    FastAPI renders it after the lock is let go, while frames keep changing the world. The route must not change
+    the world. If the lock can't be had within 2 s, the route runs as before (load_world() makes a snapshot)."""
+    import copy
+    import functools
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        from core import world_state
+        sim_id = kwargs.get("sim_id") or "default"
+        if not _world_lock.acquire(timeout=2.0):
+            return fn(*args, **kwargs)                # load_world() makes its own snapshot then
+        try:
+            with world_state.hold(), world_state.read_view(sim_id):
+                return copy.deepcopy(fn(*args, **kwargs))
+        finally:
+            _world_lock.release()
+    return wrapper
+
+
 def init_db():
     with _conn_lock, conn:
         with conn.cursor() as cur:

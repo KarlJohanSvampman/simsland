@@ -194,6 +194,29 @@ if _commands.ROLE == "api":
                if k.lower() not in _HOP_BY_HOP and not k.lower().startswith("access-control-")}
         return Response(content=upstream.content, status_code=upstream.status_code, headers=out)
 
+# Too many reads waiting: turn new ones away at once rather than queue them. Live 2026-12-14 two open pages polled
+# faster than the gateway answered, and the queue grew until every request -- the status lights' too -- waited 3-5
+# minutes; one slow moment should stay a slow moment. Only GETs (a change someone asked for is never dropped), and
+# not /resources (models and textures load once). The page retries a poll on its next round anyway.
+MAX_READS_IN_FLIGHT = int(os.environ.get("MAX_READS_IN_FLIGHT", "24"))
+_reads_in_flight = 0
+
+
+@app.middleware("http")
+async def shed_excess_reads(request, call_next):
+    global _reads_in_flight
+    if request.method != "GET" or request.url.path.startswith("/resources") or request.url.path == "/healthz":
+        return await call_next(request)
+    if _reads_in_flight >= MAX_READS_IN_FLIGHT:
+        return Response(content=json.dumps({"detail": "busy: too many requests waiting, try again shortly"}),
+                        status_code=503, media_type="application/json", headers={"Retry-After": "2"})
+    _reads_in_flight += 1
+    try:
+        return await call_next(request)
+    finally:
+        _reads_in_flight -= 1
+
+
 # =========================================================
 # CLIENT REGISTRY
 # Each entry: {"ws": WebSocket, "cx": int, "cy": int,

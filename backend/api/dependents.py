@@ -19,12 +19,13 @@ backend logic, not a WS addition.
 
 from fastapi import APIRouter
 
-from db import load_world
+from db import load_world, reads_world
 
 router = APIRouter()
 
 
 @router.get("/dependents/{character_id}")
+@reads_world
 def get_character_dependents(character_id: str, sim_id: str = "default"):
     world = load_world(sim_id)
     c = world.get("characters", {}).get(character_id)
