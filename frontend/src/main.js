@@ -9486,6 +9486,7 @@ function _outlinerStatus(c, tick){
 }
 
 let _outlinerLastData = null;
+let _outlinerSig = "";
 
 async function fetchOutliner(){
   if(!outlinerSidebarEl) return;
@@ -9503,7 +9504,11 @@ async function fetchOutliner(){
         tick: charsData.tick || 0,
       };
       for(const h of _outlinerLastData.households) if(h.home_id) _houseNames[h.home_id] = h.name;
-      renderOutliner(_outlinerLastData);
+      // Rebuild the list only when something in it changed: rebuilding every 5 s swallowed clicks that landed
+      // mid-rebuild, the see-through boxes' most of all (the user, 2026-12-14). The tick alone changes nothing shown
+      // except the "back around" times, which only move when return_tick does.
+      const sig = JSON.stringify([_outlinerLastData.households, _outlinerLastData.characters]);
+      if(sig !== _outlinerSig){ _outlinerSig = sig; renderOutliner(_outlinerLastData); }
     }
   } catch(e){
     // Auxiliary panel -- a failed poll just leaves the last render in place.
@@ -9560,7 +9565,8 @@ function renderOutliner(data){
       box.title = "See through this household's ceiling";
       box.checked = _seeThroughHouses.has(home);
       box.style.marginLeft = "6px";
-      box.addEventListener("click", (ev) => { ev.stopPropagation(); setHouseSeeThrough(home, box.checked); });
+      box.addEventListener("click", (ev) => ev.stopPropagation());   // not the header's collapse
+      box.addEventListener("change", () => setHouseSeeThrough(home, box.checked));
       header.appendChild(box);
     }
     header.addEventListener("click", () => {
