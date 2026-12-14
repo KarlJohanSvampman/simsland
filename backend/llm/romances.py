@@ -121,3 +121,70 @@ As {req['name']}, honestly and in character. STRICT JSON:
 def review(req):
     r = run_llm_call(_review(req), priority=PRIORITY_BACKGROUND)
     return r if isinstance(r, dict) else None
+
+
+# ── an encounter: the whole time, written once ──────────────────────────────────────────────────────────────────────
+
+async def _encounter(req):
+    a, b = req["a"], req["b"]
+    def who(p):
+        prefs = p.get("prefs") or {}
+        return (f"{p['name']} ({p['age']}, {p.get('sex') or '?'}; {', '.join(p.get('traits') or []) or 'no notable traits'}; "
+                f"likes: {', '.join(prefs.get('likes') or []) or 'nothing in particular'}; "
+                f"won't: {', '.join(prefs.get('hard_nos') or []) or 'nothing listed'}; "
+                f"why now: {req['reasons'].get(p['id'], 'release').replace('_', ' ')})")
+    prompt = f"""Two adults in a life simulation are about to have sex ({req.get('stage') or 'no relationship stage'}): {req['initiator']} started it.
+- {who(a)}
+- {who(b)}
+Where: {req['place']}. Pace they're heading for: {req['pace']}. Protection: {req['protection']}.
+Their story: {' | '.join(req.get('story') or []) or '(nothing recorded)'}
+
+Decide how it goes, true to who they are and why each is there. Someone there "to please" the other is satisfied
+when the other is pleased. Write each side's account the way that person would remember it afterwards: a few
+sentences about the mood, closeness, what they liked or didn't -- tasteful, NO explicit sexual detail.
+STRICT JSON:
+{{"minutes": <how long, 3-120>,
+  "accounts": {{"{a['id']}": <{a['name']}'s account>, "{b['id']}": <{b['name']}'s account>}},
+  "satisfaction": {{"{a['id']}": <0-10>, "{b['id']}": <0-10>}},
+  "finished": {{"{a['id']}": <true/false>, "{b['id']}": <true/false>}},
+  "cuddle": <true/false>,
+  "after": {{"{a['id']}": <what they say afterwards, a few words, or null>, "{b['id']}": <same>}}}}"""
+    messages = [{"role": "system", "content": "You write tasteful, non-explicit accounts of intimate moments between "
+                                              "adult characters in a life simulation. Return STRICT JSON only."},
+                {"role": "user", "content": prompt}]
+    res = await call_llm_safe(messages, session={"history": []}, char_id=None, max_tokens=700)
+    if isinstance(res, dict) and res.get("error"):
+        return None
+    text = res.get("text", "") if isinstance(res, dict) else res
+    if not isinstance(text, str) or "{" not in text:
+        return None
+    try:
+        d = json.loads(text[text.index("{"):text.rindex("}") + 1])
+    except Exception:                                     # noqa: BLE001
+        return None
+    ids = (a["id"], b["id"])
+    out = {"accounts": {}, "satisfaction": {}, "finished": {}, "after": {}, "cuddle": bool(d.get("cuddle"))}
+    try:
+        out["minutes"] = max(3, min(120, int(d.get("minutes"))))
+    except (TypeError, ValueError):
+        out["minutes"] = None
+    for i in ids:
+        acc = str(((d.get("accounts") or {}).get(i)) or "").strip()
+        if acc:
+            out["accounts"][i] = acc[:500]
+        try:
+            out["satisfaction"][i] = max(0.0, min(10.0, float((d.get("satisfaction") or {}).get(i))))
+        except (TypeError, ValueError):
+            pass
+        f = (d.get("finished") or {}).get(i)
+        if isinstance(f, bool):
+            out["finished"][i] = f
+        after = (d.get("after") or {}).get(i)
+        if after and str(after).strip().lower() not in ("null", "none"):
+            out["after"][i] = str(after).strip()[:120]
+    return out
+
+
+def encounter(req):
+    r = run_llm_call(_encounter(req), priority=PRIORITY_BACKGROUND)
+    return r if isinstance(r, dict) else None

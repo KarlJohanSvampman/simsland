@@ -108,9 +108,14 @@ def _get_or_create_session(a, b, world):
     sessions[sid] = sess
     try:                                                  # on the romance's record (systems/romances.py)
         from systems.romances import on_sex_started
-        on_sex_started(world, a, b)
+        on_sex_started(world, a, b, sess)
     except Exception as exc:                              # noqa: BLE001
         print(f"[intercourse] romance: {exc!r}")
+    try:                                                  # played out from one written account (systems/encounters.py)
+        from systems.encounters import begin
+        begin(world, sess, a, b)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[intercourse] encounter: {exc!r}")
     from core.flow import wake_duty
     wake_duty(world, "intercourse_sessions")
     a["active_intercourse_session_id"] = sid
@@ -133,6 +138,9 @@ def _chars(sess, world):
 def handle_act_execution(initiator, recipient, act_id, act, world):
     sess = _get_or_create_session(initiator, recipient, world)
     phase = act.get("phase", "foreplay")
+    if sess.get("mode") == "encounter":                   # played out as a whole: acts no longer step it
+        return {"session_id": sess["id"], "phase": sess["phase"], "orgasm": dict(sess["orgasm"]),
+                "points": dict(sess["points"])}
 
     if phase == "foreplay":
         _resolve_foreplay(sess, initiator, recipient, act_id, act, world)
@@ -384,6 +392,11 @@ def tick_intercourse_sessions(world):
 
         if a.get("building_id") != b.get("building_id") or a.get("off_grid") or b.get("off_grid"):
             _end_session(sess, world, aborted=True)
+            continue
+
+        if sess.get("mode") == "encounter":
+            from systems.encounters import tick as _encounter_tick
+            _encounter_tick(world, sess, a, b)
             continue
 
         if sess["phase"] == "afterglow":
