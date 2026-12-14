@@ -1,4 +1,4 @@
-# simshood
+# simsland
 
 ## Social Simulation Powered By AI Chatbots
 
