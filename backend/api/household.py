@@ -7,6 +7,7 @@ from systems.household_manager import (
     create_household,
     assign_building_to_household,
     unassign_building,
+    move_home,
     add_member_to_household,
     remove_member_from_household,
 )
@@ -130,6 +131,25 @@ def assign_building(sim_id: str, payload: dict):
         assign_building_to_household(world, building, household)
         save_world(sim_id, world)
         return {"ok": True, "household": household, "building": building}
+
+
+@router.post("/household/move_home")
+@command("household.move_home", entities="world")             # two homes, keys, beds, a mortgage
+def move_home_route(sim_id: str, payload: dict):
+    """payload: {household_id, building_id}: the household moves into that building (systems/household_manager.py)."""
+    with world_lock():
+        world = load_world(sim_id)
+        household = world.get("households", {}).get(payload["household_id"])
+        if not household:
+            return {"ok": False, "error": "household not found"}
+        building = get_building_by_id(world, payload["building_id"])
+        if not building:
+            return {"ok": False, "error": "building not found"}
+        if building.get("owner_household_id") not in (None, household["id"]):
+            return {"ok": False, "error": "someone else lives there"}
+        moved = move_home(world, household, building)
+        save_world(sim_id, world)
+        return {"ok": True, "moved": moved, "home_id": household.get("home_id")}
 
 
 @router.post("/household/unassign_building")

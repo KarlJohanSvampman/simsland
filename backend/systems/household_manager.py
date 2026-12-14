@@ -75,6 +75,38 @@ def assign_building_to_household(world, building, household):
     _ensure_household_housing_setup(world, household)
 
 
+def move_home(world, household, building):
+    """The household moves into `building`: their old home is left vacant, the new one is theirs and their home, every
+    member's home is it, with a key and a bed (live 2026-12-14: the Moores' home, 100 Placeholder Street, had no
+    furniture and they slept at the Carters', while 102 next door stood furnished and empty -- assign_building only sets
+    a home when there is none, so a household could never be moved)."""
+    old_id = household.get("home_id")
+    if old_id == building["id"]:
+        return False
+    for b in world.get("buildings") or []:
+        if b.get("id") == old_id and b.get("owner_household_id") == household["id"]:
+            unassign_building(b, household)
+    old_home = (world.get("homes") or {}).get(old_id)
+    if old_home is not None and old_home.get("household_id") == household["id"]:
+        old_home["household_id"] = None
+        old_home["vacant"] = True
+    household["home_id"] = None
+    assign_building_to_household(world, building, household)       # sets home_id (it's None now) and the housing setup
+    for cid in household.get("members") or []:
+        c = (world.get("characters") or {}).get(cid)
+        if not c:
+            continue
+        if c.get("home_id") in (None, old_id):
+            c["home_id"] = building["id"]
+        _grant_household_keys(world, c, household)
+    try:
+        from systems.household_beds import ensure_household_beds
+        ensure_household_beds(world, household)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[household] move: beds: {exc!r}")
+    return True
+
+
 def unassign_building(building, household=None):
     building["owner_household_id"] = None
     if household and building["id"] in household.get("building_ids", []):
