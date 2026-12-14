@@ -145,6 +145,17 @@ def release_orphan_carried_props(world):
         p["visible"] = True
 
 
+def _release_prop_marks(c, world):
+    """The whole-prop "occupied_by" (set by systems/action_router.py's interact/sit and systems/sexual_release.py) was
+    never cleared anywhere -- only the anchor in c["occupying"] was -- so every prop a character had used through one
+    of those stayed "taken" by them (live 2026-12-14: the Carters' beds "occupied" by Rachel and a work NPC). The seat
+    they're still sitting on (seat_prop_id) stays theirs."""
+    keep = c.get("seat_prop_id")
+    for p in world.get("props", []):
+        if p.get("occupied_by") == c.get("id") and p.get("id") != keep:
+            p["occupied_by"] = None
+
+
 def release_meal_seat(c, world):
     """The chair they took at the table for a meal (systems/activities.py::_sit_at_table), given up."""
     ms = c.pop("_meal_seat", None)
@@ -163,6 +174,7 @@ def release_meal_seat(c, world):
 def release_anchor(c, world):
 
     release_meal_seat(c, world)
+    _release_prop_marks(c, world)
     occ = c.get("occupying")
     if not occ:
         return

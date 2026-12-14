@@ -47,5 +47,20 @@ c2 = {"id": "x"}
 RN._finish(c2, {"tick": 1000}, "restore_energy", {"status": "running", "trace": [], "tried": []}, "blocked", "no bed")
 check("really impossible: the usual block", c2["_plan_cooldown"]["restore_energy"] == 1000 + RN.BLOCKED_COOLDOWN_SECONDS)
 
+c3 = {"id": "y"}
+RN._finish(c3, {"tick": 1000}, "reduce_pressure_bladder", {"status": "running", "trace": [], "tried": [], "drive_level": 90},
+           "blocked", "the toilet was taken")
+check("an urgent need that found no way: again in a few minutes", c3["_plan_cooldown"]["reduce_pressure_bladder"]
+      == 1000 + RN.URGENT_COOLDOWN_SECONDS)
+
+from systems.occupancy import release_anchor               # noqa: E402
+sofa = {"id": "s1", "occupied_by": "pat"}
+chair = {"id": "ch", "occupied_by": "pat"}
+w3 = {"props": [sofa, chair]}
+pat = {"id": "pat", "seat_prop_id": "ch"}
+release_anchor(pat, w3)
+check("an activity ending frees every prop marked in their name", sofa["occupied_by"] is None)
+check("... but the chair they're still sitting on stays theirs", chair["occupied_by"] == "pat")
+
 print("\nALL PASSED" if not FAILED else f"\n{len(FAILED)} FAILED")
 sys.exit(1 if FAILED else 0)
