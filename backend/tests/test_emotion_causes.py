@@ -89,6 +89,15 @@ before = reb["emotional_temperature"]
 TR.flag_provocation(reb, world, ant, list(TR._VERB_PHRASE)[0])
 check("D: being provoked heats them, with who did what", reb["emotional_temperature"] > before
       and reb["emotion_causes"][-1]["why"].startswith("Anthony "), reb.get("emotion_causes"))
+TR.sample_reaction = lambda target, kind: ("pleased", {"pleased": 1.0})
+n = len(reb["emotion_causes"])
+TR.flag_provocation(reb, world, ant, "flirt")
+check("D: a flirt they liked isn't something they're worked up about", len(reb["emotion_causes"]) == n,
+      reb.get("emotion_causes"))
+TR.sample_reaction = lambda target, kind: ("awkward", {"awkward": 1.0})
+TR.flag_provocation(reb, world, ant, "flirt")
+check("D: one that made them awkward is, a little", reb["emotion_causes"][-1]["why"] == "Anthony flirted with you"
+      and reb["emotion_causes"][-1]["delta"] <= 5.01, reb.get("emotion_causes"))
 import systems.lt_needs as LT
 pat = person(id="p", emotional_temperature=30.0, lt_needs={"exercise": {"frustration": 0.9}, "nature": {"frustration": 0.7}, "play": {"frustration": 0.1}})
 LT._apply_lt_frustration(pat, 0.8)

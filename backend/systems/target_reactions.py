@@ -42,6 +42,11 @@ REACTION_WEIGHTS = {
     "brag":           {"annoyed": 0.50, "impressed": 0.20, "indifferent": 0.30},
 }
 
+# How a reaction moves the temperature: these hardly at all (and aren't a cause anyone is worked up about) ...
+_CALM_REACTIONS = {"pleased": 1.0, "amused": 1.0, "impressed": 1.0, "indifferent": 0.0, "uninterested": 0.0}
+# ... these a little (a cause, but a small one); anything else (anger, fear, hurt, shock ...) the full amount.
+_MILD_REACTIONS = {"awkward", "suspicious", "annoyed", "annoyance", "unamused", "dismissive", "defensive", "guilt"}
+
 # Verb phrasing for the wake-line template, per action/speech_act.
 _VERB_PHRASE = {
     "punch": "punched", "kick": "kicked", "shove": "shoved",
@@ -122,9 +127,18 @@ def flag_provocation(target, world, actor, provocation_type, outcome=None, incid
     label, weights = sample_reaction(target, provocation_type)
     if not label:
         return
-    from brain.emotion import nudge                 # what they're worked up about (emotion_causes)
-    nudge(target, 12, f"{(actor.get('name') or 'someone').split(' ')[0]} {_VERB_PHRASE.get(provocation_type, 'provoked')} you",
-          world)
+    # How much it heats them up depends on how it landed: a compliment or a flirt they liked isn't something they're
+    # "worked up about" (live 2026-12-14: Rachel's inspector listed "Rebecca flirted with you" and "Christopher
+    # complimented you" as what had her irritable -- every reaction, pleased included, added the same +12). Only a
+    # reaction that rattles them is recorded as a cause (brain/emotion.py: emotion_causes).
+    from brain.emotion import nudge
+    what = f"{(actor.get('name') or 'someone').split(' ')[0]} {_VERB_PHRASE.get(provocation_type, 'provoked')} you"
+    if label in _CALM_REACTIONS:
+        nudge(target, _CALM_REACTIONS[label], None, world)
+    elif label in _MILD_REACTIONS:
+        nudge(target, 5, what, world)
+    else:
+        nudge(target, 12, what, world)
 
     top = sorted(weights.items(), key=lambda kv: -kv[1])[:2]
     if len(top) > 1 and top[1][1] >= 0.2:
