@@ -2780,6 +2780,124 @@ function createFallbackWorldObject(obj){
   return mesh;
 }
 
+// =========================================================
+// ITEMS IN HANDS AND ON OPEN SHELVES (the user, 2026-12-14: "display all items on the map ... in someone's hands or
+// on open shelves"). An item with a model shows it; without one, the same placeholder a set-down item gets
+// (_FALLBACK_ITEM_LOOK). Held: inventory entries with location "held", in the right hand (the hand bone when the rig
+// has one). Shelves: what's stored on an open shelf or rack (prop.items, systems/containers.py), set out along it.
+// =========================================================
+
+function _itemPlaceholder(item, scale = 1){
+  const look = _FALLBACK_ITEM_LOOK[item.object_type] || { size: [0.14, 0.14, 0.14], color: 0xd9a441 };
+  const [w, h, d] = look.size.map(v => v * scale);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: look.color, roughness: 0.6 }));
+  mesh.userData = { ignoreRaycast: true, halfH: h / 2 };
+  return mesh;
+}
+
+async function _itemObject(item, scale = 1){
+  const resolved = resolveItem(definitions, item);
+  const path = resolveModel(resolved?.model);
+  if(path){
+    try {
+      const loaded = await loadModelCached(path);
+      const m = loaded.scene;
+      m.scale.multiplyScalar(scale);
+      m.traverse(o => { o.userData.ignoreRaycast = true; });
+      return m;
+    } catch(e){ /* a missing model: the placeholder */ }
+  }
+  return _itemPlaceholder(item, scale);
+}
+
+function _rightHand(model){
+  if(model.userData._rightHand !== undefined) return model.userData._rightHand;
+  let hand = null;
+  model.traverse(o => {
+    if(hand || !o.isBone) return;
+    const n = o.name.toLowerCase();
+    if(n.includes("hand") && (/right|_r$|\.r$|r_hand|hand_r|handr/.test(n)) && !/thumb|index|middle|ring|pinky|finger/.test(n)) hand = o;
+  });
+  model.userData._rightHand = hand;
+  return hand;
+}
+
+const _wsTmp = new THREE.Vector3();
+function _updateHeldItems(){
+  for(const id in sims){
+    const model = sims[id];
+    const c = _worldState.characters?.[id];
+    const held = ((c && c.inventory) || []).filter(i => i && i.location === "held");
+    const have = model.userData._held || (model.userData._held = {});
+    const want = new Set(held.map(i => i.id));
+    for(const iid in have){
+      if(!want.has(iid)){ have[iid].parent?.remove(have[iid]); delete have[iid]; }
+    }
+    for(const item of held){
+      if(have[item.id]) continue;
+      have[item.id] = "loading";
+      _itemObject(item, 1).then(obj => {
+        if(have[item.id] !== "loading"){ return; }
+        const hand = _rightHand(model);
+        if(hand){
+          hand.getWorldScale(_wsTmp);
+          obj.scale.divideScalar(_wsTmp.x || 1);           // the rig's bones are often scaled (cm units)
+          obj.position.set(0, 0.08 / (_wsTmp.x || 1), 0);
+          hand.add(obj);
+        } else {
+          obj.position.set(0.22, 0.95, 0.18);              // no hand bone: held in front, at the right side
+          model.add(obj);
+        }
+        have[item.id] = obj;
+      });
+    }
+  }
+}
+
+const OPEN_STORAGE = new Set(["bookshelf", "display_shelf", "vinyl_shelf", "game_shelf", "shoe_rack", "coat_rack",
+                              "clothes_rack", "wine_rack"]);
+const _shelfShown = {};          // prop id -> {sig, group}
+const _shelfBox = new THREE.Box3();
+function _updateShelfItems(){
+  const list = Array.isArray(_worldState.props) ? _worldState.props : Object.values(_worldState.props || {});
+  const seen = new Set();
+  for(const p of list){
+    if(!p || !OPEN_STORAGE.has(p.template) || !props[p.id]) continue;
+    const items = (p.items || []).filter(Boolean);
+    seen.add(p.id);
+    const sig = items.map(i => i.id).join(",");
+    const cur = _shelfShown[p.id];
+    if(cur && cur.sig === sig) continue;
+    if(cur){ cur.group.parent?.remove(cur.group); }
+    if(!items.length){ delete _shelfShown[p.id]; continue; }
+    const group = new THREE.Group();
+    group.userData.ignoreRaycast = true;
+    _shelfShown[p.id] = { sig, group };
+    _shelfBox.setFromObject(props[p.id]);
+    const min = _shelfBox.min, max = _shelfBox.max;
+    const wide = (max.x - min.x) >= (max.z - min.z);       // set out along the long side
+    const span = wide ? max.x - min.x : max.z - min.z;
+    const perRow = Math.max(1, Math.floor(span / 0.16));
+    const rows = Math.max(1, Math.ceil(items.length / perRow));
+    const height = Math.max(0.3, max.y - min.y);
+    items.forEach((item, k) => {
+      const row = Math.floor(k / perRow), col = k % perRow;
+      const along = (wide ? min.x : min.z) + 0.08 + col * (span - 0.16) / Math.max(1, perRow - 1 || 1);
+      const y = min.y + 0.12 + (rows > 1 ? row * (height - 0.3) / (rows - 1) : height * 0.45);
+      _itemObject(item, 0.7).then(obj => {
+        if(_shelfShown[p.id]?.group !== group) return;
+        const cx = (min.x + max.x) / 2, cz = (min.z + max.z) / 2;
+        obj.position.set(wide ? along : cx, y + (obj.userData.halfH || 0), wide ? cz : along);
+        group.add(obj);
+      });
+    });
+    scene.add(group);
+  }
+  for(const pid in _shelfShown){
+    if(!seen.has(pid)){ _shelfShown[pid].group.parent?.remove(_shelfShown[pid].group); delete _shelfShown[pid]; }
+  }
+}
+
 async function updatePlacedItems(state){
 
   const active = new Set();
@@ -9008,6 +9126,8 @@ async function _applyState(state) {
   updateFloorplanFloors(state);
   updateFloorplanWalls(state);
   await updateCharacters(state);
+  _updateHeldItems();
+  _updateShelfItems();
   updateSpeechBubbles(state);
   updatePhoneAlerts(state, sims, CSS2DObject, selectedCharacterId);   // ringing phones, unread texts (src/phoneAlerts.js)
   _logCharacterEvents(state);
@@ -9945,6 +10065,9 @@ function _updateHouseVisibility(){
     for(const child of model.children) if(child.isCSS2DObject) child.layers.set(onScreen ? 0 : 7);
   }
   for(const pid in props) _setHouseHidden(props[pid], closed(_objBuilding(props[pid])));
+  for(const pid in _shelfShown){                   // what's on a shelf goes with the shelf (only this code sets .visible)
+    if(props[pid]) _shelfShown[pid].group.visible = !closed(_objBuilding(props[pid]));
+  }
   for(const iid in placedItems) _setHouseHidden(placedItems[iid], closed(_objBuilding(placedItems[iid])));
 }
 
