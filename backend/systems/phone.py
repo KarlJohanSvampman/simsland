@@ -101,6 +101,7 @@ def maybe_set_phone_down(c, world):
     placed = place_item(c, phone["id"], surface["x"], surface["y"], world)
     if not placed:
         return
+    placed["on_prop"] = surface.get("id")                # drawn on top of it (frontend _restingHeight)
     state["last_known_location"] = {
         "building_id": c.get("building_id"),
         "x": surface["x"],
