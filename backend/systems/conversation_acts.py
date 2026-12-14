@@ -647,7 +647,8 @@ def choose(c, world, limit=2):
 def prompt_lines(c, world):
     """What the character is going for with whom (the "conversation_act" section)."""
     lines = []
-    for p in choose(c, world):
+    picked = choose(c, world)
+    for p in picked:
         who = p["name"].split(" ")[0]
         about = f" -- about {p['topic']}" if p.get("topic") else ""
         if p["context"] in ("conversation", "spoken_to") and p.get("replying_to"):
@@ -682,9 +683,57 @@ def prompt_lines(c, world):
                 lines.append(role)
         except Exception:                                 # noqa: BLE001
             pass
+    lines.extend(_far_lines(c, world, {p["with"] for p in picked}))
     if lines:
         lines.append("Write what you say inside that -- in your own voice, about the actual thing.")
     return lines
+
+
+# Someone they want to talk to who isn't here: say so, and that a call or a text reaches them (live 2026-12-14: in a
+# whole town nobody had ever called or texted anyone -- what they wanted to say to someone elsewhere only came up when
+# that person happened to walk into the room).
+FAR_MIN_STRENGTH = 0.35
+FAR_SHOWN = 2
+
+
+def _far_lines(c, world, here):
+    try:
+        from systems.conversation_motivation import intentions_of
+    except Exception:                                     # noqa: BLE001
+        return []
+    chars = world.get("characters") or {}
+    out = []
+    phone = _has_phone_nearby(c, world)
+    for i in intentions_of(c):
+        if len(out) >= FAR_SHOWN:
+            break
+        oid = i.get("target_id")
+        o = chars.get(oid) if oid else None
+        if not o or oid in here or i.get("strength", 0) < FAR_MIN_STRENGTH or o.get("alive") is False:
+            continue
+        r = _reach(world, c, o)
+        if r and r.get("talking_range"):
+            continue                                      # they're here: the act for them covers it
+        spec = _reg().intentions().get(i["intention"]) or {}
+        who = (o.get("name") or "them").split(" ")[0]
+        where = "out" if o.get("off_grid") else ("in another room" if o.get("building_id") == c.get("building_id")
+                                                 else "not here")
+        how = (f"call them (phone_call, target {oid}) or text them (phone_send_text, target {oid}), or wait until "
+               f"you see them") if phone else "wait until you see them, or go and find them"
+        out.append(f"You want {spec.get('wants', i['intention'].replace('_', ' '))} with {who}"
+                   + (f" -- {i['reason']}" if i.get("reason") else "") + f". {who} is {where}: {how}.")
+    return out
+
+
+def _has_phone_nearby(c, world):
+    try:
+        from systems.personal_items import get_phone
+        if get_phone(c):
+            return True
+        from systems.phone import where_set_down
+        return where_set_down(c, world)[0] is not None
+    except Exception:                                     # noqa: BLE001
+        return False
 
 
 def stamp_speech(c, speech, world, target=None):
