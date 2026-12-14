@@ -2722,17 +2722,41 @@ delete loadingProps[prop.id];
 // deletes them from world state, only hides/moves them).
 // =========================================================
 
+// What a set-down item rests on: the prop it was put on (item.on_prop, systems/phone.py) or any prop on that tile --
+// its top. Live 2026-12-14: phones set down on a dining table were drawn at floor height inside the table, out of
+// sight. 0.05 (the floor) when there's nothing under it.
+const _topBox = new THREE.Box3();
+function _restingHeight(item){
+  let m = item.on_prop ? props[item.on_prop] : null;
+  if(!m){
+    for(const pid in props){
+      const pm = props[pid];
+      if(Math.round(pm.position.x + 10) === Math.round(item.x) && Math.round(pm.position.z + 7) === Math.round(item.y)){ m = pm; break; }
+    }
+  }
+  if(!m) return 0.05;
+  _topBox.setFromObject(m);
+  return isFinite(_topBox.max.y) ? _topBox.max.y + 0.01 : 0.05;
+}
+
+// Items with no model of their own, by kind: a phone is a small dark slab, paper a pale sheet, the rest an amber box.
+const _FALLBACK_ITEM_LOOK = {
+  phone:    { size: [0.12, 0.015, 0.22], color: 0x1b1d22 },
+  document: { size: [0.25, 0.01, 0.33], color: 0xf2efe6 },
+  key:      { size: [0.05, 0.01, 0.12], color: 0xc9b25a },
+  wallet:   { size: [0.16, 0.03, 0.11], color: 0x5a3d2b },
+};
+
 function createFallbackPlacedItem(item){
 
-  // Amber placeholder, distinct from props' blue-grey and characters'
-  // cyan -- reads as "a document/media item" at a glance.
+  const look = _FALLBACK_ITEM_LOOK[item.object_type] || { size: [0.3, 0.05, 0.4], color: 0xd9a441 };
   const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(0.3, 0.05, 0.4),
-    new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.8 })
+    new THREE.BoxGeometry(...look.size),
+    new THREE.MeshStandardMaterial({ color: look.color, roughness: 0.6 })
   );
 
-  mesh.position.set(item.x - 10, 0.05, item.y - 7);
-  mesh.userData = { type: "placed_item", id: item.id, template: item.template_id };
+  mesh.position.set(item.x - 10, _restingHeight(item) + look.size[1] / 2, item.y - 7);
+  mesh.userData = { type: "placed_item", id: item.id, template: item.template_id, fallback: true, halfH: look.size[1] / 2 };
 
   selectable.push(mesh);
   scene.add(mesh);
@@ -2765,7 +2789,7 @@ async function updatePlacedItems(state){
     active.add(id);
 
     if(placedItems[id]){
-      placedItems[id].position.set(item.x - 10, 0.05, item.y - 7);
+      placedItems[id].position.set(item.x - 10, _restingHeight(item) + (placedItems[id].userData.halfH || 0), item.y - 7);
       continue;
     }
 
@@ -2785,7 +2809,7 @@ async function updatePlacedItems(state){
       const loaded = await loadModelCached(modelPath);
       const model = loaded.scene;
 
-      model.position.set(item.x - 10, 0.05, item.y - 7);
+      model.position.set(item.x - 10, _restingHeight(item), item.y - 7);
       model.userData = { type: "placed_item", id: item.id, template: item.template_id };
 
       model.traverse((o) => {
