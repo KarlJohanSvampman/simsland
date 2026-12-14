@@ -639,6 +639,17 @@ def _done(c, world, v, choice, price):
     got = None
     if choice and choice[0] == "product":
         got = _give(c, world, choice[1].get("item_template"))
+        if choice[1].get("item_template") == "condoms":
+            c.pop("_needs_condoms", None)
+            for it in reversed(c.get("inventory") or []):
+                if it.get("template_id") == "condoms":
+                    it.update(uses=it.get("uses") or 12, location="pocket")
+                    break
+    if any(p.get("item_template") == "condoms" for p in s.get("products") or []):
+        from systems.condoms import restock as _condoms_restock
+        extra = _condoms_restock(c, world)                # out of them: a pack with whatever they came for
+        if extra:
+            got = f"{got} {extra}" if got else extra
     elif choice and choice[0] == "service":
         got = apply_effect(c, world, v, choice[1])
     what = choice[2] if choice else "a look around"
@@ -673,6 +684,12 @@ def apply_effect(c, world, v, service):
     """A service's effect on the character. Returns a short line for them, or None."""
     eff = service.get("effect")
     hs = c.setdefault("health_state", {})
+    if eff in ("medical_full", "medical"):
+        try:
+            from systems.stis import diagnosed
+            diagnosed(world, c)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[venues] sti: {exc!r}")
     if eff == "medical_full":
         hs["doctor_visits_needed"] = 0
         c["stress"] = max(0, (c.get("stress") or 0) - 15)

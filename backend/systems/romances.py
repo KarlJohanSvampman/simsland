@@ -518,6 +518,16 @@ def on_sex_started(world, a, b, sess=None):
     if sess is None:
         sess = (world.get("intercourse_sessions") or {}).get(a.get("active_intercourse_session_id")) or {}
     sess["protection"] = protection_for(world, r, a, b)
+    if sess["protection"] == "condom":                    # a real one, if there's one at hand (systems/condoms.py)
+        from systems import condoms
+        owner = condoms.take_one(world, a, b)
+        if owner:
+            sess["condom_owner"] = owner["id"]
+        else:
+            sess["protection"] = "none"
+            sess["no_condom"] = True
+            condoms.note_out(world, a, b)
+            log(world, r, "they'd have used a condom, but there wasn't one")
     return r
 
 

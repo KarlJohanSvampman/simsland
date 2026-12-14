@@ -1753,6 +1753,9 @@ def process_return(c, world):
         except Exception:
             pass
     elif reason in ("doctor", "hospital"):
+        from systems.stis import diagnosed as _sti_diagnosed
+        for _k in _sti_diagnosed(world, c):                # named before the treatment below, which then covers it
+            story["summary"] += f" The doctor found {_k.replace('std_', '')}."
         from core.definitions import load_definitions
         defs = load_definitions(world.get("sim_id", "default"))
         ph_templates = defs.get("physical_health_templates", {})
@@ -1865,6 +1868,10 @@ def process_return(c, world):
         bought = restock(world, (world.get("households") or {}).get(c.get("household_id")), c)
         if bought:
             story["summary"] += f" Came home with groceries (${bought['cost']:.0f})."
+        from systems.condoms import restock as _condoms_restock
+        _got = _condoms_restock(c, world)
+        if _got:
+            story["summary"] += f" {_got}"
         # choose_from_catalog()/purchase_from_catalog() (procurement.py)
         # already existed as real, working infrastructure but had zero
         # callers anywhere -- a "shopping" trip was pure narrative flavor
@@ -1880,6 +1887,10 @@ def process_return(c, world):
                 queue_choice_for_validation(c, world, "purchase", name)
                 story["summary"] += f" Bought {name} for ${price:.0f}."
     elif reason == "pharmacy":
+        from systems.condoms import restock as _condoms_restock
+        _got = _condoms_restock(c, world)
+        if _got:
+            story["summary"] += f" {_got}"
         from core.definitions import load_definitions
         defs = load_definitions(world.get("sim_id", "default"))
         company = defs.get("company_templates", {}).get("pharmacy", {})

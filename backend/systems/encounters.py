@@ -192,6 +192,14 @@ def finish(world, sess, a, b):
         if f:
             _moan(world, c, 3)
     _maybe_conceive(world, a, b, sess)
+    if sess.get("protection") == "condom":
+        from systems import condoms
+        condoms.leave_used(world, sess, a, b, _chars(world).get(sess.get("condom_owner")))
+    try:
+        from systems import stis
+        stis.after_sex(world, a, b, sess.get("protection") or "none")
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[encounters] stis: {exc!r}")
     from systems.intercourse_session import _end_session
     _end_session(sess, world)
     for c in (a, b):
