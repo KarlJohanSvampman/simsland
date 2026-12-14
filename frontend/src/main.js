@@ -7196,11 +7196,13 @@ function _scoreBar(v){
 function _renderRomancesSection(c){
   const data = _inspFetch(`/admin/romances?char_id=${encodeURIComponent(c.id)}`, _redrawSelected(renderRelationshipsTab));
   if(data === undefined) return "";
-  const rs = ((data && data.romances) || []).filter(r => r.stage && !["ended", "divorced", "widowed"].includes(r.stage)
-    || (r.story || []).length);
-  if(!rs.length) return "";
+  const all = (data && data.romances) || [];
+  const PAST = ["ended", "divorced", "widowed"];
+  const rs = all.filter(r => r.stage && !PAST.includes(r.stage));        // every live one: a card each
+  const past = all.filter(r => PAST.includes(r.stage));                   // ended ones: a line each, folded away
+  if(!rs.length && !past.length) return "";
   const esc = _escapeHTML;
-  const cards = rs.slice(0, 4).map(r => {
+  const cards = rs.map(r => {
     const oid = (r.partners || []).find(x => x !== c.id);
     const me = (r.sides || {})[c.id] || {}, them = (r.sides || {})[oid] || {};
     const first = id => esc((_charName(id) || "").split(" ")[0] || "?");
@@ -7233,7 +7235,14 @@ function _renderRomancesSection(c){
       ${agree}${issues}${exps}${secrets}${sus}
     </div>`;
   });
-  return _section(`Romance${rs.length > 1 ? "s" : ""}`, cards.join(""));
+  const pastLines = past.map(r => {
+    const oid = (r.partners || []).find(x => x !== c.id);
+    const last = (r.story || []).slice(-1)[0];
+    return `<div>${esc(_charName(oid) || oid)} — ${esc(r.stage)}${(r.cheats_on || []).length ? " (an affair)" : ""}`
+      + `${last ? `: ${esc(last.date || "")} ${esc(last.text || "")}` : ""}</div>`;
+  }).join("");
+  const pastBlock = past.length ? `<details><summary>Past (${past.length})</summary>${pastLines}</details>` : "";
+  return _section(`Romance${rs.length === 1 ? "" : "s"}${rs.length > 1 ? ` (${rs.length})` : ""}`, cards.join("") + pastBlock);
 }
 
 function renderPlansTab(c){

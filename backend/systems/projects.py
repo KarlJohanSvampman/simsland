@@ -183,9 +183,58 @@ def _guess(words):
     return kind, cls, title
 
 
+_CHORE = re.compile(r"\b(clean(ing)?|tidy(ing)?|tidi|dishes|laundry|vacuum(ing)?|mop(ping)?|dust(ing)?|chores?|housework|"
+                    r"declutter(ing)?|organi[sz](e|ing) (the|my|our|his|her) (room|house|closet|stuff))\b", re.I)
+_NOT_CHORE = re.compile(r"\b(beach|park|river|community|neighbou?rhood|street|charity|business|campaign|volunteer)\b", re.I)
+
+
+def is_chore(text):
+    """Cleaning the house, tidying a room, the dishes: the household's chores and agreements already cover these, they
+    aren't projects (live 2026-12-14: "Cleaning the house" became a project between Pamela and Alexander). A clean-up
+    of somewhere public (the beach, the park) still is one."""
+    t = str(text or "")
+    return bool(_CHORE.search(t)) and not _NOT_CHORE.search(t)
+
+
+def _household(c):
+    return c.get("household_id")
+
+
+def may_be_in(world, p, c):
+    """Who can be in a project together: a child (under CHILD_AGE) only with their own household or children near
+    their age; nobody outside the household in a project a child leads, bar children near the leader's age (live
+    2026-12-14: Alexander, 6, led a school project with four adults, two of them neighbours; Pamela, 15, and
+    Alexander from another house had a project)."""
+    others = [_chars(world).get(m) for m in p.get("members") or {} if m != c["id"]]
+    others = [o for o in others if o]
+    everyone = others + [c]
+    leader = _chars(world).get(p.get("leader")) or c
+    near = lambda a, b: abs(_age(a) - _age(b)) <= 4
+
+    def family_in(child):                                 # an adult of the child's own household is in it too
+        return any(not is_child(x) and _household(x) and _household(x) == _household(child) for x in everyone)
+
+    def ok(a, b):
+        if not (is_child(a) or is_child(b)):
+            return True
+        if _household(a) and _household(a) == _household(b):
+            return True
+        if is_child(a) and is_child(b):
+            return near(a, b)
+        kid, adult = (a, b) if is_child(a) else (b, a)
+        if is_child(leader) and _household(adult) == _household(leader) and near(kid, leader):
+            return True                                   # a parent helping their child's project, a friend in it
+        return family_in(kid) and not is_child(leader)    # an adult's project, with the child's own family in it
+    return all(ok(c, o) for o in others)
+
+
 def start(world, c, words, title=None, kind=None, cls=None, description=None, invite_ids=(), invite_names=(),
           company_id=None, source="action", members_now=()):
-    """A new project (Concept), c its leader. Returns it."""
+    """A new project (Concept), c its leader. Returns it -- or None for a household chore, which isn't one."""
+    if is_chore(f"{title or ''} {description or ''} {words or ''}"):
+        if source == "action":
+            _tell(c, "That's a household chore, not a project: agree it with your household instead.")
+        return None
     g_kind, g_cls, g_title = _guess(words)
     pid = f"prj_{uuid.uuid4().hex[:8]}"
     p = {"id": pid, "title": (title or g_title).strip()[:60], "description": (description or str(words or ""))[:300],
@@ -265,7 +314,7 @@ def _recruit_intention(world, p):
 
 def invite(world, p, by, oid, quiet=False):
     o = _chars(world).get(oid)
-    if not o or oid in (p.get("members") or {}):
+    if not o or oid in (p.get("members") or {}) or not may_be_in(world, p, o):
         return False
     for i in p["invitees"]:
         if i.get("id") == oid:
@@ -314,6 +363,8 @@ def _id_by_name(world, name, near=None):
 def _join(world, p, c, quiet=False):
     if p.get("kind") == "work" and _age(c) < 18:
         return False                                      # children aren't part of work projects
+    if c["id"] not in p["members"] and not may_be_in(world, p, c):
+        return False
     if c["id"] in p["members"]:
         p["members"][c["id"]]["paused"] = False
         return False
@@ -1197,10 +1248,62 @@ def _repair(world):
             p["intention"] = "recruit someone to join"
 
 
+def _repair2(world):
+    """Once, for projects made before the 2026-12-14 rules: chores concluded; members who mayn't be in it together
+    leave (the leader stays; a child leader with adults from their household hands over to one); the same idea twice
+    (one person's "Community Garden" and another's "Community Garden Project") merged into the one with more people."""
+    if world.get("_projects_repaired2"):
+        return
+    world["_projects_repaired2"] = True
+    live = [p for p in all_projects(world).values() if p["state"] != "concluded"]
+    for p in live:
+        if is_chore(f"{p['title']} {p['description']}"):
+            _set_state(world, p, "concluded", "a household chore, not a project")
+            continue
+        lead = _chars(world).get(p["leader"])
+        if lead and is_child(lead):
+            adults = [_chars(world)[m] for m in members(p) if m in _chars(world) and not is_child(_chars(world)[m])
+                      and _household(_chars(world)[m]) == _household(lead)]
+            for m in list(p["members"]):
+                mc = _chars(world).get(m)
+                if mc and m != lead["id"] and not is_child(mc) and _household(mc) != _household(lead):
+                    p["members"].pop(m, None)
+                    log(world, p, f"{_first(world, m)} left: it's {_first(world, lead['id'])}'s project")
+            if adults and p.get("kind") != "school":
+                p["leader"] = adults[0]["id"]
+                p["members"][adults[0]["id"]]["role"] = "leader"
+                p["members"][lead["id"]]["role"] = "member"
+        for m in list(p["members"]):
+            mc = _chars(world).get(m)
+            if mc and m != p["leader"]:
+                rest = dict(p, members={k: v for k, v in p["members"].items() if k != m})
+                if not may_be_in(world, rest, mc):
+                    p["members"].pop(m, None)
+                    log(world, p, f"{_first(world, m)} left the project")
+        if len(members(p)) < 2 and p["state"] == "planning" and not p.get("solo"):
+            _set_state(world, p, "concept", "only one left -- looking for people again")
+    live = [p for p in all_projects(world).values() if p["state"] != "concluded"]
+    for i, a in enumerate(live):
+        for b in live[i + 1:]:
+            if a["state"] == "concluded" or b["state"] == "concluded":
+                continue
+            wa, wb = _words(a["title"]), _words(b["title"])
+            if not wa or not wb or len(wa & wb) / len(wa | wb) < 0.5:
+                continue
+            keep, drop = (a, b) if len(members(a)) >= len(members(b)) else (b, a)
+            for m in members(drop):
+                mc = _chars(world).get(m)
+                if mc and m not in keep["members"] and may_be_in(world, keep, mc):
+                    _join(world, keep, mc, quiet=True)
+            _set_state(world, drop, "concluded", f"the same as \"{keep['title']}\" -- merged into it")
+            log(world, keep, f"\"{drop['title']}\" merged into this one")
+
+
 def sweep(world, entry=None):
     tick = _tick(world)
     _migrate(world)
     _repair(world)
+    _repair2(world)
     for p in list(all_projects(world).values()):
         st = p["state"]
         if st == "concluded":
@@ -1218,6 +1321,17 @@ def sweep(world, entry=None):
             p["_plan_tries"] = p.get("_plan_tries", 0) + 1
             if p["_plan_tries"] >= 3:
                 set_plan(world, p, _chars(world).get(p["leader"]), plan={})
+        if st == "planning":
+            # a meeting booked while they're still agreeing how it'll work is held like any other, and settles the
+            # plan (live 2026-12-14: meetings were only held once a project was ongoing; two booked in planning, at
+            # 17:00 and 19:00, never happened)
+            if _meeting_due(world, p):
+                if hold_meeting(world, p):
+                    _submit(world, ("plan", p["id"]), _plan_req(world, p, ""))
+                    p["state_since"] = tick
+            elif _meeting_missed(world, p):
+                p["next_meeting"]["held"] = True
+                log(world, p, "the meeting didn't happen")
         if st == "ongoing":
             if tick - p.get("last_activity_tick", tick) > IDLE_S:
                 _set_state(world, p, "inactive", "nothing has happened for a while")
@@ -1389,6 +1503,8 @@ def from_conversation(world, entry, tag, pid_of):
     p = start(world, c, tag.get("description") or tag.get("title"), title=tag.get("title"),
               kind=tag.get("kind"), cls=tag.get("class"), description=tag.get("description"),
               invite_ids=others, members_now=inn, source="conversation")
+    if not p:
+        return None
     if tag.get("goal"):
         p["goal"] = tag["goal"]
     if tag.get("deadline"):
