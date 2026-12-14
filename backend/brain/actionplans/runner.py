@@ -23,6 +23,7 @@ from brain.actionplans.resolvers import DISTANCES
 MAX_HOPS = 60                 # node transitions per call: a path the checker allowed can't need more
 WAIT_RECHECK_SECONDS = 60
 BLOCKED_COOLDOWN_SECONDS = 30 * 60
+INTERRUPTED_COOLDOWN_SECONDS = 2 * 60
 LOG_KEPT = 30
 TRACE_KEPT = 80
 
@@ -235,7 +236,12 @@ def _finish(c, world, iid, att, status, why):
     from core import scheduler
     scheduler.cancel(world, f"planwait:{c['id']}", iid)
     if status == "blocked":
-        c.setdefault("_plan_cooldown", {})[iid] = world.get("tick", 0) + BLOCKED_COOLDOWN_SECONDS
+        # Interrupted rather than impossible (woken up, the toilet, went home): a short pause, then they try again --
+        # live 2026-12-14 the Carters sat up at the dining table past midnight, exhausted, because every interrupted
+        # sleep put "restore energy" on the full 30-minute block.
+        interrupted = any("was interrupted" in str(t.get("why") or "") for t in att.get("trace") or [])
+        c.setdefault("_plan_cooldown", {})[iid] = world.get("tick", 0) + (
+            INTERRUPTED_COOLDOWN_SECONDS if interrupted else BLOCKED_COOLDOWN_SECONDS)
         try:
             from brain.memory import store_memory
             store_memory(c, f"I couldn't manage it ({why}).", importance=0.4, tags=["plan", "blocked", iid],

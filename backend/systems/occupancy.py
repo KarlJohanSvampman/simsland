@@ -325,3 +325,45 @@ def _register():
 
 
 _register()
+
+
+def clear_stale_occupancy(world):
+    """A prop (or one of its anchors) marked occupied by someone who isn't using it -- gone home, off the map, doing
+    something else -- is free again. Live 2026-12-14: the Carters' three beds were "occupied" by Rachel Martinez (at
+    her own house), an NPC colleague, and Christopher (sitting at the dining table), so nobody in the family could get
+    into one. Returns how many marks were cleared."""
+    chars = world.get("characters") or {}
+    cleared = 0
+
+    def using(c, prop, anchor_name=None):
+        if not c or c.get("alive") is False or c.get("off_grid"):
+            return False
+        if c.get("building_id") != prop.get("building_id"):
+            return False
+        act = c.get("activity") or {}
+        occ = c.get("occupying") or {}
+        if act.get("target_id") == prop["id"] or c.get("seat_prop_id") == prop["id"]:
+            return True
+        if occ.get("prop_id") == prop["id"] and (anchor_name is None or occ.get("anchor_name") == anchor_name):
+            return True
+        ms = c.get("_meal_seat") or {}
+        return ms.get("prop_id") == prop["id"]
+
+    homes = {h.get("home_id") for h in (world.get("households") or {}).values() if h.get("home_id")}
+
+    def stale(who, prop, anchor_name=None):
+        if who in chars:
+            return not using(chars[who], prop, anchor_name)
+        return prop.get("building_id") in homes       # someone not in the sim (a work NPC) in a family's home
+
+    for prop in world.get("props") or []:
+        who = prop.get("occupied_by")
+        if who and stale(who, prop):
+            prop["occupied_by"] = None
+            cleared += 1
+        for a in prop.get("anchors") or []:
+            who = a.get("occupied_by")
+            if who and stale(who, prop, a.get("name")):
+                a["occupied_by"] = None
+                cleared += 1
+    return cleared
