@@ -582,7 +582,7 @@ def record_occasion(world, sess, aborted=False):
         return None
     initiator = sess.get("initiator") or ids[0]
     place = _place(world, a)
-    minutes = max(1, int((_tick(world) - (sess.get("started_tick") or _tick(world))) / 60))
+    minutes = max(1, int((_tick(world) - (sess.get("play_from") or sess.get("started_tick") or _tick(world))) / 60))
     acts = [x for v in (sess.get("acts_performed_on") or {}).values() for x in v]
     defs = (world.get("definitions") or {}).get("sexual_acts") or {}
     kinky = sum(1 for x in acts if (defs.get(x) or {}).get("kinky") or "spank" in x or x in ("bondage", "roleplay"))
