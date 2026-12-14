@@ -222,6 +222,16 @@ def all_characters(sim_id: str):
         return _all_characters(world)
 
 
+def _asleep(c):
+    """In bed asleep (or napping), and when they'll wake -- the household list shows it like a trip (the user, 2026-12-14)."""
+    act = c.get("activity") or {}
+    if act.get("type") not in ("sleep", "nap") or act.get("phase") != "using":
+        return {}
+    start, dur = act.get("phase_started_tick"), act.get("duration")
+    return {"asleep": "nap" if act.get("nap") or act.get("type") == "nap" else "sleep",
+            "wakes_tick": (start + dur) if isinstance(start, (int, float)) and isinstance(dur, (int, float)) else None}
+
+
 def _all_characters(world):
     characters = [
         {
@@ -240,6 +250,7 @@ def _all_characters(world):
             "return_tick": c.get("return_tick"),
             "travel_state": c.get("travel_state"),
             "_next_long_stay_checkin_tick": c.get("_next_long_stay_checkin_tick"),
+            **_asleep(c),
         }
         for c in world.get("characters", {}).values()
     ]
