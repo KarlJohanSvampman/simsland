@@ -1482,7 +1482,19 @@ def start_activity(
         maybe_raise_mitigation(c, world, force=True)
         return False
 
-    if activity_type == "sleep":
+    # A nap is a short sleep, not an activity of its own (the user, 2026-12-14: "nap is just a short sleep" -- and as
+    # its own type it was missed everywhere sleep is handled: Pamela napped standing up, and a nap recovered nothing,
+    # body.py only counts "sleep" as asleep). Same bed, same lying down, same recovery and animations; only shorter.
+    nap = activity_type == "nap"
+    if nap:
+        activity_type = "sleep"
+        config = ACTIVITIES["sleep"]
+
+    if nap:
+        from systems.body import compute_needed_sleep_ticks
+        duration = max(10 * 60, min(compute_duration_ticks(c, ACTIVITIES["nap"]["base_duration_minutes"]),
+                                    compute_needed_sleep_ticks(c, floor=False)))
+    elif activity_type == "sleep":
         # Real, fatigue/energy/sleep_debt-aware duration instead of the
         # generic flat-base-plus-jitter formula -- see systems/body.py::
         # compute_needed_sleep_ticks() for why (this is the direct fix
@@ -1571,6 +1583,8 @@ def start_activity(
 
         "state": {}
     })
+    if nap:
+        c["activity"]["nap"] = True
 
     # convenience_store_checkout has no external caller-supplied item --
     # pick from the register's own catalog (definitions.json's "register"
@@ -1984,7 +1998,7 @@ def execute_activity(
         # sleep duration forward against tomorrow's schedule and decide
         # whether this character would benefit from (and remembers to
         # set) a phone alarm. Local import to avoid a module-load cycle.
-        if act.get("type") == "sleep":
+        if act.get("type") == "sleep" and not act.get("nap"):
             from systems.alarm_habits import maybe_set_alarm_for_tomorrow
             maybe_set_alarm_for_tomorrow(c, world)
 
@@ -2303,7 +2317,7 @@ def complete_activity(
 
     if activity_type == "sleep":
         duration = (c.get("activity") or {}).get("duration", 28800) / 60
-        on_sleep_complete(c, duration, world=world)
+        on_sleep_complete(c, duration, world=world, nap=bool((c.get("activity") or {}).get("nap")))
         # Posture bookkeeping — set_posture() also writes a transient
         # "lying_to_standing" animation_state, but the very next line in
         # the caller (the "using" phase's completion branch) immediately

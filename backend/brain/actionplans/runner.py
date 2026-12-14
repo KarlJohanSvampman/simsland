@@ -353,7 +353,7 @@ def _run(c, world, iid, att, intention, came_out=None, at=None):
                     att.setdefault("vars", {})["why"] = f"couldn't start {node['activity']}"
                 if started:
                     att["waiting_activity"] = node["id"]
-                    att["activity_type"] = node["activity"]
+                    att["activity_type"] = "sleep" if node["activity"] == "nap" else node["activity"]   # a nap runs as a sleep
                     return "started"
                 out = "failed"
             elif k == "action":

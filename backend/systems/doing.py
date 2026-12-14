@@ -30,7 +30,7 @@ def describe_doing(c, world):
     act = c.get("activity") or {}
     kind = act.get("type")
     if kind:
-        text = VERBS.get(kind, str(kind).replace("_", " "))
+        text = VERBS.get("nap" if act.get("nap") else kind, str(kind).replace("_", " "))
         other = _name(world, act.get("target_id"))
         if other and kind in ("socialize", "check_on_kids"):
             text = f"{text} with {other}" if kind == "socialize" else f"{text} ({other})"

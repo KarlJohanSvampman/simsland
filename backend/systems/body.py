@@ -585,7 +585,7 @@ def compute_needed_sleep_ticks(c, floor=True):
 
 # ── activity completions ──────────────────────────────────────────────────────
 
-def on_sleep_complete(c, duration_minutes, world=None):
+def on_sleep_complete(c, duration_minutes, world=None, nap=False):
     """Called when a sleep activity finishes naturally (the "using"->
     "finishing" transition in systems/activities.py). Fatigue/sleep_debt/
     energy recovery itself now happens gradually every tick while asleep
@@ -601,8 +601,12 @@ def on_sleep_complete(c, duration_minutes, world=None):
     recovery = min(1.0, duration_minutes / 480)
     # Hygiene decreases slightly during sleep (night sweat)
     b["hygiene"] = max(0, b["hygiene"] - 3 * recovery)
-    # Waking moment: reset the hours-awake clock (see update_body_needs).
-    b["hours_awake"] = 0.0
+    # Waking moment: reset the hours-awake clock (see update_body_needs). A nap takes some of it off, not all: forty
+    # minutes in the afternoon doesn't make it morning again.
+    if nap:
+        b["hours_awake"] = max(0.0, b.get("hours_awake", 0.0) * (1.0 - recovery))
+    else:
+        b["hours_awake"] = 0.0
     if world is not None:
         b["_wake_sim_time"] = world.get("sim_time", 0.0)
     touch(c)
