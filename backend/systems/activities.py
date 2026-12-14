@@ -1396,6 +1396,32 @@ _ACTIVITY_POSTURE = {
 }
 
 
+def _sit_at_table(c, world, table):
+    """A meal at a table: the nearest free chair at it (within a few tiles), taken -- they sit on it, it's theirs until
+    the meal ends (occupancy.release_meal_seat). Live 2026-12-14: everyone ate "at dining table a" standing up, because
+    the table's eat anchor isn't a seat and only the model's own "eat" action ever looked for one. True if seated."""
+    if not table:
+        return False
+    try:
+        from systems.action_router import _seat_near_point
+        from systems.anchors import get_world_anchor_position
+    except Exception:                                     # noqa: BLE001
+        return False
+    seat = _seat_near_point(world, table.get("x", c.get("x", 0)), table.get("y", c.get("y", 0)))
+    if not seat or (seat.get("building_id") and seat.get("building_id") != c.get("building_id")):
+        return False
+    anchor = next((a for a in seat.get("anchors") or [] if a.get("interaction") == "sit" and not a.get("occupied_by")), None)
+    if anchor:
+        anchor["occupied_by"] = c["id"]
+        c["x"], c["y"] = get_world_anchor_position(seat, anchor)
+        c["_meal_seat"] = {"prop_id": seat["id"], "anchor_name": anchor.get("name")}
+    else:
+        c["x"], c["y"] = seat.get("x", c.get("x")), seat.get("y", c.get("y"))
+        c["_meal_seat"] = {"prop_id": seat["id"], "anchor_name": None}
+    c["seat_prop_id"] = seat["id"]
+    return True
+
+
 # =========================================================
 # START ACTIVITY
 # =========================================================
@@ -1975,6 +2001,8 @@ def execute_activity(
         target_posture = _ACTIVITY_POSTURE.get(act.get("type"))
         if not target_posture and str(act.get("anchor_name") or "").startswith("anchor_sit"):
             target_posture = "sitting_seat"        # sit in park, sit and relax, ...: whatever uses a seat anchor sits
+        if not target_posture and interaction == "eat" and _sit_at_table(c, world, prop):
+            target_posture = "sitting_seat"        # a meal at the table is eaten sitting on a chair at it
         if target_posture:
             from systems.posture import set_posture
             set_posture(c, world, target_posture)
@@ -2266,6 +2294,12 @@ def complete_activity(
         # Stand up if the character was seated for this hobby
         if c.get("seat_prop_id"):
             _finish_seated(c, world)
+
+    if c.get("_meal_seat"):                                # up from the chair they ate on (_sit_at_table)
+        from systems.occupancy import release_meal_seat
+        from systems.posture import set_posture
+        release_meal_seat(c, world)
+        set_posture(c, world, "standing")
 
     # =====================================
     # GENERATE WASTE

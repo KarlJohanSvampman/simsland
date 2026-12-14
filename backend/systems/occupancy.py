@@ -145,8 +145,24 @@ def release_orphan_carried_props(world):
         p["visible"] = True
 
 
+def release_meal_seat(c, world):
+    """The chair they took at the table for a meal (systems/activities.py::_sit_at_table), given up."""
+    ms = c.pop("_meal_seat", None)
+    if not ms:
+        return
+    for p in world.get("props", []):
+        if p.get("id") == ms.get("prop_id"):
+            for a in p.get("anchors", []):
+                if a.get("name") == ms.get("anchor_name") and a.get("occupied_by") == c["id"]:
+                    a["occupied_by"] = None
+            break
+    if c.get("seat_prop_id") == ms.get("prop_id"):
+        c.pop("seat_prop_id", None)
+
+
 def release_anchor(c, world):
 
+    release_meal_seat(c, world)
     occ = c.get("occupying")
     if not occ:
         return
