@@ -85,12 +85,19 @@ async function loadMeshbank() {
 
 let animBank = {};
 
+// Retried like the meshbank (live 2026-12-14: loaded during a restart, it failed once and every character stood in a
+// T-pose until a reload). Characters built meanwhile are rebuilt once it arrives, so they pick up their animations.
+let _animBankTries = 0;
 async function loadAnimBank() {
   try {
     const res = await fetch('/api/animbank');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     animBank = await res.json();
+    if (_animBankTries > 0) for (const id of Object.keys(sims)) _dropCharacterMesh(id);
   } catch (e) {
-    console.warn('Animbank unavailable', e);
+    _animBankTries++;
+    console.warn('Animbank unavailable, retrying', e);
+    setTimeout(loadAnimBank, Math.min(15000, 1000 * _animBankTries));
   }
 }
 
