@@ -136,6 +136,13 @@ def get_conversation(conv_id: str, sim_id: str = "default", participants: str = 
             "active": live.get("active", False),
         }
 
+    # the archive (systems/conversation_archive.py): every finished conversation, kept long after it has dropped out of
+    # the participants' own logs (60 each) -- live 2026-12-14 an issue from a week before listed "1 conversation" that
+    # nothing could open any more
+    archived = (world.get("conversation_archive") or {}).get(conv_id)
+    if archived:
+        return {"ok": True, **archived, "active": False}
+
     candidate_ids = [pid for pid in participants.split(",") if pid] or list(chars.keys())
     for pid in candidate_ids:
         c = chars.get(pid)
