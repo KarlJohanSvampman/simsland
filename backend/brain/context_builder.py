@@ -619,6 +619,9 @@ def build_available_actions(c, world):
     # picks, rather than the game forcing a device choice.
     from systems.personal_items import get_phone, get_computer
     has_phone = get_phone(c) is not None
+    if not has_phone:                                    # lying somewhere in the house: they'd go and get it to use it
+        from systems.phone import where_set_down
+        has_phone = where_set_down(c, world)[0] is not None
     has_computer_device = get_computer(c, world) is not None
     if has_phone:
         action_types.extend([
@@ -667,7 +670,7 @@ def build_available_actions(c, world):
     # retrieve_phone — offered only once the phone is actually away
     # (systems/phone.py::maybe_set_phone_down/maybe_forget_phone).
     phone_state = c.get("phone_state")
-    if not has_phone and phone_state and phone_state.get("last_known_location"):
+    if get_phone(c) is None and phone_state and phone_state.get("last_known_location"):
         action_types.append("retrieve_phone")
 
     # Plants/gardening (see systems/plants.py) — water/pull_weed offered

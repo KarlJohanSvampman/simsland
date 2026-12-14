@@ -4963,10 +4963,14 @@ def _route_check_on_kids(c, world, action):
 # PHONE HANDLERS
 # =========================================================
 
-def _require_phone(c):
-    """Return phone item if usable, else None."""
+def _require_phone(c, world=None):
+    """Return phone item if usable, else None. Lying somewhere in the house: they go and get it first."""
     from systems.personal_items import get_phone, phone_is_usable
     phone = get_phone(c)
+    if not phone and world is not None:
+        from systems.phone import pick_up_phone
+        if pick_up_phone(c, world):
+            phone = get_phone(c)
     if not phone or not phone_is_usable(c):
         return None
     return phone
@@ -4979,7 +4983,7 @@ def _require_phone_or_computer(c, world):
     same as _require_phone); a computer (personal_items.py::get_computer)
     has no battery model yet, so just needs to exist. Returns True if
     either is available."""
-    phone = _require_phone(c)
+    phone = _require_phone(c, world)
     if phone:
         return True
     from systems.personal_items import has_computer
@@ -5174,7 +5178,7 @@ def _route_door_signal(c, world, action, method):
 
 
 def _route_phone_call(c, world, action):
-    phone = _require_phone(c)
+    phone = _require_phone(c, world)
     if not phone:
         return
     phone["location"] = "held"
@@ -5230,7 +5234,7 @@ def _prime_call_topic_pool(conv, caller, listener, world):
 
 
 def _route_phone_answer(c, world, action):
-    phone = _require_phone(c)
+    phone = _require_phone(c, world)
     if not phone:
         return
     phone["location"] = "held"
@@ -5256,7 +5260,7 @@ def _route_order_taxi_by_phone_call(c, world, action):
     """Call the taxi company -- see systems/rideshare.py::request_pickup.
     Orders one to c's current position; action may optionally give a
     "destination" {"x","y"}."""
-    phone = _require_phone(c)
+    phone = _require_phone(c, world)
     if not phone:
         return
     phone["location"] = "held"
@@ -5273,7 +5277,7 @@ def _route_order_taxi_by_phone_app(c, world, action):
     from systems.personal_items import can_do_phone_action
     if not can_do_phone_action(c, "order_taxi_by_phone_app", world=world):
         return
-    phone = _require_phone(c)
+    phone = _require_phone(c, world)
     if phone:
         phone["location"] = "held"
     from systems.rideshare import request_pickup
@@ -5291,7 +5295,7 @@ def _route_phone_send_text(c, world, action):
     build_active_conversations()). Works via a phone or a household
     computer (_require_phone_or_computer) -- "send texts via computer
     too, to represent other applications."""
-    phone = _require_phone(c)
+    phone = _require_phone(c, world)
     if phone:
         phone["location"] = "held"
     elif not _require_phone_or_computer(c, world):
@@ -5312,7 +5316,7 @@ def _route_phone_send_text(c, world, action):
 
 
 def _route_phone_check(c, world, action):
-    phone = _require_phone(c)
+    phone = _require_phone(c, world)
     if not phone:
         return
     phone["location"] = "held"
@@ -5352,7 +5356,7 @@ def _maybe_notice_snooping(c, phone, world):
 
 
 def _route_phone_read_text(c, world, action):
-    phone = _require_phone(c)
+    phone = _require_phone(c, world)
     if not phone:
         return
     phone["location"] = "held"
@@ -5404,7 +5408,7 @@ def _route_contact_business(c, world, action):
         c["activity"] = _occupy(c, world, _scaffold(c, world, "contact_business", interaction="contact_business", duration=60))
         return
 
-    phone = _require_phone(c)
+    phone = _require_phone(c, world)
     if not phone:
         return
 
@@ -5432,7 +5436,7 @@ def _route_book_appointment(c, world, action):
     if not business or business.get("business_kind") != "service":
         return
 
-    phone = _require_phone(c)
+    phone = _require_phone(c, world)
     if not phone:
         return
 
@@ -6107,7 +6111,7 @@ def _route_read_newspaper(c, world, action):
 
 
 def _route_browse_news(c, world, action):
-    if not _require_phone(c):
+    if not _require_phone(c, world):
         return
     c["activity"] = _occupy(c, world, _scaffold(c, world, "browse_news", interaction="phone"))
     from systems.reading_process import start_reading_news
@@ -6125,7 +6129,7 @@ def _route_set_phone_alarm_clock(c, world, action):
     straight through their own scheduled work block with no self-
     correction. An alarm is the character's own defense against that,
     not an automatic fix to sleep duration itself."""
-    if not _require_phone(c):
+    if not _require_phone(c, world):
         return
     detail = str(action.get("detail") or "").strip()
     import re

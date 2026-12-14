@@ -747,6 +747,11 @@ def _send_offgrid_immediate(c, world, reason, duration_minutes):
     # nothing was ever going to clear or progress it on its own. A
     # genuinely simultaneous "asleep in bed" + "away at the hospital" state
     # doesn't make sense regardless of reason, so this always clears it.
+    try:                                                  # out of the house: the phone comes too (systems/phone.py)
+        from systems.phone import take_phone_along
+        take_phone_along(c, world)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[offgrid] phone: {exc!r}")
     c["activity"]      = None
     c["off_grid"]      = True
     c["off_grid_reason"] = reason
