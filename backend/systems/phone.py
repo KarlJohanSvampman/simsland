@@ -112,6 +112,70 @@ def maybe_set_phone_down(c, world):
     state["pocketed"] = False
 
 
+# ── picking it back up ───────────────────────────────────────────────────────
+# Live 2026-12-14: every phone in town lay on a table or counter where it had been set down -- getting it back took a
+# deliberate retrieve_phone decision nobody ever made, so nobody had a phone to call or text with and every Comms tab
+# was empty. People pick their phone up when they get up from what they were doing, take it when they go out, and reach
+# for it when they want to use it.
+
+PICKUP_REACH = 8          # tiles: in the same room or the next one
+PICKUP_CHANCE = 0.85      # per time they finish something nearby (now and then they leave it lying a while longer)
+TAKE_ALONG_CHANCE = 0.95  # going out
+
+
+def where_set_down(c, world):
+    """The placed phone and its spot, if it's lying somewhere in the building they're in. (item, loc) or (None, None)."""
+    state = ensure_phone_state(c)
+    loc = state.get("last_known_location")
+    if not loc or get_phone(c) is not None:
+        return None, None
+    item = (world.get("placed_items") or {}).get(loc.get("prop_id"))
+    if not item:
+        state["last_known_location"] = None              # gone (picked up by someone, or cleared away)
+        return None, None
+    if loc.get("building_id") != c.get("building_id"):
+        return None, None
+    return item, loc
+
+
+def pick_up_phone(c, world):
+    """Back in their pocket. True if they picked it up."""
+    item, loc = where_set_down(c, world)
+    if not item:
+        return False
+    from systems.personal_items import pick_up_item
+    if not pick_up_item(c, loc["prop_id"], world):
+        return False
+    try:
+        from sim_loop import _mark_dirty
+        _mark_dirty(world, placed_item_ids={loc["prop_id"]})
+    except Exception:                                     # noqa: BLE001
+        pass
+    state = ensure_phone_state(c)
+    state["last_known_location"] = None
+    state["forgotten"] = False
+    return True
+
+
+def maybe_pick_up_phone(c, world, reach=PICKUP_REACH, chance=PICKUP_CHANCE):
+    """Getting up from something with the phone lying nearby: usually they take it."""
+    item, loc = where_set_down(c, world)
+    if not item:
+        return False
+    if abs((c.get("x") or 0) - (loc.get("x") or 0)) + abs((c.get("y") or 0) - (loc.get("y") or 0)) > reach:
+        return False
+    if random.random() >= chance:
+        return False
+    return pick_up_phone(c, world)
+
+
+def take_phone_along(c, world):
+    """Going out (off the map): the phone comes too if it's anywhere in the building they're leaving."""
+    if random.random() < TAKE_ALONG_CHANCE:
+        return pick_up_phone(c, world)
+    return False
+
+
 def maybe_forget_phone(c, world, previous_building_id):
     """Call when c["building_id"] changes. If the phone was left behind in
     the building just departed, mark it forgotten -- narrative-only flag,

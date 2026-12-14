@@ -97,8 +97,9 @@ JOBS = [
           "brought it up recorded; at most once per pair per REMINDER_COOLDOWN (systems/life_comparison.py)"),
     EVENT("incidental_speech", "_job_incidental_speech", ["character.building_changed"],
           "a goodbye/hello when someone leaves or arrives"),
-    EVENT("phone_behavior", "_job_phone_behavior", ["character.building_changed", "activity_started"],
-          "a phone is set down when someone settles into something and forgotten when they leave the building"),
+    EVENT("phone_behavior", "_job_phone_behavior", ["character.building_changed", "activity_started", "activity_finished"],
+          "a phone is set down when someone settles into something, picked up again when they get up, and forgotten "
+          "when they leave the building without it"),
     EVENT("social_availability", "_job_social_availability", ["activity_started", "character.offgrid"],
           "chatting with someone who has just fallen asleep or left stops then"),
     EVENT("conversation_seating", "_job_conversation_seating", ["conversation.message"],

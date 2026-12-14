@@ -1484,6 +1484,9 @@ def _job_phone_behavior(world, entry):
     if entry.get("event") == "character.building_changed":
         if data.get("from_building"):
             maybe_forget_phone(c, world, data["from_building"])
+    elif entry.get("event") == "activity_finished":
+        from systems.phone import maybe_pick_up_phone
+        maybe_pick_up_phone(c, world)                     # getting up: the phone comes with them
     else:
         maybe_set_phone_down(c, world)
 
