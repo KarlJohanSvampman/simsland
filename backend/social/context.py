@@ -56,7 +56,7 @@ def _person(c, world, oid):
     if s <= -20:
         lines.append(f"Thinking little of {nm} makes you shorter with them, less patient, quicker to take what they say "
                      f"the wrong way -- though you can just as well keep out of their way as have it out.")
-    for iss in I.between(world, c["id"], oid, status=("open", "reopened", "dormant"))[:3]:
+    for iss in I.ranked_between(world, c["id"], oid)[:3]:
         fi = frustration.value(c, oid, world, iss["id"])
         extra = f" [your frustration over it: {round(fi['score'])}]" if fi["score"] >= 10 else ""
         lines.append("Issue: " + I.summary(world, iss, me=c["id"]) + extra)
