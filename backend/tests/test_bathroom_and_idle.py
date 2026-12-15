@@ -22,6 +22,9 @@ def check(name, cond, detail=""):
 from house_world import make_world
 from systems.schema_defaults import ensure_world_defaults
 from systems import privacy as PV, idle_filler as IF
+# the family computer is busy (otherwise idle time may go to a game there -- tested in test_computer_darknet.py)
+import systems.personal_items as _PI
+_PI.home_computer = lambda c, world, free_for=None: None
 
 w = make_world()
 w["tick"] = 500000

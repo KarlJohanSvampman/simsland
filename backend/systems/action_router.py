@@ -884,6 +884,11 @@ _INTERACTION_DURATIONS = {
     "browse_darknet_market": 600, "browse_second_hand_marketplace": 600, "buy_prop_item_second_hand": 120,
     "sell_prop_item_second_hand": 120, "estimate_avg_sell_value": 60, "order_darknet_listing": 120, "order_taxi": 60,
     "check_computer_history": 120,
+    # live (2026-12-15): these had no time and ended after 5 seconds
+    "computer_game": 3600, "computer_videos": 2400, "computer_social_media": 1200, "computer_window_shopping": 1200,
+    "computer_dating": 900, "computer_check_email": 300, "computer_send_email": 600, "computer_respond_email": 600,
+    "computer_browse_web": 2400, "computer_search_web": 900, "computer_download_media": 1200,
+    "computer_ai_generation": 1800, "computer_stream": 2700, "computer_debate": 1800,
 }
 _FALLBACK_INTERACTION_DURATION = 5    # anything without its own time above (the user, 2026-12-15: was 60)
 
@@ -3106,6 +3111,9 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
         _route_computer(c, world, action, "computer_videos")
     elif action_type == "computer_game":
         _route_computer(c, world, action, "computer_game")
+    elif action_type in ("computer_browse_web", "computer_search_web", "computer_download_media",
+                         "computer_ai_generation", "computer_stream", "computer_debate"):
+        _route_computer(c, world, action, action_type)
     elif action_type == "computer_wiki_research":
         _route_computer_wiki_research(c, world, action)
     elif action_type == "computer_news":
@@ -3136,6 +3144,8 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
         _route_buy_prop_item_second_hand(c, world, action)
     elif action_type == "estimate_avg_sell_value":
         _route_estimate_avg_sell_value(c, world, action)
+    elif action_type == "call_dealer":
+        _route_call_dealer(c, world, action)
     elif action_type == "browse_darknet_market":
         _route_browse_darknet_market(c, world, action)
     elif action_type == "order_darknet_listing":
@@ -4304,7 +4314,8 @@ def _route_shop_online(c, world, action, search=None):
     """Look something up online, on their phone or a computer: products and services (systems/online_shopping.py).
     What they find comes back to them, with how to order (computer_order_item) or sign up (subscribe_service)."""
     phone = _require_phone(c, world)
-    if not phone and not _require_phone_or_computer(c, world):
+    if not phone and not _require_phone_or_computer(c, world, dict(action, type=action.get("type") or "shop_online",
+                                                                      search=search or action.get("search"))):
         return
     search = search or action.get("search") or action.get("query") or action.get("detail") or action.get("target") or ""
     from systems.online_shopping import shop
@@ -4312,6 +4323,7 @@ def _route_shop_online(c, world, action, search=None):
     kind = "phone_app" if phone else "computer_window_shopping"
     c["activity"] = _occupy(c, world, _scaffold(c, world, kind, interaction=kind, duration=300))
     c["activity"]["shop_results"] = text
+    _mark_at_computer(c)
     from brain.cognition_scheduler import wake_character
     wake_character(c, world, "noticed_commotion", {"summary": text})
 
@@ -5203,18 +5215,67 @@ def _require_phone(c, world=None):
     return phone
 
 
-def _require_phone_or_computer(c, world):
-    """Gate for "online action" routes (computer_* below) -- previously
-    ungated entirely (any character could browse/email/job-search with
-    no device at all). Usable phone takes priority (battery-checked,
-    same as _require_phone); a computer (personal_items.py::get_computer)
-    has no battery model yet, so just needs to exist. Returns True if
-    either is available."""
-    phone = _require_phone(c, world)
-    if phone:
+# done on the phone when they have one on them; everything else at the home computer when they're home
+PHONE_FIRST = {"computer_social_media", "computer_news", "computer_check_email", "computer_send_email",
+               "computer_respond_email", "computer_dating", "browse_darknet_market", "order_darknet_listing",
+               "phone_send_text", "shop_online"}
+
+
+def _require_phone_or_computer(c, world, action=None):
+    """Gate for "online action" routes (computer_* below). True: go ahead now -- on the phone, a laptop on them, or
+    sitting at the home computer. False: can't, or they're walking to the home computer first and the action runs once
+    they sit down there (act["then_action"], systems/activities.py::execute_activity).
+
+    Live (2026-12-15): the family desktop never counted as a computer, and when one did, the game or video ran wherever
+    they stood. A kid with no phone never got a computer game at all."""
+    action = action or {}
+    kind = action.get("type") or ""
+    from systems.personal_items import get_inventory, home_computer, has_computer
+    if action.get("_at_computer"):
+        if action.get("_computer_prop_id"):
+            c["_computer_prop_id"] = action["_computer_prop_id"]
         return True
-    from systems.personal_items import has_computer
-    return has_computer(c, world)
+    if any(i.get("object_type") == "computer" for i in get_inventory(c)):
+        return True
+    pc = home_computer(c, world)
+    at_home = bool(pc) and c.get("building_id") == pc.get("building_id") and not c.get("off_grid")
+    phone = _require_phone(c, world)
+    if phone and (kind in PHONE_FIRST or not at_home):
+        return True
+    if not at_home:
+        return has_computer(c, world) and not pc        # a laptop left at home (the old rule); a desktop needs them home
+    free = home_computer(c, world, free_for=c["id"])
+    if not free:
+        if phone:
+            return True
+        user = ((world.get("characters") or {}).get(pc.get("occupied_by")) or {}).get("name") or "Someone"
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": (
+            f"{user.split(' ')[0]} is on the computer right now. Wait for your turn, ask them, or do something else.")})
+        return False
+    from systems.props import prop_distance
+    if prop_distance(c, free) <= INTERACT_WALK_RADIUS and (c.get("posture") == "sitting_seat" or not _seat_near(
+            world, free, "computer_use")):
+        free["occupied_by"] = c["id"]
+        c["_computer_prop_id"] = free["id"]
+        return True
+    _route_interact(c, world, {"target": free["id"], "interaction": "computer_use"}, world.get("definitions") or {})
+    act = c.get("activity") or {}
+    if act.get("target_id") == free["id"] and act.get("phase") == "walking":
+        act["then_action"] = dict(action, _at_computer=True, _computer_prop_id=free["id"])
+        act["computer_prop_id"] = free["id"]
+        return False
+    # sat straight down (already beside it): go ahead from here
+    free["occupied_by"] = c["id"]
+    c["_computer_prop_id"] = free["id"]
+    return True
+
+
+def _mark_at_computer(c):
+    """The computer activity just started holds the desk computer they're sitting at (so it isn't freed as stale)."""
+    pid = c.pop("_computer_prop_id", None)
+    if pid and c.get("activity"):
+        c["activity"]["computer_prop_id"] = pid
 
 
 # Ear-hold (calls) vs screen-tap (text/check/read) -- two distinct loops
@@ -5240,6 +5301,14 @@ def _set_phone_animation(c, interaction):
 
 
 def _set_computer_animation(c, world):
+    _mark_at_computer(c)
+    if (c.get("activity") or {}).get("computer_prop_id"):
+        c["animation_state"] = "sit_work"
+        return
+    _set_computer_animation_device(c, world)
+
+
+def _set_computer_animation_device(c, world):
     """The computer_* routes below are gated by _require_phone_or_computer,
     which accepts a phone as a substitute when no computer prop exists --
     but they used to unconditionally play "sit_work" (a seated-at-a-desk
@@ -5576,7 +5645,7 @@ def _route_phone_send_text(c, world, action):
     phone = _require_phone(c, world)
     if phone:
         phone["location"] = "held"
-    elif not _require_phone_or_computer(c, world):
+    elif not _require_phone_or_computer(c, world, action):
         return
     target_id = action.get("target_id") or action.get("target")
     message   = action.get("message", "")
@@ -6315,18 +6384,24 @@ def _route_drive_car_to(c, world, action):
 # =========================================================
 
 def _route_computer(c, world, action, interaction_id):
-    if not _require_phone_or_computer(c, world):
+    if not _require_phone_or_computer(c, world, action):
         return
     c["activity"] = _occupy(c, world, _scaffold(c, world, interaction_id,
                                target_id=action.get("target"),
                                interaction=interaction_id))
     _set_computer_animation(c, world)
+    from systems import computer_activities as CA
+    if c.get("activity") and interaction_id in CA.RUN:
+        try:
+            CA.run(c, world, dict(action, type=interaction_id))
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[computer] {interaction_id}: {exc!r}")
 
 
 # ─── wikipedia research ───────────────────────────────────────────────────────
 
 def _route_computer_wiki_research(c, world, action):
-    if not _require_phone_or_computer(c, world):
+    if not _require_phone_or_computer(c, world, action):
         return
     keyword = action.get("keyword") or action.get("args", {}).get("keyword", "")
     c["activity"] = _occupy(c, world, _scaffold(c, world, "computer_wiki_research",
@@ -6373,7 +6448,7 @@ def _route_computer_wiki_research(c, world, action):
 # ─── news (see systems/curiosity.py -- only offered to curious characters) ────
 
 def _route_computer_news(c, world, action):
-    if not _require_phone_or_computer(c, world):
+    if not _require_phone_or_computer(c, world, action):
         return
     c["activity"] = _occupy(c, world, _scaffold(c, world, "computer_news", interaction="computer_news"))
     _set_computer_animation(c, world)
@@ -6449,7 +6524,7 @@ def _set_alarm_for_minute(c, minute_of_day):
 # ─── job search / apply ───────────────────────────────────────────────────────
 
 def _route_computer_job_search(c, world, action):
-    if not _require_phone_or_computer(c, world):
+    if not _require_phone_or_computer(c, world, action):
         return
     listings = world.get("job_listings", [])
     c["activity"] = _occupy(c, world, _scaffold(c, world, "computer_job_search", interaction="computer_job_search"))
@@ -6464,7 +6539,7 @@ def _route_write_refine_resume(c, world, action):
     jobs.py::_interview_invite_chance() as a persistent bonus on every
     future application, not a one-shot consumed boost -- a better resume
     stays better."""
-    if not _require_phone_or_computer(c, world):
+    if not _require_phone_or_computer(c, world, action):
         return
     c["activity"] = _occupy(c, world, _scaffold(c, world, "write_refine_resume",
                                interaction="write_refine_resume",
@@ -6475,7 +6550,7 @@ def _route_write_refine_resume(c, world, action):
 
 
 def _route_computer_apply_for_job(c, world, action):
-    if not _require_phone_or_computer(c, world):
+    if not _require_phone_or_computer(c, world, action):
         return
     from systems.jobs import apply_for_job
     job_id = action.get("job_id") or action.get("target")
@@ -6502,7 +6577,7 @@ def _route_computer_email(c, world, action):
     computer_check_email itself, which had zero data behavior beyond
     scaffolding the activity). Retired in favor of the same
     apply_speech/conversations.py path everything else now uses."""
-    if not _require_phone_or_computer(c, world):
+    if not _require_phone_or_computer(c, world, action):
         return
     atype = action.get("type", "computer_check_email")
     c["activity"] = _occupy(c, world, _scaffold(c, world, atype, interaction=atype))
@@ -6542,7 +6617,7 @@ def _route_computer_email(c, world, action):
 # phone or computer, same gating shape as every other online action above.
 
 def _route_browse_second_hand_marketplace(c, world, action):
-    if not _require_phone_or_computer(c, world):
+    if not _require_phone_or_computer(c, world, action):
         return
     from systems.marketplace import browse_listings
     listings = browse_listings(world, exclude_household_id=c.get("household_id"))
@@ -6553,7 +6628,7 @@ def _route_browse_second_hand_marketplace(c, world, action):
 
 
 def _route_sell_prop_item_second_hand(c, world, action):
-    if not _require_phone_or_computer(c, world):
+    if not _require_phone_or_computer(c, world, action):
         return
     prop_id = action.get("prop_id") or action.get("target")
     if not prop_id:
@@ -6568,7 +6643,7 @@ def _route_sell_prop_item_second_hand(c, world, action):
 
 
 def _route_buy_prop_item_second_hand(c, world, action):
-    if not _require_phone_or_computer(c, world):
+    if not _require_phone_or_computer(c, world, action):
         return
     listing_id = action.get("listing_id") or action.get("target")
     if not listing_id:
@@ -6582,7 +6657,7 @@ def _route_buy_prop_item_second_hand(c, world, action):
 
 
 def _route_estimate_avg_sell_value(c, world, action):
-    if not _require_phone_or_computer(c, world):
+    if not _require_phone_or_computer(c, world, action):
         return
     template_id = action.get("template_id") or action.get("target")
     if not template_id:
@@ -6603,19 +6678,47 @@ def _route_estimate_avg_sell_value(c, world, action):
 # Reachable from phone or computer, same gating shape as the second-hand
 # marketplace above.
 
-def _route_browse_darknet_market(c, world, action):
-    if not _require_phone_or_computer(c, world):
+def _route_call_dealer(c, world, action):
+    """Call a dealer they have a number for (systems/drug_contacts.py) and arrange a handover."""
+    if not _require_phone(c, world):
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": "You need your phone for that."})
         return
+    from systems.drug_contacts import call
+    res = call(c, world, action.get("target") or action.get("target_id") or action.get("target_description") or "",
+               action.get("detail") or action.get("what"))
+    c["activity"] = _occupy(c, world, _scaffold(c, world, "phone_call", interaction="phone_call", duration=90))
+    c["activity"]["dealer_call"] = res
+    _set_phone_animation(c, "phone")
+    from brain.cognition_scheduler import wake_character
+    wake_character(c, world, "noticed_commotion", {"summary": res.get("line")})
+
+
+def _route_browse_darknet_market(c, world, action):
+    if not _require_phone_or_computer(c, world, action):
+        return
+    try:
+        from systems.drug_contacts import ensure_darknet_vendors
+        ensure_darknet_vendors(world)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[darknet] vendors: {exc!r}")
     from systems.darknet import browse_darknet_listings
     listings = browse_darknet_listings(world, category=action.get("category"))
     c["activity"] = _occupy(c, world, _scaffold(c, world, "browse_darknet_market",
                                interaction="browse_darknet_market"))
     c["activity"]["darknet_listings"] = listings
     _set_computer_animation(c, world)
+    # what they saw, so they can order one (order_darknet_listing, target = the listing id)
+    if listings:
+        rows = "; ".join(f"{l['id']}: {l.get('title')} ${l.get('price')}" for l in listings[:8])
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "noticed_commotion", {"summary": (
+            f"On the darknet market: {rows}. To buy one: order_darknet_listing with the listing id as target "
+            f"(drugs come by mail in a day or two).")})
 
 
 def _route_order_darknet_listing(c, world, action):
-    if not _require_phone_or_computer(c, world):
+    if not _require_phone_or_computer(c, world, action):
         return
     listing_id = action.get("listing_id") or action.get("target")
     if not listing_id:

@@ -644,7 +644,25 @@ def get_computer(c, world):
         owner = characters.get(item.get("placed_by"))
         if owner and owner.get("household_id") == household_id:
             return item
-    return None
+    # the family's desktop computer (a prop). Live (2026-12-15): it never counted, so a kid with no phone never saw a
+    # game, a video or a web page on the menu -- only "use computer", which ran as journaling
+    return home_computer(c, world)
+
+
+def home_computer(c, world, free_for=None):
+    """The desktop computer (a prop tagged "computer") in their home; with free_for, one nobody else is sitting at if
+    there is one."""
+    hh = (world.get("households") or {}).get(c.get("household_id")) or {}
+    homes = set(hh.get("building_ids") or []) | ({hh["home_id"]} if hh.get("home_id") else set())
+    if not homes:
+        return None
+    tpls = (world.get("definitions") or {}).get("prop_templates") or {}
+    found = [p for p in world.get("props") or []
+             if p.get("building_id") in homes and "computer" in ((tpls.get(p.get("template")) or {}).get("tags") or [])]
+    if free_for:
+        free = [p for p in found if p.get("occupied_by") in (None, free_for)]
+        return free[0] if free else None
+    return found[0] if found else None
 
 
 def has_computer(c, world):

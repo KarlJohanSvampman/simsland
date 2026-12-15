@@ -639,6 +639,9 @@ def _done(c, world, v, choice, price):
     got = None
     if choice and choice[0] == "product":
         got = _give(c, world, choice[1].get("item_template"))
+        if v.get("template") == "drug_dealer":
+            from systems.drug_contacts import on_bought_from_seller
+            on_bought_from_seller(c, world, v)
         if choice[1].get("item_template") == "condoms":
             c.pop("_needs_condoms", None)
             for it in reversed(c.get("inventory") or []):

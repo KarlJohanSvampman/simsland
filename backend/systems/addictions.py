@@ -251,6 +251,11 @@ def _addictions_hour(c, world, templates, sim_time):
     addictions = c.get("addictions")
     if not addictions:
         return
+    try:                                                  # hooked on something illegal: comes across a dealer
+        from systems.drug_contacts import maybe_find_contact
+        maybe_find_contact(c, world)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[drug_contacts] {exc!r}")
     for key, entry in addictions.items():
         tmpl = templates.get(key)
         if not tmpl or entry.get("usages", 0) <= 0:

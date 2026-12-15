@@ -103,6 +103,11 @@ def pass_time(c, world, rng=random):
         options.append(("tv", 1.0))
     if phone:
         options.append(("scroll", 1.0))
+    from systems.personal_items import home_computer
+    pc = home_computer(c, world, free_for=c.get("id"))
+    if pc and pc.get("building_id") == c.get("building_id"):
+        age = float(c.get("age") or 30)
+        options.append(("computer", 2.0 if age < 16 else 0.7))     # kids game (the user, 2026-12-15)
     options.append(("sit", 0.4))
     pick = rng.choices([o for o, _ in options], weights=[w for _, w in options])[0]
     if pick == "tv":
@@ -110,6 +115,13 @@ def pass_time(c, world, rng=random):
         if start_activity(c, world, "watch_tv"):
             _cap(c, world)
             return "tv"
+        pick = "scroll" if phone else "sit"
+    if pick == "computer":
+        from systems.activities import start_activity
+        what = "play_computer_game" if (float(c.get("age") or 30) < 16 or rng.random() < 0.4) else "watch_online_videos"
+        if start_activity(c, world, what):
+            _cap(c, world)
+            return what
         pick = "scroll" if phone else "sit"
     if pick == "scroll":
         kind = rng.choice(["computer_social_media", "computer_news", "computer_videos"])

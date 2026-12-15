@@ -354,7 +354,8 @@ def clear_stale_occupancy(world):
             return False
         act = c.get("activity") or {}
         occ = c.get("occupying") or {}
-        if act.get("target_id") == prop["id"] or c.get("seat_prop_id") == prop["id"]:
+        if act.get("target_id") == prop["id"] or c.get("seat_prop_id") == prop["id"] \
+                or act.get("computer_prop_id") == prop["id"]:
             return True
         if occ.get("prop_id") == prop["id"] and (anchor_name is None or occ.get("anchor_name") == anchor_name):
             return True
