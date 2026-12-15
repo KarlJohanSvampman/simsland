@@ -78,3 +78,11 @@ def test_not_found_then_calls(monkeypatch):
     H._give_up(a, w)
     assert sent and sent[0][0] == "b" and ("called" in a["cognition"]["staged_knowledge"][-1]
                                            or "texted" in a["cognition"]["staged_knowledge"][-1])
+
+
+def test_an_answer_means_no_new_search():
+    w, a, b = _setup()
+    a["last_seen"]["b"] = {"room_id": "h2:restroom_2", "building_id": "h2", "x": 6, "y": 6, "tick": 190, "heard": True}
+    assert not H.should_search(a, w, "b")                     # they just answered: she knows where
+    w["tick"] = 190 + H.HEARD_VALID_S + 1
+    assert H.should_search(a, w, "b")                         # a long while later: look again
