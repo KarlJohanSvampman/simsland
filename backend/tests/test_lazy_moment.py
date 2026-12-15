@@ -143,26 +143,31 @@ PI.get_item_by_id = lambda c, i: next((x for x in c.get("_inv", []) if x["id"] =
 P.find_charger_for = lambda c, d: charger
 w = W(0)
 c = {"id": "p", "_inv": [phone], "activity": None}
+I, U, CH = (P.DEFAULT_IDLE_DRAIN / P.RATE_UNIT_TICKS, P.DEFAULT_IN_USE_DRAIN / P.RATE_UNIT_TICKS,
+            0.8 / P.RATE_UNIT_TICKS)                    # authored per sim minute, applied per tick
 P.sync_batteries(c, w)
 due = [t["due"] for t in w.get("timers", []) if t["owner"] == "battery:p"]
-check("an idle phone's switching-off point has a timer", due and abs(due[0] - 50.0 / P.DEFAULT_IDLE_DRAIN) < 1, due)
-c["activity"] = {"interaction": "phone_call"}            # on the phone from tick 100 (their update notes it)
-w["sim_time"] = w["tick"] = 100
+check("an idle phone's switching-off point has a timer", due and abs(due[0] - 50.0 / I) < 1, due)
+c["activity"] = {"interaction": "phone_call"}            # on the phone from tick 1000 (their update notes it)
+w["sim_time"] = w["tick"] = 1000
 P.sync_batteries(c, w)
-check("idle drain up to the change of regime", abs(phone["states"]["battery"] - (50 - 100 * P.DEFAULT_IDLE_DRAIN)) < 1e-6)
-w["sim_time"] = w["tick"] = 200
+b1 = 50 - 1000 * I
+check("idle drain up to the change of regime", abs(phone["states"]["battery"] - b1) < 0.01, (phone["states"], b1))
+w["sim_time"] = w["tick"] = 2000
 P.sync_batteries(c, w)
-check("... in-use drain after it", abs(phone["states"]["battery"] - (45 - 100 * P.DEFAULT_IN_USE_DRAIN)) < 1e-6, phone["states"])
+b2 = b1 - 1000 * U
+check("... in-use drain after it", abs(phone["states"]["battery"] - b2) < 0.01, phone["states"])
 c["activity"] = {"interaction": "charge", "device_item_id": "ph"}
 P.sync_batteries(c, w)
-w["sim_time"] = w["tick"] = 250
+w["sim_time"] = w["tick"] = 2500
 P.sync_batteries(c, w)
-check("charging at the charger's rate", abs(phone["states"]["battery"] - (15 + 50 * 0.8)) < 1e-6, phone["states"])
+b3 = b2 + 500 * CH
+check("charging at the charger's rate", abs(phone["states"]["battery"] - b3) < 0.01, phone["states"])
 due = [t["due"] for t in w.get("timers", []) if t["owner"] == "battery:p"]
-check("... with a timer for when it is full", due and abs(due[0] - (250 + (100 - 55) / 0.8)) < 1, due)
+check("... with a timer for when it is full", due and abs(due[0] - (2500 + (100 - b3) / CH)) < 1, due)
 c["activity"] = None
 P.sync_batteries(c, w)
-w["sim_time"] = w["tick"] = 250 + int(55 / P.DEFAULT_IDLE_DRAIN) + 5
+w["sim_time"] = w["tick"] = 2500 + int(b3 / I) + 5
 P._on_battery_timer({**w, "characters": {"p": c}}, {"owner": "battery:p"})
 check("an empty phone switches off", phone["states"]["battery"] == 0 and phone["states"]["powered_on"] is False, phone["states"])
 

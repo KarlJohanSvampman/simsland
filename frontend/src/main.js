@@ -2912,6 +2912,44 @@ function _updateShelfItems(){
   }
 }
 
+// The user (2026-12-15): Ctrl-click an item on the map to see what it is -- and for a pile of things on one spot,
+// everything in it. Lists every placed item within half a tile of the one picked, with what's known about each.
+function _itemPileHtml(itemId){
+  const all = (_worldState && _worldState.placed_items) || {};
+  const me = all[itemId];
+  if(!me) return "";
+  const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (ch) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[ch]));
+  const pile = Object.values(all).filter((it) => it && Math.abs((it.x ?? 0) - (me.x ?? 0)) <= 0.5
+    && Math.abs((it.y ?? 0) - (me.y ?? 0)) <= 0.5 && (it.building_id || null) === (me.building_id || null));
+  pile.sort((a, b) => (a.id === itemId ? -1 : b.id === itemId ? 1 : String(a.name).localeCompare(String(b.name))));
+  const states = (it) => Object.entries(it.states || {}).filter(([, v]) => v !== null && v !== "" && typeof v !== "object")
+    .map(([k, v]) => `${esc(k.replace(/_/g, " "))}: ${esc(typeof v === "number" ? Math.round(v * 10) / 10 : v)}`).join(", ");
+  const row = (it) => {
+    const tpl = (definitions?.item_templates || {})[it.template_id] || {};
+    const name = it.name || tpl.name || it.template_id || it.id;
+    const qty = (it.quantity || 1) > 1 ? ` &times;${it.quantity}` : "";
+    const cat = it.category || tpl.category || it.object_type || "";
+    const st = states(it);
+    // whose it is (the user, 2026-12-15: "the inspector should say whom it belongs to"): the owner of a personal
+    // thing; a fixture (a door) or the mail belongs to the house; litter and anything else, whoever left it there
+    const by = it.placed_by || it.left_by;
+    const owner = it.owner_id ? _charName(it.owner_id)
+      : (it.fixture || String(it.object_type || "").startsWith("door") || it.template_id === "document" && !by)
+        ? (it.building_id ? `the house (${_charName(it.building_id)})` : "the house")
+        : null;
+    const extra = [owner ? `belongs to ${esc(owner)}` : (by ? `left by ${esc(_charName(by))}` : "nobody's"),
+                   owner && by && by !== it.owner_id ? `put down by ${esc(_charName(by))}` : "",
+                   it.room_id ? esc(String(it.room_id).split(":").pop().replace(/_\d+$/, "").replace(/_/g, " ")) : ""]
+      .filter(Boolean).join(" · ");
+    return `<div style="margin:4px 0;${it.id === itemId ? "" : "opacity:.9"}"><b>${esc(name)}</b>${qty}`
+      + `${cat ? ` <span style="opacity:.6">(${esc(cat)})</span>` : ""}`
+      + `${st ? `<br><span style="font-size:11px">${st}</span>` : ""}`
+      + `${extra ? `<br><span style="font-size:11px;opacity:.7">${extra}</span>` : ""}</div>`;
+  };
+  const head = pile.length > 1 ? `<div style="margin-top:8px"><b>Here (${pile.length} things)</b></div>` : `<div style="margin-top:8px"></div>`;
+  return head + pile.map(row).join("");
+}
+
 async function updatePlacedItems(state){
 
   const active = new Set();
@@ -5108,6 +5146,7 @@ renderer.domElement.addEventListener(
           ${d.tileType ? `Type: ${d.tileType}<br>` : ""}
           ${resolvedCategory ? `Category: ${resolvedCategory}<br>` : ""}
           <span style="opacity:.6; font-size: 11px;">${d.id || ""}</span>
+          ${d.type === "placed_item" ? _itemPileHtml(d.id) : ""}
         `;
     }
   }

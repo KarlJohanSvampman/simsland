@@ -5405,6 +5405,13 @@ def _route_phone_send_text(c, world, action):
         return
     target_id = action.get("target_id") or action.get("target")
     message   = action.get("message", "")
+    other = (world.get("characters") or {}).get(target_id) if target_id else None
+    if other is not None and message:
+        # texts with words count as tries too (systems/contact_attempts.py): a few unanswered and they leave it a while
+        from systems import contact_attempts as _tries
+        if not _tries.allowed(world, c, other):
+            return
+        _tries.note(world, c, other, "text")
     if target_id and message:
         speech = {
             "target":       target_id,

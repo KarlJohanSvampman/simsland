@@ -271,6 +271,11 @@ def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=T
     have = active_between(world, a["id"], b["id"])
     if have:
         return have
+    try:
+        from systems import contact_attempts as _tries     # they're talking: nobody is waiting on an answer any more
+        _tries.answered(world, a["id"], b["id"])
+    except Exception:                                     # noqa: BLE001
+        pass
     if medium not in ("call", "text", "email"):           # (a call / text was counted when placed: initiate)
         try:
             from systems.pestering import note as _pester  # coming at them again and again: it boils over
@@ -336,6 +341,10 @@ def initiate(world, a, b, medium="call"):
     with the caller's own first words written too. Returns the entry, or None (no answer: a missed call)."""
     if active_between(world, a["id"], b["id"]):
         return None
+    from systems import contact_attempts as _tries      # tried them a few times already: leave it a while
+    if not _tries.allowed(world, a, b):
+        return None
+    _tries.note(world, a, b, medium)
     try:
         from systems.pestering import note as _pester     # rung / texted again and again by the same one
         _pester(world, a, b, "calling" if medium == "call" else "texting")
@@ -344,21 +353,41 @@ def initiate(world, a, b, medium="call"):
     from brain.conversations import get_or_create_conversation
     from cpl import participants as _parts
     if medium == "call" and not _parts.channel_open(world, b, "call"):
-        _missed(world, a, b, None)
+        _missed(world, a, b, None, medium)
         return None
     from systems.conversation_interest import check_conversation_interest
     accepted, engagement, excuse = check_conversation_interest(b, world, "general", a["id"])
     if not accepted:
-        _missed(world, a, b, excuse)
+        _missed(world, a, b, excuse, medium)
         _stats(world)["declined"] += 1
         return None
     conv = get_or_create_conversation(world, [a["id"], b["id"]], topic="general", medium=medium)
     return start(world, conv, a, b, medium, opener=None, engagement=engagement)
 
 
-def _missed(world, a, b, excuse):
+def _missed(world, a, b, excuse, medium="call"):
+    """No answer. A call leaves a voicemail -- who and why the first time, a short "me again" after that. A text that
+    isn't taken up still arrives: it sits unanswered on their phone (it used to leave a "voicemail")."""
     from systems import voicemail             # who called and why, not an empty message (systems/voicemail.py)
-    voicemail.leave(world, a, b, excuse=excuse)
+    from systems import contact_attempts as _tries
+    n = _tries.unanswered(a, b["id"])
+    if medium in ("text", "email"):
+        from systems.inbox import record
+        body = _tries.follow_up(a, b, n, medium) if n >= 2 else voicemail.purpose(world, a, b)
+        record(world, a, medium, "out", b["id"], body, note="no reply yet")
+        record(world, b, medium, "in", a["id"], body)
+        try:
+            alert(world, b, "message", a["id"], body)
+        except Exception:                                 # noqa: BLE001
+            pass
+        try:
+            from brain.memory import store_memory
+            store_memory(a, f"I texted {b.get('name') or 'them'}: \"{body}\" -- no reply yet", importance=0.25,
+                         tags=["phone", "text"], people=[b["id"]], tick=world.get("tick", 0), source="internal")
+        except Exception:                                 # noqa: BLE001
+            pass
+        return
+    voicemail.leave(world, a, b, excuse=excuse, follow_up=(_tries.follow_up(a, b, n, "call") if n >= 2 else None))
 
 
 def _submit(entry):

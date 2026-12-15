@@ -64,12 +64,13 @@ def compose(world, caller, callee, said=None, topic=None, business=None):
     return f"Hi {_first(callee)}, it's {_first(caller)}. {what} Call me back when you get this."
 
 
-def leave(world, caller, callee, said=None, topic=None, business=None, excuse=None, callback=True):
-    """The call went unanswered: leave the voicemail (see the module docstring). Returns the message text."""
+def leave(world, caller, callee, said=None, topic=None, business=None, excuse=None, callback=True, follow_up=None):
+    """The call went unanswered: leave the voicemail (see the module docstring). Returns the message text.
+    follow_up: the 2nd or later try in a row (systems/contact_attempts.py) -- a short "me again", not the whole message."""
     if not caller or not callee:
         return None
     tick = world.get("tick", 0)
-    text = compose(world, caller, callee, said, topic, business)
+    text = follow_up or compose(world, caller, callee, said, topic, business)
     from systems.inbox import get_character_inbox, add_message
     add_message(get_character_inbox(callee), "voicemail", caller["id"], callee["id"], text, tick,
                 metadata={"topic": topic, "missed_call": True, "decline_reason": excuse,
