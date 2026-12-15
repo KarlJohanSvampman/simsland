@@ -88,9 +88,11 @@ def ensure_traits(c):
         if "conformist" not in have and "nonconformist" not in have:
             r = rng.random()
             non = NONCONFORMIST_SHARE * (3 if "independent" in have else 1)
-            if "conforming" in have or r < CONFORMIST_SHARE:
+            from systems.trait_conflicts import conflicts
+            fits = lambda t: not any(conflicts(c, t))                                    # noqa: E731
+            if ("conforming" in have or r < CONFORMIST_SHARE) and fits("conformist"):
                 c.setdefault("traits", []).append("conformist")
-            elif r < CONFORMIST_SHARE + non:
+            elif r < CONFORMIST_SHARE + non and fits("nonconformist"):
                 c.setdefault("traits", []).append("nonconformist")
         if "validation_seeking" not in have and rng.random() < VALIDATION_SHARE:
             c.setdefault("traits", []).append("validation_seeking")
