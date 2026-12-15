@@ -1,0 +1,274 @@
+"""
+systems/item_fetch.py -- getting what an activity needs, and what becomes of it afterwards (the user, 2026-12-15: "when they
+want to do a certain activity that requires items they need to find them first and get them as part of setting up for
+this activity ... unless someone puts the items back or in storage elsewhere after finishing the activity they will be
+left lying around").
+
+The old design for this (hobby_planner.plan_hobby -> the activity queue's search_room / retrieve_item / return_item tasks)
+was never wired in -- plan_hobby is called nowhere -- and its two executors (activities.py::_execute_search_room,
+_execute_retrieve_or_return) were never written: dispatching either would have crashed. This makes them real, on real
+items in real storage (systems/home_stock.py):
+
+  NEEDS[activity] -- what it takes: a list of "one of these" groups ("toothbrush"; "markers" or "pencil" or "paint_set").
+  prepare(c, world, activity) at start_activity:
+    "ok"        everything's on them already (in a pocket or a hand)
+    "fetching"  some of it is at home: a queue of fetches (walk to the cabinet / where it's lying, take it out -- it's in
+                their hand, drawn there), then the activity itself (task "begin_activity")
+    "missing"   not to be had: not theirs, not the household's, nowhere at home -- they're told, it's remembered, and they
+                want to buy one
+    Only their own things or the household's common things are taken -- not someone else's toothbrush.
+  after the activity (event activity_finished): whatever was fetched for it is put back where it came from (a return
+    trip, queued) by the tidy -- or left where they are, lying out (systems/litter.py's leave_chance), theirs or the
+    household's, until someone puts it away.
+"""
+
+import random
+
+NEEDS = {
+    "brush_teeth":  [("toothbrush",)],
+    "apply_makeup": [("makeup_kit",)],
+    "shave":        [("razor", "electric_razor")],
+    "read_book":    [("book", "reference_books", "school_books")],
+    "make_drawing": [("markers", "pencil", "paint_set")],
+    "paint":        [("paint_set",), ("canvas",), ("brush",)],
+    "water_plants": [("watering_can",)],
+}
+REACH = 1.6
+FETCH_GIVE_UP_S = 5 * 60
+
+
+def _mine_or_ours(c, item):
+    oid = item.get("owner_id")
+    return oid in (None, c.get("id")) and (item.get("shared") or oid == c.get("id") or
+                                          item.get("household_id") in (None, c.get("household_id")))
+
+
+def _on_them(c, templates):
+    for it in list(c.get("inventory") or []) + list(c.get("held_stack") or []):
+        if it.get("template_id") in templates:
+            return it
+    return None
+
+
+def _find_at_home(c, world, templates):
+    """(item, source): source {"container_id"} for storage, {"placed": True} for one lying about. Their own first, then
+    the household's common ones; nearest storage first."""
+    hh = (world.get("households") or {}).get(c.get("household_id")) or {}
+    from systems.home_stock import storage_in_home, home_buildings
+    homes = home_buildings(hh)
+    cands = []
+    for prop, _room in storage_in_home(world, hh):
+        for it in prop.get("items") or []:
+            if it.get("template_id") in templates and _mine_or_ours(c, it):
+                cands.append((it, {"container_id": prop["id"]}, prop.get("x", 0), prop.get("y", 0)))
+    for it in (world.get("placed_items") or {}).values():
+        if isinstance(it, dict) and it.get("template_id") in templates and it.get("building_id") in homes \
+                and _mine_or_ours(c, it):                 # lying out, or kept loose where it belongs
+            cands.append((it, {"placed": True}, it.get("x", 0), it.get("y", 0)))
+    if not cands:
+        return None, None
+    cx, cy = c.get("x", 0), c.get("y", 0)
+    it, src, _, _ = min(cands, key=lambda t: (t[0].get("owner_id") != c.get("id"), abs(t[2] - cx) + abs(t[3] - cy)))
+    return it, src
+
+
+def _tname(world, tid):
+    return ((((world.get("definitions") or {}).get("item_templates") or {}).get(tid) or {}).get("name")
+            or str(tid).replace("_", " ")).lower()
+
+
+def prepare(c, world, activity):
+    if c.get("_items_ready_for") == activity:
+        c.pop("_items_ready_for", None)
+        return "ok"
+    needs = NEEDS.get(activity)
+    if not needs or c.get("is_workplace_npc"):
+        return "ok"
+    fetch, missing = [], []
+    for group in needs:
+        if _on_them(c, group):
+            continue
+        it, src = _find_at_home(c, world, group)
+        if it is None:
+            missing.append(group)
+        else:
+            fetch.append((it, src))
+    if missing:
+        what = " and ".join(" or ".join(_tname(world, t) for t in g) for g in missing)
+        tick = world.get("tick", 0)
+        from brain.memory import store_memory
+        store_memory(c, f"I wanted to {activity.replace('_', ' ')} but there's no {what} -- none of mine, none at home.",
+                     importance=0.35, tags=["missing_item"], tick=tick, source="internal")
+        try:
+            from systems.persistent_desires import add_desire
+            add_desire(c, "buy_item", target=missing[0][0], importance=0.5)
+        except Exception:                                 # noqa: BLE001
+            pass
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": f"You can't {activity.replace('_', ' ')}: there's no {what} at "
+                                                       f"home -- not yours, and no one's for everyone to use."})
+        return "missing"
+    if not fetch:
+        return "ok"
+    from systems.activity_queue import queue_task, process_activity_queue
+    last = None
+    for it, src in fetch:
+        last = queue_task(c, "retrieve_item", {"item_id": it["id"], "template_id": it.get("template_id"),
+                                               "container_id": src.get("container_id"), "placed": bool(src.get("placed")),
+                                               "for": activity}, depends_on=[last] if last else None)
+    queue_task(c, "begin_activity", {"activity": activity}, depends_on=[last])
+    process_activity_queue(c, world)
+    return "fetching"
+
+
+# ── the fetch / put-back step (activities.py::_execute_retrieve_or_return) ───────────────────────────────────────────
+
+def _target_point(world, act):
+    from systems.containers import resolve_container
+    if act.get("spot"):                                   # back to where it's kept loose
+        return (act["spot"].get("x", 0), act["spot"].get("y", 0)), None
+    if act.get("container_id") or (act.get("target_id") and not act.get("placed")):
+        prop = resolve_container(None, world, act.get("container_id") or act.get("target_id"))
+        if prop is not None and "x" in prop:
+            try:
+                from systems.action_router import _walk_target_for
+                return _walk_target_for(prop, "grab_item"), prop
+            except Exception:                             # noqa: BLE001
+                return (prop.get("x", 0), prop.get("y", 0)), prop
+    it = (world.get("placed_items") or {}).get(act.get("item_id"))
+    if it:
+        return (it.get("x", 0), it.get("y", 0)), None
+    return None, None
+
+
+def _done(c, world, task_type, ok, why):
+    from systems.activity_queue import mark_queue_task_done
+    from systems.occupancy import interrupt_activity
+    mark_queue_task_done(c, task_type, success=ok)
+    interrupt_activity(c, world, reason=why, outcome="completed" if ok else "interrupted")
+    return False
+
+
+def execute(c, world, act):
+    """One step of fetching (or putting back) a thing: walk there, then take it out (or put it in). False when over."""
+    returning = bool(act.get("is_return")) or act.get("type") == "return_item"
+    kind = "return_item" if returning else "retrieve_item"
+    point, prop = _target_point(world, act)
+    if point is None:
+        return _done(c, world, kind, False, "it wasn't where it should be")
+    x, y = point
+    if abs(c.get("x", 0) - x) + abs(c.get("y", 0) - y) > REACH:
+        if c.get("is_moving"):
+            return True
+        if world.get("tick", 0) - act.get("phase_started_tick", 0) > FETCH_GIVE_UP_S or act.get("_route_failed"):
+            return _done(c, world, kind, False, "couldn't get to it")
+        from systems.navigation import plan_character_route
+        c["move_target"] = {"x": x, "y": y, "target_type": "item"}
+        if plan_character_route(world, c, x, y):
+            from systems.movement import start_moving
+            c["animation_state"] = "walk"
+            start_moving(c, world)
+            return True
+        act["_route_failed"] = True
+        return True
+    from systems.containers import remove_from_container, add_to_container
+    if returning:
+        it = next((i for i in c.get("inventory") or [] if i.get("id") == act.get("item_id")), None)
+        if it and prop is not None:
+            c["inventory"].remove(it)
+            it["location"] = "stored"
+            it.pop("_fetched", None)
+            add_to_container(prop, it)
+            return _done(c, world, kind, True, f"put the {it.get('name', 'thing')} back")
+        if it and act.get("spot"):
+            c["inventory"].remove(it)
+            it.pop("_fetched", None)
+            it.update(location="placed", x=act["spot"].get("x"), y=act["spot"].get("y"), building_id=c.get("building_id"),
+                      room_id=act["spot"].get("room_id"), kept_here=True)
+            world.setdefault("placed_items", {})[it["id"]] = it
+            try:
+                from sim_loop import _mark_dirty
+                _mark_dirty(world, placed_item_ids={it["id"]})
+            except Exception:                             # noqa: BLE001
+                pass
+            return _done(c, world, kind, True, f"put the {it.get('name', 'thing')} back where it's kept")
+        return _done(c, world, kind, False, "nothing to put back")
+    item_id = act.get("item_id")
+    if prop is not None:
+        it = next((i for i in prop.get("items") or [] if i.get("id") == item_id
+                   or (not item_id and i.get("template_id") == act.get("item_type"))), None)
+        if it:
+            remove_from_container(prop, it["id"])
+    else:
+        it = (world.get("placed_items") or {}).pop(item_id, None)
+        if it:
+            try:
+                from sim_loop import _mark_dirty
+                _mark_dirty(world, placed_item_ids={item_id})
+            except Exception:                             # noqa: BLE001
+                pass
+    if not it:
+        return _done(c, world, kind, False, "it wasn't there any more")
+    origin = {"container_id": prop["id"]} if prop is not None else {"x": it.get("x"), "y": it.get("y"),
+                                                                      "kept_here": bool(it.get("kept_here")),
+                                                                      "room_id": it.get("room_id")}
+    it.pop("kept_here", None)
+    for k in ("x", "y", "placed_by", "placed_at_tick", "on_prop", "left_by"):
+        it.pop(k, None)
+    it["location"] = "held"                               # in their hand -- drawn there (frontend held items)
+    it["_fetched"] = {"for": (act.get("_task_params") or {}).get("for") or act.get("for"), "from": origin}
+    from systems.personal_items import add_item
+    add_item(c, it)
+    try:
+        from systems.item_knowledge import record_item_location
+        if prop is not None:
+            from systems.privacy import prop_room
+            record_item_location(c, it.get("template_id"), prop["id"], prop_room(world, prop), world.get("tick", 0))
+    except Exception:                                     # noqa: BLE001
+        pass
+    return _done(c, world, kind, True, f"got the {it.get('name', 'thing')}")
+
+
+# ── afterwards ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def on_activity_finished(data, world, rng=random):
+    """What was fetched for it: put back where it came from (the tidy), or left lying where they are."""
+    c = ((world or {}).get("characters") or {}).get((data or {}).get("character_id"))
+    act_type = (data or {}).get("activity_type")
+    if not c or not act_type or act_type in ("retrieve_item", "return_item"):
+        return
+    used = [it for it in c.get("inventory") or [] if (it.get("_fetched") or {}).get("for") == act_type]
+    if not used:
+        return
+    from systems.litter import leave_chance
+    from systems.activity_queue import queue_task, process_activity_queue
+    queued = False
+    for it in used:
+        src = (it.get("_fetched") or {}).get("from") or {}
+        if (src.get("container_id") or src.get("kept_here")) and rng.random() >= leave_chance(c):
+            queue_task(c, "return_item", {"item_id": it["id"], "container_id": src.get("container_id"),
+                                          "spot": None if src.get("container_id") else src})
+            queued = True
+            continue
+        # left out where they are: on the table beside them, else the floor
+        c["inventory"].remove(it)
+        it.pop("_fetched", None)
+        from systems.litter import _near_surface
+        surf = _near_surface(c, world)
+        it.update(location="placed", x=(surf or c).get("x", 0), y=(surf or c).get("y", 0),
+                  building_id=c.get("building_id"), room_id=c.get("room_id"), left_by=c.get("id"),
+                  placed_by=c.get("id"), placed_at_tick=world.get("tick", 0))
+        if surf:
+            it["on_prop"] = surf.get("id")
+        world.setdefault("placed_items", {})[it["id"]] = it
+        try:
+            from sim_loop import _mark_dirty
+            _mark_dirty(world, placed_item_ids={it["id"]}, char_ids={c["id"]})
+        except Exception:                                 # noqa: BLE001
+            pass
+    if queued and not c.get("activity"):
+        process_activity_queue(c, world)
+
+
+from core.event_bus import subscribe as _subscribe   # noqa: E402
+_subscribe("activity_finished", on_activity_finished)

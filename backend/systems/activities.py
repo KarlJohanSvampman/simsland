@@ -1442,6 +1442,15 @@ def start_activity(
     if not config:
         return False
 
+    # What it needs, fetched first from where it's kept (systems/item_fetch.py): "fetching" -- they're on their way to
+    # get it, the activity follows; "missing" -- it can't be done
+    from systems.item_fetch import prepare as _prepare_items
+    _ready = _prepare_items(c, world, activity_type)
+    if _ready == "missing":
+        return False
+    if _ready == "fetching":
+        return True
+
     # Homework needs their school books (systems/evening_tasks.py)
     if activity_type == "do_homework":
         from systems.evening_tasks import has_school_books
@@ -1656,6 +1665,29 @@ def start_activity(
 # driven externally — by complete_activity()'s hobby-session branch, or an
 # explicit stand_up route — via _finish_seated(), not by this function
 # staying active.
+
+def _execute_retrieve_or_return(c, world, act):
+    """Fetch a thing from where it's kept (or lying), or put it back (systems/item_fetch.py). Called but never written
+    until 2026-12-15 -- dispatching a fetch crashed."""
+    from systems.item_fetch import execute
+    return execute(c, world, act)
+
+
+def _execute_search_room(c, world, act):
+    """Search a room's storage for a kind of thing (the old hobby-planner task). Finds it in their home: fetched like any
+    other; else the search fails and they know it's not there."""
+    from systems.item_fetch import _find_at_home, execute
+    if not act.get("item_id"):
+        it, src = _find_at_home(c, world, (act.get("item_type"),))
+        if it is None:
+            from systems.activity_queue import mark_queue_task_done
+            from systems.occupancy import interrupt_activity
+            mark_queue_task_done(c, "search_room", success=False)
+            interrupt_activity(c, world, reason="searched -- it isn't here", outcome="interrupted")
+            return False
+        act.update(item_id=it["id"], container_id=src.get("container_id"), placed=bool(src.get("placed")))
+    return execute(c, world, act)
+
 
 def _execute_use_seat(c, world, act):
     from systems.posture import set_posture

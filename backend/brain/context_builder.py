@@ -2603,7 +2603,7 @@ def _sec_lying_around(c, world):
     chars = world.get("characters") or {}
     rows = []
     for it in (world.get("placed_items") or {}).values():
-        if not isinstance(it, dict) or it.get("building_id", b) != b or it.get("fixture"):
+        if not isinstance(it, dict) or it.get("building_id", b) != b or it.get("fixture") or it.get("kept_here"):
             continue
         ot = str(it.get("object_type") or "")
         if ot.startswith("door"):

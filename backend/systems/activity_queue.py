@@ -296,6 +296,15 @@ def _dispatch_task(c, world, task):
     if t == "return_item":
         return _dispatch_return(c, world, task)
 
+    if t == "begin_activity":                               # what the fetching was for (systems/item_fetch.py)
+        from systems.activities import start_activity
+        c["_items_ready_for"] = p.get("activity")
+        ok = start_activity(c, world, p.get("activity"))
+        c.pop("_items_ready_for", None)
+        if ok:
+            task["status"] = "done"
+        return ok
+
     if t == "carry_seat":
         return _dispatch_carry_seat(c, world, task)
 
@@ -344,14 +353,18 @@ def _dispatch_retrieve(c, world, task):
 
     p            = task.get("params", {})
     container_id = p.get("container_id")
-    if not container_id:
+    if not container_id and not (p.get("placed") and p.get("item_id")):
         return False
 
     act                = _scaffold(c, world, "retrieve_item",
                                     target_id=container_id,
                                     interaction="interact",
                                     duration=300)
-    act["item_type"]   = p.get("item_type")
+    act["item_type"]   = p.get("item_type") or p.get("template_id")
+    act["item_id"]     = p.get("item_id")
+    act["container_id"]= container_id
+    act["placed"]      = bool(p.get("placed"))
+    act["for"]         = p.get("for")
     act["dest_prop_id"]= p.get("dest_prop_id")
     act["is_retrieve"] = True
     c["activity"]      = _occupy(c, world, act)
@@ -383,7 +396,7 @@ def _dispatch_return(c, world, task):
 
     p            = task.get("params", {})
     container_id = p.get("container_id")
-    if not container_id:
+    if not container_id and not p.get("spot"):
         return False
 
     act               = _scaffold(c, world, "return_item",
@@ -391,6 +404,9 @@ def _dispatch_return(c, world, task):
                                    interaction="interact",
                                    duration=180)
     act["item_type"]  = p.get("item_type")
+    act["item_id"]    = p.get("item_id")
+    act["container_id"] = container_id
+    act["spot"]       = p.get("spot")
     act["is_return"]  = True
     c["activity"]     = _occupy(c, world, act)
     c["_queue_task_id"]= task["id"]
