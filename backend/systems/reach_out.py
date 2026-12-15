@@ -134,7 +134,14 @@ def maybe_reach_out(c, world, rng=random):
     chars = world.get("characters") or {}
     for tid, strength, why, intention in reasons(c, world):
         o = chars.get(tid)
-        if not o or o is c or o.get("alive") is False or not apart(c, o):
+        if not o or o is c or o.get("alive") is False:
+            continue
+        from systems.house_search import should_search, start as _search
+        if should_search(c, world, tid):                  # last seen here at home: look round the house first
+            if rng.random() < CHANCE and _search(c, world, tid, why):
+                return (tid, "search")
+            return None
+        if not apart(c, o):
             continue
         if tick - log.get(tid, -10 ** 9) < PAIR_COOLDOWN_S:
             continue

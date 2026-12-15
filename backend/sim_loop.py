@@ -64,6 +64,7 @@ import systems.trades  # noqa: F401 -- registers the trade appointments' sweep
 import systems.work_attendance  # noqa: F401 -- calling in sick, the boss's ultimatum, performance reviews
 import systems.coping  # noqa: F401 -- distress -> smoking, drinking, using
 import systems.addictions  # noqa: F401 -- the one addictions list; gambling counted as it finishes
+import systems.house_search  # noqa: F401 -- looking for someone at home: room to room, calling their name
 import systems.reach_out  # noqa: F401 -- wanting to talk to someone who isn't here: call or text them
 import systems.relationship_strain  # noqa: F401 -- unmet intimacy -> rows with the partner, affairs
 import systems.emergency_calls  # noqa: F401 -- 911 calls written out and kept as conversations
@@ -1486,6 +1487,8 @@ def _job_phone_behavior(world, entry):
     if entry.get("event") == "character.building_changed":
         if data.get("from_building"):
             maybe_forget_phone(c, world, data["from_building"])
+            from systems.house_search import note_left   # "haven't left the house since" (looking for someone)
+            note_left(c, world, data["from_building"])
     elif entry.get("event") == "activity_finished":
         from systems.phone import maybe_pick_up_phone
         maybe_pick_up_phone(c, world)                     # getting up: the phone comes with them

@@ -766,6 +766,12 @@ def _route_move(c, world, action, mode="walk"):
     # Find target position from characters or props
     chars = world.get("characters", {})
     if target_id in chars:
+        # Someone they can't see, last seen here at home: look for them -- room to room, calling their name
+        # (systems/house_search.py) -- rather than walking straight to wherever they really are.
+        if not action.get("_found"):
+            from systems.house_search import should_search, start as _search
+            if should_search(c, world, target_id) and _search(c, world, target_id, "to go to them"):
+                return
         t = chars[target_id]
         c["move_target"] = {
             "x": t.get("x", 0),
