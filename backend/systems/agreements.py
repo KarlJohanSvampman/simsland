@@ -284,7 +284,7 @@ def sync(world):
                         continue
                     want.pop(dup)
                 want[(p, k["id"], t.get("id"))] = {"_created": k.get("created_tick") or 0, "_chore": ck,
-                    "mutual": mutual,
+                    "mutual": mutual, "importance": t.get("importance"), "asked_by": t.get("asked_by"),
                     "contract_id": k["id"], "term_id": t.get("id"), "title": k.get("title") or "an agreement",
                     "with": [o for o in parties if o != p], "responsible": who, "mine": mine, "obligation": ob[:120],
                     "kind": kind, "cadence": _cadence_for(kind, cadence, when), "activities": acts, "time": when,
@@ -400,6 +400,8 @@ def priority(world, v, holder_id, now):
         if other.get("household_id") and other.get("household_id") == me.get("household_id"):
             p += 1.0
             break
+    # how much it matters to whoever asked for it, as they put it when it was agreed (1-5; 3 when not said)
+    p += 1.5 * ((v.get("importance") or 3) - 3)
     kept, missed = v.get("_kept", 0), v.get("_missed", 0)
     p += min(1.0, 0.2 * kept) - min(1.0, 0.15 * missed)
     if now - (v.get("_created") or 0) < 2 * 86400:
@@ -680,7 +682,10 @@ def prompt_lines(c, world):
                 when = ""                                 # it says so already ("... every day every day")
             if (a.get("time") or {}).get("label") and a["time"]["label"].lower() not in a["obligation"].lower():
                 when += f" ({a['time']['label']})"
-            mine.append(f"{a['obligation']}{when} -- agreed with {who}; {_STATUS.get(a.get('status'), a.get('status'))}")
+            matters = ""
+            if (a.get("importance") or 0) >= 4 and a.get("asked_by"):
+                matters = f"; it matters a lot to {', '.join(_names(world, [a['asked_by']]))}"
+            mine.append(f"{a['obligation']}{when} -- agreed with {who}; {_STATUS.get(a.get('status'), a.get('status'))}{matters}")
         else:
             from systems.family_roles import is_child, in_charge_of, household_matter
             boss = (world.get("characters") or {}).get(a.get("responsible"))

@@ -48,6 +48,14 @@ _SYSTEM = ("You read transcripts of conversations between people in a life simul
            "or leave things unresolved -- record that, don't tidy it up. Return STRICT JSON only.")
 
 
+
+def _importance(v):
+    """1-5, how much an agreement term matters to whoever asked for it; None when not said."""
+    try:
+        return max(1, min(5, int(round(float(v)))))
+    except (TypeError, ValueError):
+        return None
+
 def _ctx_block(ctx):
     ctx = ctx or {}
     lines = []
@@ -109,7 +117,10 @@ Describe it. STRICT JSON with exactly these keys:
        "sides": {{<name of anyone else who joined in>: <one of: {", ".join(SIDES)}>}}}}>,
   "agreement": <null, or if they agreed how things will be from now on:
      {{"title": <a few words>, "renegotiates": <id of an agreement on record it replaces, or null>,
-       "terms": [{{"responsible": <name>, "obligation": <what they'll do or not do>, "frequency": <how often, or null>}}]}}>,
+       "terms": [{{"responsible": <name>, "obligation": <what they'll do or not do>, "frequency": <how often, or null>,
+                   "asked_by": <name of whoever asked for it, or null>,
+                   "importance": <how much it matters to whoever asked for it: 1 (a small thing) .. 5 (essential to
+                                  them), from how they put it>}}]}}>,
   "violations": <agreements on record that someone was said not to have kept: [{{"contract_id": <id>,
      "responsible": <name>, "what": <a few words>, "disputed": <true if they deny it or dispute it>}}], or []>,
   "initiative_response": <how the other person received the first speaker's approach, one of:
@@ -228,7 +239,8 @@ def _clean(data, earlier_ids, ctx):
     ag = data.get("agreement")
     if isinstance(ag, dict) and ag.get("terms"):
         terms = [{"responsible": _s(t.get("responsible"), 60), "obligation": _s(t.get("obligation"), 160),
-                  "frequency": _s(t.get("frequency"), 40)}
+                  "frequency": _s(t.get("frequency"), 40), "asked_by": _s(t.get("asked_by"), 60),
+                  "importance": _importance(t.get("importance"))}
                  for t in ag["terms"] if isinstance(t, dict) and _s(t.get("obligation"), 160)][:5]
         ag = {"title": _s(ag.get("title"), 80), "terms": terms,
               "renegotiates": ag.get("renegotiates") if ag.get("renegotiates") in contract_ids else None} if terms else None

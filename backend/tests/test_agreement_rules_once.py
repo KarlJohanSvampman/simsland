@@ -64,3 +64,20 @@ def test_at_most_five_daily_least_important_dropped_and_told(monkeypatch):
     A.on_speech({"character_id": "m", "target_id": "r"}, w)                            # told when they next talk
     assert any(c == "r" and k == "persuade" and t == "m" for c, k, t, _ in raised)
     assert "keeping instead" in r["cognition"]["staged_knowledge"][-1]
+
+
+def test_what_the_asker_said_it_matters_counts():
+    import systems.agreements as AA
+    w = {"tick": 900000, "characters": {"m": {"id": "m"}, "r": {"id": "r"}}}
+    base = {"activities": ["water_plants"], "with": ["r"], "_created": 0}
+    low = AA.priority(w, dict(base, importance=1), "m", w["tick"])
+    mid = AA.priority(w, dict(base), "m", w["tick"])
+    high = AA.priority(w, dict(base, importance=5), "m", w["tick"])
+    assert low < mid < high and high - low == 6
+    cooking = AA.priority(w, {"activities": ["cook"], "with": ["r"], "_created": 0}, "m", w["tick"])
+    assert high > cooking                                      # an essential favour beats an ordinary chore
+
+
+def test_tags_carry_importance():
+    from llm.conversation_tags import _importance
+    assert _importance("5") == 5 and _importance(9) == 5 and _importance(0.4) == 1 and _importance("?") is None
