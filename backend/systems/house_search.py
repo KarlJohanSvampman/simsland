@@ -38,6 +38,7 @@ STEP_S = 5
 YELL_EVERY_S = 20
 SEARCH_MAX_S = 10 * 60
 ROOM_LINGER_S = 4             # a look round each room on arrival
+HEARD_VALID_S = 15 * 60       # an answer to a call tells them where for this long
 
 YELLS = ["{n}?", "{n}! Where are you?", "{n}, are you home?", "Hello? {n}?", "{n}!"]
 ANSWERS = ["In the {room}!", "I'm in the {room}!", "Here -- in the {room}.", "{room}!", "Yeah? I'm in the {room}."]
@@ -73,6 +74,10 @@ def should_search(c, world, tid):
         return False
     if (c.get("_left_building") or {}).get(here, -1) > seen.get("tick", 0):
         return False                                       # went out since: no telling
+    if seen.get("heard") and world.get("tick", 0) - seen.get("tick", 0) < HEARD_VALID_S:
+        # they just answered ("I'm in the restroom!"): they know where -- no new search. Live (2026-12-15): Pamela
+        # yelled "Daniel!" every second and he answered every time: each walk to him started the search over
+        return False
     return not (seen.get("searched_tick") or -1) >= seen.get("tick", 0)
 
 
