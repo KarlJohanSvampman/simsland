@@ -94,6 +94,20 @@ def check_ask_whereabouts(c, world):
     if target_id in visible_ids:
         return False  # target is right here -- no need to ask around
 
+    # Last seen here at home, and they haven't been out since: search the house first, before asking anyone
+    # (systems/house_search.py).
+    from systems.house_search import should_search, start as _search
+    if should_search(c, world, target_id):
+        return _search(c, world, target_id, "looking for them")
+
+    # Before asking around: call or text them (the user, 2026-12-15), unless they already have lately
+    from systems.reach_out import PAIR_COOLDOWN_S, reach_out, medium_for
+    if world.get("tick", 0) - (c.get("_reached_out") or {}).get(target_id, -10 ** 9) >= PAIR_COOLDOWN_S:
+        t = (world.get("characters") or {}).get(target_id)
+        if t and t.get("alive") is not False and reach_out(c, t, world, medium_for(c, t, world, 0.7),
+                                                           "trying to find them"):
+            return True
+
     regulars = set(find_regular_contacts_of(target_id, world))
     candidate_id = next((pid for pid in visible_ids if pid in regulars), None)
     if not candidate_id:

@@ -67841,6 +67841,24 @@
       "hazards": {
         "tiredness": 0.05
       }
+    },
+    "gambling": {
+      "name": "Gambling Addiction",
+      "description": "Betting, cards, slots -- chasing the next win.",
+      "behavioural": true,
+      "cooldown_hours": 24,
+      "refresh_rate_hours": 72,
+      "threshold": 6,
+      "hazards": {}
+    },
+    "porn": {
+      "name": "Porn Addiction",
+      "description": "Compulsive porn watching.",
+      "behavioural": true,
+      "cooldown_hours": 12,
+      "refresh_rate_hours": 48,
+      "threshold": 14,
+      "hazards": {}
     }
   },
   "sports_teams": {

@@ -15,7 +15,7 @@ const REFRESH_MS = 15000;
 let _view = "messages";
 let _last = { id: null, at: 0, rows: [] };
 
-const MEDIUM_ICON = { call: "📞", text: "💬", email: "✉️" };
+const MEDIUM_ICON = { call: "📞", text: "💬", email: "✉️", voicemail: "📵" };
 const ALERT_ICON = { text: "💬", email: "✉️", missed_call: "📵", voicemail: "📵", notification: "🔔", call: "📞" };
 const DEVICE_ICON = { phone: "📱", computer: "💻" };
 
@@ -82,7 +82,7 @@ function renderMessages(el, c, ctx) {
     const last = (r.lines || []).slice(-1)[0];
     return `<div class="viewerCard viewerCardClickable" data-comms-conv="${i}">
       <div>${MEDIUM_ICON[r.medium] || "•"} <b>${esc((r.with || []).join(", ") || "someone")}</b>
-        <span style="opacity:.6">· ${esc(r.medium)} · ${(r.lines || []).length} lines</span>
+        <span style="opacity:.6">· ${r.medium === "voicemail" ? (r.direction === "out" ? "voicemail left" : "voicemail") : `${esc(r.medium)} · ${(r.lines || []).length} lines`}</span>
         · <span style="color:${r.active ? "#3fb950" : "#8b949e"}">${esc(liveStatus(r))}</span></div>
       ${last ? `<div style="font-size:.9em;opacity:.85">${esc(last.speaker_name || "")}: ${esc(last.utterance || "")}</div>` : ""}
       <div style="opacity:.5;font-size:.85em">${esc(ctx.fmt(r.started_tick) || "")}</div>
@@ -100,7 +100,7 @@ function renderMessages(el, c, ctx) {
 function openThread(r, ctx) {
   if (!r) return;
   const esc = ctx.esc;
-  ctx.modal(`${MEDIUM_ICON[r.medium] || ""} ${r.medium === "call" ? "Call" : r.medium === "email" ? "Emails" : "Texts"} with ${(r.with || []).join(", ")}`, (body) => {
+  ctx.modal(`${MEDIUM_ICON[r.medium] || ""} ${r.medium === "call" ? "Call" : r.medium === "email" ? "Emails" : r.medium === "voicemail" ? "Voicemail —" : "Texts"} with ${(r.with || []).join(", ")}`, (body) => {
     const lines = (r.lines || []).map(l => `<div class="eventModalRow">
       <div class="eventModalRowMeta">${esc(ctx.clock(l.tick) || "")} · ${esc(l.speaker_name || "")}${l.speech_act ? ` · ${esc(l.speech_act)}` : ""}</div>
       <div>${esc(l.utterance || "")}</div></div>`).join("");

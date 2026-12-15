@@ -275,6 +275,11 @@ def _dishes_on_complete(household, process, world):
     from systems.chores import clear_dirty_dishes, adjust_room_cleanliness, kitchen_zone_key
 
     create_household_resource(household, "CLEAN_DISHES", quantity=1, container="cabinet")
+    try:                                                  # the plates and cups left lying around (systems/litter.py)
+        from systems.litter import clear_plates
+        clear_plates(world, household)
+    except Exception:                                     # noqa: BLE001
+        pass
     clear_dirty_dishes(household)
     from systems.cookware import wash
     wash(household)             # the pots and pans are washed with the rest

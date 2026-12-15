@@ -106,7 +106,13 @@ def kitchen_zone_key(world, household):
 def get_room_cleanliness(world, zone_key):
     if not zone_key:
         return CLEANLINESS_MAX
-    return world.setdefault("room_cleanliness", {}).get(zone_key, CLEANLINESS_MAX)
+    level = world.setdefault("room_cleanliness", {}).get(zone_key, CLEANLINESS_MAX)
+    try:                                                  # things left lying in it (systems/litter.py)
+        from systems.litter import cleanliness_penalty
+        level -= cleanliness_penalty(world, zone_key)
+    except Exception:                                     # noqa: BLE001
+        pass
+    return max(CLEANLINESS_MIN, level)
 
 
 def adjust_room_cleanliness(world, zone_key, delta):
@@ -126,6 +132,11 @@ def mark_zone_cleaned(world, zone_key, restore):
     current = store.get(zone_key, CLEANLINESS_MAX)
     store[zone_key] = min(CLEANLINESS_MAX, max(CLEANED_AT_LEAST, current + restore))
     world.setdefault("room_cleaned_tick", {})[zone_key] = world.get("tick", 0)
+    try:                                                  # whatever was left lying in it is picked up too
+        from systems.litter import clear_zone
+        clear_zone(world, zone_key)
+    except Exception:                                     # noqa: BLE001
+        pass
 
 
 def recently_cleaned(world, zone_key):
@@ -495,7 +506,10 @@ def maybe_react_to_mess(c, world):
         tick = world.get("tick", 0)
         if tick - last.get(zone_key, -NAG_COOLDOWN_TICKS) < NAG_COOLDOWN_TICKS:
             return
-        target = _find_someone_to_blame(world, c)
+        # Only someone who actually left something lying here is blamed (systems/litter.py) -- not a random
+        # housemate for a room that just got dusty (the user, 2026-12-15: so many arguments about "leaving a mess").
+        from systems.litter import who_to_blame
+        target = who_to_blame(world, c, zone_key)
         if target:
             from systems.grievances import add_grievance
             add_grievance(c, target["id"], "left_mess", world, details={"zone_key": zone_key})

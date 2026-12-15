@@ -514,6 +514,8 @@ def _speak_to_sleeper(c, world, target_id, utterance, speech):
     who = target.get("name") or "they"
     if _WAKE_CALL_RE.search(utterance):
         from systems.occupancy import interrupt_activity
+        from systems.woken import note as _woken      # whatever they take on for c now comes before bed again
+        _woken(target, world, c["id"], utterance)
         interrupt_activity(target, world, reason=f"{c.get('name', 'someone')} woke them up")
         return False                       # awake now: the line is delivered as usual
     from systems.expressions import express
@@ -766,6 +768,12 @@ def _route_move(c, world, action, mode="walk"):
     # Find target position from characters or props
     chars = world.get("characters", {})
     if target_id in chars:
+        # Someone they can't see, last seen here at home: look for them -- room to room, calling their name
+        # (systems/house_search.py) -- rather than walking straight to wherever they really are.
+        if not action.get("_found"):
+            from systems.house_search import should_search, start as _search
+            if should_search(c, world, target_id) and _search(c, world, target_id, "to go to them"):
+                return
         t = chars[target_id]
         c["move_target"] = {
             "x": t.get("x", 0),
@@ -814,7 +822,7 @@ _INTERACTION_DURATIONS = {
     "eat":        720,
     "cook":       1200,
     "work":       28800,  # overridden per-character -- see _work_duration_ticks
-    "interact":   60,     # generic dispatch label itself, not a real interaction
+    "interact":   5,      # generic dispatch label itself, no interaction named (was 60)
     "wait":       120,
     "retrieve_phone": 300,
     "check_device": 300,
@@ -860,8 +868,18 @@ _INTERACTION_DURATIONS = {
     "use_toilet":      150,
     "wash_dishes":     300,
     "watch_tv":        2700,   # 45 min, matches the automatic hobby system's own "watch_tv" value
+    # actions that never had a time of their own and ran on the old 60 s fallback (the fallback is 5 s now, for prop
+    # interactions nobody timed -- these get real times instead)
+    "lie_down": 900, "drive_car_to": 60, "read": 1200, "write_diary": 900,
+    "phone": 60, "phone_check": 60, "phone_read_text": 60, "phone_send_text": 90, "phone_call": 300, "phone_answer": 300,
+    "computer_news": 600, "computer_wiki_research": 900, "computer_job_search": 900, "computer_apply_for_job": 1200,
+    "computer_order_item": 300, "computer_order_service": 300, "computer_list_service_options": 300,
+    "computer_list_stocks": 300, "computer_check_stock_value": 120, "computer_buy_stock": 120, "computer_sell_stock": 120,
+    "browse_darknet_market": 600, "browse_second_hand_marketplace": 600, "buy_prop_item_second_hand": 120,
+    "sell_prop_item_second_hand": 120, "estimate_avg_sell_value": 60, "order_darknet_listing": 120, "order_taxi": 60,
+    "check_computer_history": 120,
 }
-_FALLBACK_INTERACTION_DURATION = 60   # last resort only, for content not listed above
+_FALLBACK_INTERACTION_DURATION = 5    # anything without its own time above (the user, 2026-12-15: was 60)
 
 def _scaffold(c, world, activity_type, target_id=None,
               interaction=None, duration=None):
@@ -1071,6 +1089,12 @@ def _route_interact(c, world, action, definitions):
             if interaction:
                 break
 
+    # The model's own word for it ("spoon", "get a mug") made an interaction this prop really offers -- on a drawer or
+    # cabinet: take that thing out of it (systems/storage_use.py). Before, any word was accepted and ran as an animation
+    # of nothing.
+    from systems.storage_use import fit_interaction
+    interaction, wanted = fit_interaction(world, prop, interaction, action)
+
     # Defensive backstop for systems/action_registry.py's
     # INTERACTION_MIN_AGE -- context_builder.py's build_available_actions()
     # is the primary gate (never OFFERS an under-age interaction in the
@@ -1131,6 +1155,7 @@ def _route_interact(c, world, action, definitions):
             "phase_started_tick": world.get("tick", 0),
             "duration": _INTERACTION_DURATIONS.get(interaction, _FALLBACK_INTERACTION_DURATION),
             "target_id": target_id, "interaction": interaction, "state": {},
+            **({"wanted": wanted} if wanted else {}),
         })
         prop["occupied_by"] = c["id"]
         return
@@ -1156,6 +1181,8 @@ def _route_interact(c, world, action, definitions):
         target_id=target_id,
         interaction=interaction,
     ))
+    if wanted and c.get("activity"):
+        c["activity"]["wanted"] = wanted
 
     # Set per-interaction using-phase animation immediately
     if interaction:
@@ -5311,6 +5338,12 @@ def _route_phone_send_text(c, world, action):
             "medium":       "text",
         }
         apply_speech(c, world, speech)
+    elif target_id and target_id in (world.get("characters") or {}):
+        # "text Pamela" with no words (live, 2026-12-15: the one text in 420 decisions, and nothing was sent): the
+        # scripted conversation writes the texts (systems/talk_scripts.py), as for a call
+        from systems import talk_scripts as _talk
+        if _talk.enabled(world) and not _talk.active_between(world, c["id"], target_id):
+            _talk.initiate(world, c, world["characters"][target_id], "text")
     c["activity"] = _occupy(c, world, _scaffold(c, world, "phone_send_text", interaction="phone_send_text"))
     _set_phone_animation(c, "phone_send_text")
 

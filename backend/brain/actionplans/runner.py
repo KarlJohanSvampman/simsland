@@ -339,7 +339,19 @@ def _run(c, world, iid, att, intention, came_out=None, at=None):
             _finish(c, world, iid, att, "blocked", f"plan {frame['plan']} has no node {frame['node']}")
             return "busy"
         out = None
-        if came_out is not None and at == node["id"]:
+        if came_out == AGAIN and at == node["id"]:
+            # woken up: back to sleep -- but first whatever they took on for whoever woke them (systems/woken.py)
+            from systems.woken import pending
+            if pending(c, world):
+                att["resume"] = {"node": node["id"], "out": AGAIN}
+                if not att.get("_held"):
+                    att["_held"] = True
+                    _trace(att, world, plan=frame["plan"], node=node["id"], what="wait",
+                           why="doing what they got up for first")
+                return "busy"
+            att.pop("_held", None)
+            came_out = None                                  # the step once more
+        elif came_out is not None and at == node["id"]:
             out, came_out = came_out, None
         k = node["kind"]
         if out is None:
@@ -430,6 +442,28 @@ def _run(c, world, iid, att, intention, came_out=None, at=None):
 
 # ── events: a step's activity ended; a wait is due ─────────────────────────────────────────────────────────────
 
+AGAIN = "again"
+# Woken in the night -- someone came in, a noise, the toilet -- is not "the sleep failed": they go back to bed. Live
+# (2026-12-15, the Carter boys at 1:30 a.m.): the plan waited up to 15 minutes for "rested" after each wake-up and then
+# gave up ("no plan left"), so a 6- and a 9-year-old wandered the house, woke each other, and argued about the mess.
+BACK_TO_SLEEP_REASONS = ("woke them up", "woken", "needed the toilet", "a noise", "noise woke")
+BACK_TO_SLEEP_MAX = 4
+
+
+def _back_to_sleep(att, data, out, world):
+    if out != "failed" or att.get("activity_type") != "sleep":
+        return False
+    reason = str(data.get("reason") or "").lower()
+    if not any(r in reason for r in BACK_TO_SLEEP_REASONS):
+        return False
+    v = att.setdefault("vars", {})
+    if v.get("back_to_sleep", 0) >= BACK_TO_SLEEP_MAX:
+        return False
+    v["back_to_sleep"] = v.get("back_to_sleep", 0) + 1
+    _trace(att, world, what="woken", why=f"{data.get('reason')} -- back to bed")
+    return True
+
+
 def on_activity_end(data, world, out):
     c = (world.get("characters") or {}).get(data.get("character_id"))
     if not c:
@@ -441,7 +475,9 @@ def on_activity_end(data, world, out):
         if data.get("activity_type") and att.get("activity_type") and data["activity_type"] != att["activity_type"]:
             continue
         att.pop("waiting_activity", None)
-        if out == "failed":
+        if _back_to_sleep(att, data, out, world):
+            out = AGAIN
+        elif out == "failed":
             att.setdefault("vars", {})["why"] = (f"{att.get('activity_type')} was interrupted"
                                                  + (f": {data['reason']}" if data.get("reason") else ""))
         intention = store.get(_data(world), "intentions", iid)

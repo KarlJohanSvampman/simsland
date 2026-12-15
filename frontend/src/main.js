@@ -2745,6 +2745,15 @@ const _FALLBACK_ITEM_LOOK = {
   document: { size: [0.25, 0.01, 0.33], color: 0xf2efe6 },
   key:      { size: [0.05, 0.01, 0.12], color: 0xc9b25a },
   wallet:   { size: [0.16, 0.03, 0.11], color: 0x5a3d2b },
+  // things left lying around (backend systems/litter.py)
+  litter_dirty_plate: { size: [0.26, 0.025, 0.26], color: 0xe8e4da },
+  litter_cup:         { size: [0.09, 0.1, 0.09],   color: 0xd8d2c4 },
+  litter_can:         { size: [0.07, 0.12, 0.07],  color: 0xc0302b },
+  litter_bottle:      { size: [0.07, 0.25, 0.07],  color: 0x2f6b3a },
+  litter_wrapper:     { size: [0.16, 0.01, 0.1],   color: 0xe0b020 },
+  litter_takeout_box: { size: [0.22, 0.08, 0.22],  color: 0xb08a5a },
+  litter_butt:        { size: [0.03, 0.01, 0.01],  color: 0xf0e0c0 },
+  litter_peel:        { size: [0.1, 0.01, 0.06],   color: 0xf1d04a },
 };
 
 function createFallbackPlacedItem(item){
@@ -8328,6 +8337,54 @@ function renderBodyTab(c){
   } else {
     diseaseEl.innerHTML = "";
   }
+  const habitsEl = document.getElementById("bodyTabHabits");
+  if(habitsEl) habitsEl.innerHTML = _renderHabits(c);
+}
+
+// Addictions (the user, 2026-12-15: "each character should have one common list for all addictions ... display the list
+// under "Addictions" on Body (renamed Health tab), each addiction should also have a severity level 1 to 3"). The list is
+// c.addictions (backend/systems/addictions.py): drink, smoking, drugs, gambling, porn, coffee, sweets... each with its
+// severity 0-3 (0 = using, not hooked yet). Plus what they've had right now (c.intoxication_state).
+const _SEVERITY = { 1: ["mild", "viewerWarn"], 2: ["dependent", "viewerNeg"], 3: ["severe", "viewerNeg"] };
+
+function _severityOf(a, tmpl){
+  if(typeof a.severity === "number") return a.severity;
+  const t = tmpl.threshold || 5, n = a.usages || 0;
+  return n >= 2 * t ? 3 : n >= t ? 2 : n >= t / 2 ? 1 : 0;
+}
+
+function _renderHabits(c){
+  const templates = definitions.addiction_templates || {};
+  const hooked = [], using = [];
+  for(const [key, a] of Object.entries(c.addictions || {})){
+    if(!a || !((a.usages || 0) > 0 || a.picked_up_tick != null)) continue;
+    const tmpl = templates[key] || {};
+    const name = tmpl.name || key.replace(/_/g, " ");
+    const sev = _severityOf(a, tmpl);
+    const craving = Math.round(Math.min(1, (a.usages || 0) / ((tmpl.threshold || 5) * 2)) * 100);
+    const bits = [`${a.usages || 0} uses`, `craving ${craving}%`];
+    if(a.last_used_tick != null) bits.push(`last ${_dateTimeAt(a.last_used_tick)}`);
+    if(a.hidden_times) bits.push(`hidden from the family ${a.hidden_times}×`);
+    if(a.picked_up_tick != null && !(a.usages > 0)) bits.push("just started, to cope");
+    if(sev >= 1){
+      const [word, cls] = _SEVERITY[sev];
+      hooked.push([sev, `<div>${_escapeHTML(name)}: <span class="${cls}">severity ${sev} · ${word}</span>`
+        + ` <span style="opacity:.6">(${_escapeHTML(bits.join(" · "))})</span></div>`]);
+    } else {
+      using.push(`<div>${_escapeHTML(name)} <span style="opacity:.6">(${_escapeHTML(bits.join(" · "))})</span></div>`);
+    }
+  }
+  hooked.sort((x, y) => y[0] - x[0]);
+  const intox = c.intoxication_state || {};
+  const now = [];
+  if((intox.alcohol_level || 0) > 0.05) now.push(`drunk ${Math.round(intox.alcohol_level * 100)}%`);
+  if((intox.drug_level || 0) > 0.05) now.push(`high ${Math.round(intox.drug_level * 100)}%`);
+  let html = `<div style="margin-top:8px"><b>Addictions</b>`;
+  html += hooked.length ? hooked.map(h => h[1]).join("") : `<div style="opacity:.6">None.</div>`;
+  html += `</div>`;
+  if(using.length) html += `<details style="margin-top:4px"><summary>Using, not hooked (${using.length})</summary>${using.join("")}</details>`;
+  if(now.length) html += `<div class="viewerWarn" style="margin-top:6px">Right now: ${now.join(", ")}</div>`;
+  return html;
 }
 
 function updateSelectionInspector(state){
@@ -9185,6 +9242,7 @@ async function _applyDelta(delta) {
   }
   if (delta.placed_items) {
     _worldState.placed_items = { ...(_worldState.placed_items || {}), ...delta.placed_items };
+    for (const [id, it] of Object.entries(delta.placed_items)) if (it == null) delete _worldState.placed_items[id];  // gone
   }
   if (delta.world_objects) {
     // world_objects is a plain list (matches server shape) -- merge by id.

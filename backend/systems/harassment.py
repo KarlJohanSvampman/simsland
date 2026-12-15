@@ -159,6 +159,11 @@ def on_porn_session(c, world):
     state["porn_habit"]    = min(1.0, state["porn_habit"] + PORN_HABIT_GAIN)
     state["sessions_today"] = state.get("sessions_today", 0) + 1
     _recompute_libido_boost(c)
+    try:                                                  # on the one addictions list (systems/addictions.py)
+        from systems.addictions import record_usage
+        record_usage(c, "porn", world)
+    except Exception:                                     # noqa: BLE001
+        pass
 
     if was_below_threshold and state["porn_habit"] >= _PORN_ADDICTION_DETECTIVE_THRESHOLD:
         try:

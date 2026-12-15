@@ -1074,6 +1074,7 @@ def update_agent(
         # or sleeping itself -- consistent with "only pee/being woken/
         # noise interrupts sleep" from the bathroom-urgency branch below).
         _PROTECTED_FOR_WORK = ("sleep", "use_toilet", "use_toilet_bowels", "eat")
+        BEDTIME_WRAP_UP_S = 15 * 60
         _KEPT_AT_BEDTIME = _PROTECTED_FOR_WORK + ("take_shower", "take_bath", "brush_teeth", "wash_hands", "vomit", "nap", "take_nap")
         from systems.bedtime import wants_bed
         from systems.offgrid import school_starting_now
@@ -1185,12 +1186,24 @@ def update_agent(
             interrupt_activity(c, world, reason="the school bell: time to go")
         elif (act_type not in _KEPT_AT_BEDTIME and world.get("tick", 0) - c.get("_bedtime_interrupt_tick", -10 ** 9) >= 600
               and wants_bed(c, world)):
-            # Bedtime before a work or school day (systems/bedtime.py) outranks whatever discretionary thing is running
-            # -- an 8-hour "work" session at home at 1 a.m. -- so the "bedtime" sleep intention gets its turn. At most once
-            # every 10 minutes, so a different activity that wins instead is not cut short again and again.
+            # Bedtime before a work or school day (systems/bedtime.py): whatever discretionary thing is running is
+            # WRAPPED UP, not cut off -- it gets at most BEDTIME_WRAP_UP_S more, then the "bedtime" sleep intention gets
+            # its turn in between (the user, 2026-12-15: "a bedtime check will interrupt ongoing activity? such things
+            # should happen in between"). Before: interrupted on the spot -- a child's "go to bed" (interact | bed) and
+            # a one-minute look in the drawer alike. Still: an 8-hour "work" session at home at 1 a.m. ends soon.
             c["_bedtime_interrupt_tick"] = world.get("tick", 0)
-            from systems.occupancy import interrupt_activity
-            interrupt_activity(c, world, reason="bedtime: an early start tomorrow")
+            act = c["activity"] or {}
+            if (act.get("interaction") or "") not in ("sleep", "nap", "take_nap", "lie_down"):
+                if act.get("phase") == "using":
+                    elapsed = world.get("tick", 0) - (act.get("phase_started_tick") or world.get("tick", 0))
+                    left = (act.get("duration") or 10 ** 9) - elapsed
+                    if left > BEDTIME_WRAP_UP_S:
+                        act["duration"] = elapsed + BEDTIME_WRAP_UP_S
+                        from systems.activity_trace import note
+                        note(act, world, "wrapping up", reason="bedtime: an early start tomorrow")
+                elif act.get("phase") == "walking" and act.get("type") not in ("sleep", "nap"):
+                    from systems.occupancy import interrupt_activity       # not started yet: don't
+                    interrupt_activity(c, world, reason="bedtime: an early start tomorrow")
         elif work_starting and act_type not in _PROTECTED_FOR_WORK:
             c.pop("_last_work_miss_reason", None)
             from systems.occupancy import interrupt_activity

@@ -354,7 +354,7 @@ def _build_delta(world: dict, dirty: dict, cx: int, cy: int, zoom: int,
     }
     visible_placed_items = {
         iid: i for iid, i in dirty["placed_items"].items()
-        if in_view(i.get("x", 0), i.get("y", 0), cx, cy, radius)
+        if i is None or in_view(i.get("x", 0), i.get("y", 0), cx, cy, radius)          # None: it's gone
     }
     visible_world_objects = {
         oid: o for oid, o in dirty["world_objects"].items()

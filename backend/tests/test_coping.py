@@ -42,8 +42,9 @@ def test_picks_up_a_habit_eventually():
     for _ in range(12 * 30):                                  # a month of sweeps
         if CP.maybe_start(c, w, rng):
             break
-    assert c.get("substance_habits")
-    key = next(iter(c["substance_habits"]))
+    assert c.get("addictions")                                # on the one addictions list (picked up)
+    key = next(iter(c["addictions"]))
+    assert c["addictions"][key].get("picked_up_tick") is not None
     assert key in ("cigarettes", "alcohol")
     if key == "cigarettes":
         get = [i for i in c["active_intentions"] if i["type"] == "get_cigarettes"][0]
@@ -62,7 +63,7 @@ def test_minor_and_content_never_start():
 
 def test_carrying_it_means_having_one():
     w = _world()
-    c = _margaret(w, substance_habits={"cigarettes": {"since": 0}},
+    c = _margaret(w, addictions={"cigarettes": {"usages": 0, "picked_up_tick": 0}},
                   inventory=[{"id": "it1", "template_id": "cigarette_pack", "name": "Pack of Cigarettes"}],
                   active_intentions=[{"type": "get_cigarettes"}])
     CP.restock(c, w)
@@ -80,6 +81,7 @@ def test_activity_habits_left_alone():
     w = _world()
     c = _margaret(w, habits={"use_toilet@12": 2.0, "socialize@22": 8.1, "cigarettes": {"since": 0}})
     assert CP.uses(c) == set()                                  # activity habits aren't substances
-    CP._migrate(c)
-    assert c["habits"] == {"use_toilet@12": 2.0, "socialize@22": 8.1} and "cigarettes" in c["substance_habits"]
+    CP._migrate(c, w)
+    assert c["habits"] == {"use_toilet@12": 2.0, "socialize@22": 8.1}
+    assert c["addictions"]["cigarettes"]["picked_up_tick"] == 0 and "substance_habits" not in c
     CP.sweep(w)                                                # no errors on a real-shaped character
