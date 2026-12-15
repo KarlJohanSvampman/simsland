@@ -1289,6 +1289,16 @@ def _route_sleep(c, world, action):
     # tired/behind for the scheduled block to be enough. See
     # _sleep_duration_ticks_scheduled() above.
     duration = _sleep_duration_ticks_scheduled(c, world)
+    # A guest sleeps at home: live (2026-12-15) Margaret and Patrick Moore went to bed in the Carters' spare beds while visiting,
+    # and were got up ten minutes later by "everyone at the Carters' had gone to bed, so I went home". Unless they are
+    # collapsing on their feet, they say goodnight and walk home; the sleep plan picks the night up again there.
+    visit = c.get("guest_visit")
+    if visit and not c.get("temporary_residence") and ((c.get("body") or {}).get("fatigue") or 0) < 98:
+        from systems.guests import depart
+        depart(c, world, line="I'm tired -- I'll head home to bed. Goodnight!",
+               memory="I was getting tired, so I said goodnight and went home to sleep.")
+        if c.get("travel_state") or not c.get("guest_visit") or c.get("_in_building") != visit.get("building_id"):
+            return
     # Going to sleep means going to bed: walk to one first, and lie down there (live, 2026-11-04: Robert Okafor
     # asleep on the restroom floor -- "sleep" used to start right where they stood, lying down on the spot).
     # start_activity("sleep") finds the nearest free bed and walks there (activities.begin_interaction); lying

@@ -36,3 +36,19 @@ def test_stale_call_is_ended():
     w = {"tick": 5, "conversations": {"c1": conv}, "characters": {}}
     AR._end_stale_call(w, conv)
     assert conv["active"] is False
+
+
+def test_guest_goes_home_to_sleep(monkeypatch):
+    import systems.action_router as AR
+    import systems.guests as G
+    gone = []
+
+    def fake_depart(c, world, line=None, memory=None, escorted=False):
+        gone.append(line)
+        c["travel_state"] = "walking_home"
+    monkeypatch.setattr(G, "depart", fake_depart)
+    monkeypatch.setattr(AR, "_sleep_duration_ticks_scheduled", lambda c, w: 3600)
+    c = {"id": "m", "x": 5, "y": 5, "body": {"fatigue": 80}, "_in_building": "carters",
+         "guest_visit": {"building_id": "carters", "household_id": "h2"}}
+    AR._route_sleep(c, {"tick": 1, "props": [], "characters": {"m": c}}, {"type": "sleep"})
+    assert gone and not c.get("activity")
