@@ -2996,6 +2996,10 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
     elif action_type == "paint_wall":
         _route_paint_wall(c, world, action)
 
+    elif action_type in ("spy", "spy_on", "eavesdrop", "listen_in"):
+        _route_spy(c, world, action, "eavesdrop" if action_type in ("eavesdrop", "listen_in") else "spy")
+    elif action_type in ("snoop_phone", "snoop", "look_through_phone"):
+        _route_snoop_phone(c, world, action)
     elif action_type in ("wake_up", "wake", "wake_someone"):
         _route_wake(c, world, action)
 
@@ -4221,6 +4225,28 @@ def _route_hostile_action(c, world, action):
         resolve_hostile_action(c, target, action["type"], world)
     except Exception:
         pass
+
+
+def _route_spy(c, world, action, kind):
+    """Spy on / eavesdrop on someone (systems/spying.py): it runs while they're close, and you stay unseen."""
+    from systems import spying
+    ok, why = spying.start(world, c, action.get("target_id") or action.get("target"), kind)
+    if not ok:
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": f"You can't {'spy on' if kind == 'spy' else 'listen in on'} them "
+                                                       f"right now: {why}."})
+
+
+def _route_snoop_phone(c, world, action):
+    """Go through someone's phone lying around (systems/unguarded.py::snoop)."""
+    from systems import unguarded
+    target = action.get("target_id") or action.get("target")
+    item = (world.get("placed_items") or {}).get(target)
+    owner = (item or {}).get("owner_id") or target
+    ok, why = unguarded.snoop(world, c, owner)
+    if not ok:
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": f"You couldn't look through the phone: {why}."})
 
 
 def _route_steal_from(c, world, action):

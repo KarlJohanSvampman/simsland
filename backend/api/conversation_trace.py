@@ -89,6 +89,18 @@ def phone_log_route(char_id: str, sim_id: str = "default", limit: int = 200):
         return {"tick": world.get("tick", 0), "entries": entries(c, world, max(1, min(500, limit)))}
 
 
+@router.get("/{char_id}/intel")
+def intel_route(char_id: str, sim_id: str = "default"):
+    """The inspector's Intel tab: secrets they've found out about others (phone codes, ...) and their protocols of
+    spying / eavesdropping / going through a phone (systems/intel.py)."""
+    with read_world(sim_id) as world:
+        c = (world.get("characters") or {}).get(char_id)
+        if not c:
+            raise HTTPException(404, f"no character '{char_id}'")
+        from systems.intel import view
+        return view(c, world)
+
+
 @router.get("/{char_id}")
 def convtrace(char_id: str, sim_id: str = "default", limit: int = 40, reach: bool = False, remote: bool = False):
     """remote=1: only calls, texts and emails, picked before the limit (the Comms tab; live 2026-12-10 the last 60
