@@ -89,9 +89,14 @@ def _dirty(world, *ids):
         pass
 
 
-def active_between(world, a_id, b_id):
+LIVE_MEDIUMS = ("in_person", "call")
+
+
+def active_between(world, a_id, b_id, mediums=None):
+    """The scripted conversation going on between them, if any (mediums: only those -- a call isn't blocked by a text
+    thread that's still trickling in for hours, live 2026-12-15)."""
     for e in (world.get("talk_scripts") or {}).values():
-        if set(e.get("participants") or []) == {a_id, b_id}:
+        if set(e.get("participants") or []) == {a_id, b_id} and (mediums is None or e.get("medium") in mediums):
             return e
     return None
 
@@ -268,7 +273,7 @@ def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=T
     """a started a conversation with b and b will talk: b's first answer, and the rest is written. Returns the entry.
     first_answer: b's own answer to what a said, when there is one (systems/conversation_interest.py::check_and_answer)
     -- otherwise a stock one (ack_line), which only fits a greeting or a call being picked up."""
-    have = active_between(world, a["id"], b["id"])
+    have = active_between(world, a["id"], b["id"], LIVE_MEDIUMS if medium in LIVE_MEDIUMS else (medium,))
     if have:
         return have
     try:
@@ -339,7 +344,7 @@ def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=T
 def initiate(world, a, b, medium="call"):
     """A call with nothing said yet (systems/action_router.py::_route_phone_call): will they pick up? Then as start(),
     with the caller's own first words written too. Returns the entry, or None (no answer: a missed call)."""
-    if active_between(world, a["id"], b["id"]):
+    if active_between(world, a["id"], b["id"], LIVE_MEDIUMS if medium in LIVE_MEDIUMS else (medium,)):
         return None
     from systems import contact_attempts as _tries      # tried them a few times already: leave it a while
     if not _tries.allowed(world, a, b):

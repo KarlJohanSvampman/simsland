@@ -115,6 +115,14 @@ def ensure_world_defaults(world, defs=None):
     # Server-side time-scale control (see api/admin.py) -- 1x is realtime.
     world.setdefault("time_scale", 1)
 
+    # Contradicting traits / beliefs (conformist + nonconformist, nonconformist + fascism, ...) fixed on whoever has them
+    # (systems/trait_conflicts.py) -- the retroactive half; new ones are prevented where traits and beliefs are given
+    try:
+        from systems.trait_conflicts import clean_world
+        clean_world(world)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[schema_defaults] trait conflicts: {exc!r}")
+
     # Active intercourse scenes (systems/intercourse_session.py)
     world.setdefault("intercourse_sessions", {})
 

@@ -1101,6 +1101,13 @@ def _route_interact(c, world, action, definitions):
     from systems.storage_use import fit_interaction
     interaction, wanted = fit_interaction(world, prop, interaction, action)
 
+    # "Do laundry" is the washing machine's job (systems/wardrobe.py -> do_laundry_fill -> the laundry process). Live
+    # (2026-12-15): Daniel picked the laundry basket's own "do_laundry" again and again -- it finished in a tick, nothing
+    # was washed, the chore stayed, and back he went.
+    if interaction in ("do_laundry", "do_laundry_fill") and "washing_machine" not in str(prop.get("template") or ""):
+        _laundry_instead(c, world)
+        return
+
     # Defensive backstop for systems/action_registry.py's
     # INTERACTION_MIN_AGE -- context_builder.py's build_available_actions()
     # is the primary gate (never OFFERS an under-age interaction in the
@@ -1138,7 +1145,8 @@ def _route_interact(c, world, action, definitions):
     seat = _seat_near(world, prop, interaction)
     if seat:
         from systems.occupancy import find_free_anchor, reserve_anchor
-        seat_anchor = find_free_anchor(seat, seat_how)
+        seat_anchor = next((a for a in seat.get("anchors") or [] if a.get("interaction") in ("sit", "sit_down_seat", "use_seat")
+                            and not a.get("occupied_by")), None) or find_free_anchor(seat, "sit")
         if seat_anchor:
             reserve_anchor(c, seat, seat_anchor)
         c["seat_prop_id"] = seat["id"]
@@ -1356,6 +1364,27 @@ def _route_take_out_of_microwave(c, world, action):
 # actions path — which meant an accepted chore proposal (systems/
 # proposals.py) would have had no way to actually get the chore started.
 # =========================================================
+
+def _laundry_instead(c, world):
+    """The laundry, done at the washing machine -- or, with a load already running, they're told so and the chore goes."""
+    from systems.wardrobe import _laundry_running
+    from brain.intentions import remove_intention
+    household = (world.get("households") or {}).get(c.get("household_id"))
+    if household and _laundry_running(world, household):
+        remove_intention(c, "do_laundry")
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": "There's already a load in the washing machine -- the laundry is "
+                                                       "being done. Nothing more to do there for now."})
+        return
+    props = world.get("props") or []
+    machine = next((p for p in (props.values() if isinstance(props, dict) else props) if "washing_machine" in str(p.get("template") or "")
+                    and p.get("building_id") == c.get("building_id")), None)
+    if not machine:
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": "There's no washing machine here -- the laundry will have to wait."})
+        return
+    _route_do_laundry_fill(c, world, {"type": "do_laundry_fill", "target": machine.get("id")})
+
 
 def _route_do_laundry_fill(c, world, action):
     target_id = action.get("target")
@@ -3003,6 +3032,8 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
     elif action_type == "paint_wall":
         _route_paint_wall(c, world, action)
 
+    elif action_type in ("put_away_items", "tidy_up_items", "pick_up_items", "put_away_toys"):
+        _route_put_away_items(c, world, action)
     elif action_type in ("spy", "spy_on", "eavesdrop", "listen_in"):
         _route_spy(c, world, action, "eavesdrop" if action_type in ("eavesdrop", "listen_in") else "spy")
     elif action_type in ("shop_online", "search_online", "compare_insurance", "browse_services"):
@@ -4236,6 +4267,39 @@ def _route_hostile_action(c, world, action):
         pass
 
 
+def _route_put_away_items(c, world, action):
+    """Put away what's really lying around at home (systems/agreements.py::things_lying_around): their own things back
+    on them, someone else's back with its owner. Nothing there: they're told so -- and an agreement to put things away
+    is kept for today, there being nothing to put away."""
+    from systems.agreements import things_lying_around, on_activity_finished
+    items = things_lying_around(world, c)[:6]
+    chars = world.get("characters") or {}
+    from brain.cognition_scheduler import wake_character
+    if not items:
+        wake_character(c, world, "cant_talk", {"line": "Nothing is lying around the house -- there's nothing to put away."})
+        on_activity_finished({"character_id": c["id"], "activity_type": "put_away_items"}, world)
+        return
+    from systems.personal_items import add_item
+    placed = world.get("placed_items") or {}
+    names = []
+    for it in items:
+        placed.pop(it["id"], None)
+        owner = chars.get(it.get("owner_id") or it.get("placed_by") or it.get("left_by")) or c
+        it["location"] = "pocket"
+        for k in ("x", "y", "placed_by", "placed_at_tick", "on_prop", "left_by"):
+            it.pop(k, None)
+        add_item(owner, it)
+        names.append(it.get("name") or str(it.get("template_id") or "something").replace("_", " "))
+        try:
+            from sim_loop import _mark_dirty
+            _mark_dirty(world, char_ids={c["id"], owner["id"]}, placed_item_ids={it["id"]})
+        except Exception:                                 # noqa: BLE001
+            pass
+    c["activity"] = _occupy(c, world, _scaffold(c, world, "tidy_up", interaction="tidy_up", duration=60 * len(items)))
+    c["activity"]["reason"] = "putting away " + ", ".join(names)
+    on_activity_finished({"character_id": c["id"], "activity_type": "put_away_items"}, world)
+
+
 def _route_shop_online(c, world, action, search=None):
     """Look something up online, on their phone or a computer: products and services (systems/online_shopping.py).
     What they find comes back to them, with how to order (computer_order_item) or sign up (subscribe_service)."""
@@ -4250,6 +4314,56 @@ def _route_shop_online(c, world, action, search=None):
     c["activity"]["shop_results"] = text
     from brain.cognition_scheduler import wake_character
     wake_character(c, world, "noticed_commotion", {"summary": text})
+
+
+def _own_home_wall(c, world, wall_id):
+    wall = next((w for w in world.get("walls") or [] if w.get("id") == wall_id), None) if wall_id else None
+    hh = (world.get("households") or {}).get(c.get("household_id")) or {}
+    homes = set(hh.get("building_ids") or []) | {hh.get("home_id"), c.get("home_id")}
+    if not wall or wall.get("building_id") not in homes:
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": "That's not a wall in your own home -- you can't change it."})
+        return None
+    return wall
+
+
+def _route_build_wall(c, world, action):
+    """Build a wall where they stand, in their own home (systems/walls.py). These three routes were named but missing:
+    choosing build / remove / paint wall crashed."""
+    hh = (world.get("households") or {}).get(c.get("household_id")) or {}
+    if c.get("building_id") not in (set(hh.get("building_ids") or []) | {hh.get("home_id"), c.get("home_id")}):
+        return
+    from systems.walls import create_wall
+    create_wall(world, int(action.get("x", c.get("x", 0))), int(action.get("y", c.get("y", 0))),
+                action.get("orientation") or "horizontal", c.get("building_id"))
+
+
+def _route_remove_wall(c, world, action):
+    wall = _own_home_wall(c, world, action.get("wall_id") or action.get("target"))
+    if not wall:
+        return
+    if wall.get("load_bearing"):
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": "That's a load-bearing wall -- taking it out would bring the house "
+                                                       "down. It needs a builder (hire_service)."})
+        return
+    from systems.walls import remove_wall
+    remove_wall(world, wall["id"])
+
+
+def _route_paint_wall(c, world, action):
+    wall = _own_home_wall(c, world, action.get("wall_id") or action.get("target"))
+    if not wall:
+        return
+    from systems.personal_items import get_inventory
+    bucket = next((i for i in get_inventory(c) if "bucket" in str(i.get("template_id") or i.get("sub_type") or "")
+                   and (i.get("material_id") or (i.get("states") or {}).get("material_id"))), None)
+    if not bucket:
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": "You need a paint bucket to paint the wall."})
+        return
+    from systems.walls import paint_wall
+    paint_wall(world, wall["id"], bucket.get("material_id") or bucket["states"].get("material_id"))
 
 
 def _route_spy(c, world, action, kind):
@@ -5318,8 +5432,18 @@ def _route_phone_call(c, world, action):
     phone = _require_phone(c, world)
     if not phone:
         return
-    phone["location"] = "held"
     target_id = action.get("target_id") or action.get("target")
+    from systems import talk_scripts as _talk_live
+    live = _talk_live.active_between(world, c["id"], target_id, _talk_live.LIVE_MEDIUMS) if target_id else None
+    if live:
+        # already talking to them (on a call, or face to face): no second call. Before, the call "happened" on their
+        # phone and nothing reached the other person (live 2026-12-15: Anthony, six calls to Rebecca)
+        from brain.cognition_scheduler import wake_character
+        who = ((world.get("characters") or {}).get(target_id) or {}).get("first_name") or "them"
+        wake_character(c, world, "cant_talk", {"line": f"You're already talking with {who} "
+                                                       f"({'on the phone' if live.get('medium') == 'call' else 'face to face'})."})
+        return
+    phone["location"] = "held"
     c["activity"] = _occupy(c, world, _scaffold(c, world, "phone_call",
                                target_id=target_id, interaction="phone_call"))
     _set_phone_animation(c, "phone_call")
@@ -5342,7 +5466,7 @@ def _route_phone_call(c, world, action):
             # new call never rang and nothing was written (live 2026-12-15: Anthony "on a call with Rebecca", nothing
             # on her side). A new call is a new call.
             old = find_conversation(world, [c["id"], target_id], "call")
-            if old and old.get("history") and not _talk0.active_between(world, c["id"], target_id):
+            if old and old.get("history") and not _talk0.active_between(world, c["id"], target_id, ("call",)):
                 _end_stale_call(world, old)
             conv = get_or_create_conversation(world, [c["id"], target_id], medium="call")
             # Both directions, matching this codebase's own established
@@ -5357,7 +5481,7 @@ def _route_phone_call(c, world, action):
             _prime_call_topic_pool(conv, c, listener, world)
             # A call with nothing said yet (systems/talk_scripts.py): does it get picked up -- then it's written whole
             from systems import talk_scripts as _talk
-            if _talk.enabled(world) and not conv.get("history") and not _talk.active_between(world, c["id"], target_id):
+            if _talk.enabled(world) and not conv.get("history") and not _talk.active_between(world, c["id"], target_id, ("call",)):
                 _talk.initiate(world, c, listener, "call")
 
 

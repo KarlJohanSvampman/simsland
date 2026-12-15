@@ -42,6 +42,10 @@ TASKS = [
     (r"\bshower|\bbath(e)?\b|wash (yourself|up properly)", ["take_shower", "take_bath"]),
     (r"\bbrush\w* (your |his |her |their )?teeth", ["brush_teeth"]),
     (r"\bdish(es)?\b|wash(ing)? up|dishwasher", ["wash_dishes", "load_dishwasher"]),
+    # putting things away: before the meal words -- "put away his toys after dinner" was read as cooking (live
+    # 2026-12-15), could never be kept, was missed every day; kept by picking up what's really lying around
+    (r"\bput(ting)? (\w+ ){0,3}(away|back)\b|\bpick(ing)? up (the |his |her |their |your |my )?(toys?|things|stuff|clothes|"
+     r"items|mess)|\btoys?\b|\bclutter", ["put_away_items"]),
     (r"\bclean(ing)?[ -]?up|\btid(y|ying) up|clean up after", ["dust_and_wipe", "clean", "wash_dishes", "vacuum"]),   # before "dinner"
     (r"\blaundry|wash(ing)? (the )?clothes|\bironing\b", ["do_laundry_fill", "do_laundry", "dry_laundry"]),
     (r"\btrash|garbage|rubbish|\bbins?\b|recycl", ["take_out_trash", "dispose_trash"]),
@@ -639,6 +643,29 @@ def _already_clean(world, c, a):
                                for z in zones)
 
 
+def things_lying_around(world, c):
+    """Things put down in their home and left there (world["placed_items"]) that belong to someone in the household --
+    what "put away the toys" can actually mean. Doors, fixtures and litter aren't things to put away."""
+    household = (world.get("households") or {}).get(c.get("household_id")) or {}
+    homes = set(household.get("building_ids") or []) | {household.get("home_id")}
+    members = set(household.get("members") or []) | {c.get("id")}
+    out = []
+    for it in (world.get("placed_items") or {}).values():
+        if not isinstance(it, dict) or it.get("fixture") or it.get("building_id") not in homes:
+            continue
+        ot = str(it.get("object_type") or "")
+        from systems.litter import AWAY_KINDS
+        if ot.startswith("door") or (ot.startswith("litter") and it.get("litter") not in AWAY_KINDS):
+            continue                                      # (a toy / book / board game left out is to be put away)
+        if (it.get("owner_id") or it.get("placed_by") or it.get("left_by")) in members:
+            out.append(it)
+    return out
+
+
+def _put_away_task(a):
+    return "put_away_items" in (a.get("activities") or []) or "put_away_items" in classify(a.get("obligation"))[2]
+
+
 def excuse_clean_rooms(world):
     """A cleaning task due today whose room is already clean counts as done for today -- no one has to clean a clean
     room just because they agreed to clean it daily, and not doing it isn't a broken promise (the user, 2026-12-01:
@@ -651,7 +678,8 @@ def excuse_clean_rooms(world):
                 continue
             if a.get("kind") == "task" and a.get("_kept_key") == _period_key(world, a):
                 continue
-            if not _already_clean(world, c, a):
+            nothing = _put_away_task(a) and not things_lying_around(world, c)
+            if not nothing and not _already_clean(world, c, a):
                 continue
             try:
                 from systems.expectations import satisfy_expectation
@@ -660,10 +688,24 @@ def excuse_clean_rooms(world):
                 print(f"[agreements] excuse: {exc!r}")
             a["_kept_key"] = _period_key(world, a)
             a["status"] = "done" if a.get("kind") == "once" else "kept"
-            a["how"] = "it was already clean"
+            a["how"] = "there was nothing lying around to put away" if nothing else "it was already clean"
+
+
+def remap_activities(world):
+    """An agreement read with an older word list keeps what it means now: "put away his toys after dinner" was cooking
+    until 2026-12-15, so it could never be kept and was missed every day."""
+    for c in (world.get("characters") or {}).values():
+        for a in c.get("agreements") or []:
+            acts = classify(a.get("obligation"))[2]
+            if "put_away_items" in acts and a.get("activities") != acts:
+                a["activities"] = acts
 
 
 def sweep(world, entry=None):
+    try:
+        remap_activities(world)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[agreements] remap: {exc!r}")
     try:
         sync(world)
         excuse_clean_rooms(world)

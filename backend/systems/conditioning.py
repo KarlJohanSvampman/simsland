@@ -240,6 +240,8 @@ def _convert_to_trait(char, entry, world):
 
     traits = char.setdefault("personality_traits", [])
     if trait not in traits:
+        from systems.trait_conflicts import admit
+        admit(char, trait, world)                         # what it contradicts goes
         traits.append(trait)
         from systems.personality_profile import note_trait_change
         note_trait_change(char, world, added=[trait], field="personality_traits",

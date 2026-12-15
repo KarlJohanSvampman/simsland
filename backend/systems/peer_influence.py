@@ -222,6 +222,8 @@ def _finalize_trait_promotion(observer, entry, world):
     if not try_consume_learn_slot(observer):
         return
 
+    from systems.trait_conflicts import admit
+    admit(observer, trait, world)                         # what it contradicts goes: they've changed
     traits = observer.setdefault("personality_traits", [])
     traits.append(trait)
     from systems.personality_profile import note_trait_change
@@ -360,6 +362,8 @@ def _promote_value_trait(observer, entry, world):
     if not try_consume_learn_slot(observer):
         return
 
+    from systems.trait_conflicts import admit
+    admit(observer, trait, world)                         # what it contradicts goes: they've changed
     traits = observer.setdefault("personality_traits", [])
     if trait not in traits:
         traits.append(trait)
@@ -442,6 +446,11 @@ def _finalize_belief_promotion(observer, entry, world):
     when it isn't the entry that triggered the check."""
     belief = entry["belief"]
     if belief in observer.get("held_beliefs", []):
+        entry["belief_converted"] = True
+        return
+
+    from systems.trait_conflicts import belief_ok           # a belief that clashes with who they are doesn't take
+    if not belief_ok(observer, belief, (world or {}).get("definitions") or {}):
         entry["belief_converted"] = True
         return
 

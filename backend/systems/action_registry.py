@@ -297,6 +297,7 @@ ACTION_SPECS = {
     "lock_door":        {"group": "core", "target": "none", "doc": "Lock your home's door(s)."},
     "watch_tv":         {"group": "core", "target": "prop", "doc": "Sit down where you can actually see it and watch TV."},
     "unlock_door":      {"group": "core", "target": "none", "doc": "Unlock your home's door(s)."},
+    "put_away_items":   {"group": "core", "target": "none", "doc": "Put away whatever of the household's is actually lying around the house (see what's lying around) -- your things back with you, other people's back with them. If nothing is lying around there's nothing to do."},
     "shop_online":      {"group": "core", "target": "none", "doc": "Look something up online on your phone or a computer -- a product or a service (field \"search\": what, e.g. \"insurance\", \"internet\", \"laptop\"). You get what's on offer, with prices and who provides it, and can then order a product (computer_order_item) or sign up for a service (subscribe_service, starts right away, paid with the weekly bill)."},
     "spy":              {"group": "core", "target": "character", "doc": "Watch someone from out of sight -- what they do, who they're with, what they say, and maybe their phone code if they unlock it. You must be within a few metres and stay unseen; if they spot you, they'll know."},
     "eavesdrop":        {"group": "core", "target": "character", "doc": "Listen in on someone's conversation without joining it -- from nearby, or through a doorway. You only hear, you don't see."},

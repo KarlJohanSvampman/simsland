@@ -2760,6 +2760,18 @@ const _FALLBACK_ITEM_LOOK = {
   litter_takeout_box: { size: [0.22, 0.08, 0.22],  color: 0xb08a5a },
   litter_butt:        { size: [0.03, 0.01, 0.01],  color: 0xf0e0c0 },
   litter_peel:        { size: [0.1, 0.01, 0.06],   color: 0xf1d04a },
+  // left over from doing things (backend systems/litter.py::ACTIVITY_LEFTOVERS)
+  litter_food_packaging:   { size: [0.2, 0.06, 0.14],  color: 0xd8d0c0 },
+  litter_dirty_pan:        { size: [0.26, 0.06, 0.26], color: 0x444444 },
+  litter_newspaper:        { size: [0.3, 0.01, 0.22],  color: 0xe8e4dc },
+  litter_paper_scraps:     { size: [0.14, 0.01, 0.1],  color: 0xf5f5f0 },
+  litter_toy:              { size: [0.14, 0.12, 0.14], color: 0xe23b3b },
+  litter_board_game:       { size: [0.34, 0.05, 0.24], color: 0x2a6fd6 },
+  litter_book:             { size: [0.16, 0.04, 0.22], color: 0x7a3d1d },
+  litter_magazine:         { size: [0.2, 0.01, 0.27],  color: 0xd65aa0 },
+  litter_school_papers:    { size: [0.21, 0.02, 0.3],  color: 0xfafafa },
+  litter_drawing_supplies: { size: [0.18, 0.04, 0.12], color: 0x3cb371 },
+  litter_clothes:          { size: [0.36, 0.08, 0.3],  color: 0x6a7fa8 },
 };
 
 function createFallbackPlacedItem(item){

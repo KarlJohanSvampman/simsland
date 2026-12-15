@@ -110,5 +110,12 @@ def weighted_trait_pick(pool, c, cognition_key, count, existing=None):
         remaining_weights.pop(idx)
         picked.append(choice)
         existing.add(choice)
+        # nothing that contradicts what they already have (systems/trait_conflicts.py)
+        from systems.trait_conflicts import OPPOSITES
+        for opp in OPPOSITES.get(str(choice).lower(), ()):
+            if opp in remaining_ids:
+                k = remaining_ids.index(opp)
+                remaining_ids.pop(k)
+                remaining_weights.pop(k)
 
     return picked

@@ -186,6 +186,9 @@ def _random_beliefs(defs, traits, sex=None, age=None):
 
     pool = defs.get("belief_templates", {})
     pool = {k: v for k, v in pool.items() if isinstance(v, dict)}
+    # no belief that clashes with who they are -- a nonconformist fascist (systems/trait_conflicts.py)
+    from systems.trait_conflicts import belief_ok
+    pool = {k: v for k, v in pool.items() if belief_ok({"traits": list(traits or [])}, k, defs)}
     if not pool:
         return []
 

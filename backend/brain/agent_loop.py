@@ -161,6 +161,9 @@ _BODY_INTERRUPT_THRESHOLDS = {
     "hydration": 25,   # below this triggers (inverted: low hydration = urgent)
 }
 
+
+CANCELS_BEFORE_URGENT = 2      # decisions cancelled for more urgent calls in a row before theirs goes first
+
 def _check_urgent_interruption(c):
     """Return a reason string if a body need is critical, else None."""
     body = c.get("body", {})
@@ -522,13 +525,15 @@ def process_decision(
     _why = str(((decision or {}).get("action") or {}).get("reason") or "")
     if ((decision or {}).get("action") or {}).get("fallback") and "cancelled to make room" in _why:
         # the gate cancelled their call for a more urgent one (llm/llm_gate.py): not the AI failing them -- no blackout;
-        # they just think again shortly
+        # they just think again shortly -- and after a couple of those, at the front of the queue (see llm_priority)
+        c["_decision_cancels"] = c.get("_decision_cancels", 0) + 1
         from brain.cognition_scheduler import wake_character
         wake_character(c, world, "idle", delay=5)
     elif ((decision or {}).get("action") or {}).get("fallback") and not decision["action"].get("blackout"):
         decision = ai_blackout.decision(c, world, why=decision["action"].get("reason"))
     elif not ((decision or {}).get("action") or {}).get("fallback"):
         ai_blackout.on_success(c, world)
+        c.pop("_decision_cancels", None)
 
     c["last_thought"] = (
         decision.get(
@@ -1554,6 +1559,9 @@ def _think_now(c, world):
     llm_priority = (
         PRIORITY_URGENT
         if top_category in ("survival", "health") or c.get("conversation")
+        # cancelled again and again for more urgent calls: their turn now (live 2026-12-15: Christopher's decision was
+        # cancelled every minute for ten minutes while he stood in the corridor)
+        or c.get("_decision_cancels", 0) >= CANCELS_BEFORE_URGENT
         else PRIORITY_NORMAL
     )
 
