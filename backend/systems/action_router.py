@@ -1643,7 +1643,7 @@ def _route_subscribe_service(c, world, action):
     if not service_id or not household:
         return
     from systems.subscriptions import subscribe_household
-    subscribe_household(world, household, service_id)
+    subscribe_household(world, household, service_id, by=c, how="online")
 
 
 def _route_cancel_subscription(c, world, action):
@@ -2687,6 +2687,13 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
 
     action_type = action.get("type", "")
 
+    # Not every non-urgent decision is carried straight out: some are dropped, some wait on someone's opinion and
+    # resume later (systems/pending_decisions.py)
+    if not action.get("_resumed"):
+        from systems import pending_decisions as _pd
+        if action_type in _pd.DEFERRABLE and _pd.decide(world, c, action) != "go":
+            return
+
     # Per the user's explicit ask: a visible, colored debug bubble (green
     # normally, purple for violent/illegal actions -- see debug_log.py)
     # every time an action actually dispatches, plus a low-importance
@@ -2998,6 +3005,8 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
 
     elif action_type in ("spy", "spy_on", "eavesdrop", "listen_in"):
         _route_spy(c, world, action, "eavesdrop" if action_type in ("eavesdrop", "listen_in") else "spy")
+    elif action_type in ("shop_online", "search_online", "compare_insurance", "browse_services"):
+        _route_shop_online(c, world, action, "insurance" if action_type == "compare_insurance" else None)
     elif action_type in ("snoop_phone", "snoop", "look_through_phone"):
         _route_snoop_phone(c, world, action)
     elif action_type in ("wake_up", "wake", "wake_someone"):
@@ -4225,6 +4234,22 @@ def _route_hostile_action(c, world, action):
         resolve_hostile_action(c, target, action["type"], world)
     except Exception:
         pass
+
+
+def _route_shop_online(c, world, action, search=None):
+    """Look something up online, on their phone or a computer: products and services (systems/online_shopping.py).
+    What they find comes back to them, with how to order (computer_order_item) or sign up (subscribe_service)."""
+    phone = _require_phone(c, world)
+    if not phone and not _require_phone_or_computer(c, world):
+        return
+    search = search or action.get("search") or action.get("query") or action.get("detail") or action.get("target") or ""
+    from systems.online_shopping import shop
+    text, _ = shop(world, c, search)
+    kind = "phone_app" if phone else "computer_window_shopping"
+    c["activity"] = _occupy(c, world, _scaffold(c, world, kind, interaction=kind, duration=300))
+    c["activity"]["shop_results"] = text
+    from brain.cognition_scheduler import wake_character
+    wake_character(c, world, "noticed_commotion", {"summary": text})
 
 
 def _route_spy(c, world, action, kind):
@@ -6560,13 +6585,17 @@ def _route_computer_order_item(c, world, action):
     c["activity"] = _occupy(c, world, _scaffold(c, world, "computer_order_item",
                                interaction="computer_order_item"))
     if template_id:
-        # Use schedule_delivery_item via catalog_id lookup
-        from systems.procurement import schedule_delivery_item
+        # Paid for (wallet, card, credit) and shipped (systems/procurement.py, method "online") -- it used to be delivered
+        # without anyone paying a cent
+        from systems.procurement import purchase_from_catalog
         household = world.get("households", {}).get(c.get("household_id"))
         if household:
             try:
-                schedule_delivery_item(household, template_id, world)
-                c["activity"]["order_result"] = {"success": True, "template_id": template_id}
+                ok = all(purchase_from_catalog(c, household, world, template_id, method="online")
+                         for _ in range(max(1, min(quantity, 10))))
+                c["activity"]["order_result"] = {"success": ok, "template_id": template_id}
+                if not ok:
+                    c["activity"]["order_result"]["error"] = "couldn't pay for it (or it isn't sold)"
             except Exception as e:
                 c["activity"]["order_result"] = {"success": False, "error": str(e)}
 
@@ -6689,6 +6718,11 @@ def _route_put_down_stack(c, world, action):
         item["placed_by"]       = c.get("id")
         item["placed_at_tick"]  = tick
         placed[item["id"]] = item
+        try:                                              # remembered where (systems/missing_items.py)
+            from systems.missing_items import note_left
+            note_left(c, item, world)
+        except Exception:                                 # noqa: BLE001
+            pass
     c["held_stack"] = []
     play_item_action_once(c, world, "put_down_stack")
 

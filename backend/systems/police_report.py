@@ -23,7 +23,7 @@ from systems.fights import name_of, place_of, witnesses_of
 
 REPORT_CAP = 200
 OFFICERS = ["Svensson", "Lindgren", "Karlsson", "Berg", "Nyberg", "Holm", "Ekstrom", "Sandberg", "Forsberg", "Lund"]
-POLICE_INCIDENTS = ("assault", "domestic_disturbance", "property_damage", "burglary")
+POLICE_INCIDENTS = ("assault", "domestic_disturbance", "property_damage", "burglary", "theft")
 
 # how the evidence adds up
 ADMITS = 0.40

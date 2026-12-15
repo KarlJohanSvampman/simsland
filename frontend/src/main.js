@@ -6,6 +6,8 @@ import { renderArgumentsTab, openArgumentModal, renderStandingTab, openStandingM
 import { showSocial } from "./agreementsTab.js";
 import { showComms } from "./commsTab.js";
 import { showIntel } from "./intelTab.js";
+import { showEmergencies } from "./emergenciesTab.js";
+import { showPurchases } from "./purchasesTab.js";
 import { updatePhoneAlerts } from "./phoneAlerts.js";
 import "./wsHealth.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -5642,6 +5644,17 @@ function renderCharacterInspector(id){
       + `${_escapeHTML(String(p.what).replace(/_/g, " "))}${p.why ? ` <span style="opacity:.6">(${_escapeHTML(p.why)})</span>` : ""}`);
     rows.push(`Paused / resumed:<br>&nbsp;&nbsp;${lines.join("<br>&nbsp;&nbsp;")}`);
   }
+  // Decisions on hold and how they ended (backend/systems/pending_decisions.py; the user, 2026-12-15: "pause and resume
+  // decisions ... those should be displayed in inspector somewhere")
+  if((c.pending_decisions || []).length){
+    const col = {waiting: "#fd8", done: "#8d8", dropped: "#f88", lapsed: "#999"};
+    const word = {waiting: "on hold", done: "went ahead", dropped: "let it go", lapsed: "lapsed"};
+    const lines = c.pending_decisions.slice(-6).reverse().map(d =>
+      `<span style="opacity:.6">${_escapeHTML(_dateTimeAt(d.tick) || "")}</span> ${_escapeHTML(d.label)} `
+      + `<span style="color:${col[d.status] || "#ccc"}">${_escapeHTML(word[d.status] || d.status)}</span>`
+      + `${d.status === "waiting" ? ` <span style="opacity:.6">(wants ${_escapeHTML(String(d.with_name || "someone").split(" ")[0])}'s opinion)</span>` : ""}`);
+    rows.push(`Decisions:<br>&nbsp;&nbsp;${lines.join("<br>&nbsp;&nbsp;")}`);
+  }
   // Requests: asked to do something, and what they chose -- comply, refuse, an excuse, or a yes they didn't mean
   // (backend/systems/requests.py; the user, 2026-12-15: "the choice he made should be stated somewhere, especially if he
   // chooses to lie")
@@ -5803,6 +5816,10 @@ function renderCharacterInspector(id){
   if(commsEl && !commsEl.classList.contains("hidden")) showComms(commsEl, c, _socialCtx());
   const intelEl = document.getElementById("viewerIntelTab");                  // Intel (src/intelTab.js)
   if(intelEl && !intelEl.classList.contains("hidden")) showIntel(intelEl, c, _socialCtx());
+  const emEl = document.getElementById("viewerEmergenciesTab");               // Emergencies (src/emergenciesTab.js)
+  if(emEl && !emEl.classList.contains("hidden")) showEmergencies(emEl, c, _socialCtx());
+  const buyEl = document.getElementById("viewerPurchasesTab");                // Purchases (src/purchasesTab.js)
+  if(buyEl && !buyEl.classList.contains("hidden")) showPurchases(buyEl, c, _socialCtx());
 }
 
 // What the Arguments / Standing tabs (socialTabs.js) need from here.
@@ -8509,6 +8526,8 @@ const VIEWER_TAB_PANELS = {
   social:        "viewerSocialTab",
   comms:         "viewerCommsTab",
   intel:         "viewerIntelTab",
+  emergencies:   "viewerEmergenciesTab",
+  purchases:     "viewerPurchasesTab",
   persona:       "viewerPersonaTab",
 };
 
@@ -8529,6 +8548,14 @@ document.getElementById("viewerTabs")?.addEventListener("click", (e) => {
   if(tab === "intel"){
     const ci = _worldState.characters?.[selectedCharacterId];
     if(ci) showIntel(document.getElementById("viewerIntelTab"), ci, _socialCtx(), true);
+  }
+  if(tab === "emergencies"){
+    const ce = _worldState.characters?.[selectedCharacterId];
+    if(ce) showEmergencies(document.getElementById("viewerEmergenciesTab"), ce, _socialCtx(), true);
+  }
+  if(tab === "purchases"){
+    const cp = _worldState.characters?.[selectedCharacterId];
+    if(cp) showPurchases(document.getElementById("viewerPurchasesTab"), cp, _socialCtx(), true);
   }
 });
 

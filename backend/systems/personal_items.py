@@ -478,6 +478,11 @@ def drop_item(c, item_id, world):
     item["placed_by"]     = c.get("id")
     item["placed_at_tick"]= world.get("tick", 0)
     world.setdefault("placed_items", {})[item_id] = item
+    try:                                                  # remembered where (systems/missing_items.py)
+        from systems.missing_items import note_left
+        note_left(c, item, world)
+    except Exception:                                     # noqa: BLE001
+        pass
     from sim_loop import _mark_dirty
     _mark_dirty(world, placed_item_ids={item_id})
     return item
@@ -495,6 +500,11 @@ def place_item(c, item_id, x, y, world):
     item["placed_by"]      = c.get("id")
     item["placed_at_tick"] = world.get("tick", 0)
     world.setdefault("placed_items", {})[item_id] = item
+    try:                                                  # remembered where (systems/missing_items.py)
+        from systems.missing_items import note_left
+        note_left(c, item, world)
+    except Exception:                                     # noqa: BLE001
+        pass
     from sim_loop import _mark_dirty
     _mark_dirty(world, placed_item_ids={item_id})
     return item

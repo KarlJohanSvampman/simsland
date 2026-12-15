@@ -32,9 +32,10 @@ import uuid
 HOUSEHOLD_CATEGORIES = ("insurance_home", "insurance_life", "internet", "security", "entertainment")
 
 
-def subscribe_household(world, household, service_id):
+def subscribe_household(world, household, service_id, by=None, how=None):
     """Returns the new subscription dict, or None if service_id doesn't
-    resolve to a real service_template."""
+    resolve to a real service_template. by: the character who signed up (their Purchases tab, systems/purchases.py) --
+    it starts now and is paid with the next weekly household bill (systems/economy.py)."""
     defs = world.get("definitions", {})
     st = defs.get("service_templates", {}).get(service_id)
     if not st:
@@ -56,6 +57,15 @@ def subscribe_household(world, household, service_id):
         "started_tick":        world.get("tick", 0),
     }
     subs[sub["id"]] = sub
+    if by is not None:
+        try:
+            from systems.purchases import log
+            from systems.insurance_market import company_name
+            log(world, by, "service", service_id, st.get("name"), weekly_cost=st.get("weekly_cost"),
+                provider=company_name(world, st.get("provider_company_id")), how=how or "online",
+                status="subscribed", category=category, payout_max=st.get("payout_max"))
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[subscriptions] purchase log: {exc!r}")
     return sub
 
 

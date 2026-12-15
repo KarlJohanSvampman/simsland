@@ -71,6 +71,9 @@ import systems.waking  # noqa: F401 -- waking someone, only when it can't wait
 import systems.reach_out  # noqa: F401 -- wanting to talk to someone who isn't here: call or text them
 import systems.relationship_strain  # noqa: F401 -- unmet intimacy -> rows with the partner, affairs
 import systems.emergency_calls  # noqa: F401 -- 911 calls written out and kept as conversations
+import systems.missing_items  # noqa: F401 -- something gone: search, ask around, report it
+import systems.investigations  # noqa: F401 -- the police look into a theft; insurance claim if no result
+import systems.insurance_market  # noqa: F401 -- insurers' sales calls
 import systems.spying  # noqa: F401 -- spying / eavesdropping on someone (protocols, phone codes)
 import systems.unguarded  # noqa: F401 -- things left lying around: theft, phone snooping
 import systems.stance  # noqa: F401 -- sitting / leaning as posture: conversations, idling, age and tiredness
