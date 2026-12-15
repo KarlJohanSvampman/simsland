@@ -74,11 +74,12 @@ def leave(world, caller, callee, said=None, topic=None, business=None, excuse=No
     add_message(get_character_inbox(callee), "voicemail", caller["id"], callee["id"], text, tick,
                 metadata={"topic": topic, "missed_call": True, "decline_reason": excuse,
                           "from_name": caller.get("name") or _first(caller)})
-    # the caller's side, for their Comms tab (api/conversation_trace.py): "no answer -- left a voicemail"
-    sent = caller.setdefault("sent_voicemails", [])
-    sent.append({"id": f"vm_{tick}_{callee['id']}", "to": callee["id"], "to_name": callee.get("name") or _first(callee),
-                 "body": text, "tick": tick, "decline_reason": excuse})
-    del sent[:-30]
+    try:                                                  # the caller's side, on their message store too
+        from systems.inbox import record
+        record(world, caller, "voicemail", "out", callee["id"], text, tick, note="no answer")
+    except Exception:                                    # noqa: BLE001
+        pass
+
     try:
         from systems import talk_scripts
         talk_scripts.alert(world, callee, "missed_call", caller["id"], text)

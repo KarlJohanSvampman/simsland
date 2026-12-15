@@ -392,6 +392,12 @@ def add_message(
             and _normalize_utterance(last.get("utterance")) == _normalize_utterance(utterance)):
         return
 
+    try:                                                  # a call / text / email: on both message stores (systems/inbox.py)
+        from systems.inbox import on_line
+        on_line(world, conv, speaker_id, tick, utterance)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[conversations] phone log: {exc!r}")
+
     update_conversation_tone(
 
         conv,
