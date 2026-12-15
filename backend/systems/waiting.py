@@ -90,6 +90,34 @@ def start_waiting_for(c, world, kind, ref):
     }
 
 
+ARRIVED_TILES = 2
+
+
+def _arrived(c, world, ref):
+    """The one they were waiting for is here: the wait is over. Live (2026-12-15): Alexander kept "waiting for
+    Christopher to come" with Christopher a tile away, and Christopher, having found him, stood there -- then started
+    calling his name again. Whoever was looking for the other opens the conversation; otherwise the waiter thinks again."""
+    p = (world.get("characters") or {}).get(ref)
+    if not p or p.get("off_grid") or p.get("building_id") != c.get("building_id"):
+        return False
+    if abs((p.get("x") or 0) - (c.get("x") or 0)) + abs((p.get("y") or 0) - (c.get("y") or 0)) > ARRIVED_TILES:
+        return False
+    c["activity"] = None
+    try:
+        from systems import talk_scripts
+        if (p.get("_looking_for") or {}).get("id") == c.get("id"):
+            p.pop("_looking_for", None)
+        # the one who came (they wanted something -- they were looking, or called back) speaks first, if free to
+        if talk_scripts.enabled(world) and not talk_scripts.active_between(world, p["id"], c["id"]) \
+                and not p.get("activity"):
+            if talk_scripts.initiate(world, p, c, medium="in_person"):
+                return True
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[waiting] arrived: {exc!r}")
+    wake_character(c, world, "person_arrived", {"kind": "person", "ref": ref})
+    return True
+
+
 def tick_waiting(c, world):
     """Call once per character per tick (mirrors process_health's spot in
     brain/agent_loop.py::update_internal_state). No-ops unless the
@@ -101,6 +129,9 @@ def tick_waiting(c, world):
         return
     waiting_for = act.get("state", {}).get("waiting_for")
     if not waiting_for or waiting_for.get("timed_out"):
+        return
+
+    if waiting_for.get("kind") == "person" and _arrived(c, world, waiting_for.get("ref")):
         return
 
     apply_waiting_stress(c, world)

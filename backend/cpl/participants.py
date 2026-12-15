@@ -17,12 +17,41 @@ so the legacy path and CPL decide reachability the same way).
 """
 
 
-def addressee(c, target_id):
+def _named(world, visible, utterance):
+    """The one person in view whose first name is in the line, if exactly one is."""
+    import re
+    chars = (world or {}).get("characters") or {}
+    hits = []
+    for p in visible:
+        o = chars.get(p.get("id")) or {}
+        first = o.get("first_name") or str(o.get("name") or "").split(" ")[0]
+        if first and re.search(rf"\b{re.escape(first)}\b", utterance or "", re.I):
+            hits.append(p.get("id"))
+    return hits[0] if len(hits) == 1 else None
+
+
+def addressee(c, target_id, utterance=None, world=None):
+    """Who a line is for. Live (2026-12-15): Alexander, 6, said "Stop calling my name, Christopher. I'm right here" with
+    no target; it went to the most visible person -- his mother, asleep -- and counted as trying to wake her. Someone in
+    view named in the line wins; a sleeper is never the default; a target asleep with someone else named in the line is
+    the named one."""
+    visible = (c.get("perception") or {}).get("visible_people", []) or []
+    named = _named(world, [p for p in visible if p.get("id") != c.get("id")], utterance) if utterance else None
     if target_id:
+        if named and named != target_id:
+            from systems.social import why_cant_talk
+            t = ((world or {}).get("characters") or {}).get(target_id) or {}
+            if t and why_cant_talk(t) == "asleep":
+                return named
         return target_id
-    visible = (c.get("perception") or {}).get("visible_people", [])
+    if named:
+        return named
     if visible:
-        return max(visible, key=lambda p: p.get("visibility", 0)).get("id")
+        chars = (world or {}).get("characters") or {}
+        from systems.social import why_cant_talk
+        awake = [p for p in visible if not (chars.get(p.get("id")) and why_cant_talk(chars[p["id"]]) == "asleep")]
+        pool = awake or visible
+        return max(pool, key=lambda p: p.get("visibility", 0)).get("id")
     return None
 
 

@@ -212,7 +212,23 @@ def _answered(o, c, world):
     if (o.get("_house_search") or {}).get("target") == c["id"]:
         o.pop("_house_search", None)
     a = o.get("activity")
-    if not a or a.get("filler") or a.get("type") in ("wait", "idle"):
+    free = not a or a.get("filler") or a.get("type") in ("wait", "idle")
+    try:
+        from systems.privacy import room_kind, BATHROOM_KINDS
+        in_bathroom = room_kind(o.get("room_id")) in BATHROOM_KINDS
+    except Exception:                                     # noqa: BLE001
+        in_bathroom = False
+    if free and in_bathroom:
+        # nobody can come in to them there (a bathroom is shut while anyone is inside): they come out to the caller.
+        # Live (2026-12-15): Alexander waited in the bathroom for Christopher, Christopher waited at its door.
+        try:
+            from systems.action_router import _route_move
+            o.pop("activity", None)
+            _route_move(o, world, {"type": "move", "target": c["id"], "_found": True})
+        except Exception as exc:                         # noqa: BLE001
+            print(f"[house_search] come out: {exc!r}")
+        return
+    if free:
         try:
             from systems.action_router import _route_wait
             o.pop("activity", None)

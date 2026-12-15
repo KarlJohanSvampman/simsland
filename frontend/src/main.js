@@ -9149,12 +9149,12 @@ let _worldState = {};
 
 // Camera viewport in world-tile space — sent to server so it broadcasts
 // only the slice this client is actually looking at.
-let _viewport = { cx: 0, cy: 0, zoom: 2 };
+let _viewport = { cx: 0, cy: 0, zoom: 2, az: null };
 
 function _sendViewport(ws) {
   if (ws.readyState === WebSocket.OPEN) {
     // has_defs: we already have the definitions (a reconnect) -- the snapshot is sent without them (~1 MB)
-    ws.send(JSON.stringify({ type: "viewport", ..._viewport, has_defs: !!(definitions && Object.keys(definitions).length) }));
+    ws.send(JSON.stringify({ type: "viewport", cx: _viewport.cx, cy: _viewport.cy, zoom: _viewport.zoom, has_defs: !!(definitions && Object.keys(definitions).length) }));
   }
 }
 
@@ -9177,9 +9177,16 @@ function _updateViewport(ws) {
   // widest radius tier so the loaded window actually keeps growing as the
   // camera keeps pulling back, instead of capping out at tier 1's radius.
   const zoom = camera.zoom > 1.8 ? 3 : camera.zoom > 0.9 ? 2 : camera.zoom > 0.35 ? 1 : 0;
-  if (cx !== _viewport.cx || cy !== _viewport.cy || zoom !== _viewport.zoom) {
-    _viewport = { cx, cy, zoom };
+  // The user (2026-12-15): zooming in and out shouldn't load the map -- only panning and rotating. A zoom on its own
+  // sends nothing; the zoom level it left goes along with the next pan or turn of the camera.
+  const az = Math.round(controls.getAzimuthalAngle() * 8 / Math.PI);   // the camera turned (~22 degree steps)
+  const moved = cx !== _viewport.cx || cy !== _viewport.cy;
+  const turned = az !== _viewport.az;
+  if ((moved || turned) && (moved || zoom !== _viewport.zoom)) {
+    _viewport = { cx, cy, zoom, az };
     _sendViewport(ws);
+  } else if (turned) {
+    _viewport.az = az;
   }
 }
 

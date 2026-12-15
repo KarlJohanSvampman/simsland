@@ -100,7 +100,7 @@ def apply_speech(c, world, speech):
     # properly even when the LLM didn't -- or, mid some other narrated
     # activity, couldn't cleanly -- name anyone.
     from cpl import participants as _parts            # who it is for, and whether it can reach them (cpl/participants.py)
-    target_id = _parts.addressee(c, target_id)
+    target_id = _parts.addressee(c, target_id, utterance, world)
 
     # What they're going for with this person (systems/conversation_acts.py): the line carries the act -- and the
     # speech act the tone / relationship analysis reacts to (praise -> compliment, rage -> insult, ...)
@@ -1753,6 +1753,9 @@ def _sleep_duration_ticks(c):
     return compute_needed_sleep_ticks(c)
 
 
+DAY_SLEEP_MAX_TICKS = 3 * 3600      # a daytime sleep, however tired: the rest is for the night
+
+
 def _sleep_duration_ticks_scheduled(c, world):
     """Normally the length of tonight's scheduled sleep block; if the
     character is carrying enough fatigue/energy/sleep debt that they
@@ -1769,6 +1772,16 @@ def _sleep_duration_ticks_scheduled(c, world):
         if raw_need <= scheduled:
             return max(600, scheduled)
         return max(600, scheduled, needed)
+    # Outside the night's block it is a nap: it makes up fatigue and energy, not the sleep debt -- that is paid at night
+    # ("leftover debt carries into the following night(s)", systems/body.py). Live (2026-12-15): Patrick lay down at
+    # 14:06 for 6.6 h to clear his debt, fatigue 34 and energy 97 by mid-afternoon and still asleep.
+    hour = (world.get("calendar") or {}).get("hour")
+    if scheduled is None and hour is not None and 6 <= hour < 19:
+        from systems.body import SLEEP_FATIGUE_RECOVERY_PER_TICK, SLEEP_ENERGY_RECOVERY_PER_TICK, SLEEP_MIN_DURATION_TICKS
+        b = c.get("body") or {}
+        rest = max(b.get("fatigue", 0) / SLEEP_FATIGUE_RECOVERY_PER_TICK,
+                   (100 - b.get("energy", 70)) / SLEEP_ENERGY_RECOVERY_PER_TICK)
+        needed = int(min(DAY_SLEEP_MAX_TICKS, max(SLEEP_MIN_DURATION_TICKS, rest)))
     # A lie-down outside the night's block doesn't run into the next thing they have to do (school, work).
     nxt = _next_commitment_ticks(c, world)
     if nxt is not None:
