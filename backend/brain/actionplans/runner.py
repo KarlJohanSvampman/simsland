@@ -333,7 +333,17 @@ def _run(c, world, iid, att, intention, came_out=None, at=None):
             return "busy"
         out = None
         if came_out == AGAIN and at == node["id"]:
-            came_out = None                                  # the step once more (woken up: back to sleep)
+            # woken up: back to sleep -- but first whatever they took on for whoever woke them (systems/woken.py)
+            from systems.woken import pending
+            if pending(c, world):
+                att["resume"] = {"node": node["id"], "out": AGAIN}
+                if not att.get("_held"):
+                    att["_held"] = True
+                    _trace(att, world, plan=frame["plan"], node=node["id"], what="wait",
+                           why="doing what they got up for first")
+                return "busy"
+            att.pop("_held", None)
+            came_out = None                                  # the step once more
         elif came_out is not None and at == node["id"]:
             out, came_out = came_out, None
         k = node["kind"]

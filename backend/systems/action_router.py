@@ -514,6 +514,8 @@ def _speak_to_sleeper(c, world, target_id, utterance, speech):
     who = target.get("name") or "they"
     if _WAKE_CALL_RE.search(utterance):
         from systems.occupancy import interrupt_activity
+        from systems.woken import note as _woken      # whatever they take on for c now comes before bed again
+        _woken(target, world, c["id"], utterance)
         interrupt_activity(target, world, reason=f"{c.get('name', 'someone')} woke them up")
         return False                       # awake now: the line is delivered as usual
     from systems.expressions import express
