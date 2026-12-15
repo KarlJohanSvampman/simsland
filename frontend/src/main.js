@@ -8328,6 +8328,57 @@ function renderBodyTab(c){
   } else {
     diseaseEl.innerHTML = "";
   }
+  const habitsEl = document.getElementById("bodyTabHabits");
+  if(habitsEl) habitsEl.innerHTML = _renderHabits(c);
+}
+
+// Habits and vices (the user, 2026-12-15: "if a character picks up habits like smoking, drinking, drugs or gambling, do
+// we actually display that anywhere? ... on the body tab but rename it to Health"). Substances from c.addictions
+// (backend/systems/addictions.py), gambling/partying/... from c.vices (backend/systems/vices.py), and what they've had
+// right now (c.intoxication_state).
+const _VICE_SUBSTANCES = new Set(["alcohol", "cigarettes", "cannabis", "cocaine", "amphetamines", "ketamine", "painkillers"]);
+const _VICE_LABEL = { alcohol: "Drinking", cigarettes: "Smoking", cannabis: "Cannabis", cocaine: "Cocaine",
+  amphetamines: "Amphetamines", ketamine: "Ketamine", painkillers: "Painkillers", energy_drinks: "Energy drinks",
+  coffee: "Coffee", tea: "Tea", candy: "Sweets", soda: "Soda", food: "Overeating",
+  gambling: "Gambling", partying: "Partying", trouble: "Trouble with the wrong crowd", reckless: "Reckless driving" };
+
+function _habitLevel(uses, threshold){
+  const t = threshold || 5;
+  if(uses >= t * 2) return { word: "hooked", cls: "viewerNeg" };
+  if(uses >= t) return { word: "dependent", cls: "viewerNeg" };
+  if(uses >= t / 2) return { word: "regular", cls: "viewerWarn" };
+  return { word: "now and then", cls: "" };
+}
+
+function _renderHabits(c){
+  const templates = definitions.addiction_templates || {};
+  const vices = [], everyday = [];
+  for(const [key, a] of Object.entries(c.addictions || {})){
+    if(!a || !(a.usages > 0)) continue;
+    const tmpl = templates[key] || {};
+    const lv = _habitLevel(a.usages, tmpl.threshold);
+    const craving = Math.round(Math.min(1, a.usages / ((tmpl.threshold || 5) * 2)) * 100);
+    const line = `<div>${_escapeHTML(_VICE_LABEL[key] || tmpl.name || key)}: <span class="${lv.cls}">${lv.word}</span>`
+      + ` <span style="opacity:.6">(${a.usages} times · craving ${craving}%)</span></div>`;
+    (_VICE_SUBSTANCES.has(key) ? vices : everyday).push(line);
+  }
+  for(const [kind, v] of Object.entries(c.vices || {})){
+    if(!v || !(v.times > 0)) continue;
+    const lv = _habitLevel(v.times, 6);
+    vices.push(`<div>${_escapeHTML(_VICE_LABEL[kind] || kind)}: <span class="${lv.cls}">${lv.word}</span>`
+      + ` <span style="opacity:.6">(${v.times} times, last ${_escapeHTML(_dateTimeAt(v.last_tick))}`
+      + `${v.secret_times ? ` · hidden from the family ${v.secret_times}×` : ""})</span></div>`);
+  }
+  const intox = c.intoxication_state || {};
+  const now = [];
+  if((intox.alcohol_level || 0) > 0.05) now.push(`drunk ${Math.round(intox.alcohol_level * 100)}%`);
+  if((intox.drug_level || 0) > 0.05) now.push(`high ${Math.round(intox.drug_level * 100)}%`);
+  let html = "";
+  if(now.length) html += `<div class="viewerWarn" style="margin-top:6px">Right now: ${now.join(", ")}</div>`;
+  if(vices.length) html += `<div style="margin-top:8px"><b>Habits and vices</b>${vices.join("")}</div>`;
+  if(everyday.length) html += `<details style="margin-top:6px"><summary>Everyday habits (${everyday.length})</summary>${everyday.join("")}</details>`;
+  if(!html) html = `<div style="margin-top:8px;opacity:.6">No habits or vices to speak of.</div>`;
+  return html;
 }
 
 function updateSelectionInspector(state){
