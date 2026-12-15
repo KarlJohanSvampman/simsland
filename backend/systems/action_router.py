@@ -3032,6 +3032,8 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
     elif action_type == "paint_wall":
         _route_paint_wall(c, world, action)
 
+    elif action_type in ("put_away_items", "tidy_up_items", "pick_up_items", "put_away_toys"):
+        _route_put_away_items(c, world, action)
     elif action_type in ("spy", "spy_on", "eavesdrop", "listen_in"):
         _route_spy(c, world, action, "eavesdrop" if action_type in ("eavesdrop", "listen_in") else "spy")
     elif action_type in ("shop_online", "search_online", "compare_insurance", "browse_services"):
@@ -4263,6 +4265,39 @@ def _route_hostile_action(c, world, action):
         resolve_hostile_action(c, target, action["type"], world)
     except Exception:
         pass
+
+
+def _route_put_away_items(c, world, action):
+    """Put away what's really lying around at home (systems/agreements.py::things_lying_around): their own things back
+    on them, someone else's back with its owner. Nothing there: they're told so -- and an agreement to put things away
+    is kept for today, there being nothing to put away."""
+    from systems.agreements import things_lying_around, on_activity_finished
+    items = things_lying_around(world, c)[:6]
+    chars = world.get("characters") or {}
+    from brain.cognition_scheduler import wake_character
+    if not items:
+        wake_character(c, world, "cant_talk", {"line": "Nothing is lying around the house -- there's nothing to put away."})
+        on_activity_finished({"character_id": c["id"], "activity_type": "put_away_items"}, world)
+        return
+    from systems.personal_items import add_item
+    placed = world.get("placed_items") or {}
+    names = []
+    for it in items:
+        placed.pop(it["id"], None)
+        owner = chars.get(it.get("owner_id") or it.get("placed_by") or it.get("left_by")) or c
+        it["location"] = "pocket"
+        for k in ("x", "y", "placed_by", "placed_at_tick", "on_prop", "left_by"):
+            it.pop(k, None)
+        add_item(owner, it)
+        names.append(it.get("name") or str(it.get("template_id") or "something").replace("_", " "))
+        try:
+            from sim_loop import _mark_dirty
+            _mark_dirty(world, char_ids={c["id"], owner["id"]}, placed_item_ids={it["id"]})
+        except Exception:                                 # noqa: BLE001
+            pass
+    c["activity"] = _occupy(c, world, _scaffold(c, world, "tidy_up", interaction="tidy_up", duration=60 * len(items)))
+    c["activity"]["reason"] = "putting away " + ", ".join(names)
+    on_activity_finished({"character_id": c["id"], "activity_type": "put_away_items"}, world)
 
 
 def _route_shop_online(c, world, action, search=None):

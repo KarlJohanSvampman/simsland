@@ -53,7 +53,36 @@ KINDS = {
     "cup":          ("dirty cup",         "sink"),
     "butt":         ("cigarette butt",    "bin"),
     "peel":         ("fruit peel",        "bin"),
+    # left over from doing things (on_activity_finished below): "away" = theirs, to be put back where it belongs
+    "food_packaging": ("food packaging",  "bin"),
+    "dirty_pan":    ("dirty pan",         "sink"),
+    "newspaper":    ("old newspaper",     "bin"),
+    "paper_scraps": ("paper scraps",      "bin"),
+    "toy":          ("toy",               "away"),
+    "board_game":   ("board game",        "away"),
+    "book":         ("book",              "away"),
+    "magazine":     ("magazine",          "away"),
+    "school_papers": ("school papers",    "away"),
+    "drawing_supplies": ("drawing supplies", "away"),
+    "clothes":      ("pile of clothes",   "away"),
 }
+
+# what doing something can leave lying around (the user, 2026-12-15: "any activity requiring items or based on using
+# things like cooking ought to both reduce cleanliness and possibly also leave items around, and/or a trash item"):
+# words in the activity type -> [(kind, chance)]. The chance is for an ordinary person; messier people leave more,
+# tidier people less (leave_chance). Cleanliness itself already drops per activity (systems/chores.py, mess_costs.json).
+ACTIVITY_LEFTOVERS = [
+    (("cook", "prepare_food", "bake", "make_sandwich", "make_breakfast"), [("food_packaging", 0.6), ("dirty_pan", 0.45)]),
+    (("homework", "study"), [("school_papers", 0.45)]),
+    (("board_game", "monopoly", "pictionary", "puzzle", "play_cards", "card_game"), [("board_game", 0.5)]),
+    (("play_with_toys", "play_toys", "play_pretend", "play_with_friend", "play_with_sibling", "playtime"), [("toy", 0.55)]),
+    (("read_newspaper",), [("newspaper", 0.5)]),
+    (("read_magazine",), [("magazine", 0.4)]),
+    (("read_book", "read"), [("book", 0.3)]),
+    (("draw", "paint", "craft", "color"), [("drawing_supplies", 0.4), ("paper_scraps", 0.3)]),
+    (("fold_laundry", "dry_laundry", "change_clothes", "get_dressed", "undress"), [("clothes", 0.25)]),
+]
+AWAY_KINDS = {k for k, (_n, where) in KINDS.items() if where == "away"}
 
 MESSY = {"messy", "lazy", "slob", "careless", "disorganized", "chaotic", "absent_minded", "low_self_control",
          "rebellious", "impulsive"}
@@ -181,6 +210,37 @@ def on_consumed(c, world, item_tmpl, rng=random):
     return item
 
 
+def leftovers_for(activity_type):
+    t = str(activity_type or "").lower()
+    for words, kinds in ACTIVITY_LEFTOVERS:
+        if any(w in t for w in words):
+            return kinds
+    return []
+
+
+def on_activity_finished(data, world, rng=random):
+    """Something done -- it may have left things out: packaging and a pan after cooking, the board game, a toy, school
+    papers, a book, a pile of clothes. A child's toys and a person's books are theirs (owner_id) -- what "put away his
+    toys" can really mean (systems/agreements.py::things_lying_around)."""
+    c = ((world or {}).get("characters") or {}).get((data or {}).get("character_id"))
+    if not c or c.get("off_grid") or c.get("is_workplace_npc") or c.get("is_service_worker") or not c.get("building_id"):
+        return []
+    kinds = leftovers_for((data or {}).get("activity_type"))
+    if not kinds:
+        return []
+    scale = leave_chance(c) / 0.5
+    out = []
+    for kind, p in kinds:
+        if kind == "toy" and float(c.get("age") or 30) >= 13:
+            continue
+        if rng.random() < min(0.95, p * scale):
+            item = place(world, c, kind)
+            if kind in AWAY_KINDS:
+                item["owner_id"] = c.get("id")
+            out.append(item)
+    return out
+
+
 def in_zone(world, zone):
     if not zone:
         return []
@@ -304,7 +364,8 @@ def _pick_up(c, world, item):
     where = KINDS.get(item.get("litter"), ("", "bin"))[1]
     try:
         from systems.debug_log import log_debug_event
-        log_debug_event(c, world, "chore", f"Picked up the {item.get('name')} and put it in the {where}.")
+        log_debug_event(c, world, "chore", f"Picked up the {item.get('name')} and put it "
+                                            + ("away." if where == "away" else f"in the {where}."))
     except Exception:                                    # noqa: BLE001
         pass
     return ("picked_up", item["id"])
@@ -339,3 +400,7 @@ def sweep(world, entry=None):
 
 
 _scheduler.register_recurring(OWNER, sweep, SWEEP_S, 7)
+
+
+from core.event_bus import subscribe as _subscribe   # noqa: E402
+_subscribe("activity_finished", on_activity_finished)

@@ -2593,6 +2593,35 @@ def _sec_phone(c, world):
 # (key, tier, fn) — order is the assembly order (matches the pre-refactor
 # sequence exactly). tier "core" sections always run; "full" sections are
 # skipped in brief mode — see TIER_SETS / BRIEF_REASONS.
+def _sec_lying_around(c, world):
+    """What really is lying around the house (world["placed_items"]: things put down, litter) -- or that nothing is. The
+    user (2026-12-15): Christopher "heading to the living room to pick up his brother's toys" -- there were no toys, nor
+    any toy items in the sim; they shouldn't make things up but react to actual items lying about."""
+    b = c.get("building_id")
+    if not b or c.get("off_grid"):
+        return None
+    chars = world.get("characters") or {}
+    rows = []
+    for it in (world.get("placed_items") or {}).values():
+        if not isinstance(it, dict) or it.get("building_id", b) != b or it.get("fixture"):
+            continue
+        ot = str(it.get("object_type") or "")
+        if ot.startswith("door"):
+            continue
+        owner = it.get("owner_id") or it.get("left_by") or it.get("placed_by")
+        whose = "your" if owner == c.get("id") else (
+            f"{(chars.get(owner) or {}).get('first_name') or (chars.get(owner) or {}).get('name', 'someone')}'s" if owner in chars else "a")
+        name = (it.get("name") or str(it.get("template_id") or "something").replace("_", " ")).strip()
+        room = str(it.get("room_id") or "").split(":")[-1].rstrip("_0123456789").replace("_", " ")
+        rows.append(f"{whose} {name}" + (f" (in the {room})" if room else ""))
+    if not rows:
+        return ("Nothing is lying around the house -- no toys, clothes or other things left out. Only what's "
+                "actually here can be picked up or put away.")
+    more = len(rows) - 8
+    return ("Lying around the house right now (only these -- nothing else is left out): " + "; ".join(rows[:8])
+            + (f"; and {more} more" if more > 0 else "") + ".")
+
+
 NARRATIVE_SECTIONS = [
     ("scene",                "core", _sec_scene),
     ("conversation_act",      "core", _sec_conversation_act),
@@ -2605,6 +2634,7 @@ NARRATIVE_SECTIONS = [
     ("witnessed",             "full", _sec_witnessed),
     ("attention",             "full", _sec_attention),
     ("claustrophobia",        "core", _sec_claustrophobia),
+    ("lying_around",          "core", _sec_lying_around),
     ("identity",              "core", _sec_identity),
     ("going_in_circles",      "core", _sec_going_in_circles),
     ("social_script",         "core", _sec_social_script),
