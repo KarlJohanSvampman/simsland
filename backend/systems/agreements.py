@@ -176,9 +176,9 @@ def classify(obligation):
         return "once", "once", acts        # done by doing it, once
     if ONCE.search(text):
         return "once", "once", []          # "make a schedule", "talk it over": done by talking it through
-    if acts:
-        return "task", "daily", acts
-    return "once", "once", []
+    # no "every day" / "each week" in it: a one-time thing (the user, 2026-12-15: "if an agreement doesn't say weekly or
+    # daily then I assume it's a one time agreement") -- a chore used to default to daily
+    return "once", "once", acts
 
 
 def _cadence_for(kind, cadence, when):
@@ -246,9 +246,13 @@ def sync(world):
     force: new terms added, ended ones dropped."""
     chars = world.get("characters") or {}
     want = {}                                             # (char id, contract id, term id) -> entry
+    kmap = {}
     for k in _in_force(world):
+        kmap[k.get("id")] = k
         parties = [p for p in k.get("parties") or [] if p in chars]
         for t in k.get("terms") or []:
+            if t.get("dropped_tick"):                     # let go of (too many of one's own: _cap) -- for good
+                continue
             who = t.get("responsible_party") or t.get("party")
             if who not in chars:
                 continue
@@ -286,13 +290,18 @@ def sync(world):
                     "kind": kind, "cadence": _cadence_for(kind, cadence, when), "activities": acts, "time": when,
                     "expectation_id": _expectation_id(acts, k["id"], t.get("id")) if mine and kind != "rule" else None,
                 }
+    _record(world, want)
+    for holder, a in _cap(world, want):
+        keeping = [v for key, v in want.items() if key[0] == holder and v["mine"] and v["kind"] == "task"
+                   and v["cadence"] == a["cadence"]]
+        _let_go(world, holder, a, keeping, kmap.get(a["contract_id"]))
     from systems.expectations import synthesize_expectation
     for cid, c in chars.items():
         have = {(a["contract_id"], a["term_id"]): a for a in c.get("agreements") or []}
         mine_now = {key[1:]: v for key, v in want.items() if key[0] == cid}
         out = []
         for key, spec in mine_now.items():
-            spec = {k2: v for k2, v in spec.items() if k2 not in ("_created", "_chore")}
+            spec = {k2: v for k2, v in spec.items() if k2 not in ("_created", "_chore", "_kept", "_missed")}
             a = have.get(key)
             if a is None:
                 a = dict(spec, status="pending", kept=0, missed=0, last_kept_tick=None, since_tick=world.get("tick", 0),
@@ -348,6 +357,114 @@ def sync(world):
             c["agreements"] = out
 
 
+# At most this many standing chores of one's own (the user, 2026-12-15: "limit daily and weekly agreements to just 5
+# daily ones and weekly to 10 ... like with the issues, and drop the less important"): past it, the least important go
+# (priority below) -- for the other party too.
+MAX_OWN = {"daily": 5, "weekly": 10}
+_WEIGHT = [  # what it's for (its activities) -> how much it matters
+    (("cook_recipe", "cook", "prepare_food", "wash_dishes", "load_dishwasher", "do_laundry_fill", "do_laundry",
+      "take_out_trash", "dispose_trash", "do_homework", "study", "feed_child", "buy_groceries"), 3.0),
+    (("dust_and_wipe", "clean", "vacuum"), 2.0),
+    (("water_plants", "weed_plants"), 1.0),
+]
+
+
+def _record(world, want):
+    """How each agreement has gone so far (kept / missed, from the holder's current list) -- for priority()."""
+    chars = world.get("characters") or {}
+    for key, v in want.items():
+        a = next((x for x in (chars.get(key[0]) or {}).get("agreements") or []
+                  if (x.get("contract_id"), x.get("term_id")) == key[1:]), None)
+        if a:
+            v["_kept"], v["_missed"] = a.get("kept", 0), a.get("missed", 0)
+
+
+def priority(world, v, holder_id, now):
+    """How much one of holder's own standing agreements matters: what it's for, who it's with, how it's going, how new."""
+    acts = set(v.get("activities") or [])
+    p = next((w for keys, w in _WEIGHT if acts & set(keys)), 1.5)
+    chars = world.get("characters") or {}
+    me = chars.get(holder_id) or {}
+    for o in v.get("with") or []:
+        rel = (me.get("relationships") or {}).get(o) or {}
+        labels = set(rel.get("labels") or [])
+        other = chars.get(o) or {}
+        try:
+            from systems.family_roles import in_charge_of
+            boss = in_charge_of(world, other, me)
+        except Exception:                                 # noqa: BLE001
+            boss = False
+        if boss or labels & {"partner", "spouse", "girlfriend", "boyfriend", "husband", "wife"}:
+            p += 2.0
+            break
+        if other.get("household_id") and other.get("household_id") == me.get("household_id"):
+            p += 1.0
+            break
+    kept, missed = v.get("_kept", 0), v.get("_missed", 0)
+    p += min(1.0, 0.2 * kept) - min(1.0, 0.15 * missed)
+    if now - (v.get("_created") or 0) < 2 * 86400:
+        p += 0.5
+    return p
+
+
+def _cap(world, want):
+    """Drop the least important of anyone's own daily / weekly chores past MAX_OWN. Returns what was dropped:
+    [(holder id, the agreement)]."""
+    now = world.get("tick", 0)
+    gone = set()
+    dropped = []
+    for cadence, n in MAX_OWN.items():
+        per = {}
+        for key, v in want.items():
+            if v["mine"] and v["kind"] == "task" and v["cadence"] == cadence:
+                per.setdefault(key[0], []).append(key)
+        for holder, keys in per.items():
+            keys.sort(key=lambda k: (priority(world, want[k], holder, now), want[k].get("_created") or 0), reverse=True)
+            for k in keys[n:]:
+                gone.add(k[1:])
+                dropped.append((holder, want[k]))
+    for k in [k for k in want if k[1:] in gone]:          # gone for the other party too
+        want.pop(k, None)
+    return dropped
+
+
+def _let_go(world, holder_id, a, keeping=(), contract=None):
+    """One of their own chores dropped (too many): for good (the term is marked), and they're to tell the other party
+    -- the user, 2026-12-15: "but they also need to inform the party in question" -- which ones they're keeping
+    instead: "tell them what agreements take precedence, in case the other party would like to try and get them out of a
+    current agreement to reinstate their own". Told the next time they speak (on_speech: _tell_drop)."""
+    k = contract or _contract(world, a["contract_id"])
+    t = next((t for t in (k or {}).get("terms") or [] if t.get("id") == a["term_id"]), None)
+    if t is not None:
+        t["dropped_tick"] = world.get("tick", 0)
+    c = (world.get("characters") or {}).get(holder_id)
+    if not c:
+        return
+    names = ", ".join(_names(world, a.get("with") or [])) or "them"
+    kept = [f"{v['obligation']} (with {', '.join(_names(world, v.get('with') or [])) or 'them'})" for v in keeping][:5]
+    why = (f"you've taken on too much -- you can't keep up \"{a['obligation']}\" any more"
+           + (f"; what comes first: {'; '.join(kept)}" if kept else ""))
+    notes = c.setdefault("_drop_notices", {})
+    for o in a.get("with") or []:
+        notes.setdefault(o, []).append({"obligation": a["obligation"], "cadence": a.get("cadence"), "kept": kept,
+                                        "tick": world.get("tick", 0), "contract_id": a["contract_id"],
+                                        "term_id": a["term_id"]})
+    c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+        f"You're letting go of \"{a['obligation']}\" (agreed with {names}): {why}. Tell {names} so they know.")
+    try:
+        from systems.conversation_motivation import raise_intention
+        for o in a.get("with") or []:
+            raise_intention(c, world, "exchange_information", o, 0.7,
+                            f"tell them you won't be doing \"{a['obligation']}\" any more -- {why}",
+                            subject=f"dropping {a['obligation']}")
+        from brain.memory import store_memory
+        store_memory(c, f"I'm giving up \"{a['obligation']}\" (agreed with {names}) -- too much on my plate.",
+                     importance=0.35, tags=["agreement", "dropped"], tick=world.get("tick", 0), source="internal",
+                     people=list(a.get("with") or []))
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[agreements] let go: {exc!r}")
+
+
 def _contract(world, kid):
     return (world.get("social_contracts") or {}).get(kid)
 
@@ -391,12 +508,50 @@ def on_activity_finished(data, world):
             _keep(world, c, a, f"did {t.replace('_', ' ')}")
 
 
+DROP_NOTICE_KEPT_S = 4 * 86400
+
+
+def _tell_drop(world, c, target_id):
+    """c speaks to target: any chore c let go of that was agreed with target is told now -- with what c keeps doing
+    instead, so target can try to talk c into dropping one of those for theirs (a "persuade" intention)."""
+    notes = (c.get("_drop_notices") or {}).pop(target_id, None)
+    if not notes:
+        return
+    o = (world.get("characters") or {}).get(target_id)
+    tick = world.get("tick", 0)
+    if not o:
+        return
+    who = (c.get("name") or "they").split(" ")[0]
+    for n in notes:
+        if tick - n["tick"] > DROP_NOTICE_KEPT_S:
+            continue
+        first = "; ".join(n.get("kept") or []) or "other things"
+        o.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+            f"{who} told you they won't keep doing \"{n['obligation']}\" any more -- too much on their plate. What "
+            f"they're keeping instead: {first}. If yours matters more, you could try to talk them into giving up one "
+            f"of those and keeping yours.")
+        try:
+            from brain.memory import store_memory
+            store_memory(o, f"{c.get('name')} gave up \"{n['obligation']}\" that we'd agreed -- they're keeping {first} "
+                            f"instead.", importance=0.4, tags=["agreement", "dropped"], tick=tick, source="heard",
+                         people=[c["id"]])
+            from systems.conversation_motivation import raise_intention
+            raise_intention(o, world, "persuade", c["id"], 0.55,
+                            f"get {who} to keep \"{n['obligation']}\" after all, in place of one of: {first}",
+                            subject=f"keeping {n['obligation']}")
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[agreements] tell drop: {exc!r}")
+
+
 def on_speech(data, world):
-    """A one-off like "make a schedule" / "talk about it" is done once they talk with the other party again."""
+    """A one-off like "make a schedule" / "talk about it" is done once they talk with the other party again; a chore
+    they let go of is told (_tell_drop)."""
     c = (world.get("characters") or {}).get((data or {}).get("character_id"))
     target = (data or {}).get("target_id")
     if not c or not target:
         return
+    if (c.get("_drop_notices") or {}).get(target):
+        _tell_drop(world, c, target)
     tick = world.get("tick", 0)
     for a in c.get("agreements") or []:
         if not (a.get("mine") and not a.get("activities") and target in (a.get("with") or [])):
@@ -521,6 +676,8 @@ def prompt_lines(c, world):
             rules.append(f"{a['obligation']} (with {who}{', both of you' if a.get('mutual') else ''})")
         elif a.get("mine"):
             when = {"daily": " every day", "weekly": " every week"}.get(a.get("cadence"), "")
+            if (DAILY if a.get("cadence") == "daily" else WEEKLY).search(a["obligation"]):
+                when = ""                                 # it says so already ("... every day every day")
             if (a.get("time") or {}).get("label") and a["time"]["label"].lower() not in a["obligation"].lower():
                 when += f" ({a['time']['label']})"
             mine.append(f"{a['obligation']}{when} -- agreed with {who}; {_STATUS.get(a.get('status'), a.get('status'))}")

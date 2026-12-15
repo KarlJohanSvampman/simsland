@@ -26,7 +26,8 @@ import systems.agreements as G
 
 # A
 cases = {
-    "clean the kitchen": ("task", "daily"), "handle the living room": ("task", "daily"),
+    "clean the kitchen": ("once", "once"), "handle the living room": ("once", "once"),   # no frequency: one-time (2026-12-15)
+    "clean the kitchen every day": ("task", "daily"),
     "clean up at the same time every day": ("task", "daily"), "Contribute to cleaning up after themselves": ("task", "daily"),
     "do the dishes after dinner": ("task", "daily"), "take out the trash on weekends": ("task", "weekly"),
     "Create a cleaning schedule": ("once", "once"), "Clean up after self, make schedule": ("task", "daily"),
@@ -35,7 +36,7 @@ cases = {
     "cleaning up after dinner": ("task", "daily"), "check on Christopher Carter before bed": ("task", "daily"),
     "Tell an authorized person before leaving": ("rule", None), "be more understanding and patient with Christopher": ("rule", None),
     "stay focused on economic discussions": ("rule", None), "set aside time each week to discuss frustrations": ("task", "weekly"),
-    "take care of recycling": ("task", "daily"), "get Daniel a drink": ("once", "once"),
+    "take care of recycling": ("once", "once"), "get Daniel a drink": ("once", "once"),
 }
 for ob, (kind, cad) in cases.items():
     k, c_, acts = G.classify(ob)
@@ -49,15 +50,15 @@ world = {"tick": 1000, "calendar": {"year": 2026, "month": 11, "day": 28, "hour"
          "definitions": {"expectation_templates": {}},
          "characters": {"d": {"id": "d", "name": "Daniel Martinez"}, "p": {"id": "p", "name": "Pamela Martinez"}},
          "social_contracts": {"k1": {"id": "k1", "title": "Household Chores Schedule", "parties": ["d", "p"], "state": "active",
-                                     "terms": [{"id": "term_1", "responsible_party": "d", "obligation": "clean the kitchen", "status": "pending"},
+                                     "terms": [{"id": "term_1", "responsible_party": "d", "obligation": "clean the kitchen every day", "status": "pending"},
                                                {"id": "term_2", "responsible_party": "p", "obligation": "knock before coming in", "status": "pending"}]}}}
 G.sync(world)
 d, p = world["characters"]["d"], world["characters"]["p"]
 eid = [a for a in d["agreements"] if a["mine"] and a["kind"] == "task"][0]["expectation_id"]
 check("B: Daniel's task is a real expectation, labelled with the agreement", eid in d.get("expectations", {})
-      and d["expectations"][eid]["label"] == "clean the kitchen (agreed with Pamela)" and eid.startswith("dust_and_wipe_agreed"), d.get("expectations"))
+      and d["expectations"][eid]["label"] == "clean the kitchen every day (agreed with Pamela)" and eid.startswith("dust_and_wipe_agreed"), d.get("expectations"))
 check("B: both have it on their list", len(d["agreements"]) == 2 and len(p["agreements"]) == 2
-      and any(not a["mine"] and a["obligation"] == "clean the kitchen" for a in p["agreements"]))
+      and any(not a["mine"] and a["obligation"] == "clean the kitchen every day" for a in p["agreements"]))
 check("B: a rule makes no task", not any(a.get("expectation_id") for a in p["agreements"] if a["kind"] == "rule"))
 G.sync(world)
 check("B: syncing again changes nothing", len(d["agreements"]) == 2 and len(d["expectations"]) == 1)
@@ -82,7 +83,7 @@ viol = []
 SC.violation = lambda world, k, rid, what, **kw: viol.append((rid, what))
 d["expectations"][eid]["missed_count"] = 1
 G.check_missed(world)
-check("D: a missed day -> the agreement broken, reported", viol == [("d", "clean the kitchen")] and mine["status"] == "missed", viol)
+check("D: a missed day -> the agreement broken, reported", viol == [("d", "clean the kitchen every day")] and mine["status"] == "missed", viol)
 G.check_missed(world)
 check("D: reported once per miss", len(viol) == 1)
 
@@ -97,7 +98,7 @@ check("E: a talk-it-through is done by talking with her again", once["status"] =
 
 # duplicates and lapsing
 world["social_contracts"]["k3"] = {"id": "k3", "title": "Again", "parties": ["d", "p"], "state": "active", "created_tick": 5000,
-                                   "terms": [{"id": "term_1", "responsible_party": "d", "obligation": "Clean the kitchen."}]}
+                                   "terms": [{"id": "term_1", "responsible_party": "d", "obligation": "Clean the kitchen every day."}]}
 G.sync(world)
 check("B: the same promise agreed again -> one entry, one task", sum(1 for a in d["agreements"] if a["mine"] and "kitchen" in a["obligation"].lower()) == 1
       and sum(1 for e in d["expectations"].values() if "kitchen" in str(e.get("label", "")).lower()) == 1, [a["obligation"] for a in d["agreements"]])
