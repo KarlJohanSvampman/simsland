@@ -3023,8 +3023,11 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
         _route_order_taxi(c, world, action)
     elif action_type == "phone_send_text":
         _route_phone_send_text(c, world, action)
-    elif action_type == "text" and (action.get("target_id") or action.get("target")) and action.get("message"):
-        _route_phone_send_text(c, world, action)       # "text" with a recipient and words is a text, not a glance
+    elif action_type == "text" and (action.get("target_id") or action.get("target")):
+        # "text" with a recipient is a text, not a glance -- with no words the conversation is written out for it
+        # (_route_phone_send_text). Live (2026-12-15): Rebecca's "text Anthony" at 01:20, with no words, fell through to
+        # phone_check -- her phone showed "texting Anthony", and nothing ever reached him.
+        _route_phone_send_text(c, world, action)
     elif action_type == "call" and (action.get("target_id") or action.get("target")):
         _route_phone_call(c, world, action)
     elif action_type in ("phone_check", "call", "text"):

@@ -72,3 +72,16 @@ assert [i["child_id"] for i in dan["active_intentions"]] == ["own"], dan["active
 from systems.duties import scripted_active
 assert scripted_active({"pending_scripts": {"evt": {}}}) and not scripted_active({})
 print("intentions + scripts ok")
+
+# "text Anthony" with no words is sent (the conversation is written out), not a glance at the phone
+import systems.action_router as AR2
+sent, checked = [], []
+AR2._route_phone_send_text = lambda c, w, a: sent.append(a.get("target_id") or a.get("target"))
+AR2._route_phone_check = lambda c, w, a: checked.append(1)
+reb = {"id": "reb", "x": 0, "y": 0}
+try:
+    AR2.route_action(reb, {"tick": 1, "characters": {"reb": reb}}, {"type": "text", "target_id": "anth"}, None)
+except Exception:
+    pass
+assert sent == ["anth"] and not checked, (sent, checked)
+print("text routing ok")
