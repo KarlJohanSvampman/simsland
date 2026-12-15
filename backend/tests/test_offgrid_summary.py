@@ -113,7 +113,7 @@ check("the key events are saved nowhere else on the character", "Warm-up" not in
 check("no exchange with anyone was rolled for the trip", not linked.called)
 
 beats = [{"text": f"Hour {i} at the desk.", "notable": False, "mentions_names": [], "sentiment": "neutral"} for i in range(8)]
-with mock.patch("llm.work_shift_narration.generate_hourly_work_beats", lambda *a, **k: beats), \
+with mock.patch("systems.bg_llm.take", lambda key: (True, beats) if key == "shift:test" else (False, None)), \
         mock.patch("systems.workplace_npc.get_or_create_workplace_contact", lambda *a, **k: None), \
         mock.patch.object(og, "_private_story", lambda *a, **k: []), mock.patch.object(og, "handle_return_transport", lambda *a, **k: None), \
         mock.patch("systems.events.maybe_generate_summary_linked_event", linked), \
@@ -123,6 +123,7 @@ with mock.patch("llm.work_shift_narration.generate_hourly_work_beats", lambda *a
         mock.patch("systems.expectations.satisfy_expectation", lambda *a, **k: None):
     w, c = returning("work", 480)
     c["job_template_id"] = None
+    c["_shift_story"] = {"key": "shift:test", "hours": 8, "rolls": ["normal"] * 8, "roster": [], "job_title": "clerk"}
     og.process_return(c, w)
 so = c["offgrid_summaries"][-1]
 check("a shift has its summary too, from the hourly beats", so["reason"] == "work" and len(so["key_events"]) == 3, str(so["key_events"].keys()))

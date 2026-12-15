@@ -131,6 +131,17 @@ entries, hour 1 through {hours}.
     return beats
 
 
+def beats_blocking(name, char_id, hours, job_title, roster, hour_rolls):
+    """Blocking, plain data in and out -- for a bg_llm worker (systems/offgrid.py asks when the shift starts, so the
+    story is ready when they come home). A list of `hours` beats, or None."""
+    beats = run_llm_call(_generate({"name": name, "id": char_id}, None, hours, job_title, roster, hour_rolls),
+                         priority=PRIORITY_BACKGROUND)
+    from llm.llm_gate import gate_failed
+    if not beats or gate_failed(beats) or not isinstance(beats, list):
+        return None
+    return beats
+
+
 def generate_hourly_work_beats(c, world, hours, job_title, roster, hour_rolls):
     """Sync entry point. roster: [{"id","name","role","reputation",
     "dependency"}, ...]. Returns a list of exactly `hours` beat dicts,
