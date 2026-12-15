@@ -89,6 +89,28 @@ def phone_log_route(char_id: str, sim_id: str = "default", limit: int = 200):
         return {"tick": world.get("tick", 0), "entries": entries(c, world, max(1, min(500, limit)))}
 
 
+@router.get("/{char_id}/purchases")
+def purchases_route(char_id: str, sim_id: str = "default"):
+    """The inspector's Purchases tab (systems/purchases.py)."""
+    with read_world(sim_id) as world:
+        c = (world.get("characters") or {}).get(char_id)
+        if not c:
+            raise HTTPException(404, f"no character '{char_id}'")
+        from systems.purchases import view
+        return view(c, world)
+
+
+@router.get("/{char_id}/emergencies")
+def emergencies_route(char_id: str, sim_id: str = "default", everyone: bool = False):
+    """The inspector's Emergencies tab (systems/emergencies_view.py)."""
+    with read_world(sim_id) as world:
+        c = (world.get("characters") or {}).get(char_id)
+        if not c:
+            raise HTTPException(404, f"no character '{char_id}'")
+        from systems.emergencies_view import view
+        return view(c, world, everyone=everyone)
+
+
 @router.get("/{char_id}/intel")
 def intel_route(char_id: str, sim_id: str = "default"):
     """The inspector's Intel tab: secrets they've found out about others (phone codes, ...) and their protocols of

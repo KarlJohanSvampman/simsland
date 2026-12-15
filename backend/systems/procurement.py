@@ -109,9 +109,6 @@ def purchase_from_catalog(c, household, world, catalog_id, method="in_person"):
       type == "prop" + requires_assembly → make_assembly_box() → c["inventory"]
       type == "prop" + not requires_assembly → schedule_delivery_prop()
     """
-    from systems.assembly import make_assembly_box, make_tile_box
-    from systems.containers import create_bucket, create_container
-
     catalog = world.get("market", {}).get("catalog", {})
     entry   = catalog.get(catalog_id)
     if not entry:
@@ -138,6 +135,23 @@ def purchase_from_catalog(c, household, world, catalog_id, method="in_person"):
             c["money"] = round(c["money"] - price, 2)
         else:
             return False
+    n_deliveries = len(world.get("deliveries") or [])
+    try:
+        ok = _purchase_paid(c, household, world, catalog_id, entry, price, method)
+    finally:
+        try:                                              # on their Purchases tab (systems/purchases.py)
+            from systems.purchases import log
+            new = (world.get("deliveries") or [])[n_deliveries:]
+            log(world, c, "product", catalog_id, entry.get("name"), price=price, how=method,
+                status="ordered" if new else "bought", delivery_id=new[-1]["id"] if new else None)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[procurement] purchase log: {exc!r}")
+    return ok
+
+
+def _purchase_paid(c, household, world, catalog_id, entry, price, method):
+    from systems.assembly import make_assembly_box, make_tile_box
+    from systems.containers import create_bucket, create_container
 
     # --- Container (paint bucket, generic box, backpack, etc.) ---
     if entry["type"] == "container":

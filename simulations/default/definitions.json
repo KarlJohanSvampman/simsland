@@ -54548,6 +54548,7 @@
       "turnover_rate": 0.03
     },
     "meridian_insurance": {
+      "insurance_terms": {"claim_pay_pct": 0.85, "deny_pct": 0.08, "half_pct": 0.12, "deductible": 100, "sales_per_week": 0.4},
       "name": "Meridian Mutual Insurance",
       "industry": "insurance",
       "off_grid": true,
@@ -54555,6 +54556,7 @@
       "description": "Sells home, vehicle, and life insurance -- see service_templates."
     },
     "northstar_insurance": {
+      "insurance_terms": {"claim_pay_pct": 0.7, "deny_pct": 0.18, "half_pct": 0.2, "deductible": 50, "sales_per_week": 0.7},
       "name": "Northstar Assurance",
       "industry": "insurance",
       "off_grid": true,
