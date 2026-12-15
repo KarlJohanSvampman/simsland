@@ -379,3 +379,24 @@ def clear_stale_occupancy(world):
                 a["occupied_by"] = None
                 cleared += 1
     return cleared
+def release_seat(c, world):
+    """They got up (systems/posture.py): the seat they were on is no longer theirs -- the prop's mark and the seat anchor
+    they held, and seat_prop_id -- unless it's what their current activity is about (they're walking back to it). The
+    user, 2026-12-15: "why not clear the occupied flag when they get up from a seat?" """
+    release_meal_seat(c, world)
+    seat = c.pop("seat_prop_id", None)
+    act = c.get("activity") or {}
+    keep = act.get("target_id")
+    occ = c.get("occupying") or {}
+    for p in world.get("props") or []:
+        pid = p.get("id")
+        if pid == keep or not (pid == seat or p.get("occupied_by") == c.get("id")):
+            continue
+        if p.get("occupied_by") == c.get("id"):
+            p["occupied_by"] = None
+        for a in p.get("anchors") or []:
+            if a.get("occupied_by") == c.get("id") and a.get("interaction") in ("sit", "sit_down_seat", "use_seat",
+                                                                                 "sleep", "lie_down", "nap"):
+                a["occupied_by"] = None
+        if occ.get("prop_id") == pid:
+            c["occupying"] = None

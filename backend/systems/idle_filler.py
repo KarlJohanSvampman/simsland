@@ -10,10 +10,14 @@ bathroom ("sit_and_relax", interruptible -- their next real decision takes over)
 a wall where they are. Nothing here calls the AI.
 """
 
+import random
+
 from core import scheduler
 
 SWEEP_S = 5
 IDLE_S = 45
+SEATED_IDLE_S = 90         # sitting with nothing to do this long: they find something to pass the time
+FILLER_MAX_S = 10 * 60     # a time-killer lasts at most this long; then they look at what they need again
 BATHROOM_IDLE_S = 10
 SEAT_USES = ("sit", "sit_down_seat", "use_seat")
 
@@ -57,8 +61,75 @@ def nearest_seat(c, world):
     return best
 
 
+# ── killing time (the user, 2026-12-15: "they shouldn't just be standing there ... rather go sit down and watch TV";
+#    "take out their phone and browse news feed or social media") ─────────────────────────────────────────────────────
+
+def _tv(c, world):
+    return any(p.get("building_id") == c.get("building_id") and "tv" in str(p.get("template") or "").lower()
+               and "stand" not in str(p.get("template") or "").lower() for p in world.get("props") or [])
+
+
+def _phone(c, world):
+    """Their phone, picked up if it's lying in the house (systems/phone.py)."""
+    from systems.personal_items import get_phone, phone_is_usable
+    if not get_phone(c):
+        try:
+            from systems.phone import pick_up_phone
+            pick_up_phone(c, world)
+        except Exception:                                 # noqa: BLE001
+            return False
+    return bool(get_phone(c)) and phone_is_usable(c)
+
+
+def _cap(c, world):
+    act = c.get("activity")
+    if act:
+        act["filler"] = True
+        act["duration"] = min(int(act.get("duration") or FILLER_MAX_S), FILLER_MAX_S)
+
+
+def pass_time(c, world, rng=random):
+    """Something to pass the time with: what's waiting on their phone first, then the TV, scrolling on their phone, or
+    a seat. Returns what they did, or None."""
+    from systems import action_router as AR
+    phone = _phone(c, world)
+    if phone and (c.get("phone_alerts") or []):
+        AR._route_phone_check(c, world, {"type": "phone_check"})
+        if c.get("activity"):
+            _cap(c, world)
+            return "phone_check"
+    options = []
+    if _tv(c, world) and float(c.get("age") or 30) >= 4:
+        options.append(("tv", 1.0))
+    if phone:
+        options.append(("scroll", 1.0))
+    options.append(("sit", 0.4))
+    pick = rng.choices([o for o, _ in options], weights=[w for _, w in options])[0]
+    if pick == "tv":
+        from systems.activities import start_activity
+        if start_activity(c, world, "watch_tv"):
+            _cap(c, world)
+            return "tv"
+        pick = "scroll" if phone else "sit"
+    if pick == "scroll":
+        kind = rng.choice(["computer_social_media", "computer_news", "computer_videos"])
+        AR._route_computer(c, world, {"type": kind}, kind)
+        if c.get("activity"):
+            _cap(c, world)
+            return kind
+    return None
+
+
 def fill(c, world):
-    """Sit somewhere, else lean on a wall. Returns what they did, or None."""
+    """Pass the time (pass_time); else sit somewhere, else lean on a wall. Returns what they did, or None."""
+    try:
+        did = pass_time(c, world)
+        if did:
+            return did
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[idle_filler] pass time: {exc!r}")
+    if c.get("posture") in ("sitting_seat", "sitting_floor"):
+        return None                                       # already sitting: fine as they are
     seat = nearest_seat(c, world)
     if seat:
         from systems.activities import start_activity
@@ -89,8 +160,8 @@ def _idle_candidate(c, world):
     posture = c.get("posture")
     if isinstance(posture, dict):
         posture = posture.get("state") or posture.get("name")
-    if posture not in (None, "", "standing"):
-        return False                                      # already sitting, lying, leaning
+    if posture not in (None, "", "standing", "sitting_seat", "sitting_floor"):
+        return False                                      # lying (resting, asleep), leaning
     if c.get("leaning_wall_id") or _talking(c, world):
         return False
     return True
@@ -104,7 +175,8 @@ def sweep(world, timer=None):
                 c.pop("_idle_since", None)
             continue
         since = c.setdefault("_idle_since", now)
-        if now - since < (BATHROOM_IDLE_S if _in_bathroom(c) else IDLE_S):
+        seated = c.get("posture") in ("sitting_seat", "sitting_floor")
+        if now - since < (SEATED_IDLE_S if seated else BATHROOM_IDLE_S if _in_bathroom(c) else IDLE_S):
             continue
         c.pop("_idle_since", None)
         try:

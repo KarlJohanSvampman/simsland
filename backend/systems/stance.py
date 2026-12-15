@@ -348,11 +348,32 @@ def get_up_from_lying(c, world):
     return why
 
 
+PASS_TIME_AFTER_S = 90                # nothing to do this long (standing or sitting): they find something to pass the time
+
+
+def pass_time(c, world):
+    """The user (2026-12-15): "they shouldn't just be standing there" -- with nothing to do for a while they check their
+    phone, watch TV, or scroll (systems/idle_filler.py::pass_time; at most 10 minutes, and a body need cuts it short).
+    Returns what they did, or None."""
+    if (c.get("activity") or c.get("off_grid") or c.get("is_moving") or not c.get("building_id")
+            or c.get("is_workplace_npc") or c.get("alive") is False or _posture(c) == "lying"
+            or _talking_with(c, world) or c.get("conversation")):
+        c.pop("_idle_since", None)
+        return None
+    now = world.get("tick", 0)
+    since = c.setdefault("_idle_since", now)
+    if now - since < PASS_TIME_AFTER_S:
+        return None
+    c.pop("_idle_since", None)
+    from systems.idle_filler import pass_time as _pass
+    return _pass(c, world)
+
+
 def sweep(world, entry=None):
     for c in list((world.get("characters") or {}).values()):
         try:
             _relax(c, world)
-            if get_up_from_lying(c, world) or _arrived_to_lean(c, world) or comfort(c, world):
+            if get_up_from_lying(c, world) or _arrived_to_lean(c, world) or comfort(c, world) or pass_time(c, world):
                 try:
                     from sim_loop import _mark_dirty
                     _mark_dirty(world, char_ids=[c["id"]])

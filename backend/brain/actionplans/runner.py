@@ -22,10 +22,8 @@ from brain.actionplans.resolvers import DISTANCES
 
 MAX_HOPS = 60                 # node transitions per call: a path the checker allowed can't need more
 WAIT_RECHECK_SECONDS = 60
-BLOCKED_COOLDOWN_SECONDS = 30 * 60
-INTERRUPTED_COOLDOWN_SECONDS = 2 * 60
-URGENT_COOLDOWN_SECONDS = 5 * 60
-URGENT_DRIVE = 70                   # drive level (0-100) at which a need counts as urgent
+RETRY_SECONDS = 2 * 60              # a need whose plans found no way is tried again this soon
+BLOCKED_COOLDOWN_SECONDS = INTERRUPTED_COOLDOWN_SECONDS = URGENT_COOLDOWN_SECONDS = RETRY_SECONDS   # (older names)
 LOG_KEPT = 30
 TRACE_KEPT = 80
 
@@ -241,14 +239,10 @@ def _finish(c, world, iid, att, status, why):
         # Interrupted rather than impossible (woken up, the toilet, went home): a short pause, then they try again --
         # live 2026-12-14 the Carters sat up at the dining table past midnight, exhausted, because every interrupted
         # sleep put "restore energy" on the full 30-minute block.
-        # An urgent need (bursting, starving, exhausted) that found no way this time is looked at again in a few
-        # minutes, not left for half an hour -- the block applies to every need run by a plan (hunger, thirst, the
-        # toilet, sleep, getting clean, feeding the kids ...).
-        interrupted = any("was interrupted" in str(t.get("why") or "") for t in att.get("trace") or [])
-        urgent = float(att.get("drive_level") or 0) >= URGENT_DRIVE
-        c.setdefault("_plan_cooldown", {})[iid] = world.get("tick", 0) + (
-            INTERRUPTED_COOLDOWN_SECONDS if interrupted else
-            URGENT_COOLDOWN_SECONDS if urgent else BLOCKED_COOLDOWN_SECONDS)
+        # The user, 2026-12-15: no half-hour block on anything. A need whose plans found no way this time is looked at
+        # again in two minutes; meanwhile they get on with the next thing on their list (agent_loop moves on past a
+        # "busy" plan), and with nothing at all to do they kill time (systems/idle_filler.py) -- never just stand there.
+        c.setdefault("_plan_cooldown", {})[iid] = world.get("tick", 0) + RETRY_SECONDS
         try:
             from brain.memory import store_memory
             store_memory(c, f"I couldn't manage it ({why}).", importance=0.4, tags=["plan", "blocked", iid],

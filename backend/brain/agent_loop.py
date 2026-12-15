@@ -1206,6 +1206,10 @@ def update_agent(
             c["_last_work_miss_reason"] = f"you were {act_type.replace('_', ' ')}"
             execute_activity(c, world, c["activity"])
             return
+        elif urgent and (c.get("activity") or {}).get("filler"):
+            # passing the time (systems/idle_filler.py) gives way at once to a body need
+            from systems.occupancy import interrupt_activity
+            interrupt_activity(c, world, reason=f"{urgent.replace('_', ' ')}: that comes first")
         elif urgent and c.get("activity_queue"):
             from systems.hobby_requirements import HOBBY_REQUIREMENTS
             hobby_params = c.get("_active_hobby_params", {})

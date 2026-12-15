@@ -296,6 +296,8 @@ def sync(world):
                 e = synthesize_expectation(c, eid, a["cadence"] or "once", "chores", True,
                                            blame_ids=[], grievance_event_type="contract_violated")
                 e["agreement"] = {"contract_id": a["contract_id"], "term_id": a["term_id"]}
+            if eid and (c.get("expectations") or {}).get(eid) is not None:
+                c["expectations"][eid]["owed_to"] = [o for o in a.get("with") or [] if o != c.get("id")]
             e = (c.get("expectations") or {}).get(eid) if eid else None
             if e is not None:                             # on the schedule at the agreed time (time_window)
                 when = a.get("time")

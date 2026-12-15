@@ -53,6 +53,9 @@ def _idle_key(world, posture):
     return "idle"
 
 
+_SEATED = ("sitting_seat", "sitting_floor", "lying")
+
+
 def set_posture(c, world, new_posture):
     """
     Transition a character to a new posture.
@@ -67,6 +70,9 @@ def set_posture(c, world, new_posture):
     c["posture"] = new_posture
     if old_posture == new_posture:
         return
+    if old_posture in _SEATED and new_posture not in _SEATED:
+        from systems.occupancy import release_seat           # getting up: the seat (bed, sofa, chair) is free again
+        release_seat(c, world)
 
     transition_key = f"{old_posture}_to_{new_posture}"
     c["animation_state"] = transition_key
