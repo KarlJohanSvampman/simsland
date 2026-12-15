@@ -145,6 +145,17 @@ def release_orphan_carried_props(world):
         p["visible"] = True
 
 
+def _release_prop_marks(c, world):
+    """The whole-prop "occupied_by" (set by systems/action_router.py's interact/sit and systems/sexual_release.py) was
+    never cleared anywhere -- only the anchor in c["occupying"] was -- so every prop a character had used through one
+    of those stayed "taken" by them (live 2026-12-14: the Carters' beds "occupied" by Rachel and a work NPC). The seat
+    they're still sitting on (seat_prop_id) stays theirs."""
+    keep = c.get("seat_prop_id")
+    for p in world.get("props", []):
+        if p.get("occupied_by") == c.get("id") and p.get("id") != keep:
+            p["occupied_by"] = None
+
+
 def release_meal_seat(c, world):
     """The chair they took at the table for a meal (systems/activities.py::_sit_at_table), given up."""
     ms = c.pop("_meal_seat", None)
@@ -163,6 +174,7 @@ def release_meal_seat(c, world):
 def release_anchor(c, world):
 
     release_meal_seat(c, world)
+    _release_prop_marks(c, world)
     occ = c.get("occupying")
     if not occ:
         return
@@ -325,3 +337,66 @@ def _register():
 
 
 _register()
+
+
+def clear_stale_occupancy(world):
+    """A prop (or one of its anchors) marked occupied by someone who isn't using it -- gone home, off the map, doing
+    something else -- is free again. Live 2026-12-14: the Carters' three beds were "occupied" by Rachel Martinez (at
+    her own house), an NPC colleague, and Christopher (sitting at the dining table), so nobody in the family could get
+    into one. Returns how many marks were cleared."""
+    chars = world.get("characters") or {}
+    cleared = 0
+
+    def using(c, prop, anchor_name=None):
+        if not c or c.get("alive") is False or c.get("off_grid"):
+            return False
+        if c.get("building_id") != prop.get("building_id"):
+            return False
+        act = c.get("activity") or {}
+        occ = c.get("occupying") or {}
+        if act.get("target_id") == prop["id"] or c.get("seat_prop_id") == prop["id"]:
+            return True
+        if occ.get("prop_id") == prop["id"] and (anchor_name is None or occ.get("anchor_name") == anchor_name):
+            return True
+        ms = c.get("_meal_seat") or {}
+        return ms.get("prop_id") == prop["id"]
+
+    homes = {h.get("home_id") for h in (world.get("households") or {}).values() if h.get("home_id")}
+
+    def stale(who, prop, anchor_name=None):
+        if who in chars:
+            return not using(chars[who], prop, anchor_name)
+        return prop.get("building_id") in homes       # someone not in the sim (a work NPC) in a family's home
+
+    for prop in world.get("props") or []:
+        who = prop.get("occupied_by")
+        if who and stale(who, prop):
+            prop["occupied_by"] = None
+            cleared += 1
+        for a in prop.get("anchors") or []:
+            who = a.get("occupied_by")
+            if who and stale(who, prop, a.get("name")):
+                a["occupied_by"] = None
+                cleared += 1
+    return cleared
+def release_seat(c, world):
+    """They got up (systems/posture.py): the seat they were on is no longer theirs -- the prop's mark and the seat anchor
+    they held, and seat_prop_id -- unless it's what their current activity is about (they're walking back to it). The
+    user, 2026-12-15: "why not clear the occupied flag when they get up from a seat?" """
+    release_meal_seat(c, world)
+    seat = c.pop("seat_prop_id", None)
+    act = c.get("activity") or {}
+    keep = act.get("target_id")
+    occ = c.get("occupying") or {}
+    for p in world.get("props") or []:
+        pid = p.get("id")
+        if pid == keep or not (pid == seat or p.get("occupied_by") == c.get("id")):
+            continue
+        if p.get("occupied_by") == c.get("id"):
+            p["occupied_by"] = None
+        for a in p.get("anchors") or []:
+            if a.get("occupied_by") == c.get("id") and a.get("interaction") in ("sit", "sit_down_seat", "use_seat",
+                                                                                 "sleep", "lie_down", "nap"):
+                a["occupied_by"] = None
+        if occ.get("prop_id") == pid:
+            c["occupying"] = None

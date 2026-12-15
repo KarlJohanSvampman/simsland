@@ -22,7 +22,8 @@ from brain.actionplans.resolvers import DISTANCES
 
 MAX_HOPS = 60                 # node transitions per call: a path the checker allowed can't need more
 WAIT_RECHECK_SECONDS = 60
-BLOCKED_COOLDOWN_SECONDS = 30 * 60
+RETRY_SECONDS = 2 * 60              # a need whose plans found no way is tried again this soon
+BLOCKED_COOLDOWN_SECONDS = INTERRUPTED_COOLDOWN_SECONDS = URGENT_COOLDOWN_SECONDS = RETRY_SECONDS   # (older names)
 LOG_KEPT = 30
 TRACE_KEPT = 80
 
@@ -235,7 +236,13 @@ def _finish(c, world, iid, att, status, why):
     from core import scheduler
     scheduler.cancel(world, f"planwait:{c['id']}", iid)
     if status == "blocked":
-        c.setdefault("_plan_cooldown", {})[iid] = world.get("tick", 0) + BLOCKED_COOLDOWN_SECONDS
+        # Interrupted rather than impossible (woken up, the toilet, went home): a short pause, then they try again --
+        # live 2026-12-14 the Carters sat up at the dining table past midnight, exhausted, because every interrupted
+        # sleep put "restore energy" on the full 30-minute block.
+        # The user, 2026-12-15: no half-hour block on anything. A need whose plans found no way this time is looked at
+        # again in two minutes; meanwhile they get on with the next thing on their list (agent_loop moves on past a
+        # "busy" plan), and with nothing at all to do they kill time (systems/idle_filler.py) -- never just stand there.
+        c.setdefault("_plan_cooldown", {})[iid] = world.get("tick", 0) + RETRY_SECONDS
         try:
             from brain.memory import store_memory
             store_memory(c, f"I couldn't manage it ({why}).", importance=0.4, tags=["plan", "blocked", iid],

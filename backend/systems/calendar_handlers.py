@@ -127,8 +127,9 @@ def _post_engagement(world, entry):
 
 
 def _orphan_props(world, entry):
-    from systems.occupancy import release_orphan_carried_props
+    from systems.occupancy import release_orphan_carried_props, clear_stale_occupancy
     release_orphan_carried_props(world)
+    clear_stale_occupancy(world)                       # beds and chairs "taken" by someone who isn't using them
 
 
 def _background_services(world, entry):

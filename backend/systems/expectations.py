@@ -614,11 +614,58 @@ def _diagnose_miss_reason(c, world, nd=None):
     return "you just got caught up with other things"
 
 
+def owed_to(c, nd, world):
+    """Whom this responsibility is towards (the user, 2026-12-15): who it was agreed with (an agreement), the project's
+    leader or the rest of the team (a project), the household's grown-ups -- a child's parents -- for a household chore.
+    Empty when it's nobody's in particular (their own exercise, say)."""
+    chars = world.get("characters") or {}
+    ids = list(nd.get("owed_to") or [])
+    if not ids and str(nd.get("category") or "") in ("chores", "household", "household_chores", "family"):
+        hid = c.get("household_id")
+        mates = [o for o in chars.values() if hid and o.get("household_id") == hid and o.get("id") != c.get("id")
+                 and float(o.get("age") or 30) >= 18]
+        ids = [o["id"] for o in mates]
+    return [i for i in ids if i in chars and chars[i].get("alive") is not False][:2]
+
+
+TELL_MISS_STRENGTH = 0.55
+
+
+def tell_missed(c, nd, world):
+    """They didn't manage it: they want to let whoever it was owed to know, and why (a conversation intention -- a call
+    or a text when that person isn't around, systems/conversation_acts.py). Repeated misses: an apology, not news."""
+    who = owed_to(c, nd, world)
+    if not who:
+        return []
+    what = nd.get("label") or str(nd.get("template_id") or "it").replace("_", " ")
+    why = nd.get("last_miss_reason") or "something got in the way"
+    repeated = int(nd.get("missed_count") or 0) >= 2
+    told = []
+    try:
+        from systems.conversation_motivation import raise_intention
+    except Exception:                                     # noqa: BLE001
+        return []
+    for oid in who:
+        name = ((world.get("characters") or {}).get(oid) or {}).get("name", "them").split(" ")[0]
+        i = raise_intention(c, world, "make_amends" if repeated else "exchange_information", target_id=oid,
+                            strength=TELL_MISS_STRENGTH + (0.15 if repeated else 0.0),
+                            reason=f"you didn't manage to {what} ({why}) -- let {name} know"
+                                   + (", it's not the first time" if repeated else ""), subject=what)
+        if i:
+            told.append(oid)
+    return told
+
+
 def _apply_miss_feedback(c, nd, world):
     c["stress"] = min(100.0, c.get("stress", 0.0) + MISS_STRESS_DELTA)
     nd["frustration"] = min(1.0, nd.get("frustration", 0.0) + FRUSTRATION_DELTA)
     nd["last_miss_reason"] = _diagnose_miss_reason(c, world, nd)
     _attribute_blame(c, nd, world)
+    if nd.get("of_self", True):
+        try:
+            tell_missed(c, nd, world)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[expectations] tell: {exc!r}")
     from systems.worry_producers import on_expectation_missed
     on_expectation_missed(c, nd, world)
 

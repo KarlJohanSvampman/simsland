@@ -586,6 +586,7 @@ def _sync_expectations(world, p):
         for n, line in enumerate(lines[:4]):
             e = synthesize_expectation(c, _exp_id(p, n), cadence, "social", True)
             e["label"] = f"{p['title']}: {line}"
+            e["owed_to"] = [p["leader"]] if p["leader"] != mid else [m for m in members(p) if m != mid][:2]
 
 
 def _drop_expectations(world, p, mid, r=None):
