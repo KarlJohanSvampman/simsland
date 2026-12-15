@@ -2745,6 +2745,15 @@ const _FALLBACK_ITEM_LOOK = {
   document: { size: [0.25, 0.01, 0.33], color: 0xf2efe6 },
   key:      { size: [0.05, 0.01, 0.12], color: 0xc9b25a },
   wallet:   { size: [0.16, 0.03, 0.11], color: 0x5a3d2b },
+  // things left lying around (backend systems/litter.py)
+  litter_dirty_plate: { size: [0.26, 0.025, 0.26], color: 0xe8e4da },
+  litter_cup:         { size: [0.09, 0.1, 0.09],   color: 0xd8d2c4 },
+  litter_can:         { size: [0.07, 0.12, 0.07],  color: 0xc0302b },
+  litter_bottle:      { size: [0.07, 0.25, 0.07],  color: 0x2f6b3a },
+  litter_wrapper:     { size: [0.16, 0.01, 0.1],   color: 0xe0b020 },
+  litter_takeout_box: { size: [0.22, 0.08, 0.22],  color: 0xb08a5a },
+  litter_butt:        { size: [0.03, 0.01, 0.01],  color: 0xf0e0c0 },
+  litter_peel:        { size: [0.1, 0.01, 0.06],   color: 0xf1d04a },
 };
 
 function createFallbackPlacedItem(item){
@@ -9233,6 +9242,7 @@ async function _applyDelta(delta) {
   }
   if (delta.placed_items) {
     _worldState.placed_items = { ...(_worldState.placed_items || {}), ...delta.placed_items };
+    for (const [id, it] of Object.entries(delta.placed_items)) if (it == null) delete _worldState.placed_items[id];  // gone
   }
   if (delta.world_objects) {
     // world_objects is a plain list (matches server shape) -- merge by id.

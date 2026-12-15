@@ -744,6 +744,11 @@ def on_consume_complete(c, world, item_tmpl):
     if addiction_type:
         from systems.addictions import record_usage
         record_usage(c, addiction_type, world)
+    try:                                                  # what's left of it: put away, or left lying (systems/litter.py)
+        from systems.litter import on_consumed
+        on_consumed(c, world, item_tmpl)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[body] litter: {exc!r}")
 
 
 def on_toilet_complete(c):

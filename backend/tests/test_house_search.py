@@ -67,3 +67,14 @@ def test_not_found_marks_searched(monkeypatch):
     H._give_up(a, w)
     assert a["last_seen"]["b"]["searched_tick"] == 200 and not H.should_search(a, w, "b")
     assert "not here" in a["cognition"]["staged_knowledge"][-1]
+
+
+def test_not_found_then_calls(monkeypatch):
+    w, a, b = _setup()
+    monkeypatch.setattr("brain.cognition_scheduler.wake_character", lambda *a, **k: None)
+    sent = []
+    monkeypatch.setattr("systems.reach_out.reach_out", lambda c, o, world, medium, why="": sent.append((o["id"], medium)) or True)
+    a["_house_search"] = {"target": "b", "rooms": [], "visited": [], "started": 200, "last_yell": 0}
+    H._give_up(a, w)
+    assert sent and sent[0][0] == "b" and ("called" in a["cognition"]["staged_knowledge"][-1]
+                                           or "texted" in a["cognition"]["staged_knowledge"][-1])

@@ -481,10 +481,16 @@ def _upsert(world, kind, ents):
     if cur is None:
         cur = world[kind] = {} if kind == "placed_items" else []
     if isinstance(cur, dict):
-        cur.update(ents)
+        for eid, ent in ents.items():
+            if ent is None:
+                cur.pop(eid, None)                         # removed on the core (sim_loop.collect_dirty)
+            else:
+                cur[eid] = ent
         return
     index = {e.get("id"): i for i, e in enumerate(cur) if isinstance(e, dict)}
     for eid, ent in ents.items():
+        if ent is None:
+            continue
         if eid in index:
             cur[index[eid]] = ent
         else:
@@ -749,7 +755,7 @@ def collect_dirty(world, ids):
     props_map = props_raw if isinstance(props_raw, dict) else {p["id"]: p for p in props_raw if isinstance(p, dict) and p.get("id")}
     props = {pid: props_map[pid] for pid in ids.get("props", ()) if pid in props_map}
     placed_map = world.get("placed_items", {})
-    placed = {iid: placed_map[iid] for iid in ids.get("placed_items", ()) if iid in placed_map}
+    placed = {iid: placed_map.get(iid) for iid in ids.get("placed_items", ())}      # None: gone
     objs_by_id = {o["id"]: o for o in world.get("world_objects", []) if isinstance(o, dict) and o.get("id")}
     objs = {oid: objs_by_id[oid] for oid in ids.get("world_objects", ()) if oid in objs_by_id}
     return {"chars": chars, "props": props, "placed_items": placed, "world_objects": objs}

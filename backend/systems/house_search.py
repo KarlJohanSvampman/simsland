@@ -22,8 +22,8 @@ THE SEARCH (start / step, every few seconds):
     (systems/conversation_reach.py::check_pair at a yell). If the person hears it, is awake and in the house, they answer
     ("In the bedroom!") -- the searcher now knows where (a "heard" sighting) and walks to them
   - in view: found ("There you are.") -- walk over; whatever they wanted them for carries on
-  - every room done, or SEARCH_MAX_S up: not here. searched_tick is set, so asking around
-    (systems/whereabouts.py) and calling / texting (systems/reach_out.py) may go ahead.
+  - every room done, or SEARCH_MAX_S up: not here. searched_tick is set, and they CALL or TEXT the person straight away
+    (systems/reach_out.py); asking around (systems/whereabouts.py) comes after that.
 
 Who starts one: a walk to someone they can't see (systems/action_router.py::_route_move -- the plans' "go to them" and
 the model's "move | Pamela"), asking a passer-by where someone is (whereabouts.py), and calling them (reach_out.py).
@@ -188,8 +188,20 @@ def _give_up(c, world):
         seen["searched_tick"] = world.get("tick", 0)
     o = (world.get("characters") or {}).get(tid) or {}
     name = o.get("first_name") or o.get("name") or "them"
+    # Not here: call or text them first, before asking anyone (the user, 2026-12-15)
+    called = None
+    try:
+        from systems.reach_out import reach_out, medium_for
+        if o and o.get("alive") is not False:
+            medium = medium_for(c, o, world, 0.7)
+            if reach_out(c, o, world, medium, "they weren't in the house"):
+                called = medium
+    except Exception as exc:                             # noqa: BLE001
+        print(f"[house_search] reach out: {exc!r}")
     c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
-        f"You looked all through the house for {name} -- they're not here. You could ask someone, or call or text them.")
+        f"You looked all through the house for {name} -- they're not here. "
+        + (f"You {'called' if called == 'call' else 'texted'} them." if called else
+           "You could call or text them, or ask someone."))
     try:
         from brain.memory import store_memory
         store_memory(c, f"I searched the house for {name}; they weren't home.", importance=0.2, tags=["looking_for"],

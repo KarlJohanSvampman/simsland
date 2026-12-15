@@ -404,3 +404,25 @@ def _kitchen_of(household, characters, tick):
         "dirty_plates": [i.get("name") for i in household.get("dirty_items", [])],
         "dirty_dishes": household.get("dirty_dishes", 0),
     }
+
+
+@router.post("/household/drop_litter")
+@command("household.drop_litter", entities="world")
+def drop_litter_route(sim_id: str, payload: dict):
+    """Testing (the user, 2026-12-15: "place some item on the ground somewhere so we can check"): payload
+    {character_id, kind?} -- that character leaves something lying where they stand (systems/litter.py; kind one of
+    dirty_plate, cup, can, bottle, wrapper, takeout_box, butt, peel -- default can). on_table=false: on the floor."""
+    from systems.litter import KINDS, place
+    with world_lock():
+        world = load_world(sim_id)
+        c = (world.get("characters") or {}).get(payload.get("character_id"))
+        if not c:
+            return {"ok": False, "error": "character not found"}
+        kind = payload.get("kind") or "can"
+        if kind not in KINDS:
+            return {"ok": False, "error": f"kind: one of {sorted(KINDS)}"}
+        floor = payload.get("on_table") is False
+        item = place(world, c, kind, payload.get("what"),
+                     *((c.get("x", 0), c.get("y", 0)) if floor else (None, None)))
+        save_world(sim_id, world)
+        return {"ok": True, "item": item}

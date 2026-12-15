@@ -14,6 +14,33 @@ from db import read_world
 router = APIRouter(prefix="/admin/convtrace", tags=["convtrace"])
 
 
+def _voicemail_rows(c, names):
+    """Calls nobody picked up (systems/voicemail.py): voicemails left for them (their inbox) and by them. The user,
+    2026-12-15: "calls ... when not answered then it should be a voicemail that should show on the comms tab"."""
+    rows = []
+    for m in c.get("inbox") or []:
+        if m.get("kind") != "voicemail":
+            continue
+        md = m.get("metadata") or {}
+        who = md.get("from_name") or names.get(m.get("from")) or str(m.get("from") or "someone").replace("_", " ")
+        why = md.get("decline_reason")
+        rows.append({"id": m.get("id"), "active": False, "medium": "voicemail", "with": [who],
+                     "started_tick": m.get("tick"), "ended_tick": m.get("tick"),
+                     "end_reason": ("missed call -- " + ("they didn't pick up: " + why if why else "no answer")
+                                    + (" (heard)" if m.get("read") else " (not listened to yet)")),
+                     "subject": md.get("topic"), "topic": md.get("topic"), "tone": None, "direction": "in",
+                     "lines": [{"tick": m.get("tick"), "speaker_name": who, "utterance": m.get("body") or ""}]})
+    for v in c.get("sent_voicemails") or []:
+        who = v.get("to_name") or names.get(v.get("to")) or "someone"
+        rows.append({"id": v.get("id"), "active": False, "medium": "voicemail", "with": [who],
+                     "started_tick": v.get("tick"), "ended_tick": v.get("tick"),
+                     "end_reason": "called, no answer -- left a voicemail"
+                                   + (f" ({v['decline_reason']})" if v.get("decline_reason") else ""),
+                     "subject": None, "topic": None, "tone": None, "direction": "out",
+                     "lines": [{"tick": v.get("tick"), "speaker_name": c.get("name"), "utterance": v.get("body") or ""}]})
+    return rows
+
+
 def _lines(raw, names, chars=None, conv_id=None):
     from systems.dialogue_feedback import find
     out = []
@@ -116,5 +143,7 @@ def _convtrace(world, char_id, limit, remote=False):
                      "subject": e.get("subject") or (tags.get("subject") if isinstance(tags, dict) else None),
                      "topic": e.get("topic"), "tone": e.get("tone") or (tags.get("tone") if isinstance(tags, dict) else None),
                      "lines": _lines(e.get("lines"), nm, chars, cid)})
+    if remote:
+        rows += _voicemail_rows(c, names)
     rows.sort(key=lambda r: (r["ended_tick"] is None, r["ended_tick"] or (r["lines"][-1]["tick"] if r["lines"] else 0)), reverse=True)
     return {"tick": world.get("tick", 0), "name": c.get("name"), "conversations": rows[:max(1, min(60, limit))]}

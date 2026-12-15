@@ -65,6 +65,7 @@ import systems.work_attendance  # noqa: F401 -- calling in sick, the boss's ulti
 import systems.coping  # noqa: F401 -- distress -> smoking, drinking, using
 import systems.addictions  # noqa: F401 -- the one addictions list; gambling counted as it finishes
 import systems.house_search  # noqa: F401 -- looking for someone at home: room to room, calling their name
+import systems.litter  # noqa: F401 -- mess you can see: wrappers, cans, plates left lying, and who picks them up
 import systems.reach_out  # noqa: F401 -- wanting to talk to someone who isn't here: call or text them
 import systems.relationship_strain  # noqa: F401 -- unmet intimacy -> rows with the partner, affairs
 import systems.emergency_calls  # noqa: F401 -- 911 calls written out and kept as conversations
@@ -399,7 +400,9 @@ def collect_dirty(world) -> dict:
     props_map = props_raw if isinstance(props_raw, dict) else {p["id"]: p for p in props_raw}
     props = {pid: props_map[pid] for pid in dirty["props"] if pid in props_map}
     placed_items_map = world.get("placed_items", {})
-    placed_items = {iid: placed_items_map[iid] for iid in dirty["placed_items"] if iid in placed_items_map}
+    # a dirty id that's gone (picked up, thrown away) goes out as None: the clients drop it (main.js applyDelta,
+    # core/replication.py::_upsert) -- before, a removed item stayed drawn until the next full reload
+    placed_items = {iid: placed_items_map.get(iid) for iid in dirty["placed_items"]}
     # world_objects has no stable id->entry map (it's a plain list, unlike
     # placed_items) -- objects are matched by their own "id" field, which
     # producers (e.g. service_worker_runtime.py) must stamp themselves.
