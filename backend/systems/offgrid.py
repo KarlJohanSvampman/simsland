@@ -118,34 +118,12 @@ def _resolve_work_shift(c, world, duration_minutes):
     whole shift (see llm/work_shift_narration.py), each hour stored as
     its own memory so systems/stories.py can independently evaluate a
     single notable hour instead of it being diluted into one blob."""
-    from llm.work_shift_narration import generate_hourly_work_beats
-    from systems.workplace_npc import get_or_create_workplace_contact
     from systems.workplace_reputation import adjust_reputation, adjust_dependency
 
     hours = max(1, round(duration_minutes / 60))
-    job = c.get("job") or {}
-    job_title = job.get("title", "their job")
-
-    if not c.get("workplace_contact_ids"):
-        get_or_create_workplace_contact(c, world, "colleague")
-
-    roster = []
-    for oid in c.get("workplace_contact_ids", []):
-        other = world.get("characters", {}).get(oid)
-        if not other:
-            continue
-        rel = c.get("relationships", {}).get(oid, {})
-        roster.append({
-            "id": oid,
-            "name": other.get("name", "a coworker"),
-            "role": other.get("role", "colleague"),
-            "reputation": rel.get("workplace_reputation", 0.0),
-            "dependency": rel.get("workplace_dependency", 0.0),
-        })
+    job_title = (c.get("job") or {}).get("title", "their job")
+    beats, roster = _shift_beats(c, world, hours, job_title)
     name_to_id = {r["name"]: r["id"] for r in roster}
-
-    hour_rolls = [roll_normalcy(_WORK_NORMALCY_WEIGHTS) for _ in range(hours)]
-    beats = generate_hourly_work_beats(c, world, hours, job_title, roster, hour_rolls)
 
     notable_count = 0
     tick = world.get("tick", 0)
@@ -187,6 +165,62 @@ def _resolve_work_shift(c, world, duration_minutes):
         "impact": {"stress": 2 * notable_count, "temp": 0},
         "tags": ["work", "hourly_beats"],
     }
+
+
+def _work_roster(c, world):
+    from systems.workplace_npc import get_or_create_workplace_contact
+    if not c.get("workplace_contact_ids"):
+        get_or_create_workplace_contact(c, world, "colleague")
+    roster = []
+    for oid in c.get("workplace_contact_ids", []):
+        other = world.get("characters", {}).get(oid)
+        if not other:
+            continue
+        rel = c.get("relationships", {}).get(oid, {})
+        roster.append({
+            "id": oid,
+            "name": other.get("name", "a coworker"),
+            "role": other.get("role", "colleague"),
+            "reputation": rel.get("workplace_reputation", 0.0),
+            "dependency": rel.get("workplace_dependency", 0.0),
+        })
+    return roster
+
+
+def request_shift_story(c, world, duration_minutes):
+    """When a shift starts: ask the background worker for its hour-by-hour story, so it is ready when they come home. It used
+    to be written on the return, on the tick thread -- the sim froze up to 3 s and the call was cut off (live, 2026-12-15)."""
+    from systems import bg_llm
+    from llm.work_shift_narration import beats_blocking
+    hours = max(1, round(duration_minutes / 60))
+    job_title = (c.get("job") or {}).get("title", "their job")
+    roster = _work_roster(c, world)
+    rolls = [roll_normalcy(_WORK_NORMALCY_WEIGHTS) for _ in range(hours)]
+    key = f"shift:{c['id']}:{world.get('tick', 0)}"
+    c["_shift_story"] = {"key": key, "hours": hours, "rolls": rolls, "roster": roster, "job_title": job_title}
+    bg_llm.submit(key, beats_blocking, c.get("name", "Someone"), c["id"], hours, job_title, roster, rolls)
+
+
+def _shift_beats(c, world, hours, job_title):
+    """(beats, roster) for the shift that just ended: the story asked for when it started if it is in, else the plain
+    hour-by-hour fallback. A shift that ran shorter or longer keeps the hours it has and fills the rest plainly."""
+    from llm.work_shift_narration import _fallback_beats
+    asked = c.pop("_shift_story", None) or {}
+    beats, roster, rolls = None, asked.get("roster"), asked.get("rolls")
+    if asked.get("key"):
+        from systems import bg_llm
+        ready, value = bg_llm.take(asked["key"])
+        if ready and isinstance(value, list) and value:
+            beats = value
+    if roster is None:
+        roster = _work_roster(c, world)
+    rolls = list(rolls or [])[:hours]
+    rolls += [roll_normalcy(_WORK_NORMALCY_WEIGHTS) for _ in range(hours - len(rolls))]
+    plain = _fallback_beats(hours, job_title, rolls)
+    if not beats:
+        return plain, roster
+    beats = [b for b in beats if isinstance(b, dict)][:hours]
+    return beats + plain[len(beats):], roster
 
 
 def _work_details(c, world, reason, normalcy):
@@ -764,6 +798,11 @@ def _send_offgrid_immediate(c, world, reason, duration_minutes):
     # reason eventually funnels through, travel-based or immediate.
     c["_offgrid_departure_tick"] = world["tick"]
     c["off_grid_detail"] = trip_detail(world, world["tick"], c["return_tick"])
+    if reason == "work":
+        try:
+            request_shift_story(c, world, duration_minutes)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[offgrid] shift story: {exc!r}")
 
     # Per the user's explicit ask: commit a real memory of leaving --
     # where and for how long -- tagged with a trip id that process_return

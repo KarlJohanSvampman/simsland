@@ -46,22 +46,34 @@ recall_with_filters(c, w, location="beach", limit=6)        # only long-term has
 ks = [x["kind"] for x in c["memory_trace"][-2:]]
 check("recalling long-term memories is noted as a long-term read", "ltm_read" in ks, str(ks))
 
-# consolidation
+# consolidation -- the summary is written by a bg_llm worker; here it answers at once
+import systems.bg_llm as _bg
+_box = {}
+def _submit(key, fn, *args):
+    if key in _box:
+        return False
+    _box[key] = fn(*args)
+    return True
+_bg.submit, _bg.take, _bg.lost = _submit, (lambda k: (True, _box.pop(k)) if k in _box else (False, None)), (lambda k: k not in _box)
+import llm.memory_summary as _ms
 c["_last_memory_consolidation_tick"] = w["tick"] - mc.CONSOLIDATION_INTERVAL_TICKS - 1
 w["tick"] = 9100 + 3600
-mc._summarize = lambda c_, mems: "A quiet hour at home and coffee with Ann."
+_ms.summarize_blocking = lambda cid, lines: "A quiet hour at home and coffee with Ann."
 before = len(c["memory_trace"])
 mc.maybe_consolidate_memories(c, w)
+check("the summary is asked for in the background, and the memories wait for it", c.get("_ltm_request") and len(c["memories"]) >= 3)
+mc.maybe_consolidate_memories(c, w)                          # the next tick takes it
 new = c["memory_trace"][before:]
 check("an aggregation is noted (how many folded, the summary) and the commit to long-term",
       any(x["kind"] == "aggregation" and "folded" in x.get("detail", "") and x.get("summary") for x in new)
       and any(x["kind"] == "ltm_commit" for x in new), str([(x["kind"], x.get("detail")) for x in new]))
 
-mc._summarize = lambda c_, mems: None
+_ms.summarize_blocking = lambda cid, lines: None
 for i in range(3):
     store_memory(c, f"Another thing {i}", importance=0.2, tick=w["tick"] + 10 + i)
 c["_last_memory_consolidation_tick"] = w["tick"] - mc.CONSOLIDATION_INTERVAL_TICKS - 1
 w["tick"] += 100
+mc.maybe_consolidate_memories(c, w)
 mc.maybe_consolidate_memories(c, w)
 check("an aggregation that failed is noted as failed", c["memory_trace"][-1]["kind"] == "aggregation" and c["memory_trace"][-1].get("failed"))
 

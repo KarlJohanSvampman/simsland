@@ -65,6 +65,9 @@ REMOTE_TASKS = {
     "llm.talk_script:write": None,
     "llm.conversation_tags:tag": None,
     "llm.personal_rules:propose": 2,
+    "llm.memory_summary:summarize_blocking": 0,
+    "llm.memory_summary:condense_trip_blocking": 0,
+    "llm.work_shift_narration:beats_blocking": 1,
 }
 
 
