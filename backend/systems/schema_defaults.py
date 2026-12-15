@@ -123,6 +123,13 @@ def ensure_world_defaults(world, defs=None):
     except Exception as exc:                              # noqa: BLE001
         print(f"[schema_defaults] trait conflicts: {exc!r}")
 
+    # Whose number is in whose phone (systems/phone_numbers.py) -- once per character
+    try:
+        from systems.phone_numbers import seed_all
+        seed_all(world)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[schema_defaults] phone numbers: {exc!r}")
+
     # A home has its things, kept where they belong (systems/home_stock.py) -- once per household
     try:
         from systems.home_stock import stock_all

@@ -73,6 +73,11 @@ def record(world, c, kind, direction, other_id, body=None, tick=None, conv_id=No
     if note:
         md["note"] = note
     frm, to = (other_id, c.get("id")) if direction == "in" else (c.get("id"), other_id)
+    try:                                                  # caller ID: now they have each other's number
+        from systems.phone_numbers import on_message
+        on_message(world, c, kind, direction, other_id)
+    except Exception:                                     # noqa: BLE001
+        pass
     return add_message(get_character_inbox(c), kind, frm, to, body, tick, metadata=md, direction=direction)
 
 
