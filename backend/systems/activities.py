@@ -64,6 +64,8 @@ INTERACTION_ANIMATIONS = {
     # --- screens / entertainment ---
     "watch_tv":     {"walking": "walk", "using": "sit_idle",   "finishing": "stand_up"},
     "use_computer": {"walking": "walk", "using": "sit_idle",   "finishing": "stand_up"},
+    "play_computer_game": {"walking": "walk", "using": ["work", "work_type"], "finishing": "stand_up"},
+    "watch_online_videos": {"walking": "walk", "using": ["work", "work_read"], "finishing": "stand_up"},
 
     # --- food ---
     "eat":          {"walking": "walk", "using": "eat",        "finishing": "idle"},
@@ -1211,6 +1213,12 @@ ACTIVITIES = {
         "category": "internal"
     },
 
+    # at the home computer (anchor computer_use): what worry relief and idle time can start by themselves
+    "play_computer_game": {"interaction": "computer_use", "base_duration_minutes": 60, "interruptible": True,
+                           "category": "leisure"},
+    "watch_online_videos": {"interaction": "computer_use", "base_duration_minutes": 40, "interruptible": True,
+                            "category": "leisure"},
+
     "journal": {
 
         "interaction": "desk",
@@ -1793,6 +1801,24 @@ def execute_activity(
     # =====================================================
     # WALKING  — wait until movement system clears is_moving
     # =====================================================
+
+    # Walked to the home computer for something to do on it (action_router._require_phone_or_computer): sat down --
+    # now the game / video / search itself.
+    if act.get("then_action") and act.get("phase") == "walking" and not c.get("is_moving"):
+        then = act.pop("then_action")
+        from systems.action_router import route_action
+        c["activity"] = None
+        try:
+            route_action(c, world, then, None, world.get("definitions") or {})
+            from systems.screen_activity import after_route
+            after_route(c, world, then)
+        except Exception as exc:                              # noqa: BLE001
+            print(f"[computer] {c.get('name')}: {then.get('type')} at the computer failed: {exc!r}")
+        if not c.get("activity"):
+            prop = get_prop_by_id(world, act.get("computer_prop_id"))
+            if prop and prop.get("occupied_by") == c.get("id"):
+                prop["occupied_by"] = None
+        return True
 
     # =====================================================
     # CARRY — special multi-leg phases

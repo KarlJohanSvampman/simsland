@@ -69,6 +69,8 @@ DEFAULT_RELIEF = {
     "hangout":             {"mode": "distract", "reduce_pct": 12},
     "watch_movie_together": {"mode": "distract", "reduce_pct": 10},
     "daydream":            {"mode": "distract", "reduce_pct": 8},
+    "play_computer_game":  {"mode": "distract", "reduce_pct": 12},
+    "watch_online_videos": {"mode": "distract", "reduce_pct": 10},
     "reflect":             {"mode": "transcend", "reduce_pct": 25},
     "journal":             {"mode": "transcend", "reduce_pct": 30},
     "meditate":            {"mode": "transcend", "reduce_pct": 35},
@@ -80,7 +82,8 @@ DEFAULT_RELIEF = {
 # activities the mitigation intention can start by itself (the others -- a drink -- are the character's own choice)
 AUTOPILOT = {
     "inform": ["call_person", "browse_news", "visit_person", "read_newspaper"],
-    "distract": ["listen_to_music", "watch_tv", "jog", "walk_neighborhood", "sit_in_park", "sit_and_relax"],
+    "distract": ["listen_to_music", "watch_tv", "jog", "walk_neighborhood", "sit_in_park", "sit_and_relax",
+                 "play_computer_game", "watch_online_videos"],
     "transcend": ["meditate", "reflect", "journal"],
 }
 # trait -> {activity: weight multiplier}
@@ -263,8 +266,9 @@ def choose_mode(c, world, case):
         weights["inform"] *= 1.6                       # talk it over with someone
     elif kind == "area":
         weights["inform"] *= 1.3                       # find out more
-    if age < 12:
-        weights["transcend"] *= 0.5                    # a small child distracts or tells someone
+    if age < 13:
+        weights["transcend"] *= 0.25                   # a child distracts or tells someone; journaling is rare
+        weights["distract"] *= 1.5
     for t in traits:
         for mode, f in TRAIT_MODE.get(t, {}).items():
             weights[mode] *= f
@@ -283,6 +287,13 @@ def _candidates(c, world, mode):
         w = 1.0
         for t in traits:
             w *= TRAIT_TASTE.get(t, {}).get(a, 1.0)
+        if a in ("play_computer_game", "watch_online_videos"):
+            from systems.personal_items import home_computer
+            if not home_computer(c, world):
+                continue
+            w *= 3.0 if age < 13 else (2.0 if age < 20 else 0.8)   # the kids game (the user, 2026-12-15)
+        if a == "journal" and age < 13:
+            w *= 0.2
         pool.append((w, a))
     out = []
     while pool:                                        # a weighted order, not just a first pick

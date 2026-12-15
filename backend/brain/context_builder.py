@@ -626,12 +626,15 @@ def build_available_actions(c, world):
     if has_phone:
         action_types.extend([
             "phone_call", "phone_answer", "phone_send_text",
+            *(["call_dealer"] if c.get("drug_contacts") else []),
             "phone_check", "phone_read_text",
         ])
     if has_phone or has_computer_device:
         action_types.extend([
             "computer_social_media", "computer_videos", "computer_game",
             "computer_wiki_research", "computer_window_shopping",
+            "computer_browse_web", "computer_search_web", "computer_download_media", "computer_ai_generation",
+            "computer_stream", "computer_debate",
             "computer_dating", "computer_job_search", "computer_apply_for_job",
             "computer_send_email", "computer_respond_email", "computer_check_email",
         ])
@@ -648,6 +651,15 @@ def build_available_actions(c, world):
         # world-state prerequisite: c["portfolio"] always exists (defaults
         # to {}) and the item/service catalogs are static data, not
         # per-character state.
+        # the darknet (the user, 2026-12-15): grown-ups, or a teen with a habit or a criminal streak
+        _age = float(c.get("age") or 30)
+        _tr = set(c.get("traits") or []) | set(c.get("personality_traits") or [])
+        _hooked = any((c.get("addictions") or {}).get(k, {}).get("usages") for k in
+                      ("cocaine", "amphetamines", "ketamine", "cannabis"))
+        if _age >= 18 or (_age >= 14 and (_hooked or _tr & {"rebellious", "criminal", "reckless", "rule_breaker"})):
+            action_types.append("browse_darknet_market")
+            if world.get("darknet_listings"):
+                action_types.append("order_darknet_listing")
         action_types.extend([
             "computer_list_stocks", "computer_buy_stock", "computer_sell_stock",
             "computer_check_stock_value", "computer_order_item", "computer_order_service",
@@ -2593,6 +2605,14 @@ def _sec_phone(c, world):
 # (key, tier, fn) — order is the assembly order (matches the pre-refactor
 # sequence exactly). tier "core" sections always run; "full" sections are
 # skipped in brief mode — see TIER_SETS / BRIEF_REASONS.
+def _sec_drug_sources(c, world):
+    try:
+        from systems.drug_contacts import context_lines
+        return "\n".join(context_lines(c, world)) or None
+    except Exception:                                     # noqa: BLE001
+        return ""
+
+
 def _sec_lying_around(c, world):
     """What really is lying around the house (world["placed_items"]: things put down, litter) -- or that nothing is. The
     user (2026-12-15): Christopher "heading to the living room to pick up his brother's toys" -- there were no toys, nor
@@ -2635,6 +2655,7 @@ NARRATIVE_SECTIONS = [
     ("attention",             "full", _sec_attention),
     ("claustrophobia",        "core", _sec_claustrophobia),
     ("lying_around",          "core", _sec_lying_around),
+    ("drug_sources",          "core", _sec_drug_sources),
     ("identity",              "core", _sec_identity),
     ("going_in_circles",      "core", _sec_going_in_circles),
     ("social_script",         "core", _sec_social_script),

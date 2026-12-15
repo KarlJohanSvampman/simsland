@@ -30,7 +30,7 @@ APPS = {
     "order_taxi_by_phone_app": ("phone", "Taxi app"), "post_social_media": ("phone", "Social media"),
     "like_social_post": ("phone", "Social media"), "unlike_social_post": ("phone", "Social media"),
     "comment_on_social_post": ("phone", "Social media"), "check_device": ("phone", "Someone else's phone"),
-    "computer_social_media": ("computer", "Social media"), "computer_videos": ("computer", "Videos"),
+    "computer_social_media": ("computer", "Facetube"), "computer_videos": ("computer", "ClipTube"),
     "computer_game": ("computer", "Games"), "computer_wiki_research": ("computer", "Encyclopedia"),
     "computer_news": ("computer", "News"), "computer_window_shopping": ("computer", "Online shop"),
     "computer_dating": ("computer", "Dating site"), "computer_job_search": ("computer", "Job site"),
@@ -44,6 +44,9 @@ APPS = {
     "computer_check_stock_value": ("computer", "Stocks"), "computer_order_item": ("computer", "Online shop"),
     "computer_order_service": ("computer", "Services"), "check_computer_history": ("computer", "Browser history"),
     "write_diary": ("computer", "Diary"),
+    "computer_browse_web": ("computer", "Web browser"), "computer_search_web": ("computer", "Search"),
+    "computer_download_media": ("computer", "Downloads"), "computer_ai_generation": ("computer", "AI generator"),
+    "computer_stream": ("computer", "ClipTube"), "computer_debate": ("computer", "XTwat"),
 }
 
 
@@ -56,12 +59,14 @@ ACTIVITY_APPS = {
     "look_for_job": ("computer", "Job site"), "work_from_home": ("computer", "Work"),
     "text_person": ("phone", "Messages"), "texting": ("phone", "Messages"),
     "call_person": ("phone", "Phone"), "invite_over": ("phone", "Messages"),
+    "play_computer_game": ("computer", "Games"), "watch_online_videos": ("computer", "ClipTube"),
 }
 AT_A_COMPUTER = {"journal": "Diary", "write": "Word processor", "study": "Encyclopedia", "do_homework": "Homework"}
 ACTIVITY_WHAT = {"journal": "writing in their journal", "write": "writing", "study": "studying",
                  "do_homework": "doing homework", "doomscroll": "scrolling social media", "browse_phone": "looking at their phone",
                  "pay_bills": "paying bills", "apply_job": "applying for a job", "look_for_job": "looking at job ads",
-                 "work_from_home": "working from home"}
+                 "work_from_home": "working from home", "play_computer_game": "playing a computer game",
+                 "watch_online_videos": "watching videos on ClipTube"}
 
 
 def on_activity_started(data, world):
@@ -131,6 +136,8 @@ def describe(c, world, action):
     """What they're doing on the device, in words."""
     t = action.get("type")
     act = c.get("activity") or {}
+    if (act.get("screen_results") or {}).get("what"):
+        return act["screen_results"]["what"]              # systems/computer_activities.py
     who = _who(world, action)
     msg = action.get("message") or action.get("body") or action.get("detail")
     if t in ("phone_send_text", "text"):
@@ -219,6 +226,9 @@ def after_route(c, world, action):
     if t not in APPS:
         return None
     device, app = APPS[t]
+    if (c.get("activity") or {}).get("then_action"):
+        return None                                       # still walking to the computer: logged once they sit down
+    app = ((c.get("activity") or {}).get("screen_results") or {}).get("platform") or app
     if device == "computer" and (c.get("activity") or {}).get("device") == "phone":
         device = "phone"                                  # the same apps on a phone
     entry = {"device": device, "app": app, "what": describe(c, world, action), "activity": (c.get("activity") or {}).get("type") or t,
@@ -267,6 +277,9 @@ def results(c, world, action):
     t = action.get("type")
     act = c.get("activity") or {}
     out = {}
+    if act.get("screen_results"):
+        res = act["screen_results"]
+        return {k: v for k, v in res.items() if k in ("summary", "items", "outcome", "learned", "category", "platform")}
     if t == "computer_job_search":
         jobs = act.get("job_listings") or []
         out["summary"] = f"{len(jobs)} job ads"
