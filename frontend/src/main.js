@@ -5559,7 +5559,7 @@ function renderCharacterInspector(id){
     const mark = {pending: "○", kept: "✓", done: "✓", missed: "✗"};
     const color = {pending: "#ccc", kept: "#8d8", done: "#8d8", missed: "#f88"};
     const lines = c.agreements.slice(0, 8).map(a => {
-      const who = a.kind === "rule" ? `with ${(a.with || []).map(nameOf).join(", ")}`
+      const who = a.kind === "rule" ? `${a.mutual ? "both, " : ""}with ${(a.with || []).map(nameOf).join(", ")}`
                 : a.mine ? `you, with ${(a.with || []).map(nameOf).join(", ")}` : `${nameOf(a.responsible)}`;
       const when = a.cadence === "daily" ? " · daily" : a.cadence === "weekly" ? " · weekly" : "";
       const st = a.kind === "rule" ? "rule" : (a.status || "pending");

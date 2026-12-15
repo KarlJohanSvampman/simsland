@@ -207,6 +207,22 @@ def _expectation_id(term_acts, contract_id, term_id):
     return f"{stem}_agreed_{str(contract_id)[-6:]}_{term_id}"
 
 
+_RULE_STOP = {"a", "an", "the", "to", "of", "and", "or", "before", "each", "other", "other's", "s", "we", "you", "i",
+              "our", "your", "their", "them", "always", "please", "will", "should", "be", "others"}
+
+
+def same_rule(a, b):
+    """Two wordings of the same rule: one inside the other, or most of their words shared."""
+    na, nb = _norm(a), _norm(b)
+    if not na or not nb:
+        return False
+    if na in nb or nb in na:
+        return True
+    wa = set(re.findall(r"[a-z']+", na)) - _RULE_STOP
+    wb = set(re.findall(r"[a-z']+", nb)) - _RULE_STOP
+    return bool(wa and wb) and len(wa & wb) / min(len(wa), len(wb)) >= 0.75
+
+
 def _names(world, ids):
     chars = world.get("characters") or {}
     return [((chars.get(i) or {}).get("name") or i).split(" ")[0] for i in ids]
@@ -246,15 +262,25 @@ def sync(world):
                 # cleaning tasks per person, near-duplicates from one argument after another, each one missed and
                 # reported as broken on its own)
                 ck = chore_key(ob, acts) if kind in ("task", "once") and acts else None
-                dup = next((key for key, v in want.items() if key[0] == p and v["responsible"] == who and (
-                            (ck is not None and v.get("_chore") == ck and v["kind"] in ("task", "once")) or
-                            (_norm(v["obligation"]) == _norm(ob)
-                             and set(v["with"]) == {o for o in parties if o != p}))), None)
+                others = {o for o in parties if o != p}
+                dup = next((key for key, v in want.items() if key[0] == p and (
+                            (v["responsible"] == who and (
+                                (ck is not None and v.get("_chore") == ck and v["kind"] in ("task", "once")) or
+                                (_norm(v["obligation"]) == _norm(ob) and set(v["with"]) == others))) or
+                            # a rule is one rule however many of them it binds, and agreed again in other words it's
+                            # still that rule (live 2026-12-15, Margaret: "knock or call before entering" twice -- once
+                            # for her, once for Rachel -- and again from an older agreement, "...each other's homes")
+                            (kind == "rule" and v["kind"] == "rule" and set(v["with"]) == others
+                             and same_rule(v["obligation"], ob)))), None)
+                mutual = False
                 if dup:
+                    mutual = want[dup].get("mutual") or want[dup]["responsible"] != who
                     if (k.get("created_tick") or 0) < (want[dup].get("_created") or 0):
+                        want[dup]["mutual"] = mutual
                         continue
                     want.pop(dup)
                 want[(p, k["id"], t.get("id"))] = {"_created": k.get("created_tick") or 0, "_chore": ck,
+                    "mutual": mutual,
                     "contract_id": k["id"], "term_id": t.get("id"), "title": k.get("title") or "an agreement",
                     "with": [o for o in parties if o != p], "responsible": who, "mine": mine, "obligation": ob[:120],
                     "kind": kind, "cadence": _cadence_for(kind, cadence, when), "activities": acts, "time": when,
@@ -492,7 +518,7 @@ def prompt_lines(c, world):
         if a.get("status") == "lapsed":
             continue
         if a.get("kind") == "rule":
-            rules.append(f"{a['obligation']} (with {who})")
+            rules.append(f"{a['obligation']} (with {who}{', both of you' if a.get('mutual') else ''})")
         elif a.get("mine"):
             when = {"daily": " every day", "weekly": " every week"}.get(a.get("cadence"), "")
             if (a.get("time") or {}).get("label") and a["time"]["label"].lower() not in a["obligation"].lower():
