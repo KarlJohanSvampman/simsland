@@ -271,7 +271,24 @@ def _satisfied(c, world, intention):
 
 
 def autopilot(c, world, intention_entry):
-    """See the module docstring."""
+    """See the module docstring. Anything that raises ends that attempt as blocked, with the error -- never an attempt
+    frozen on one node while the character's turn breaks off there every time."""
+    try:
+        return _autopilot(c, world, intention_entry)
+    except Exception as exc:                              # noqa: BLE001
+        import traceback
+        err = f"{type(exc).__name__}: {exc}"
+        print(f"[actionplans] {c.get('id')} {intention_entry.get('type')} raised {err}\n"
+              + "".join(traceback.format_exc(limit=8)), flush=True)
+        intention = live_intention_for(world, intention_entry.get("type"))
+        att = ((c.get("plan_attempts") or {}).get((intention or {}).get("id")))
+        if att is not None:
+            _finish(c, world, intention["id"], att, "blocked", f"something went wrong ({err})")
+        return "busy"
+
+
+def _autopilot(c, world, intention_entry):
+    """See autopilot."""
     intention = live_intention_for(world, intention_entry.get("type"))
     if not intention:
         return None
@@ -377,9 +394,22 @@ def _run(c, world, iid, att, intention, came_out=None, at=None):
                 out = "failed"
             elif k == "action":
                 fn = ACTIONS.get(node["action"])
-                ok = bool(fn and fn(c, world, att))
+                err = None
+                try:
+                    ok = bool(fn and fn(c, world, att))
+                except Exception as exc:                 # noqa: BLE001
+                    # an action that raises is a failed step, written in the trace -- not an attempt stuck on this
+                    # node for good (live 2026-12-15: four married people's "ask the partner" raised every time, for
+                    # 8-15 sim days; nobody had sex, and their autopilot broke off there on every turn)
+                    import traceback
+                    err = f"{type(exc).__name__}: {exc}"
+                    print(f"[actionplans] {c.get('id')} {frame['plan']}/{node['id']} ({node['action']}) raised {err}\n"
+                          + "".join(traceback.format_exc(limit=6)), flush=True)
+                    att.setdefault("vars", {})["why"] = f"{node['action']} went wrong ({err})"
+                    ok = False
                 out = "done" if ok else "failed"
-                _trace(att, world, plan=frame["plan"], node=node["id"], what="action", action=node["action"], out=out)
+                _trace(att, world, plan=frame["plan"], node=node["id"], what="action", action=node["action"], out=out,
+                       **({"error": err} if err else {}))
             elif k == "wait":
                 w = att.get("wait")
                 if not w or w.get("node") != node["id"]:

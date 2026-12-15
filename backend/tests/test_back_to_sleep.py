@@ -69,3 +69,23 @@ def test_cant_do_it_says_why(monkeypatch):
     WK.tell_cant(bro, w, i, "there's nothing in the fridge")
     assert said and "can't -- there's nothing in the fridge" in said[0][0] and said[0][1] == "c9"
     assert i not in bro["active_intentions"] and not WK.pending(bro, w)
+
+
+def test_raising_action_is_a_failed_step(monkeypatch):
+    from brain.actionplans import runner as RR
+    from brain.actionplans.actions import ACTIONS
+    plan = {"id": "p", "nodes": [{"id": "ask", "kind": "action", "action": "boom"},
+                                 {"id": "next", "kind": "end", "outcome": "fallback"}],
+            "edges": [{"from": "ask", "output": "failed", "to": "next", "set": {"why": "they said no"}}]}
+    monkeypatch.setattr(RR, "_plans", lambda world: {"p": plan})
+    monkeypatch.setitem(ACTIONS, "boom", lambda c, world, att: 1 / 0)
+    monkeypatch.setattr(RR, "_satisfied", lambda c, world, i: False)
+    monkeypatch.setattr(RR, "_choose", lambda c, world, att, i: None)
+    c = {"id": "x"}
+    att = {"id": "i@0", "intention": "i", "started": 0, "stack": [{"plan": "p", "node": "ask", "return_to": None}],
+           "tried": ["p"], "vars": {}, "status": "running", "trace": []}
+    c["plan_attempts"] = {"i": att}
+    w = {"tick": 9}
+    RR._run(c, w, "i", att, {"id": "i", "plans": ["p"]})
+    errs = [t for t in c["plan_log"][-1]["trace"] if t.get("error")]
+    assert errs and "ZeroDivisionError" in errs[0]["error"] and c["plan_log"][-1]["status"] == "blocked"

@@ -851,7 +851,7 @@ def _take_review(world, r):
             if cid in got:
                 continue
             ready, res = bg_llm.take(_rkey(r, cid))
-            if ready:
+            if ready or bg_llm.lost(_rkey(r, cid)):       # lost in a restart: that side reviews from the numbers
                 got[cid] = res or {}
     except Exception:                                     # noqa: BLE001
         got = {cid: got.get(cid, {}) for cid in r["partners"]}
@@ -1000,6 +1000,14 @@ def _take_backstory(world, r):
     try:
         from systems import bg_llm
         ready, res = bg_llm.take(_bkey(r))
+        if not ready and bg_llm.lost(_bkey(r)):
+            # asked before a restart: the answer will never come (live 2026-12-15: both married couples' backstories
+            # pending for 31 sim hours) -- ask again, once; then the plain one
+            if not r.get("_backstory_retried"):
+                r["_backstory_retried"] = True
+                r.pop("_backstory_asked", None)
+                return
+            ready, res = True, None
     except Exception:                                     # noqa: BLE001
         ready, res = True, None
     if not ready:

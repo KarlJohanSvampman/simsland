@@ -569,10 +569,7 @@ def say(world, entry, item, conv, speaker, listener):
         _catch_up_line(world, speaker, listener, topic=None, act=None)
     except Exception as exc:                              # noqa: BLE001
         print(f"[talk_scripts] catch-up: {exc!r}")
-    if medium in ("text", "email"):
-        from systems.inbox import get_character_inbox, add_message as add_inbox_message
-        add_inbox_message(get_character_inbox(listener), medium, speaker["id"], listener["id"], text, tick,
-                          metadata={"conv_id": conv["id"]})
+    if medium in ("text", "email"):                      # on both message stores already (brain/conversations.py)
         alert(world, listener, medium, speaker["id"], text, conv["id"])
     import cpl.adapters.line_effects  # noqa: F401 -- registers them
     from cpl.adapters.events import deliver

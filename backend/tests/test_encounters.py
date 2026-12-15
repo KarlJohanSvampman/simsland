@@ -115,7 +115,12 @@ NAV.plan_character_route = lambda world, c, x, y: (c.update(route=[(x, y)], _to=
 MOV.start_moving = lambda c, world: c.update(is_moving=True)
 for c in (a, b):
     c["activity"] = {"type": "idle"}
+_real_reason = R._reason
+R._reason = lambda *a_, **k_: "closeness"                     # not in a hurry (a quickie or a thrill takes what's at hand)
+import random as _random                                      # noqa: E402
+_random.seed(3)
 sess = IS._get_or_create_session(a, b, w)
+R._reason = _real_reason
 check("a bed further off is still preferred to the counter", sess["place"] == "bed")
 check("they walk there first", sess.get("walking_since") is not None and a.get("is_moving") and a.get("intimacy_walking"))
 ends = sess["ends_tick"]

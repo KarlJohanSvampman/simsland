@@ -19,7 +19,7 @@ def _voicemail_rows(c, names):
     2026-12-15: "calls ... when not answered then it should be a voicemail that should show on the comms tab"."""
     rows = []
     for m in c.get("inbox") or []:
-        if m.get("kind") != "voicemail":
+        if m.get("kind") != "voicemail" or m.get("dir", "in") != "in":
             continue
         md = m.get("metadata") or {}
         who = md.get("from_name") or names.get(m.get("from")) or str(m.get("from") or "someone").replace("_", " ")
@@ -30,7 +30,10 @@ def _voicemail_rows(c, names):
                                     + (" (heard)" if m.get("read") else " (not listened to yet)")),
                      "subject": md.get("topic"), "topic": md.get("topic"), "tone": None, "direction": "in",
                      "lines": [{"tick": m.get("tick"), "speaker_name": who, "utterance": m.get("body") or ""}]})
-    for v in c.get("sent_voicemails") or []:
+    sent = [{"id": m.get("id"), "to": m.get("to"), "to_name": (m.get("metadata") or {}).get("with_name"),
+             "body": m.get("body"), "tick": m.get("tick")}
+            for m in c.get("inbox") or [] if m.get("kind") == "voicemail" and m.get("dir") == "out"]
+    for v in list(c.get("sent_voicemails") or []) + sent:      # (sent_voicemails: before they went on the store)
         who = v.get("to_name") or names.get(v.get("to")) or "someone"
         rows.append({"id": v.get("id"), "active": False, "medium": "voicemail", "with": [who],
                      "started_tick": v.get("tick"), "ended_tick": v.get("tick"),
@@ -72,6 +75,18 @@ def _script_state(world, conv):
                           "speech_act": i.get("act")} for i in upcoming],
             "said": e.get("next_seq", 0), "next_in_s": (e["next_due"] - t) if e.get("next_due") is not None else None,
             "read_in_s": (e["read_due"] - t) if e.get("read_due") is not None else None}
+
+
+@router.get("/{char_id}/phone_log")
+def phone_log_route(char_id: str, sim_id: str = "default", limit: int = 200):
+    """The inspector's Phone Log: every call, text, email and voicemail, in and out, newest first, just when and who
+    (systems/inbox.py: their one message store)."""
+    with read_world(sim_id) as world:
+        c = (world.get("characters") or {}).get(char_id)
+        if not c:
+            raise HTTPException(404, f"no character '{char_id}'")
+        from systems.inbox import entries
+        return {"tick": world.get("tick", 0), "entries": entries(c, world, max(1, min(500, limit)))}
 
 
 @router.get("/{char_id}")

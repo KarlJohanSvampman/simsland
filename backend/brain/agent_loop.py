@@ -1201,9 +1201,8 @@ def update_agent(
                         act["duration"] = elapsed + BEDTIME_WRAP_UP_S
                         from systems.activity_trace import note
                         note(act, world, "wrapping up", reason="bedtime: an early start tomorrow")
-                elif act.get("phase") == "walking" and act.get("type") not in ("sleep", "nap"):
-                    from systems.occupancy import interrupt_activity       # not started yet: don't
-                    interrupt_activity(c, world, reason="bedtime: an early start tomorrow")
+                # still on the way there (a glass of water, the toilet): let them get there and do it -- bed comes after
+                # (live 2026-12-15: Margaret's walk to the sink was called off and she stood thirsty in the kitchen)
         elif work_starting and act_type not in _PROTECTED_FOR_WORK:
             c.pop("_last_work_miss_reason", None)
             from systems.occupancy import interrupt_activity

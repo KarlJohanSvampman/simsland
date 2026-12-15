@@ -1378,6 +1378,8 @@ def _take_results(world, p):
         try:
             from systems import bg_llm
             ready, result = bg_llm.take(_key(k))
+            if not ready and bg_llm.lost(_key(k)):
+                ready, result = True, None                # asked before a restart: never coming -- do without
         except Exception:                                 # noqa: BLE001
             ready, result = True, None
         if not ready:

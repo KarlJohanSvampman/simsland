@@ -1,19 +1,20 @@
 // =========================================================
-// COMMS TAB -- the person's communication over phone and internet, and what they've done on their phone or computer
-// (the user, 2026-11-28: "a separate tab for communications over IT as well as a log of activities on phone or
-// computer, each should be openable to show details like results, what was found, what was learned, applied for
-// something or just browsing job market or e-shops").
+// COMMS TAB -- the person's communication over phone and internet (the user, 2026-11-28; split 2026-12-15: "lets make it
+// so that the messages & calls is just a log of all outgoing and incoming messages and calls without any details other
+// than timestamp and make sure they're ordered most recent at the top, and then show all the details ... lets rename the
+// left one to "Phone Log" and the other "Communications"").
 //
-//   Messages & calls   calls, text threads and emails (backend/api/conversation_trace.py, medium other than in person),
-//                      the ones going on now first: ringing / talking / waiting for an answer, with what's still to come;
-//                      what's waiting on their phone (c.phone_alerts). Click one: the whole thread.
-//   Phone & computer   c.screen_log (backend/systems/screen_activity.py), newest first. Click one: when, how long, what
-//                      it was for, and what came of it -- ads found, what was learned, applied for, bought, sent.
+//   Phone Log        every call, text, email and voicemail, in and out, newest first -- when, which way, what kind, who.
+//                    Their one message store (backend/systems/inbox.py, /admin/convtrace/<id>/phone_log).
+//   Communications   the details: what's waiting on their phone; the calls, text threads, emails and voicemails, going on
+//                    now first (ringing / talking / waiting for an answer, what's still to come) -- click one for the
+//                    whole thread (backend/api/conversation_trace.py); and what they did on their phone or computer
+//                    (c.screen_log, backend/systems/screen_activity.py) -- click one for what came of it.
 // =========================================================
 
 const REFRESH_MS = 15000;
-let _view = "messages";
-let _last = { id: null, at: 0, rows: [] };
+let _view = "log";
+let _last = { id: null, at: 0, rows: [], log: [] };
 
 const MEDIUM_ICON = { call: "📞", text: "💬", email: "✉️", voicemail: "📵" };
 const ALERT_ICON = { text: "💬", email: "✉️", missed_call: "📵", voicemail: "📵", notification: "🔔", call: "📞" };
@@ -39,23 +40,52 @@ function liveStatus(r) {
 
 export async function showComms(el, c, ctx, force = false) {
   if (!el || !c) return;
-  if (_view === "device") { renderDevice(el, c, ctx); return; }
   const now = Date.now();
   if (force || _last.id !== c.id || now - _last.at > REFRESH_MS) {
-    _last = { id: c.id, at: now, rows: _last.id === c.id ? _last.rows : [] };
+    const same = _last.id === c.id;
+    _last = { id: c.id, at: now, rows: same ? _last.rows : [], log: same ? _last.log : [] };
+    const id = encodeURIComponent(c.id);
     try {
-      const r = await fetch(`/admin/convtrace/${encodeURIComponent(c.id)}?sim_id=default&limit=60&remote=1`);
-      if (r.ok) _last.rows = ((await r.json()).conversations || []).filter(x => (x.medium || "in_person") !== "in_person");
+      if (_view === "log") {
+        const r = await fetch(`/admin/convtrace/${id}/phone_log?sim_id=default&limit=200`);
+        if (r.ok) _last.log = (await r.json()).entries || [];
+      } else {
+        const r = await fetch(`/admin/convtrace/${id}?sim_id=default&limit=60&remote=1`);
+        if (r.ok) _last.rows = ((await r.json()).conversations || []).filter(x => (x.medium || "in_person") !== "in_person");
+      }
     } catch { /* keep what we had */ }
   }
-  renderMessages(el, c, ctx);
+  if (_view === "log") renderLog(el, c, ctx);
+  else renderDetails(el, c, ctx);
 }
 
 function toggle() {
   return `<div class="plansViewToggle">
-    <button class="plansViewBtn${_view === "messages" ? " active" : ""}" data-comms-view="messages">Messages &amp; calls</button>
-    <button class="plansViewBtn${_view === "device" ? " active" : ""}" data-comms-view="device">Phone &amp; computer</button>
+    <button class="plansViewBtn${_view === "log" ? " active" : ""}" data-comms-view="log">Phone Log</button>
+    <button class="plansViewBtn${_view === "details" ? " active" : ""}" data-comms-view="details">Communications</button>
   </div>`;
+}
+
+const KIND_LABEL = { call: "Call", text: "SMS", email: "Email", voicemail: "Voicemail", app: "Message" };
+
+function renderLog(el, c, ctx) {
+  const esc = ctx.esc;
+  const log = _last.log || [];
+  const row = e => {
+    const out = e.dir === "out";
+    const kind = KIND_LABEL[e.kind] || e.kind;
+    const who = esc(e.with_name || "someone");
+    const what = e.kind === "voicemail"
+      ? (out ? `Called ${who}, no answer — left a voicemail` : `Missed call from ${who} — voicemail`)
+      : `${kind} ${out ? "to" : "from"} ${who}`;
+    return `<div style="display:flex;gap:8px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.06)">
+      <span style="opacity:.55;min-width:118px">${esc(ctx.fmt(e.tick) || "")}</span>
+      <span style="min-width:14px">${out ? "↗" : "↙"}</span>
+      <span>${MEDIUM_ICON[e.kind] || "•"} ${what}</span></div>`;
+  };
+  el.innerHTML = toggle() + ctx.section(`Phone Log (${log.length})`,
+    log.length ? log.map(row).join("") : ctx.empty("No calls, texts, emails or voicemails yet."));
+  wire(el, c, ctx);
 }
 
 function wire(el, c, ctx) {
@@ -65,7 +95,7 @@ function wire(el, c, ctx) {
   }));
 }
 
-function renderMessages(el, c, ctx) {
+function renderDetails(el, c, ctx) {
   const esc = ctx.esc;
   const alerts = (c.phone_alerts || []).slice().reverse();
   const ring = c.phone_ringing;
@@ -90,11 +120,14 @@ function renderMessages(el, c, ctx) {
   };
   const live = rows.map((r, i) => [r, i]).filter(([r]) => r.active);
   const done = rows.map((r, i) => [r, i]).filter(([r]) => !r.active);
+  const device = deviceSection(c, ctx);
   el.innerHTML = toggle() + waiting +
     ctx.section(`Going on (${live.length})`, live.length ? live.map(([r, i]) => card(r, i)).join("") : ctx.empty("Nothing going on right now.")) +
-    ctx.section(`Earlier (${done.length})`, done.length ? done.map(([r, i]) => card(r, i)).join("") : ctx.empty("No calls, texts or emails yet."));
+    ctx.section(`Calls, texts, emails and voicemails (${done.length})`, done.length ? done.map(([r, i]) => card(r, i)).join("") : ctx.empty("No calls, texts or emails yet.")) +
+    device.html;
   wire(el, c, ctx);
   el.querySelectorAll("[data-comms-conv]").forEach(n => n.addEventListener("click", () => openThread(_last.rows[+n.dataset.commsConv], ctx)));
+  el.querySelectorAll("[data-device-entry]").forEach(n => n.addEventListener("click", () => openDeviceEntry(device.log[+n.dataset.deviceEntry], ctx)));
 }
 
 function openThread(r, ctx) {
@@ -112,7 +145,7 @@ function openThread(r, ctx) {
   });
 }
 
-function renderDevice(el, c, ctx) {
+function deviceSection(c, ctx) {
   const esc = ctx.esc;
   const log = (c.screen_log || []).slice().reverse();
   const card = (e, i) => {
@@ -125,9 +158,8 @@ function renderDevice(el, c, ctx) {
       ${hint ? `<div style="font-size:.85em;opacity:.7">${esc(String(hint))}</div>` : ""}
     </div>`;
   };
-  el.innerHTML = toggle() + ctx.section(`Phone & computer (${log.length})`, log.length ? log.map(card).join("") : ctx.empty("Nothing on their phone or computer yet."));
-  wire(el, c, ctx);
-  el.querySelectorAll("[data-device-entry]").forEach(n => n.addEventListener("click", () => openDeviceEntry(log[+n.dataset.deviceEntry], ctx)));
+  return { log, html: ctx.section(`On their phone or computer (${log.length})`,
+    log.length ? log.map(card).join("") : ctx.empty("Nothing on their phone or computer yet.")) };
 }
 
 const RESULT_LABEL = { summary: "Found", outcome: "Result", applied_for: "Applied for", looked_up: "Looked up", learned: "Learned",
