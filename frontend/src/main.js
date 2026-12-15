@@ -8332,52 +8332,49 @@ function renderBodyTab(c){
   if(habitsEl) habitsEl.innerHTML = _renderHabits(c);
 }
 
-// Habits and vices (the user, 2026-12-15: "if a character picks up habits like smoking, drinking, drugs or gambling, do
-// we actually display that anywhere? ... on the body tab but rename it to Health"). Substances from c.addictions
-// (backend/systems/addictions.py), gambling/partying/... from c.vices (backend/systems/vices.py), and what they've had
-// right now (c.intoxication_state).
-const _VICE_SUBSTANCES = new Set(["alcohol", "cigarettes", "cannabis", "cocaine", "amphetamines", "ketamine", "painkillers"]);
-const _VICE_LABEL = { alcohol: "Drinking", cigarettes: "Smoking", cannabis: "Cannabis", cocaine: "Cocaine",
-  amphetamines: "Amphetamines", ketamine: "Ketamine", painkillers: "Painkillers", energy_drinks: "Energy drinks",
-  coffee: "Coffee", tea: "Tea", candy: "Sweets", soda: "Soda", food: "Overeating",
-  gambling: "Gambling", partying: "Partying", trouble: "Trouble with the wrong crowd", reckless: "Reckless driving" };
+// Addictions (the user, 2026-12-15: "each character should have one common list for all addictions ... display the list
+// under "Addictions" on Body (renamed Health tab), each addiction should also have a severity level 1 to 3"). The list is
+// c.addictions (backend/systems/addictions.py): drink, smoking, drugs, gambling, porn, coffee, sweets... each with its
+// severity 0-3 (0 = using, not hooked yet). Plus what they've had right now (c.intoxication_state).
+const _SEVERITY = { 1: ["mild", "viewerWarn"], 2: ["dependent", "viewerNeg"], 3: ["severe", "viewerNeg"] };
 
-function _habitLevel(uses, threshold){
-  const t = threshold || 5;
-  if(uses >= t * 2) return { word: "hooked", cls: "viewerNeg" };
-  if(uses >= t) return { word: "dependent", cls: "viewerNeg" };
-  if(uses >= t / 2) return { word: "regular", cls: "viewerWarn" };
-  return { word: "now and then", cls: "" };
+function _severityOf(a, tmpl){
+  if(typeof a.severity === "number") return a.severity;
+  const t = tmpl.threshold || 5, n = a.usages || 0;
+  return n >= 2 * t ? 3 : n >= t ? 2 : n >= t / 2 ? 1 : 0;
 }
 
 function _renderHabits(c){
   const templates = definitions.addiction_templates || {};
-  const vices = [], everyday = [];
+  const hooked = [], using = [];
   for(const [key, a] of Object.entries(c.addictions || {})){
-    if(!a || !(a.usages > 0)) continue;
+    if(!a || !((a.usages || 0) > 0 || a.picked_up_tick != null)) continue;
     const tmpl = templates[key] || {};
-    const lv = _habitLevel(a.usages, tmpl.threshold);
-    const craving = Math.round(Math.min(1, a.usages / ((tmpl.threshold || 5) * 2)) * 100);
-    const line = `<div>${_escapeHTML(_VICE_LABEL[key] || tmpl.name || key)}: <span class="${lv.cls}">${lv.word}</span>`
-      + ` <span style="opacity:.6">(${a.usages} times · craving ${craving}%)</span></div>`;
-    (_VICE_SUBSTANCES.has(key) ? vices : everyday).push(line);
+    const name = tmpl.name || key.replace(/_/g, " ");
+    const sev = _severityOf(a, tmpl);
+    const craving = Math.round(Math.min(1, (a.usages || 0) / ((tmpl.threshold || 5) * 2)) * 100);
+    const bits = [`${a.usages || 0} uses`, `craving ${craving}%`];
+    if(a.last_used_tick != null) bits.push(`last ${_dateTimeAt(a.last_used_tick)}`);
+    if(a.hidden_times) bits.push(`hidden from the family ${a.hidden_times}×`);
+    if(a.picked_up_tick != null && !(a.usages > 0)) bits.push("just started, to cope");
+    if(sev >= 1){
+      const [word, cls] = _SEVERITY[sev];
+      hooked.push([sev, `<div>${_escapeHTML(name)}: <span class="${cls}">severity ${sev} · ${word}</span>`
+        + ` <span style="opacity:.6">(${_escapeHTML(bits.join(" · "))})</span></div>`]);
+    } else {
+      using.push(`<div>${_escapeHTML(name)} <span style="opacity:.6">(${_escapeHTML(bits.join(" · "))})</span></div>`);
+    }
   }
-  for(const [kind, v] of Object.entries(c.vices || {})){
-    if(!v || !(v.times > 0)) continue;
-    const lv = _habitLevel(v.times, 6);
-    vices.push(`<div>${_escapeHTML(_VICE_LABEL[kind] || kind)}: <span class="${lv.cls}">${lv.word}</span>`
-      + ` <span style="opacity:.6">(${v.times} times, last ${_escapeHTML(_dateTimeAt(v.last_tick))}`
-      + `${v.secret_times ? ` · hidden from the family ${v.secret_times}×` : ""})</span></div>`);
-  }
+  hooked.sort((x, y) => y[0] - x[0]);
   const intox = c.intoxication_state || {};
   const now = [];
   if((intox.alcohol_level || 0) > 0.05) now.push(`drunk ${Math.round(intox.alcohol_level * 100)}%`);
   if((intox.drug_level || 0) > 0.05) now.push(`high ${Math.round(intox.drug_level * 100)}%`);
-  let html = "";
+  let html = `<div style="margin-top:8px"><b>Addictions</b>`;
+  html += hooked.length ? hooked.map(h => h[1]).join("") : `<div style="opacity:.6">None.</div>`;
+  html += `</div>`;
+  if(using.length) html += `<details style="margin-top:4px"><summary>Using, not hooked (${using.length})</summary>${using.join("")}</details>`;
   if(now.length) html += `<div class="viewerWarn" style="margin-top:6px">Right now: ${now.join(", ")}</div>`;
-  if(vices.length) html += `<div style="margin-top:8px"><b>Habits and vices</b>${vices.join("")}</div>`;
-  if(everyday.length) html += `<details style="margin-top:6px"><summary>Everyday habits (${everyday.length})</summary>${everyday.join("")}</details>`;
-  if(!html) html = `<div style="margin-top:8px;opacity:.6">No habits or vices to speak of.</div>`;
   return html;
 }
 

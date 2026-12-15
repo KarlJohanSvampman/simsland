@@ -1620,11 +1620,11 @@ def process_return(c, world):
         for ev in private_events:
             if ev.get("source") in ("vice", "context", "location"):
                 ev["lie_id"] = _seed_lie_for_private_event(c, world, ev)
-        try:                                              # a vice while away counts (systems/vices.py): habits build
-            from systems.vices import note_events
-            note_events(c, world, private_events)
+        try:                                              # drinking, smoking, drugs, gambling while away count
+            from systems.addictions import note_offgrid   # (the one addictions list)
+            note_offgrid(c, world, private_events)
         except Exception as exc:                          # noqa: BLE001
-            print(f"[offgrid] vices: {exc!r}")
+            print(f"[offgrid] addictions: {exc!r}")
 
         cover_story = _find_trip_cover_lie(c, world["tick"])
         if reason == "work":

@@ -100,7 +100,10 @@ def refresh(c, world):
             add_want(c, world, what, i.get("reason") or "", source=f"intention:{t}", essential=essential)
     try:
         from systems.addictions import craving
+        tmpls = (world.get("definitions") or {}).get("addiction_templates") or {}
         for key, a in (c.get("addictions") or {}).items():
+            if (tmpls.get(key) or {}).get("behavioural"):
+                continue                                  # gambling, porn: nothing to buy
             if craving(c, key, world) >= 0.5 and f"craving:{key}" not in recent:
                 add_want(c, world, a.get("item") or key.replace("_", " "), "you're craving it",
                          source=f"craving:{key}", essential=True)

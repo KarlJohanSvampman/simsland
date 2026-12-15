@@ -5311,6 +5311,12 @@ def _route_phone_send_text(c, world, action):
             "medium":       "text",
         }
         apply_speech(c, world, speech)
+    elif target_id and target_id in (world.get("characters") or {}):
+        # "text Pamela" with no words (live, 2026-12-15: the one text in 420 decisions, and nothing was sent): the
+        # scripted conversation writes the texts (systems/talk_scripts.py), as for a call
+        from systems import talk_scripts as _talk
+        if _talk.enabled(world) and not _talk.active_between(world, c["id"], target_id):
+            _talk.initiate(world, c, world["characters"][target_id], "text")
     c["activity"] = _occupy(c, world, _scaffold(c, world, "phone_send_text", interaction="phone_send_text"))
     _set_phone_animation(c, "phone_send_text")
 
