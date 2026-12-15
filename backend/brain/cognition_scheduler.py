@@ -99,6 +99,7 @@ WAKE_PRIORITY = {
                                               # _maybe_trigger_jealousy
     "activity_finished": 70,
     "waiting_timed_out": 68,
+    "person_arrived": 72,      # systems/waiting.py -- the one they were waiting for is here
     "gave_up_waiting": 69,     # systems/waiting.py -- genuinely abandoned a
                                  # queued wait after too many bang cycles;
                                  # ranks just above the escalation wake
@@ -249,6 +250,7 @@ _WAKE_LINE_TEMPLATES = {
     "waiting_timed_out": "You've been waiting a while now and your patience is running out.",
     "activity_aborted": "You couldn't get anywhere with what you were doing and gave up on it for now.",
     "gave_up_waiting": "You gave up waiting -- it's taken too long, so you're moving on for now.",
+    "person_arrived": "The person you were waiting for is here now, right next to you.",
     "noticed_commotion": "{summary}",
     "heard_notable": "{line}",
     "door_signal": "You hear someone at the door -- {visitor_name} is here.",

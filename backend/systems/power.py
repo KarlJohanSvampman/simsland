@@ -19,6 +19,16 @@ DEFAULT_IDLE_DRAIN   = 0.05   # per tick, device sitting idle
 DEFAULT_IN_USE_DRAIN = 0.30   # per tick, device actively being used
 DEFAULT_CHARGE_RATE  = 0.80   # per tick while charging
 MIN_USABLE           = 5.0    # battery floor below which a device is unusable
+# The authored rates (battery_drain_idle / battery_drain_in_use on a device, charges_per_tick on a charger, and the
+# defaults above) are per sim MINUTE: 0.05 idle is ~33 h, 0.3 in use ~5.5 h, 0.8 charging ~2 h. They were applied per
+# tick (a sim second) -- a phone went flat in 33 minutes; live (2026-12-15) every phone in the sim sat at 0 %, so no
+# call was ever answered.
+RATE_UNIT_TICKS      = 60.0
+HOME_TOP_UP_BELOW    = 30.0   # at home, awake, phone not in use: it goes on the charger below this, and stays till full
+
+
+def _per_tick(rate):
+    return float(rate or 0) / RATE_UNIT_TICKS
 
 # object_type -> charger item template, naming convention. New
 # battery-powered device types just need an entry here (or, if their
@@ -61,7 +71,7 @@ def drain_battery(item, in_use=False):
         item.get("battery_drain_in_use", DEFAULT_IN_USE_DRAIN) if in_use
         else item.get("battery_drain_idle", DEFAULT_IDLE_DRAIN)
     )
-    battery = max(0.0, battery - drain)
+    battery = max(0.0, battery - _per_tick(drain))
     states["battery"] = round(battery, 2)
     if battery <= 0:
         states["powered_on"] = False
@@ -77,7 +87,7 @@ def charge_battery(item, charger):
     battery = float(states.get("battery", 100))
     if battery >= 100:
         return True
-    rate = (charger or {}).get("charges_per_tick", DEFAULT_CHARGE_RATE)
+    rate = _per_tick((charger or {}).get("charges_per_tick", DEFAULT_CHARGE_RATE))
     battery = min(100.0, battery + rate)
     states["battery"] = round(battery, 2)
     if battery >= MIN_USABLE:
@@ -147,22 +157,49 @@ def tick_battery_items(c):
 # hitting 0 (it switches off), a charging one becoming usable or full. The old per-second job drained everyone's
 # devices, the off-grid included; so does this.
 
+def _at_home(c):
+    home = c.get("home_id") or c.get("home_building_id")
+    return bool(home) and not c.get("off_grid") and c.get("building_id") == home
+
+
 def battery_regime(c):
     act = c.get("activity") or {}
     if act.get("interaction") == "charge":
         return ["charge", act.get("device_item_id")]
-    return ["use", _active_device_type(c)]
+    # The phone goes on the charger at home: overnight, and in the day when it runs low (until full, or they leave
+    # or pick it up). Nobody ever chose a "charge" activity, so phones only ever drained.
+    from systems.personal_items import get_phone
+    st = c.setdefault("_battery", {})
+    phone = get_phone(c)
+    active = _active_device_type(c)
+    if phone and is_battery_powered(phone) and _at_home(c) and active != "phone":
+        b = float((phone.get("states") or {}).get("battery", 100))
+        asleep = act.get("type") in ("sleep", "nap", "take_nap")
+        if b < 100 and (asleep or st.get("plugged") or b < HOME_TOP_UP_BELOW):
+            st["plugged"] = True
+            return ["charge", phone.get("id"), "home"]
+    st.pop("plugged", None)
+    return ["use", active]
+
+
+def _charger(c, device, regime):
+    charger = find_charger_for(c, device) if device else None
+    if charger is None and len(regime) > 2 and regime[2] == "home":
+        charger = {"charges_per_tick": DEFAULT_CHARGE_RATE}      # the charger by the bed / in the kitchen
+    return charger
 
 
 def _apply_regime(c, regime, ticks):
     from systems.personal_items import get_inventory, get_item_by_id
     if regime[0] == "charge":
         device = get_item_by_id(c, regime[1]) if regime[1] else None
-        charger = find_charger_for(c, device) if device else None
+        charger = _charger(c, device, regime)
         if not device or not charger or not is_battery_powered(device):
             return                      # (as before: a charge activity drains nothing, and charges only with a charger)
         states = device.setdefault("states", {})
-        battery = min(100.0, float(states.get("battery", 100)) + charger.get("charges_per_tick", DEFAULT_CHARGE_RATE) * ticks)
+        battery = min(100.0, float(states.get("battery", 100)) + _per_tick(charger.get("charges_per_tick", DEFAULT_CHARGE_RATE)) * ticks)
+        if battery >= 100:
+            c.setdefault("_battery", {}).pop("plugged", None)
         states["battery"] = round(battery, 2)
         if battery >= MIN_USABLE:
             states["powered_on"] = True
@@ -171,10 +208,10 @@ def _apply_regime(c, regime, ticks):
         if not is_battery_powered(item):
             continue
         in_use = regime[1] is not None and item.get("object_type") == regime[1]
-        rate = item.get("battery_drain_in_use", DEFAULT_IN_USE_DRAIN) if in_use else item.get("battery_drain_idle", DEFAULT_IDLE_DRAIN)
+        rate = _per_tick(item.get("battery_drain_in_use", DEFAULT_IN_USE_DRAIN) if in_use else item.get("battery_drain_idle", DEFAULT_IDLE_DRAIN))
         states = item.setdefault("states", {})
-        battery = max(0.0, float(states.get("battery", 100)) - rate * ticks)
-        states["battery"] = round(battery, 2)
+        battery = round(max(0.0, float(states.get("battery", 100)) - rate * ticks), 2)
+        states["battery"] = battery
         if battery <= 0:
             states["powered_on"] = False
 
@@ -199,10 +236,10 @@ def _arm_battery_timer(c, world, regime):
     waits = []
     if regime[0] == "charge":
         device = get_item_by_id(c, regime[1]) if regime[1] else None
-        charger = find_charger_for(c, device) if device else None
+        charger = _charger(c, device, regime)
         if device and charger and is_battery_powered(device):
             b = float(device.get("states", {}).get("battery", 100))
-            rate = charger.get("charges_per_tick", DEFAULT_CHARGE_RATE)
+            rate = _per_tick(charger.get("charges_per_tick", DEFAULT_CHARGE_RATE))
             if rate > 0:
                 for target in (MIN_USABLE, 100.0):
                     if b < target:
@@ -213,7 +250,7 @@ def _arm_battery_timer(c, world, regime):
                 continue
             b = float(item.get("states", {}).get("battery", 100))
             in_use = regime[1] is not None and item.get("object_type") == regime[1]
-            rate = item.get("battery_drain_in_use", DEFAULT_IN_USE_DRAIN) if in_use else item.get("battery_drain_idle", DEFAULT_IDLE_DRAIN)
+            rate = _per_tick(item.get("battery_drain_in_use", DEFAULT_IN_USE_DRAIN) if in_use else item.get("battery_drain_idle", DEFAULT_IDLE_DRAIN))
             if b > 0 and rate > 0:
                 waits.append(b / rate)
     owner = f"battery:{c.get('id')}"

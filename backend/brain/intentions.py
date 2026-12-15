@@ -383,6 +383,17 @@ def check_intention_deadlines(c, world):
     """
     tick = world.get("tick", 0)
     asleep = (c.get("activity") or {}).get("type") == "sleep"
+    # Checking on a child is a parent's (systems/dependent_tracking.py): one who isn't theirs (any more) is let go. Live
+    # (2026-12-15): Daniel Martinez had "check with whoever's watching them about Christopher / Alexander Carter" at
+    # priority 100+ for days -- a child duty never lapses, so nothing ever took it away.
+    deps = set(c.get("dependents") or [])
+    stale = [i for i in c.get("active_intentions", []) if str(i.get("type", "")).startswith("check_on_child")
+             and i.get("child_id") and i["child_id"] not in deps]
+    if stale:
+        from brain.intention_history import mark
+        for i in stale:
+            mark(c, world, i.get("type"), "dropped", "not your child to check on", target=i.get("target_id"))
+        c["active_intentions"] = [i for i in c.get("active_intentions", []) if i not in stale]
     for i in c.get("active_intentions", []):
         if str(i.get("type", "")).startswith("expectation:"):
             continue

@@ -12,7 +12,9 @@ def grapples_active(world):
 
 
 def scripted_active(world):
-    return bool(world.get("scripted_conversations"))
+    # a call / text waiting for its script counts too: live (2026-12-15) every remote shared event since the duty
+    # change sat in pending_scripts forever -- never started, never given up, nothing on anyone's phone
+    return bool(world.get("scripted_conversations") or world.get("pending_scripts"))
 
 
 def household_processes_active(world):

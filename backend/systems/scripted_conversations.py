@@ -52,6 +52,8 @@ def request_script(world, event, a, b, tier, severity, subcategory):
         "req": build_script_request(world, a, b, tier, severity, event.get("medium") or "call", subcategory),
         "attempts": 0, "requested_tick": world["tick"],
     }
+    from core.flow import wake_duty
+    wake_duty(world, "scripted_conversations")
 
 
 def _events_named(world, event_id):

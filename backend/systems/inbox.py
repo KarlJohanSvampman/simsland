@@ -84,6 +84,13 @@ def on_line(world, conv, speaker_id, tick, utterance=None):
         return
     chars = world.get("characters") or {}
     parts = [p for p in conv.get("participants") or [] if p]
+    try:                                                  # a line from them: anyone trying to reach them has an answer
+        from systems.contact_attempts import got_reply
+        for p in parts:
+            if p != speaker_id:
+                got_reply(world, speaker_id, p)
+    except Exception:                                     # noqa: BLE001
+        pass
     if medium == "call":
         if conv.get("_store_logged"):
             return
