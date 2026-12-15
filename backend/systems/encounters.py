@@ -226,6 +226,8 @@ def _take(world, sess):
     try:
         from systems import bg_llm
         ready, res = bg_llm.take(_key(sess))
+        if not ready and bg_llm.lost(_key(sess)):
+            ready, res = True, None                       # asked before a restart: the estimate stands
     except Exception:                                     # noqa: BLE001
         ready, res = True, None
     if not ready:

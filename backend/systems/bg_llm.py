@@ -122,6 +122,13 @@ def take(key):
     return False, None
 
 
+def lost(key):
+    """Neither running nor finished: asked before a restart (the queue is in memory, the asking side's flag was saved with
+    the world) -- it will never come. The caller asks again or does without."""
+    with _lock:
+        return key not in _inflight and key not in _done
+
+
 def is_pending(key):
     with _lock:
         return key in _inflight or key in _done
