@@ -118,7 +118,16 @@ def restaurant_reachable(c, world):
 
 @resolver("caretaker_home")
 def caretaker_home(c, world):
-    """An adult of the household is in the same building."""
+    """A CHILD, and an adult of the household is in the same building. Only a child asks a grown-up to feed them -- live
+    (2026-12-15): Margaret, 28, ran the children's "ask a grown-up for food" plan, and Patrick got "feed child Margaret"
+    as a duty and was woken for it in the night."""
+    try:
+        from systems.family_roles import is_child
+        if not is_child(c):
+            return False
+    except Exception:                                     # noqa: BLE001
+        if (c.get("age") or 30) >= 13:
+            return False
     hh = _household(c, world)
     chars = world.get("characters") or {}
     return bool(hh and any(m != c.get("id") and m in chars and (chars[m].get("age") or 0) >= 18

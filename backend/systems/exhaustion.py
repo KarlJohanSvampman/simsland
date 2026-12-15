@@ -91,8 +91,16 @@ def should_wake_for_duty(c, world):
     if world.get("tick", 0) - (c.get("_duty_wake_tick") or -10 ** 9) < WAKE_COOLDOWN:
         return False
     chars = world.get("characters", {})
+    from systems.family_roles import is_child
     for d in duties(c):
         child = chars.get(d["child_id"])
+        if child and not is_child(child):
+            # a grown-up isn't anyone's child to feed (live 2026-12-15: Patrick woken to "feed" Margaret, 28): the duty
+            # and the mark go
+            child.pop("_awaiting_caregiver", None)
+            c["active_intentions"] = [i for i in c.get("active_intentions") or [] if i.get("child_id") != child["id"]
+                                      and i.get("type") != f"feed_child_{child['id']}"]
+            continue
         if child and not child.get("off_grid") and (child.get("_awaiting_caregiver") or child.get("_awaiting_reminder")) \
                 and child.get("building_id") == c.get("building_id"):
             return True
