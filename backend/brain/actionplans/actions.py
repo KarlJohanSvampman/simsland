@@ -27,6 +27,9 @@ def order_takeout(c, world, attempt):
 def ask_caretaker_for_food(c, world, attempt):
     """A child tells a grown-up at home they are hungry: that grown-up gets the duty to feed them (systems/child_care.py's
     feed_child intention), and the child says so out loud."""
+    from brain.actionplans.resolvers import caretaker_home
+    if not caretaker_home(c, world):
+        return False                                      # a grown-up feeds themselves
     hh = (world.get("households") or {}).get(c.get("household_id"))
     chars = world.get("characters") or {}
     adults = [chars[m] for m in (hh or {}).get("members") or [] if m in chars and m != c.get("id")

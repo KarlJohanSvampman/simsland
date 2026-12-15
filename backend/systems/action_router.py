@@ -147,7 +147,10 @@ def apply_speech(c, world, speech):
     # Talking to someone who is asleep (live 2026-11-23: Pamela, five times in a row, "Daniel, wake up hon, I'm making
     # dinner...", "Daniel, buddy, I need to get some water" -- each a conversation that died unheard). A wake-up call
     # wakes them, and the line goes on as usual; anything else is said aloud to nobody, and the speaker is told.
-    if target_id and _speak_to_sleeper(c, world, target_id, utterance, speech):
+    # A text or an email isn't spoken: it lands on their phone whether they're asleep or not (live 2026-12-15: Daniel's
+    # text to a sleeping Pamela was "said aloud to nobody" and never arrived).
+    if target_id and speech.get("medium", "in_person") not in ("text", "email") \
+            and _speak_to_sleeper(c, world, target_id, utterance, speech):
         return
     # Talking into silence, or speaking as the other person (systems/conversation_health.py) -- live 2026-11-25:
     # Anthony asked Alexander "What's really going on here?" a dozen times with no answer, and one of his lines was
@@ -5254,9 +5257,16 @@ def _route_phone_call(c, world, action):
     if target_id:
         listener = world.get("characters", {}).get(target_id)
         if listener:
-            from brain.conversations import get_or_create_conversation
+            from brain.conversations import get_or_create_conversation, find_conversation
             from systems.conversation_goals import assign_conversation_goal
+            from systems import talk_scripts as _talk0
             import random as _random
+            # An old call between them still marked active (never hung up) would swallow this one: it had lines, so the
+            # new call never rang and nothing was written (live 2026-12-15: Anthony "on a call with Rebecca", nothing
+            # on her side). A new call is a new call.
+            old = find_conversation(world, [c["id"], target_id], "call")
+            if old and old.get("history") and not _talk0.active_between(world, c["id"], target_id):
+                _end_stale_call(world, old)
             conv = get_or_create_conversation(world, [c["id"], target_id], medium="call")
             # Both directions, matching this codebase's own established
             # convention at every other assign_conversation_goal() call
@@ -5272,6 +5282,16 @@ def _route_phone_call(c, world, action):
             from systems import talk_scripts as _talk
             if _talk.enabled(world) and not conv.get("history") and not _talk.active_between(world, c["id"], target_id):
                 _talk.initiate(world, c, listener, "call")
+
+
+def _end_stale_call(world, conv):
+    conv["active"] = False
+    conv.setdefault("end_reason", "hung up")
+    try:
+        from brain.conversations import _archive_conversation
+        _archive_conversation(world, conv)
+    except Exception as exc:                             # noqa: BLE001
+        print(f"[action_router] stale call: {exc!r}")
 
 
 def _prime_call_topic_pool(conv, caller, listener, world):
