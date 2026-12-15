@@ -2253,6 +2253,12 @@ def complete_activity(
     # Done: what its completion starts next (the next queued task, back to bed after the toilet) is not a second
     # activity on top of this one (systems/occupancy.py::occupy).
     act["_completed"] = True
+    if activity_type == "interact" and act.get("interaction") in ("open_storage", "grab_item"):
+        try:                                              # a drawer / cabinet: see in it, take something out
+            from systems.storage_use import on_interact_done
+            on_interact_done(c, world, act)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[activities] storage: {exc!r}")
     from systems.lt_needs import satisfy_from_activity
     satisfy_from_activity(c, world, act, activity_type)
 
