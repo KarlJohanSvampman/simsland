@@ -204,10 +204,13 @@ def begin_interaction(c, world, interaction_name):
     # without checking occupancy (unlike find_free_anchor(), used by
     # every other reserve_anchor() call site) -- guard here instead.
     # reserve_anchor() itself has no return value to check.
-    from systems.privacy import locked_against, prop_room, taken_for
+    from systems.privacy import locked_against, prop_room, taken_for, answer_knock, room_kind, BATHROOM_KINDS
     room = prop_room(world, prop)
-    if (anchor.get("occupied_by") and anchor["occupied_by"] != c["id"]) or (
-            world.get("room_locks") and locked_against(c, world, room)) or taken_for(c, world, room, interaction_name):
+    shut = (world.get("room_locks") and locked_against(c, world, room)) or taken_for(c, world, room, interaction_name)
+    if shut and not (anchor.get("occupied_by") and anchor["occupied_by"] != c["id"]) \
+            and room_kind(room) in BATHROOM_KINDS and c.get("building_id") == prop.get("building_id"):
+        shut = not answer_knock(c, world, room)           # a knock on the bathroom door: let in, or wait outside
+    if (anchor.get("occupied_by") and anchor["occupied_by"] != c["id"]) or shut:
         # A room locked from inside (systems/privacy.py: someone on the toilet, in the shower) is as taken as its
         # fixture: wait outside for it like anyone else. Per the user's ask: before giving up, check whether a SECOND
         # instance of this same appliance (a different bathroom's

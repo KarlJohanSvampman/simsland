@@ -2401,6 +2401,8 @@ def complete_activity(
         # the freshly-computed duration reflects their current (still
         # mostly satisfied) fatigue, not a fresh full night from scratch.
         if c.pop("_resume_sleep_after_bathroom", None):
+            from systems.pause_log import note as _pnote
+            _pnote(c, world, "sleep", "resumed", "back from the toilet")
             start_activity(c, world, "sleep")
 
     # =====================================

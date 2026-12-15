@@ -67,6 +67,7 @@ import systems.addictions  # noqa: F401 -- the one addictions list; gambling cou
 import systems.house_search  # noqa: F401 -- looking for someone at home: room to room, calling their name
 import systems.litter  # noqa: F401 -- mess you can see: wrappers, cans, plates left lying, and who picks them up
 import systems.woken  # noqa: F401 -- woken with a request: do it (or say why not), then back to bed
+import systems.waking  # noqa: F401 -- waking someone, only when it can't wait
 import systems.reach_out  # noqa: F401 -- wanting to talk to someone who isn't here: call or text them
 import systems.relationship_strain  # noqa: F401 -- unmet intimacy -> rows with the partner, affairs
 import systems.emergency_calls  # noqa: F401 -- 911 calls written out and kept as conversations

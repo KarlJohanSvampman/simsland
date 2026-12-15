@@ -2745,6 +2745,9 @@ const _FALLBACK_ITEM_LOOK = {
   document: { size: [0.25, 0.01, 0.33], color: 0xf2efe6 },
   key:      { size: [0.05, 0.01, 0.12], color: 0xc9b25a },
   wallet:   { size: [0.16, 0.03, 0.11], color: 0x5a3d2b },
+  // a room's door (backend systems/privacy.py: bathroom doors) -- red while locked from inside
+  door:        { size: [0.9, 2.0, 0.06], color: 0x8a6a48 },
+  door_locked: { size: [0.9, 2.0, 0.06], color: 0xa33a32 },
   // things left lying around (backend systems/litter.py)
   litter_dirty_plate: { size: [0.26, 0.025, 0.26], color: 0xe8e4da },
   litter_cup:         { size: [0.09, 0.1, 0.09],   color: 0xd8d2c4 },
@@ -2765,7 +2768,9 @@ function createFallbackPlacedItem(item){
   );
 
   mesh.position.set(item.x - 10, _restingHeight(item) + look.size[1] / 2, item.y - 7);
-  mesh.userData = { type: "placed_item", id: item.id, template: item.template_id, fallback: true, halfH: look.size[1] / 2 };
+  if(item.rotation) mesh.rotation.y = item.rotation;
+  mesh.userData = { type: "placed_item", id: item.id, template: item.template_id, fallback: true, halfH: look.size[1] / 2,
+                    objType: item.object_type };
 
   selectable.push(mesh);
   scene.add(mesh);
@@ -2915,6 +2920,12 @@ async function updatePlacedItems(state){
 
     active.add(id);
 
+    if(placedItems[id] && placedItems[id].userData.fallback && placedItems[id].userData.objType !== item.object_type){
+      const old = placedItems[id];                       // its look changed (a door locked / unlocked): draw it anew
+      old.parent?.remove(old);
+      const k = selectable.indexOf(old); if(k >= 0) selectable.splice(k, 1);
+      delete placedItems[id];
+    }
     if(placedItems[id]){
       placedItems[id].position.set(item.x - 10, _restingHeight(item) + (placedItems[id].userData.halfH || 0), item.y - 7);
       continue;
@@ -5567,6 +5578,30 @@ function renderCharacterInspector(id){
       return `<span style="color:${color[st] || "#9cf"}">${mark[st] || "•"} ${_escapeHTML(a.obligation)}</span> <span style="opacity:.6">(${_escapeHTML(who)}${when}${a.kept ? ` · kept ${a.kept}×` : ""}${a.missed ? ` · missed ${a.missed}×` : ""}${_escapeHTML(matters)})</span>`;
     });
     rows.push(`Agreements:<br>&nbsp;&nbsp;${lines.join("<br>&nbsp;&nbsp;")}`);
+  }
+  // Paused and picked up again (backend systems/pause_log.py; the user, 2026-12-15: "start logging that when it happens")
+  if((c.pause_log || []).length){
+    const col = {paused: "#fd8", resumed: "#8d8", dropped: "#f88"};
+    const lines = c.pause_log.slice(-5).reverse().map(p =>
+      `<span style="opacity:.6">${_escapeHTML(_dateTimeAt(p.tick) || "")}</span> <span style="color:${col[p.event] || "#ccc"}">${_escapeHTML(p.event)}</span> `
+      + `${_escapeHTML(String(p.what).replace(/_/g, " "))}${p.why ? ` <span style="opacity:.6">(${_escapeHTML(p.why)})</span>` : ""}`);
+    rows.push(`Paused / resumed:<br>&nbsp;&nbsp;${lines.join("<br>&nbsp;&nbsp;")}`);
+  }
+  // Requests: asked to do something, and what they chose -- comply, refuse, an excuse, or a yes they didn't mean
+  // (backend/systems/requests.py; the user, 2026-12-15: "the choice he made should be stated somewhere, especially if he
+  // chooses to lie")
+  if((c.requests_log || []).length){
+    const first = n => String(n || "someone").split(" ")[0];
+    const word = {comply: ["said yes", "#8d8"], false_comply: ["said yes — a lie, won't do it", "#f88"],
+                  refuse: ["refused", "#fb8"], excuse: ["made an excuse", "#fd8"]};
+    const lines = c.requests_log.slice(-6).reverse().map(r => {
+      const [w, col] = word[r.choice] || [r.choice, "#ccc"];
+      const who = r.dir === "out" ? `asked ${first(r.to_name)}` : `${first(r.by_name)} asked`;
+      const tail = r.outcome ? ` · ${r.outcome}` : "";
+      return `<span style="opacity:.6">${_escapeHTML(_dateTimeAt(r.tick) || "")}</span> ${_escapeHTML(who)}: `
+        + `${_escapeHTML(r.what)} — <span style="color:${col}">${_escapeHTML(r.dir === "out" ? "they " + w : w)}</span>${_escapeHTML(tail)}`;
+    });
+    rows.push(`Requests:<br>&nbsp;&nbsp;${lines.join("<br>&nbsp;&nbsp;")}`);
   }
   if(c.vision){
     const glasses = c.glasses?.owned ? " (with glasses)" : (c.vision === "impaired" ? " (no glasses)" : "");

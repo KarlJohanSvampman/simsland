@@ -106,6 +106,12 @@ def _check(listener, world, topic, initiator_id, said=None):
     busy = _busy_description(listener)
     initiator = (world.get("characters") or {}).get(initiator_id) or {}
     who = (initiator.get("name") or "Someone")
+    try:                                                  # they were looking for this very person: glad, not busy
+        from systems.house_search import looking_for
+        if looking_for(listener, world, initiator_id):
+            return True, "engage_fully", None
+    except Exception:                                     # noqa: BLE001
+        pass
     from systems.rejection import declined_recently
     n = declined_recently(listener, initiator_id, world)
     history = (f" You have already turned {who.split(' ')[0]} down {n} time{'s' if n != 1 else ''} today."

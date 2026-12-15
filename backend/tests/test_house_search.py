@@ -86,3 +86,21 @@ def test_an_answer_means_no_new_search():
     assert not H.should_search(a, w, "b")                     # they just answered: she knows where
     w["tick"] = 190 + H.HEARD_VALID_S + 1
     assert H.should_search(a, w, "b")                         # a long while later: look again
+
+
+def test_answerer_knows_where_and_no_counter_search(monkeypatch):
+    w, a, b = _setup()
+    a["_house_search"] = {"target": "b", "rooms": ["h2:bedroom_1"], "visited": [], "started": 200, "last_yell": 0}
+    b["last_seen"] = {"a": {"room_id": "h2:kitchen", "building_id": "h2", "x": 1, "y": 1, "tick": 100}}
+    b["perception"] = {"visible_people": []}
+    b["household_id"] = "hh"
+    assert not H.should_search(b, w, "a")                     # she's looking for him: he answers, no second search
+    monkeypatch.setattr(H, "_carries", lambda world, c, o: True)
+    monkeypatch.setattr("systems.room_assignment.room_at", lambda world, x, y: "h2:kitchen")
+    monkeypatch.setattr(H, "_room_label", lambda world, r: "kitchen")
+    monkeypatch.setattr("systems.action_router._route_move", lambda c, world, act: None)
+    waited = []
+    monkeypatch.setattr("systems.action_router._route_wait", lambda c, world, act: waited.append(act) or c.update(activity={"type": "wait"}))
+    assert H._yell(a, w)
+    assert b["last_seen"]["a"]["heard"] and waited and waited[0]["waiting_for"]["ref"] == "a"
+    assert H.looking_for(a, w, "b")                           # she was looking for him: "There you are!"

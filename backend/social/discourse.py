@@ -295,6 +295,12 @@ def after(world, entry, tags):
                          issue_id=(conf or {}).get("issue_id") or next((i["id"] for i in issue_by_ref.values()), None))
             if k:
                 entry.setdefault("contract_ids", []).append(k["id"])
+    if tags.get("requests"):                              # asked to do something: their choice, stated (systems/requests.py)
+        try:
+            from systems.requests import on_tagged
+            on_tagged(world, tags["requests"], pid, entry.get("id"))
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[discourse] requests: {exc!r}")
     for v in tags.get("violations") or []:
         k = K.get(world, v.get("contract_id"))
         who = pid(v.get("responsible"))

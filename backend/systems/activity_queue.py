@@ -179,6 +179,8 @@ def suspend_activity_queue(c, world, reason="interruption"):
 
     c["suspended_hobby_sessions"].append(session)
     c["suspended_hobby_sessions"] = c["suspended_hobby_sessions"][-5:]
+    from systems.pause_log import note as _pnote
+    _pnote(c, world, session["hobby"] or "a hobby session", "paused", reason)
 
     # Register a persistent desire so frustration builds if left too long
     if session["hobby"]:
@@ -227,6 +229,8 @@ def _maybe_resume_suspended(c, world):
 
     _reload_suspended_session(c, world, best)
     c["suspended_hobby_sessions"].remove(best)
+    from systems.pause_log import note as _pnote
+    _pnote(c, world, best.get("hobby") or "a hobby session", "resumed", best.get("reason"))
 
 
 def _reload_suspended_session(c, world, session):

@@ -37,6 +37,10 @@ SWEEP_EVERY = 600
 
 # words in an obligation -> the activities that keep it (first match wins)
 TASKS = [
+    # personal ones asked of someone (systems/requests.py): "go wash your hands", "take a shower", "brush your teeth"
+    (r"\bwash\w* (your |his |her |their |those |them )?hands|\bhand[- ]?wash", ["wash_hands", "use_hand_sanitizer"]),
+    (r"\bshower|\bbath(e)?\b|wash (yourself|up properly)", ["take_shower", "take_bath"]),
+    (r"\bbrush\w* (your |his |her |their )?teeth", ["brush_teeth"]),
     (r"\bdish(es)?\b|wash(ing)? up|dishwasher", ["wash_dishes", "load_dishwasher"]),
     (r"\bclean(ing)?[ -]?up|\btid(y|ying) up|clean up after", ["dust_and_wipe", "clean", "wash_dishes", "vacuum"]),   # before "dinner"
     (r"\blaundry|wash(ing)? (the )?clothes|\bironing\b", ["do_laundry_fill", "do_laundry", "dry_laundry"]),
@@ -285,10 +289,13 @@ def sync(world):
                     want.pop(dup)
                 want[(p, k["id"], t.get("id"))] = {"_created": k.get("created_tick") or 0, "_chore": ck,
                     "mutual": mutual, "importance": t.get("importance"), "asked_by": t.get("asked_by"),
+                    "lapse_s": t.get("lapse_s"), "false_comply": t.get("false_comply_by") == p,
                     "contract_id": k["id"], "term_id": t.get("id"), "title": k.get("title") or "an agreement",
                     "with": [o for o in parties if o != p], "responsible": who, "mine": mine, "obligation": ob[:120],
                     "kind": kind, "cadence": _cadence_for(kind, cadence, when), "activities": acts, "time": when,
-                    "expectation_id": _expectation_id(acts, k["id"], t.get("id")) if mine and kind != "rule" else None,
+                    # a "yes" not meant (systems/requests.py): no task for them -- they never mean to do it
+                    "expectation_id": _expectation_id(acts, k["id"], t.get("id"))
+                    if mine and kind != "rule" and t.get("false_comply_by") != p else None,
                 }
     _record(world, want)
     for holder, a in _cap(world, want):
@@ -318,8 +325,14 @@ def sync(world):
                         pass
             eid = a.get("expectation_id")
             if a.get("kind") == "once" and a.get("status") not in ("done", "lapsed") \
-                    and world.get("tick", 0) - (a.get("since_tick") or 0) > ONCE_LAPSE_TICKS:
+                    and world.get("tick", 0) - (a.get("since_tick") or 0) > (a.get("lapse_s") or ONCE_LAPSE_TICKS):
                 a["status"] = "lapsed"                    # a one-off left undone for days: let go
+                if a.get("mine") and a.get("asked_by"):   # something asked of them: the asker notices it wasn't done
+                    try:
+                        from systems.requests import on_lapsed
+                        on_lapsed(world, c, a)
+                    except Exception as exc:              # noqa: BLE001
+                        print(f"[agreements] request lapsed: {exc!r}")
             if a.get("status") == "lapsed" and eid:
                 (c.get("expectations") or {}).pop(eid, None)
                 try:

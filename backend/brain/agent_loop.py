@@ -1161,6 +1161,8 @@ def update_agent(
             # priority ordering to sort it out, is what actually gets
             # them there.
             c["_resume_sleep_after_bathroom"] = True
+            from systems.pause_log import note as _pnote
+            _pnote(c, world, "sleep", "paused", "needed the toilet")
             from systems.occupancy import interrupt_activity
             interrupt_activity(c, world, reason="they needed the toilet urgently")
             start_activity(c, world, "use_toilet")

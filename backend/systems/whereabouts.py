@@ -96,9 +96,12 @@ def check_ask_whereabouts(c, world):
 
     # Last seen here at home, and they haven't been out since: search the house first, before asking anyone
     # (systems/house_search.py).
-    from systems.house_search import should_search, start as _search
+    from systems.house_search import should_search, start as _search, HEARD_VALID_S
     if should_search(c, world, target_id):
         return _search(c, world, target_id, "looking for them")
+    seen = (c.get("last_seen") or {}).get(target_id) or {}
+    if seen.get("heard") and world.get("tick", 0) - seen.get("tick", 0) < HEARD_VALID_S:
+        return False                                       # just heard them call back: they know where -- no asking
 
     # Before asking around: call or text them (the user, 2026-12-15), unless they already have lately
     from systems.reach_out import PAIR_COOLDOWN_S, reach_out, medium_for

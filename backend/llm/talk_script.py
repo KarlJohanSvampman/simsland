@@ -130,6 +130,36 @@ def _mood(c, world):
     return out
 
 
+GOOD_FEELINGS = {"happy", "content", "cheerful", "excited", "playful", "joyful", "amused", "relaxed", "grateful",
+                 "proud", "loving", "elated", "hopeful", "calm"}
+FUNNY = {"funny", "witty", "humorous", "playful", "charismatic", "cheerful", "goofy", "silly", "extroverted", "outgoing",
+         "class_clown", "sarcastic", "cynical", "dry_humor"}
+
+
+def _humour(c, rng=None):
+    """In a good mood: now and then, a joke or two -- in their own style (the user, 2026-12-15: "make the sims tell more
+    jokes occasionally when they are in a good mood"). '' when not this time."""
+    import random as _random
+    rng = rng or _random
+    mood = c.get("mood") or {}
+    feel = str(c.get("emotion") or "").lower()
+    good = mood.get("polarity") == "positive" or feel in GOOD_FEELINGS
+    if not good or _n(c.get("stress")) >= 50 or mood.get("polarity") == "negative":
+        return ""
+    traits = {str(t).lower() for t in list(c.get("traits") or []) + list(c.get("personality_traits") or [])}
+    chance = 0.45 + 0.15 * len(traits & FUNNY)
+    if rng.random() >= min(0.9, chance):
+        return ""
+    try:
+        age = float(c.get("age") or 30)
+    except (TypeError, ValueError):
+        age = 30.0
+    style = ("silly, kid's jokes" if age < 13 else "teasing, a bit cheeky" if age < 20 else
+             "dry wit" if traits & {"cynical", "sarcastic", "dry_humor"} else
+             "dad jokes" if age >= 45 else "light teasing and quips")
+    return f"In a good mood -- likely to crack a joke or two ({style})"
+
+
 def _reputation(c):
     rep = c.get("reputation") or {}
     bits = []
@@ -181,6 +211,9 @@ def person(c, world, other):
         lines.append("Personality: " + ", ".join(str(x).replace("_", " ") for x in t))
     lines.append("Right now: " + _doing(c, world) + "; feeling " + _mood(c, world)
                  + (f"; {', '.join(_needs(c))}" if _needs(c) else ""))
+    fun = _humour(c)
+    if fun:
+        lines.append(fun)
     hobbies = [h.replace("_", " ") for h in (c.get("hobbies") or [])][:5]
     if hobbies:
         lines.append("Into: " + ", ".join(hobbies))

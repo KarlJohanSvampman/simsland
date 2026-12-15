@@ -39,6 +39,7 @@ YELL_EVERY_S = 20
 SEARCH_MAX_S = 10 * 60
 ROOM_LINGER_S = 4             # a look round each room on arrival
 HEARD_VALID_S = 15 * 60       # an answer to a call tells them where for this long
+WAIT_FOR_CALLER_S = 90        # whoever answered stays put this long for the caller to come
 
 YELLS = ["{n}?", "{n}! Where are you?", "{n}, are you home?", "Hello? {n}?", "{n}!"]
 ANSWERS = ["In the {room}!", "I'm in the {room}!", "Here -- in the {room}.", "{room}!", "Yeah? I'm in the {room}."]
@@ -57,6 +58,28 @@ def _visible(c, tid):
     return any(p.get("id") == tid for p in (c.get("perception") or {}).get("visible_people") or [])
 
 
+LOOKING_FOR_S = 30 * 60
+
+
+def looking_for(c, world, other_id):
+    """Was c just trying to find / reach other_id? -- searching the house for them, calling their name, ringing or
+    texting them, asking around for them. Then when other_id turns up and speaks to c, c is glad to see them: "There
+    you are!" -- never "What is it? I'm busy" (the user, 2026-12-15)."""
+    if not other_id:
+        return False
+    tick = world.get("tick", 0)
+    if (c.get("_house_search") or {}).get("target") == other_id:
+        return True
+    lf = c.get("_looking_for") or {}
+    if lf.get("id") == other_id and tick - lf.get("tick", -10 ** 9) < LOOKING_FOR_S:
+        return True
+    return tick - (c.get("_reached_out") or {}).get(other_id, -10 ** 9) < LOOKING_FOR_S
+
+
+def note_looking(c, world, other_id):
+    c["_looking_for"] = {"id": other_id, "tick": world.get("tick", 0)}
+
+
 def note_left(c, world, building_id):
     """sim_loop's character.building_changed: they walked out of building_id."""
     if building_id:
@@ -66,6 +89,9 @@ def note_left(c, world, building_id):
 def should_search(c, world, tid):
     if not tid or tid == c.get("id") or c.get("_house_search") or c.get("off_grid") or _visible(c, tid):
         return False
+    t = (world.get("characters") or {}).get(tid) or {}
+    if (t.get("_house_search") or {}).get("target") == c.get("id"):
+        return False                                       # they're looking for c already: c answers, not a 2nd search
     here = _here(c)
     if not here or here not in _home_buildings(c, world):
         return False
@@ -106,6 +132,7 @@ def start(c, world, tid, why=""):
     if not rooms:
         return False
     tick = world.get("tick", 0)
+    note_looking(c, world, tid)
     c["_house_search"] = {"target": tid, "rooms": rooms, "visited": [], "started": tick, "last_yell": -10 ** 9,
                           "why": why, "arrived_tick": None}
     if c.get("activity"):
@@ -141,6 +168,10 @@ def _yell(c, world, rng=random):
     o = (world.get("characters") or {}).get(s["target"]) or {}
     name = o.get("first_name") or (o.get("name") or "").split(" ")[0] or "Hello"
     line = rng.choice(YELLS).format(n=name)
+    note_looking(c, world, s["target"])
+    if o:
+        from systems.pestering import note as _pester     # called for again and again: it boils over
+        _pester(world, c, o, "calling their name")
     _say(c, world, line)
     s["last_yell"] = world.get("tick", 0)
     try:                                                 # others in the house hear it too
@@ -165,8 +196,33 @@ def _yell(c, world, rng=random):
     _say(o, world, rng.choice(ANSWERS).format(room=_room_label(world, room)), volume="high", target=c["id"])
     c.setdefault("last_seen", {})[o["id"]] = {"room_id": room, "building_id": _here(c), "x": o.get("x"),
                                               "y": o.get("y"), "tick": world.get("tick", 0), "heard": True}
+    _answered(o, c, world)
     _found(c, world, o, heard=True)
     return True
+
+
+def _answered(o, c, world):
+    """o just called back to c ("I'm in the kitchen!"): o heard where c is too, stops any search of their own for c, and
+    -- if free -- waits there for c to come, rather than both setting off and missing each other (live 2026-12-15:
+    Pamela and Daniel each looking for the other, calling back and forth for ages)."""
+    from systems.room_assignment import room_at
+    o.setdefault("last_seen", {})[c["id"]] = {"room_id": room_at(world, c.get("x", 0), c.get("y", 0)),
+                                              "building_id": _here(c), "x": c.get("x"), "y": c.get("y"),
+                                              "tick": world.get("tick", 0), "heard": True}
+    if (o.get("_house_search") or {}).get("target") == c["id"]:
+        o.pop("_house_search", None)
+    a = o.get("activity")
+    if not a or a.get("filler") or a.get("type") in ("wait", "idle"):
+        try:
+            from systems.action_router import _route_wait
+            o.pop("activity", None)
+            _route_wait(o, world, {"type": "wait", "waiting_for": {"kind": "person", "ref": c["id"]}})
+            act = o.get("activity")
+            if act:
+                act["duration"] = WAIT_FOR_CALLER_S
+                act["reason"] = f"waiting for {c.get('first_name') or c.get('name', 'them')} to come"
+        except Exception as exc:                         # noqa: BLE001
+            print(f"[house_search] wait: {exc!r}")
 
 
 def _carries(world, c, o):
