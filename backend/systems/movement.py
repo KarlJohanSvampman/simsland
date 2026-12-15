@@ -362,11 +362,10 @@ def _advance(c, world, state):
             from systems.room_assignment import room_at
             from systems.privacy import closed_to, stop_at_door
             nxt = room_at(world, tx, ty)
-            if nxt and nxt != c.get("room_id") and closed_to(c, world, nxt):
-                stop_at_door(c, world, nxt)
+            if nxt and nxt != c.get("room_id") and closed_to(c, world, nxt) and stop_at_door(c, world, nxt) is not False:
                 from systems.path_debug import finish
                 finish(c, world, "door closed")
-                return "stop"
+                return "stop"                                 # (let in when they knocked: on they go)
         except Exception as exc:                          # noqa: BLE001
             print(f"[movement] door check: {exc!r}")
 

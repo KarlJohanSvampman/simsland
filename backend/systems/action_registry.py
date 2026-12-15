@@ -291,6 +291,7 @@ ACTION_SPECS = {
     "threaten":         {"group": "hostile", "target": "character", "doc": "Threaten someone."},
     "stab":             {"group": "hostile", "target": "character", "doc": "Stab someone (requires a sharp weapon in hand)."},
     "knock":            {"group": "hostile", "target": "character", "doc": "Strike someone (requires a blunt weapon in hand)."},
+    "wake_up":          {"group": "core", "target": "character", "doc": "Wake someone who is asleep -- ONLY if it can't wait: an emergency, a small child needing their parent, or they'll be late for work/school. Field \"reason\": why. Anything else waits till they're up."},
     "ring_doorbell":    {"group": "core", "target": "character", "doc": "Ring the doorbell to get a household's attention -- carries well, even likely to wake someone asleep."},
     "knock_on_door":    {"group": "core", "target": "character", "doc": "Knock on someone's door -- quieter than a doorbell, easy to miss if they're asleep, showering, or have music on."},
     "lock_door":        {"group": "core", "target": "none", "doc": "Lock your home's door(s)."},

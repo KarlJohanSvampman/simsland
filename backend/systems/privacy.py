@@ -22,6 +22,18 @@ toilet) or the locker's own bedroom can be locked -- never the front door, never
     if not (the toilet, a shower, a bath).
 
 who_is_home(world, c) / home_alone(world, c): the quick check -- who else is inside their home right now.
+
+BATHROOMS, ALWAYS (the user, 2026-12-15: "I want the door to always be locked when someone is inside the room, that
+person will have to let people in or not when they knock, but until then they wait outside the room ... can we put some
+doors in?"):
+  * a bathroom is locked whenever anyone is in it -- whatever they're doing (the sink too), not only the toilet or a
+    shower; it stays locked while anyone is left inside and is unlocked when the last one leaves
+  * nobody walks in, partners included: they're stopped at the door and KNOCK (stop_at_door). Whoever is inside
+    answers (answer_knock): their partner and a parent coming to help their own small child are let in ("Come in"),
+    unless it's something that needs being alone; anyone else gets "Occupied!" / "Just a minute!" and waits outside.
+    Let in: world["room_passes"][room][who] for PASS_S.
+  * the DOOR: each home bathroom has one, in the doorway (ensure_doors): a placed item the map draws as a door, red
+    while it's locked.
 """
 
 from core import scheduler as _scheduler
@@ -29,6 +41,7 @@ from core import scheduler as _scheduler
 OWNER = "privacy"
 SWEEP_EVERY = 2
 MAX_LOCK_S = 2 * 3600
+PASS_S = 10 * 60
 
 LOCKABLE_KINDS = ("bathroom", "restroom", "washroom", "toilet", "bedroom")
 BATHROOM_KINDS = ("bathroom", "restroom", "washroom", "toilet")
@@ -116,6 +129,8 @@ def taken_for(c, world, room_key, interaction):
     in and showered (the room only locks when the one inside is alone). Not between partners."""
     if not room_key or room_kind(room_key) not in BATHROOM_KINDS or interaction not in PRIVATE_FIXTURE_USES:
         return False
+    if has_pass(c, world, room_key):
+        return False                                      # knocked and was let in
     if c.get("room_id") == room_key and (c.get("activity") or {}).get("type") in PRIVATE_FIXTURE_USES:
         return False                                      # already at it
     return any(not _partners(c, o) for o in others_in_room(world, c, room_key))
@@ -140,19 +155,52 @@ def closed_to(c, world, room_key):
     a trip to the sink went straight in."""
     if not room_key or c.get("room_id") == room_key:
         return False
+    if has_pass(c, world, room_key):
+        return False                                      # knocked and was let in
     if world.get("room_locks") and locked_against(c, world, room_key):
         return True
     if room_kind(room_key) not in BATHROOM_KINDS:
         return False
-    for o in others_in_room(world, c, room_key):
-        kind = _activity_kind(o)
-        if kind and (kind in PRIVACY or kind in PRIVATE_FIXTURE_USES) and not _partners(c, o) and not _young_child_of(c, o):
-            return True
-    return False
+    return bool(others_in_room(world, c, room_key))       # someone's in there: knock first
+
+
+def has_pass(c, world, room_key):
+    until = ((world.get("room_passes") or {}).get(room_key) or {}).get(c.get("id"))
+    return bool(until) and world.get("tick", 0) < until
+
+
+def answer_knock(c, world, room_key):
+    """c knocked: whoever is in there answers. Their partner, or a parent come to help their own small child, is let
+    in -- unless what they're doing needs being alone; anyone else waits. Returns True if let in."""
+    inside = [o for o in others_in_room(world, c, room_key) if o.get("alive", True)]
+    if not inside:
+        return True
+    o = (lambda h: next((x for x in inside if x.get("id") == h), inside[0]))((lock_of(world, room_key) or {}).get("by"))
+    try:
+        from systems.pestering import note as _pester     # knocking again and again: it boils over
+        _pester(world, c, o, "knocking on the door")
+    except Exception:                                     # noqa: BLE001
+        pass
+    alone = privacy_of(_activity_kind(o)) == "required"
+    let_in = not alone and all(_partners(c, x) or _young_child_of(c, x) for x in inside)
+    try:
+        from systems.incidental_speech import fire_incidental
+        import random as _r
+        line = (_r.choice(["Come in.", "It's open -- come in.", "Yeah, come in."]) if let_in else
+                _r.choice(["Occupied!", "Just a minute!", "Someone's in here!", "Give me a minute!", "Busy -- hang on!"]))
+        fire_incidental(o, "statement", line, world, target_id=c.get("id"))
+    except Exception:                                     # noqa: BLE001
+        pass
+    if let_in:
+        world.setdefault("room_passes", {}).setdefault(room_key, {})[c["id"]] = world.get("tick", 0) + PASS_S
+        _log(c, world, f"knocked on the {room_kind(room_key).replace('_', ' ')} door and was let in")
+    return let_in
 
 
 def stop_at_door(c, world, room_key):
-    """Stopped outside a closed room: knock, and wait a little before thinking again."""
+    """Stopped outside a closed room: knock -- let in, or wait a little before thinking again."""
+    if room_kind(room_key) in BATHROOM_KINDS and answer_knock(c, world, room_key):
+        return False                                      # let in: carry on in
     c["route"] = []
     c["route_segment_index"] = 0
     c["path_index"] = 0
@@ -162,6 +210,7 @@ def stop_at_door(c, world, room_key):
     c["activity"] = {"type": "wait", "phase": "using", "phase_started_tick": tick, "duration": 45,
                      "reason": f"the {room_kind(room_key).replace('_', ' ')} is occupied", "state": {"door_of": room_key}}
     _log(c, world, f"knocked on the {room_kind(room_key).replace('_', ' ')} door -- someone's in there")
+    return True
 
 
 # ── locks ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -177,7 +226,7 @@ def lock_of(world, room_key):
 def locked_against(c, world, room_key):
     """The room is locked, by someone else, and c isn't already inside it."""
     lk = lock_of(world, room_key)
-    return bool(lk) and lk.get("by") != c.get("id") and c.get("room_id") != room_key
+    return bool(lk) and lk.get("by") != c.get("id") and c.get("room_id") != room_key and not has_pass(c, world, room_key)
 
 
 def lock(c, world, why=None):
@@ -188,8 +237,8 @@ def lock(c, world, why=None):
     held = lock_of(world, room_key)
     if held:
         return held.get("by") == c["id"]
-    if others_in_room(world, c, room_key):
-        return False                                      # nobody gets locked in with someone
+    if others_in_room(world, c, room_key) and room_kind(room_key) not in BATHROOM_KINDS:
+        return False                                      # nobody gets locked in with someone (a bathroom: let in)
     locks(world)[room_key] = {"by": c["id"], "since": world.get("tick", 0), "why": why}
     _log(c, world, f"locked the {room_kind(room_key).replace('_', ' ')} door")
     return True
@@ -236,11 +285,34 @@ def sweep(world, entry=None):
     """Lock for whoever is doing something private alone in a lockable room; unlock what nobody needs locked."""
     tick = world.get("tick", 0)
     chars = world.get("characters") or {}
+    occupied = {}
+    for o in chars.values():
+        rk = o.get("room_id")
+        if rk and o.get("alive", True) and room_kind(rk) in BATHROOM_KINDS:
+            occupied.setdefault(rk, []).append(o)
     for room_key, lk in list((world.get("room_locks") or {}).items()):
         c = chars.get(lk.get("by"))
+        if room_kind(room_key) in BATHROOM_KINDS:
+            left = occupied.get(room_key) or []
+            if not left:
+                unlock(world, room_key)                   # the last one out
+            elif c not in left:
+                lk["by"] = left[0]["id"]                  # still someone inside: still locked
+            continue
         if (not c or c.get("alive") is False or c.get("room_id") != room_key or not privacy_of(_activity_kind(c))
                 or tick - (lk.get("since") or tick) > MAX_LOCK_S):
             unlock(world, room_key)
+    for room_key, people in occupied.items():             # a bathroom with anyone in it is locked
+        if not lock_of(world, room_key):
+            locks(world)[room_key] = {"by": people[0]["id"], "since": tick, "why": _activity_kind(people[0]) or "in there"}
+            _log(people[0], world, f"locked the {room_kind(room_key).replace('_', ' ')} door")
+    for room_key in list((world.get("room_passes") or {}).keys()):
+        passes = world["room_passes"][room_key]
+        for cid in [k for k, until in passes.items() if until <= tick]:
+            passes.pop(cid, None)
+        if not passes or not lock_of(world, room_key):
+            world["room_passes"].pop(room_key, None)
+    _sync_doors(world)
     for c in chars.values():
         kind = _activity_kind(c)
         if not kind or not privacy_of(kind) or c.get("alive") is False:
@@ -319,3 +391,88 @@ try:
     _subscribe("character.room_changed", on_room_changed)
 except Exception as _exc:                                 # noqa: BLE001
     print(f"[privacy] subscribe: {_exc!r}")
+
+
+# ── doors ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+DOOR_PREFIX = "door_"
+
+
+def _doorways(world, building_id):
+    """[(room key, world x, world y, rotation)] -- where each bathroom of this building meets the rest of it: the middle
+    of the edge between a bathroom tile and a tile of another room (a hall, a corridor first)."""
+    from systems.room_targets import _building_and_rooms
+    from systems.transforms import local_to_world
+    building, rooms = _building_and_rooms(world, building_id)
+    if not building:
+        return []
+    owner = {}
+    for r in rooms:
+        for t in r.get("tiles") or []:
+            owner[(int(t["x"]), int(t["y"]))] = r
+    out = []
+    for r in rooms:
+        if room_kind(f"x:{r.get('id')}") not in BATHROOM_KINDS:
+            continue
+        best = None
+        for t in r.get("tiles") or []:
+            x, y = int(t["x"]), int(t["y"])
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                o = owner.get((x + dx, y + dy))
+                if not o or o is r:
+                    continue
+                rank = 0 if any(k in str(o.get("type") or o.get("id")) for k in ("corridor", "hall")) else 1
+                if best is None or rank < best[0]:
+                    best = (rank, x, y, dx, dy)
+        if best:
+            _, x, y, dx, dy = best
+            wx, wy = local_to_world(building, x, y)
+            wx2, wy2 = local_to_world(building, x + dx, y + dy)
+            rot = 1.5708 if wx2 != wx else 0.0            # the panel runs along the wall between the two tiles
+            out.append((f"{building_id}:{r['id']}", (wx + wx2) / 2, (wy + wy2) / 2, rot))
+    return out
+
+
+def ensure_doors(world):
+    """Every home bathroom has its door (once per building)."""
+    done = world.setdefault("_doors_built", [])
+    homes = set()
+    for hh in (world.get("households") or {}).values():
+        homes.update(hh.get("building_ids") or [])
+        if hh.get("home_id"):
+            homes.add(hh["home_id"])
+    items = world.setdefault("placed_items", {})
+    for bid in sorted(homes - set(done)):
+        try:
+            for room_key, x, y, rot in _doorways(world, bid):
+                did = DOOR_PREFIX + room_key.replace(":", "_")
+                items[did] = {"id": did, "template_id": "interior_door", "name": f"{room_kind(room_key)} door",
+                              "object_type": "door", "location": "placed", "x": x, "y": y, "rotation": rot,
+                              "building_id": bid, "room_id": room_key, "fixture": True, "door_of": room_key}
+                _dirty(world, did)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[privacy] doors for {bid}: {exc!r}")
+        done.append(bid)
+
+
+def _sync_doors(world):
+    """A door is drawn locked (red) while its room is locked."""
+    if not world.get("_doors_built"):
+        ensure_doors(world)
+    held = world.get("room_locks") or {}
+    for item in (world.get("placed_items") or {}).values():
+        room_key = item.get("door_of")
+        if not room_key:
+            continue
+        want = "door_locked" if room_key in held else "door"
+        if item.get("object_type") != want:
+            item["object_type"] = want
+            _dirty(world, item["id"])
+
+
+def _dirty(world, iid):
+    try:
+        from sim_loop import _mark_dirty
+        _mark_dirty(world, placed_item_ids={iid})
+    except Exception:                                     # noqa: BLE001
+        pass

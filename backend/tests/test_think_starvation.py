@@ -89,7 +89,9 @@ handled = ar._speak_to_sleeper(pam, w2, "d", "Daniel, buddy, I need some water",
 check("F: a line to a sleeper isn't delivered", handled and not woken)
 check("F: ...it's said aloud, and the speaker is told", said and told == [("p", "cant_talk")], (said, told))
 handled = ar._speak_to_sleeper(pam, w2, "d", "Daniel, wake up!", {"utterance": "x"})
-check("F: 'wake up' wakes them and the line goes on", not handled and woken == ["d"])
+check("F: 'wake up' for nothing in particular: let him sleep (2026-12-15)", handled and not woken)
+handled = ar._speak_to_sleeper(pam, w2, "d", "Daniel, wake up! There's smoke in the kitchen!", {"utterance": "x"})
+check("F: 'wake up' when it can't wait wakes them and the line goes on", not handled and woken == ["d"])
 
 print("\n" + ("all passed" if not failures else f"{len(failures)} FAILED: {failures}"))
 sys.exit(1 if failures else 0)

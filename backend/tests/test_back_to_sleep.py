@@ -89,3 +89,31 @@ def test_raising_action_is_a_failed_step(monkeypatch):
     RR._run(c, w, "i", att, {"id": "i", "plans": ["p"]})
     errs = [t for t in c["plan_log"][-1]["trace"] if t.get("error")]
     assert errs and "ZeroDivisionError" in errs[0]["error"] and c["plan_log"][-1]["status"] == "blocked"
+
+
+def test_interrupted_step_is_paused_then_resumed(monkeypatch):
+    from brain.actionplans import runner as RR
+    att = {"id": "i@0", "intention": "reduce_hunger", "started": 0, "activity_type": "cook_recipe",
+           "stack": [{"plan": "p", "node": "cook", "return_to": None}], "tried": ["p"], "vars": {}, "status": "running",
+           "trace": [], "waiting_activity": "cook"}
+    c = {"id": "x", "plan_attempts": {"reduce_hunger": att}, "activity": {"type": "use_toilet"}}
+    w = {"tick": 50, "characters": {"x": c}}
+    monkeypatch.setattr(RR.store, "get", lambda data, kind, iid: {"id": iid, "plans": ["p"]})
+    monkeypatch.setattr(RR, "_data", lambda world: {})
+    RR.on_activity_end({"character_id": "x", "activity_type": "cook_recipe", "reason": "they needed the toilet"}, w, "failed")
+    assert att["resume"]["out"] == RR.AGAIN and att["resume"]["paused_tick"] == 50
+    assert c["pause_log"][-1]["event"] == "paused" and c["pause_log"][-1]["what"] == "cook_recipe"
+    # free again: resumed (the step runs again) ...
+    ran = []
+    monkeypatch.setattr(RR, "_run", lambda c_, w_, iid, a, i, came_out=None, at=None: ran.append((came_out, at)) or "started")
+    monkeypatch.setattr(RR, "live_intention_for", lambda world, t: {"id": "reduce_hunger", "plans": ["p"]})
+    c["activity"] = None
+    w["tick"] = 200
+    RR._autopilot(c, w, {"type": "eat_food"})
+    assert ran == [(RR.AGAIN, "cook")] and c["pause_log"][-1]["event"] == "resumed"
+    # ... or dropped when it's been too long
+    att["resume"] = {"node": "cook", "out": RR.AGAIN, "paused_tick": 200}
+    w["tick"] = 200 + RR.PAUSE_STALE_S + 1
+    monkeypatch.setattr(RR, "_finish", lambda c_, w_, iid, a, status, why: ran.append((status, why)) or status)
+    RR._autopilot(c, w, {"type": "eat_food"})
+    assert c["pause_log"][-1]["event"] == "dropped" and ran[-1][0] == "blocked"

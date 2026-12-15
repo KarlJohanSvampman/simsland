@@ -512,12 +512,15 @@ def _speak_to_sleeper(c, world, target_id, utterance, speech):
     if why_cant_talk(target) != "asleep":
         return False
     who = target.get("name") or "they"
-    if _WAKE_CALL_RE.search(utterance):
-        from systems.occupancy import interrupt_activity
-        from systems.woken import note as _woken      # whatever they take on for c now comes before bed again
-        _woken(target, world, c["id"], utterance)
-        interrupt_activity(target, world, reason=f"{c.get('name', 'someone')} woke them up")
-        return False                       # awake now: the line is delivered as usual
+    from systems.waking import _age as _w_age
+    if _WAKE_CALL_RE.search(utterance) or _w_age(c) < 10:
+        # "wake up" said to them -- or a small child at a sleeping parent's bed -- is waking them, if it can't wait
+        # (systems/waking.py); not urgent: they're told to let them sleep, and the line isn't delivered
+        from systems.waking import wake
+        why = " ".join(str(x) for x in (utterance, speech.get("reason") or "") if x)
+        if wake(world, c, target, why):
+            return False                   # awake now: the line is delivered as usual
+        return True
     from systems.expressions import express
     express(c, world, {**speech, "speech_act": "mutter"})
     from brain.cognition_scheduler import wake_character
@@ -2967,6 +2970,9 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
     elif action_type == "paint_wall":
         _route_paint_wall(c, world, action)
 
+    elif action_type in ("wake_up", "wake", "wake_someone"):
+        _route_wake(c, world, action)
+
     elif action_type == "ring_doorbell":
         _route_door_signal(c, world, action, method="ring_doorbell")
     elif action_type == "knock_on_door":
@@ -5180,6 +5186,30 @@ def _route_watch_tv(c, world, action):
     set_posture(c, world, "sitting_seat")
     c["activity"] = _occupy(c, world, _scaffold(c, world, "watch_tv", target_id=tv["id"], interaction="watch_tv",
                               duration=duration))
+
+
+def _route_wake(c, world, action):
+    """Wake someone up -- only if it can't wait (systems/waking.py). Out of reach: walk over first, then wake them."""
+    target_id = action.get("target_id") or action.get("target")
+    target = world.get("characters", {}).get(target_id) if target_id else None
+    if not target:
+        return
+    why = action.get("reason") or action.get("about") or action.get("utterance") or ""
+    from systems.waking import urgent, refuse, wake
+    ok, _ = urgent(world, c, target, why)
+    if not ok:
+        refuse(world, c, target, why)
+        return
+    near = c.get("room_id") and c.get("room_id") == target.get("room_id")
+    if not near:
+        _route_move(c, world, {"type": "move", "target": target_id})
+        c["_wake_on_arrival"] = {"id": target_id, "why": why, "tick": world.get("tick", 0)}
+        return
+    if wake(world, c, target, why):
+        from systems.incidental_speech import fire_incidental
+        name = target.get("first_name") or (target.get("name") or "").split(" ")[0]
+        fire_incidental(c, "statement", f"{name}, wake up -- {why}" if why else f"{name}! Wake up!", world,
+                        target_id=target_id)
 
 
 def _route_door_signal(c, world, action, method):

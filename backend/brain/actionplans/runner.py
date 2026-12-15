@@ -323,6 +323,15 @@ def _autopilot(c, world, intention_entry):
         _trace(att, world, what="raised", why=f"{intention_entry.get('type')} ({intention_entry.get('reason')})")
     if att.get("resume"):
         r = att.pop("resume")
+        if r.get("paused_tick") is not None:
+            from systems.pause_log import note as _pnote
+            if world.get("tick", 0) - r["paused_tick"] > PAUSE_STALE_S:
+                _pnote(c, world, att.get("activity_type") or iid, "dropped", "too long ago -- lost track of it")
+                return _finish(c, world, iid, att, "blocked", f"{att.get('activity_type') or iid} was put aside too long")
+            _pnote(c, world, att.get("activity_type") or iid, "resumed", r.get("why"))
+            _trace(att, world, what="resumed", why=r.get("why"))
+        elif r.get("out") != AGAIN and world.get("tick", 0) - att.get("started", 0) > PAUSE_STALE_S * 6:
+            return _finish(c, world, iid, att, "blocked", "left too long")   # an old leftover: start afresh
         return _run(c, world, iid, att, intention, came_out=r["out"], at=r["node"])
     if att.get("waiting_activity"):
         # autopilot only runs when they are doing nothing: the step's activity is gone without its end being
@@ -473,6 +482,8 @@ def _run(c, world, iid, att, intention, came_out=None, at=None):
 # ── events: a step's activity ended; a wait is due ─────────────────────────────────────────────────────────────
 
 AGAIN = "again"
+PAUSE_MAX = 3                     # an interrupted step is started again at most this many times
+PAUSE_STALE_S = 2 * 3600          # paused longer than this: dropped
 # Woken in the night -- someone came in, a noise, the toilet -- is not "the sleep failed": they go back to bed. Live
 # (2026-12-15, the Carter boys at 1:30 a.m.): the plan waited up to 15 minutes for "rested" after each wake-up and then
 # gave up ("no plan left"), so a 6- and a 9-year-old wandered the house, woke each other, and argued about the mess.
@@ -515,8 +526,19 @@ def on_activity_end(data, world, out):
             continue
         if c.get("activity"):
             # events arrive after the fact: something else (an urgent toilet visit that interrupted this step) has started
-            # since -- the plan picks up with this outcome once they are free, not on top of it (systems/occupancy.py)
-            att["resume"] = {"node": node, "out": out}
+            # since -- the plan picks up once they are free, not on top of it (systems/occupancy.py). An unfinished step
+            # cut short by it is PAUSED: started again then (up to PAUSE_MAX times), not taken as failed -- before, the
+            # dinner interrupted by the toilet was simply given up (the user, 2026-12-15: review paused / resumed).
+            v = att.setdefault("vars", {})
+            from systems.pause_log import note as _pnote
+            if out == "failed" and v.get("paused", 0) < PAUSE_MAX:
+                v["paused"] = v.get("paused", 0) + 1
+                att["resume"] = {"node": node, "out": AGAIN, "paused_tick": world.get("tick", 0),
+                                 "why": data.get("reason")}
+                _pnote(c, world, att.get("activity_type") or iid, "paused", data.get("reason") or "something else came up")
+                _trace(att, world, what="paused", why=data.get("reason") or "something else came up")
+            else:
+                att["resume"] = {"node": node, "out": out}
             continue
         from brain.agent_loop import _think_overdue
         if _think_overdue(c, world):

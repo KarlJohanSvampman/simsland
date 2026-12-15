@@ -217,6 +217,16 @@ def ack_line(world, a, b, medium, engagement=None):
                     "Oh -- hey. What's up?", "Hi! Everything okay?", f"{name}! What's up?"] if w >= 30 else
                    ["What?", "What is it?", "Yes?", "What now?", "Mm. What?", "Can I help you?", "...Yes?"] if w <= -20 else
                    ["Yeah?", f"Hi {name}.", "Hm?", "Oh, hey.", "What's up?", "Yes?", "Hey -- what's going on?", f"Oh -- hi, {name}."])
+    try:                                                  # b was looking for a: glad they turned up / called
+        from systems.house_search import looking_for
+        if looking_for(b, world, a.get("id")):
+            options = ([f"Oh good, {name} -- I was just trying to reach you!", f"{name}! I was trying to get hold of you.",
+                        f"Hey {name}, finally!"] if medium == "call" else
+                       [f"There you are, {name}!", f"Oh good -- {name}, I was looking for you.", "Finally! There you are.",
+                        f"{name}! I've been looking all over for you.", "Ah, there you are."])
+            b.pop("_house_search", None)
+    except Exception:                                     # noqa: BLE001
+        pass
     recent = b.get("_recent_acks") or []
     fresh = [o for o in options if o.lower() not in recent] or options
     line = random.choice(fresh)
@@ -261,6 +271,12 @@ def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=T
     have = active_between(world, a["id"], b["id"])
     if have:
         return have
+    if medium not in ("call", "text", "email"):           # (a call / text was counted when placed: initiate)
+        try:
+            from systems.pestering import note as _pester  # coming at them again and again: it boils over
+            _pester(world, a, b, "starting another conversation")
+        except Exception:                                 # noqa: BLE001
+            pass
     from llm.talk_script import build_request
     tick = world.get("tick", 0)
     ack = None
@@ -320,6 +336,11 @@ def initiate(world, a, b, medium="call"):
     with the caller's own first words written too. Returns the entry, or None (no answer: a missed call)."""
     if active_between(world, a["id"], b["id"]):
         return None
+    try:
+        from systems.pestering import note as _pester     # rung / texted again and again by the same one
+        _pester(world, a, b, "calling" if medium == "call" else "texting")
+    except Exception:                                     # noqa: BLE001
+        pass
     from brain.conversations import get_or_create_conversation
     from cpl import participants as _parts
     if medium == "call" and not _parts.channel_open(world, b, "call"):

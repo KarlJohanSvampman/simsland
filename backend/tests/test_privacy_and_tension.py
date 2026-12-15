@@ -80,6 +80,9 @@ res = begin_interaction(rob, w, "use_toilet")
 check("B: wanting the toilet: wait outside for it", res is None and (rob.get("activity") or {}).get("type") == "wait", rob.get("activity"))
 k["activity"] = None
 P.sweep(w)
+check("B: done but still in there -> still locked (2026-12-15: locked while anyone is inside)", P.lock_of(w, bath))
+k["room_id"] = None                                         # out of the bathroom
+P.sweep(w)
 check("B: done -> unlocked again", not P.lock_of(w, bath))
 check("B: ... and whoever waited gets to try again", rob.get("activity") is None, rob.get("activity"))
 check("B: never the living room", not P.lockable_by(k, "starter_house_2:living_room_4", w))

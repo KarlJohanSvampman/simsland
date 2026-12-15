@@ -115,6 +115,10 @@ Describe it. STRICT JSON with exactly these keys:
        "outcome": <one of: {", ".join(CONFRONTATION_OUTCOMES)}>, "ended_by": <name or null>,
        "summary": <one sentence: how it ended>,
        "sides": {{<name of anyone else who joined in>: <one of: {", ".join(SIDES)}>}}}}>,
+  "requests": <things one asked the other to do now or soon (not a standing arrangement -- that's "agreement"):
+     [{{"asked_by": <name>, "asked": <name>, "what": <what they were asked to do, a few words: "wash his hands">,
+       "answer": <what the asked one said to it, on the face of it: "yes" | "no" | "excuse" | "unclear">,
+       "answer_said": <their words, short, or null>}}], or []>,
   "agreement": <null, or if they agreed how things will be from now on:
      {{"title": <a few words>, "renegotiates": <id of an agreement on record it replaces, or null>,
        "terms": [{{"responsible": <name>, "obligation": <what they'll do or not do>, "frequency": <how often, or null>,
@@ -236,6 +240,12 @@ def _clean(data, earlier_ids, ctx):
     else:
         conf = None
 
+    reqs = [{"asked_by": _s(r.get("asked_by"), 60), "asked": _s(r.get("asked"), 60), "what": _s(r.get("what"), 120),
+             "answer": (str(r.get("answer") or "unclear").lower() if str(r.get("answer") or "").lower() in
+                        ("yes", "no", "excuse", "unclear") else "unclear"),
+             "answer_said": _s(r.get("answer_said"), 160)}
+            for r in data.get("requests") or [] if isinstance(r, dict) and _s(r.get("what"), 120)][:3]
+
     ag = data.get("agreement")
     if isinstance(ag, dict) and ag.get("terms"):
         terms = [{"responsible": _s(t.get("responsible"), 60), "obligation": _s(t.get("obligation"), 160),
@@ -324,6 +334,7 @@ def _clean(data, earlier_ids, ctx):
             "interaction_tags": itags, "tone": tone if tone in TONES else "neutral",
             "relates_to": data.get("relates_to") if data.get("relates_to") in earlier_ids else None,
             "issues": issues[:4], "confrontation": conf, "agreement": ag, "violations": violations[:4],
+            "requests": reqs,
             "initiative_response": resp if resp in INITIATIVE_RESPONSES else None,
             "standing_events": standing_events, "about_others": about[:6], "told_about_themselves": told[:3]}
 
