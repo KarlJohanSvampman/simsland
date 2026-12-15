@@ -5559,11 +5559,12 @@ function renderCharacterInspector(id){
     const mark = {pending: "○", kept: "✓", done: "✓", missed: "✗"};
     const color = {pending: "#ccc", kept: "#8d8", done: "#8d8", missed: "#f88"};
     const lines = c.agreements.slice(0, 8).map(a => {
-      const who = a.kind === "rule" ? `with ${(a.with || []).map(nameOf).join(", ")}`
+      const who = a.kind === "rule" ? `${a.mutual ? "both, " : ""}with ${(a.with || []).map(nameOf).join(", ")}`
                 : a.mine ? `you, with ${(a.with || []).map(nameOf).join(", ")}` : `${nameOf(a.responsible)}`;
       const when = a.cadence === "daily" ? " · daily" : a.cadence === "weekly" ? " · weekly" : "";
       const st = a.kind === "rule" ? "rule" : (a.status || "pending");
-      return `<span style="color:${color[st] || "#9cf"}">${mark[st] || "•"} ${_escapeHTML(a.obligation)}</span> <span style="opacity:.6">(${_escapeHTML(who)}${when}${a.kept ? ` · kept ${a.kept}×` : ""}${a.missed ? ` · missed ${a.missed}×` : ""})</span>`;
+      const matters = a.importance ? ` · matters ${a.importance}/5${a.asked_by ? " to " + nameOf(a.asked_by) : ""}` : "";
+      return `<span style="color:${color[st] || "#9cf"}">${mark[st] || "•"} ${_escapeHTML(a.obligation)}</span> <span style="opacity:.6">(${_escapeHTML(who)}${when}${a.kept ? ` · kept ${a.kept}×` : ""}${a.missed ? ` · missed ${a.missed}×` : ""}${_escapeHTML(matters)})</span>`;
     });
     rows.push(`Agreements:<br>&nbsp;&nbsp;${lines.join("<br>&nbsp;&nbsp;")}`);
   }

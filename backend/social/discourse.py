@@ -284,7 +284,9 @@ def after(world, entry, tags):
         for t in ag["terms"]:
             who = pid(t.get("responsible"))
             if who and t.get("obligation"):
-                terms.append({"responsible_party": who, "obligation": t["obligation"], "frequency": t.get("frequency")})
+                terms.append({"responsible_party": who, "obligation": t["obligation"], "frequency": t.get("frequency"),
+                              "asked_by": pid(t.get("asked_by")) if t.get("asked_by") else None,
+                              "importance": t.get("importance")})
         if terms:
             k = K.renegotiate(world, ag["renegotiates"], terms, conversation_id=entry["id"], by=entry.get("initiator")) \
                 if ag.get("renegotiates") and K.get(world, ag["renegotiates"]) else \

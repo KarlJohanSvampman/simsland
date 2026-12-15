@@ -93,7 +93,7 @@ def create(world, parties, terms, title=None, created_by=None, conversation_id=N
                        "params": {}, "id": f"term_{i + 1}", "responsible_party": t["responsible_party"],
                        "obligation": t["obligation"], "frequency": t.get("frequency"), "deadline": t.get("deadline"),
                        "conditions": t.get("conditions") or [], "consequences": t.get("consequences") or [],
-                       "status": "pending"})
+                       "asked_by": t.get("asked_by"), "importance": t.get("importance"), "status": "pending"})
     k = create_contract(parties, legacy, world, created_by_conflict=confrontation_id)
     normalize(k)
     k.update(title=(title or k["title"])[:80], description=str(description or "")[:300], created_by=created_by,
@@ -128,7 +128,7 @@ def renegotiate(world, kid, terms, conversation_id=None, by=None, reason=None):
                           "params": {}, "id": f"term_{len(k['revision_history'])}_{i + 1}",
                           "responsible_party": t["responsible_party"], "obligation": t["obligation"],
                           "frequency": t.get("frequency"), "deadline": None, "conditions": [], "consequences": [],
-                          "status": "pending"})
+                          "asked_by": t.get("asked_by"), "importance": t.get("importance"), "status": "pending"})
     k["terms"] = new_terms
     k["state"] = "active"
     k["status"] = "active"
