@@ -8,6 +8,7 @@ import { showComms } from "./commsTab.js";
 import { showIntel } from "./intelTab.js";
 import { showEmergencies } from "./emergenciesTab.js";
 import { showPurchases } from "./purchasesTab.js";
+import { showHousehold } from "./householdTab.js";
 import { updatePhoneAlerts } from "./phoneAlerts.js";
 import "./wsHealth.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -5832,6 +5833,8 @@ function renderCharacterInspector(id){
   if(emEl && !emEl.classList.contains("hidden")) showEmergencies(emEl, c, _socialCtx());
   const buyEl = document.getElementById("viewerPurchasesTab");                // Purchases (src/purchasesTab.js)
   if(buyEl && !buyEl.classList.contains("hidden")) showPurchases(buyEl, c, _socialCtx());
+  const hhEl = document.getElementById("viewerHouseholdTab");                 // Household (src/householdTab.js)
+  if(hhEl && !hhEl.classList.contains("hidden")) showHousehold(hhEl, c, _socialCtx());
 }
 
 // What the Arguments / Standing tabs (socialTabs.js) need from here.
@@ -8540,6 +8543,7 @@ const VIEWER_TAB_PANELS = {
   intel:         "viewerIntelTab",
   emergencies:   "viewerEmergenciesTab",
   purchases:     "viewerPurchasesTab",
+  household:     "viewerHouseholdTab",
   persona:       "viewerPersonaTab",
 };
 
@@ -8568,6 +8572,10 @@ document.getElementById("viewerTabs")?.addEventListener("click", (e) => {
   if(tab === "purchases"){
     const cp = _worldState.characters?.[selectedCharacterId];
     if(cp) showPurchases(document.getElementById("viewerPurchasesTab"), cp, _socialCtx(), true);
+  }
+  if(tab === "household"){
+    const ch = _worldState.characters?.[selectedCharacterId];
+    if(ch) showHousehold(document.getElementById("viewerHouseholdTab"), ch, _socialCtx(), true);
   }
 });
 

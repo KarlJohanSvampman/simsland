@@ -175,7 +175,9 @@ def can_fit(container, item, quantity=1):
     if _is_prop_entry(item) and "capacity" in item:
         return False  # no nesting (a storage-capable prop, e.g. another trunk)
     accepted_categories = container.get("accepted_categories")
-    if accepted_categories is not None and item.get("category") not in accepted_categories:
+    # an empty list (or "*") is general storage -- takes anything: a cabinet, a storage box, a toy box. It was read as
+    # "takes nothing", so none of those could ever hold a thing (found 2026-12-15)
+    if accepted_categories and "*" not in accepted_categories and item.get("category") not in accepted_categories:
         return False
     accepted_templates = container.get("accepted_templates")
     if accepted_templates is not None and item.get("template_id") not in accepted_templates:
@@ -207,7 +209,10 @@ def add_to_container(container, item, quantity=None):
     if item.get("stackable"):
         tid = item.get("template_id") or item.get("id")
         for existing in container["items"]:
-            if (existing.get("template_id") or existing.get("id")) == tid:
+            # only the same thing with the same owner stacks: Rebecca's, Anthony's and Alexander's toothbrushes are three
+            # toothbrushes, not "toothbrush x3, Rebecca's" (found 2026-12-15)
+            if (existing.get("template_id") or existing.get("id")) == tid \
+                    and existing.get("owner_id") == item.get("owner_id"):
                 existing_qty = existing.get("quantity", 1)
                 max_stack    = existing.get("max_stack", 99)
                 add_qty      = min(qty, max_stack - existing_qty)

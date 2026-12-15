@@ -7652,6 +7652,11 @@
       "consumable": false,
       "icon": "sports_equipment"
     },
+    "toy_car": {"name": "Toy Car", "category": "toys", "size": 1, "base_price": 12, "stackable": false, "consumable": false, "icon": "games"},
+    "doll": {"name": "Doll", "category": "toys", "size": 1, "base_price": 18, "stackable": false, "consumable": false, "icon": "games"},
+    "building_blocks": {"name": "Building Blocks", "category": "toys", "size": 1, "base_price": 25, "stackable": false, "consumable": false, "icon": "games"},
+    "stuffed_animal": {"name": "Stuffed Animal", "category": "toys", "size": 1, "base_price": 15, "stackable": false, "consumable": false, "icon": "games"},
+    "toy_ball": {"name": "Ball", "category": "toys", "size": 1, "base_price": 8, "stackable": false, "consumable": false, "icon": "games"},
     "board_game": {
       "name": "Board Game",
       "category": "games",

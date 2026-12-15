@@ -651,7 +651,7 @@ def things_lying_around(world, c):
     members = set(household.get("members") or []) | {c.get("id")}
     out = []
     for it in (world.get("placed_items") or {}).values():
-        if not isinstance(it, dict) or it.get("fixture") or it.get("building_id") not in homes:
+        if not isinstance(it, dict) or it.get("fixture") or it.get("kept_here") or it.get("building_id") not in homes:
             continue
         ot = str(it.get("object_type") or "")
         from systems.litter import AWAY_KINDS

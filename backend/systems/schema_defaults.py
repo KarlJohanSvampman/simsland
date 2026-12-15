@@ -123,6 +123,13 @@ def ensure_world_defaults(world, defs=None):
     except Exception as exc:                              # noqa: BLE001
         print(f"[schema_defaults] trait conflicts: {exc!r}")
 
+    # A home has its things, kept where they belong (systems/home_stock.py) -- once per household
+    try:
+        from systems.home_stock import stock_all
+        stock_all(world)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[schema_defaults] home stock: {exc!r}")
+
     # Active intercourse scenes (systems/intercourse_session.py)
     world.setdefault("intercourse_sessions", {})
 
