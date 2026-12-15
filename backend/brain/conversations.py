@@ -397,6 +397,11 @@ def add_message(
         on_line(world, conv, speaker_id, tick, utterance)
     except Exception as exc:                              # noqa: BLE001
         print(f"[conversations] phone log: {exc!r}")
+    try:                                                  # anyone spying / listening in nearby hears it (systems/spying.py)
+        from systems.spying import on_line as _overheard
+        _overheard(world, conv, speaker_id, utterance)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[conversations] overheard: {exc!r}")
 
     update_conversation_tone(
 

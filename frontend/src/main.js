@@ -5,6 +5,7 @@ import { renderMovementTab, updateRouteOverlay } from "./movementLog.js";
 import { renderArgumentsTab, openArgumentModal, renderStandingTab, openStandingModal } from "./socialTabs.js";
 import { showSocial } from "./agreementsTab.js";
 import { showComms } from "./commsTab.js";
+import { showIntel } from "./intelTab.js";
 import { updatePhoneAlerts } from "./phoneAlerts.js";
 import "./wsHealth.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -2937,7 +2938,22 @@ function _itemPileHtml(itemId){
       : (it.fixture || String(it.object_type || "").startsWith("door") || it.template_id === "document" && !by)
         ? (it.building_id ? `the house (${_charName(it.building_id)})` : "the house")
         : null;
-    const extra = [owner ? `belongs to ${esc(owner)}` : (by ? `left by ${esc(_charName(by))}` : "nobody's"),
+    // roughly what it's worth (backend/systems/unguarded.py::value -- what makes it tempting to a thief) and how long
+    // it's been lying here (the user, 2026-12-15)
+    let worth = 0;
+    if(!String(it.object_type || "").startsWith("litter")){
+      worth = Number(it.base_price ?? it.price ?? tpl.base_price ?? tpl.price ?? 0) * Math.max(1, it.quantity || 1);
+      const q = it.quality ?? tpl.quality;
+      if(typeof q === "number" && q > 0 && q <= 1) worth *= 0.6 + 0.8 * q;
+      const cash = it.cash ?? it.states?.cash;
+      if(typeof cash === "number") worth += cash;
+    }
+    const since = it.placed_at_tick != null ? Math.max(0, (_worldState.tick || 0) - it.placed_at_tick) : null;
+    const ago = since == null ? "" : since < 120 ? "just now" : since < 3600 ? `${Math.round(since / 60)} min`
+      : since < 86400 ? `${Math.floor(since / 3600)} h ${Math.round((since % 3600) / 60)} min` : `${(since / 86400).toFixed(1)} days`;
+    const extra = [worth > 0 ? `≈ $${worth >= 100 ? Math.round(worth) : worth.toFixed(2)}` : "worth nothing",
+                   ago ? (ago === "just now" ? "put here just now" : `lying here ${ago}`) : "",
+                   owner ? `belongs to ${esc(owner)}` : (by ? `left by ${esc(_charName(by))}` : "nobody's"),
                    owner && by && by !== it.owner_id ? `put down by ${esc(_charName(by))}` : "",
                    it.room_id ? esc(String(it.room_id).split(":").pop().replace(/_\d+$/, "").replace(/_/g, " ")) : ""]
       .filter(Boolean).join(" · ");
@@ -5785,6 +5801,8 @@ function renderCharacterInspector(id){
   // Comms (src/commsTab.js): calls, texts and emails, and the phone / computer log
   const commsEl = document.getElementById("viewerCommsTab");
   if(commsEl && !commsEl.classList.contains("hidden")) showComms(commsEl, c, _socialCtx());
+  const intelEl = document.getElementById("viewerIntelTab");                  // Intel (src/intelTab.js)
+  if(intelEl && !intelEl.classList.contains("hidden")) showIntel(intelEl, c, _socialCtx());
 }
 
 // What the Arguments / Standing tabs (socialTabs.js) need from here.
@@ -8490,6 +8508,7 @@ const VIEWER_TAB_PANELS = {
   standing:      "viewerStandingTab",
   social:        "viewerSocialTab",
   comms:         "viewerCommsTab",
+  intel:         "viewerIntelTab",
   persona:       "viewerPersonaTab",
 };
 
@@ -8506,6 +8525,10 @@ document.getElementById("viewerTabs")?.addEventListener("click", (e) => {
   if(tab === "comms"){
     const cc = _worldState.characters?.[selectedCharacterId];
     if(cc) showComms(document.getElementById("viewerCommsTab"), cc, _socialCtx(), true);
+  }
+  if(tab === "intel"){
+    const ci = _worldState.characters?.[selectedCharacterId];
+    if(ci) showIntel(document.getElementById("viewerIntelTab"), ci, _socialCtx(), true);
   }
 });
 
