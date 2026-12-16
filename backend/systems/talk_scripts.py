@@ -276,6 +276,11 @@ def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=T
     have = active_between(world, a["id"], b["id"], LIVE_MEDIUMS if medium in LIVE_MEDIUMS else (medium,))
     if have:
         return have
+    if medium == "in_person":
+        # on the phone (either of them, with someone else): no conversation in the room till they hang up
+        from systems.voice_channels import blocks_in_person
+        if blocks_in_person(world, a, b):
+            return None
     try:
         from systems import contact_attempts as _tries     # they're talking: nobody is waiting on an answer any more
         _tries.answered(world, a["id"], b["id"])
@@ -360,6 +365,13 @@ def initiate(world, a, b, medium="call"):
     if medium == "call" and not _parts.channel_open(world, b, "call"):
         _missed(world, a, b, None, medium)
         return None
+    if medium == "call":
+        # one live voice conversation at a time (systems/voice_channels.py): on another call -> busy; talking to
+        # someone in the room -> take it (that talk ends) or let it ring out
+        from systems.voice_channels import incoming_call
+        if not incoming_call(world, b, a):
+            _missed(world, a, b, b.pop("_call_busy_excuse", None), medium)
+            return None
     from systems.conversation_interest import check_conversation_interest
     accepted, engagement, excuse = check_conversation_interest(b, world, "general", a["id"])
     if not accepted:

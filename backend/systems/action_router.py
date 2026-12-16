@@ -5692,6 +5692,11 @@ def _route_phone_send_text(c, world, action):
     message   = action.get("message", "")
     if not _have_number(c, world, target_id):
         return
+    try:                                                  # texting while someone in the room talks to them: noticed
+        from systems.voice_channels import rude_to_text_now
+        rude_to_text_now(world, c, "texting")
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[action_router] texting mid-talk: {exc!r}")
     other = (world.get("characters") or {}).get(target_id) if target_id else None
     if other is not None and message:
         # texts with words count as tries too (systems/contact_attempts.py): a few unanswered and they leave it a while
@@ -5723,6 +5728,11 @@ def _route_phone_send_text(c, world, action):
 
 
 def _route_phone_check(c, world, action):
+    try:                                                  # on the phone mid-conversation: noticed
+        from systems.voice_channels import rude_to_text_now
+        rude_to_text_now(world, c, "checking their phone")
+    except Exception:                                     # noqa: BLE001
+        pass
     phone = _require_phone(c, world)
     if not phone:
         return
@@ -5763,6 +5773,11 @@ def _maybe_notice_snooping(c, phone, world):
 
 
 def _route_phone_read_text(c, world, action):
+    try:                                                  # on the phone mid-conversation: noticed
+        from systems.voice_channels import rude_to_text_now
+        rude_to_text_now(world, c, "reading texts")
+    except Exception:                                     # noqa: BLE001
+        pass
     phone = _require_phone(c, world)
     if not phone:
         return
