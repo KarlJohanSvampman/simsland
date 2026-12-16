@@ -74,6 +74,8 @@ def _collect(c, world):
     if text:
         c.setdefault("long_term_memory", []).append({"id": f"ltm_{req['tick']}", "text": text, "tick": req["tick"],
                                                      "tags": ["highlights"]})
+        from systems.char_size import LTM_KEPT
+        del c["long_term_memory"][:-LTM_KEPT]
         folded = [m for m in c.get("memories") or [] if m.get("id") in ids]
         note(c, "ltm_commit", [c["long_term_memory"][-1]], world=world, caller="memory_consolidation", how="the hour's summary")
         note(c, "aggregation", folded, world=world, caller="memory_consolidation",

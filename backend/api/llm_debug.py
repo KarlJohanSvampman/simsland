@@ -138,11 +138,15 @@ def llm_log_entry(char_id: str, n: int):
 
 @router.get("/{char_id}/choices")
 def llm_choices(char_id: str, sim_id: str = "default", limit: int = 30):
-    world = load_world(sim_id)
-    c = (world.get("characters") or {}).get(char_id)
-    if not c:
-        raise HTTPException(404, f"no character '{char_id}'")
-    tick = world.get("tick", 0)
-    rows = [dict(e, ago_s=tick - e.get("tick", tick)) for e in reversed((c.get("choice_log") or [])[-max(1, min(60, limit)):])]
+    # read the live world, no copy (a snapshot of the whole world took seconds per call -- 2026-12-16)
+    from db import read_world
     from systems.personality_profile import effective_traits
-    return {"char_id": char_id, "name": c.get("name"), "tags_now": effective_traits(c), "choices": rows}
+    import copy
+    with read_world(sim_id) as world:
+        c = (world.get("characters") or {}).get(char_id)
+        if not c:
+            raise HTTPException(404, f"no character '{char_id}'")
+        tick = world.get("tick", 0)
+        rows = [dict(copy.deepcopy(e), ago_s=tick - e.get("tick", tick))
+                for e in reversed((c.get("choice_log") or [])[-max(1, min(60, limit)):])]
+        return {"char_id": char_id, "name": c.get("name"), "tags_now": list(effective_traits(c)), "choices": rows}

@@ -521,7 +521,8 @@ def _once_per_process(world):
                       ("prop rooms", "systems.home_stock:stamp_prop_rooms"),
                       ("stale missing items", "systems.item_fetch:resolve_all_missing"),
                       ("relationship recalibration", "systems.relationship_balance:recalibrate"),
-                      ("relationship limits", "systems.relationship_balance:stamp_limits")):
+                      ("relationship limits", "systems.relationship_balance:stamp_limits"),
+                      ("trim old history", "systems.char_size:slim_all")):
         try:
             mod, name = fn.split(":")
             import importlib
@@ -538,6 +539,8 @@ def _tick_impl(world):
         try:
             _RB.stamp_limits(world)
             _RB.fade_daily(world)
+            from systems.char_size import slim_all
+            slim_all(world)
         except Exception as exc:                              # noqa: BLE001
             print(f"[sim_loop] relationship fade: {exc!r}")
     world["tick"] += 1

@@ -55,4 +55,6 @@ def record(c, world, decision, available_actions=None):
     log = c.setdefault("choice_log", [])
     log.append(entry)
     del log[:-KEPT]
+    if len(log) > 5 and isinstance(log[-6].get("options"), list):     # the options list: newest few only (char_size)
+        log[-6]["options"] = len(log[-6]["options"])
     return entry
