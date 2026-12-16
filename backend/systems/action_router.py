@@ -2215,7 +2215,7 @@ def _resolve_examine_target(c, world, target_id, available_actions):
     """Real, synchronous LLM description grounded in the target's own
     facts, looked at in the light of what the character is after right
     now -- not an explanation of what the thing is (they know what a
-    fridge is). Stores the result as both an incidental speech bubble
+    fridge is). Stores the result as their thought (not said aloud)
     and a real, retained memory. Returns (entity_name, description_text)."""
     name, facts = _build_examine_facts(c, world, target_id, available_actions)
 
@@ -2299,8 +2299,10 @@ def _route_examine(c, world, action, available_actions=None):
     notice(c, world, get_prop_by_id(world, target_id))
 
     c["animation_state"] = get_phase_animation("examine", "using")
-    from systems.incidental_speech import fire_incidental
-    fire_incidental(c, "inform", text, world)
+    # A thought, not something said: it went out as an "inform" speech bubble, so a private observation ("he's still
+    # asleep, which gives me a reprieve...") was said out loud for anyone nearby to hear (the user, 2026-12-16).
+    # Shown as their thought (the Thought line / thought log); kept as a memory above.
+    c["last_thought"] = text
 
 
 # =========================================================
@@ -2422,8 +2424,7 @@ def _route_search(c, world, action):
     else:
         text = None
     if text:
-        from systems.incidental_speech import fire_incidental
-        fire_incidental(c, "inform", text, world)
+        c["last_thought"] = text                          # what they're doing, not something they say
 
 
 # =========================================================
@@ -4214,7 +4215,7 @@ def _route_practice_juggling(c, world, action):
     if result["success"]:
         fire_incidental(c, "inform", f"Nailed that juggling routine! ({title})", world)
     else:
-        fire_incidental(c, "inform", "Drops the balls -- juggling is harder than it looks.", world)
+        c["last_thought"] = "Drops the balls -- juggling is harder than it looks."    # narration, not speech
 
 
 def _route_sing_karaoke(c, world, action):
@@ -4243,9 +4244,9 @@ def _route_sing_karaoke(c, world, action):
     title = next((lvl.get("title", level_key) for lvl in levels if lvl.get("level") == level_key), level_key)
 
     if result["success"]:
-        fire_incidental(c, "inform", f"Belts out a real karaoke performance! ({title})", world)
+        c["last_thought"] = f"Belts out a real karaoke performance! ({title})"       # narration, not speech
     else:
-        fire_incidental(c, "inform", "Butchers the song -- rough one to sit through.", world)
+        c["last_thought"] = "Butchers the song -- rough one to sit through."          # narration, not speech
 
     listeners_by_id = {l["id"]: l for l in audience}
     for target_result in result["target_results"]:

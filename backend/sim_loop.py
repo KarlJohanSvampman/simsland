@@ -403,6 +403,11 @@ def _mark_dirty(world, char_ids=(), prop_ids=(), placed_item_ids=(), world_objec
 
 def collect_dirty(world) -> dict:
     dirty = world.pop("_dirty", dict(_DIRTY_DEFAULT))
+    try:                                          # cupboards whose contents changed (systems/containers.py)
+        from systems.containers import take_changed
+        dirty = dict(dirty, props=list(dirty["props"]) + sorted(take_changed()))
+    except Exception:                             # noqa: BLE001
+        pass
     chars = {cid: world["characters"][cid] for cid in dirty["chars"] if cid in world["characters"]}
     props_raw = world.get("props", {})
     props_map = props_raw if isinstance(props_raw, dict) else {p["id"]: p for p in props_raw}
@@ -506,6 +511,7 @@ def _once_per_process(world):
     _ONCE_DONE.add(key)
     for label, fn in (("kinship", "systems.family:infer_missing_kinship"),
                       ("phone numbers", "systems.phone_numbers:seed_all"),
+                      ("bedrooms", "systems.bedroom_assignment:tick_bedroom_assignments"),   # before stocking: toys
                       ("home stock", "systems.home_stock:stock_all")):
         try:
             mod, name = fn.split(":")

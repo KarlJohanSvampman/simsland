@@ -406,6 +406,16 @@ def stock(world, household, rng=None):
     for tid, count, rooms in COMMON:
         for _ in range(count):
             put(_make(world, tid, shared=True, household_id=hid), rooms)
+    # tell the replica (the inspector, the Household tab): the home's props, what's kept loose, who got keys
+    try:
+        from sim_loop import _mark_dirty
+        homes = set(household.get("building_ids") or []) | {household.get("home_id")}
+        _mark_dirty(world, char_ids=[m["id"] for m in members],
+                    prop_ids=[p["id"] for p in world.get("props") or [] if p.get("building_id") in homes],
+                    placed_item_ids=[k for k, i in (world.get("placed_items") or {}).items()
+                                     if i.get("home_stock") and i.get("building_id") in homes])
+    except Exception:                                     # noqa: BLE001
+        pass
     household["_home_stocked"] = STOCK_VERSION
     household["_home_stock_no_room"] = no_room
     if n or no_room:
