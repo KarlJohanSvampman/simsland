@@ -248,46 +248,10 @@ def update_relationship_state(
 
         other_id
     )
-
-    friendship = rel["friendship"]
-
-    attraction = rel["attraction"]
-
-    hostility = rel["hostility"]
-
-    familiarity = rel["familiarity"]
-
-    trust = rel["trust"]
-
-    if hostility > 60:
-
-        state = "enemy"
-
-    elif attraction > 60:
-
-        state = "romantic_interest"
-
-    elif friendship > 60:
-
-        state = "close_friend"
-
-    elif friendship > 30:
-
-        state = "friend"
-
-    elif familiarity > 15:
-
-        state = "acquaintance"
-
-    elif trust < -40:
-
-        state = "distrusted"
-
-    else:
-
-        state = "stranger"
-
-    rel["state"] = state
+    # love-and-fighting is "conflicted", not "enemy"; no romance where a child is involved
+    # (systems/relationship_balance.py::state_for)
+    from systems.relationship_balance import state_for
+    rel["state"] = state_for(rel)
 
 
 # =========================================================
@@ -337,6 +301,8 @@ def apply_interaction(
 
     rel["last_seen"] = time.time()
     other_rel["last_seen"] = time.time()
+    from systems.relationship_balance import now_tick   # game time, for fading (systems/relationship_balance.py)
+    rel["last_interaction_tick"] = other_rel["last_interaction_tick"] = now_tick()
 
     # =====================================================
     # FAMILIARITY ALWAYS RISES
@@ -601,6 +567,9 @@ def normalize_relationship(rel):
         if isinstance(v, (int, float)):
 
             rel[k] = clamp_relationship(v)
+    # friendship grows the way it does between people: no more than a day can bring (systems/relationship_balance.py)
+    from systems.relationship_balance import hold_growth
+    hold_growth(rel)
 
 
 # =========================================================

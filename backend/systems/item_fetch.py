@@ -87,6 +87,9 @@ def prepare(c, world, activity, resume_action=None):
     if not needs or c.get("is_workplace_npc"):
         return "ok"
     fetch, missing = [], []
+    found_now = [t for g in needs for t in g if _on_them(c, [t]) or _find_at_home(c, world, [t])[0] is not None]
+    if found_now:
+        resolve_missing(c, world, found_now)               # it turned up: the old "there's none" stops steering them
     for group in needs:
         if _on_them(c, group):
             continue
@@ -274,3 +277,38 @@ def on_activity_finished(data, world, rng=random):
 
 from core.event_bus import subscribe as _subscribe   # noqa: E402
 _subscribe("activity_finished", on_activity_finished)
+
+
+def resolve_missing(c, world, template_ids):
+    """There is one now (bought, found, the home stocked): forget "there's no toothbrush at home" and drop the want to
+    buy one (live 2026-12-16: Rachel kept looking for a toothbrush in the kitchen after the home had been stocked)."""
+    tids = set(template_ids or [])
+    if not tids:
+        return 0
+    names = {_tname(world, t).lower() for t in tids} | {t.replace("_", " ") for t in tids}
+    mems = c.get("memories")
+    n = 0
+    if isinstance(mems, list):
+        keep = [m for m in mems if not ("missing_item" in (m.get("tags") or [])
+                                        and any(nm in str(m.get("text") or m.get("content") or "").lower() for nm in names))]
+        n = len(mems) - len(keep)
+        if n:
+            c["memories"] = keep
+    des = c.get("persistent_desires")
+    if isinstance(des, list):
+        before = len(des)
+        c["persistent_desires"] = [d for d in des if not (d.get("type") == "buy_item" and d.get("target") in tids)]
+        n += before - len(c["persistent_desires"])
+    return n
+
+
+def resolve_all_missing(world):
+    """After stocking: every member's "missing" memories about things the home now has."""
+    for c in (world.get("characters") or {}).values():
+        tids = set()
+        for groups in NEEDS.values():
+            for g in groups:
+                for t in g:
+                    if _on_them(c, [t]) or _find_at_home(c, world, [t])[0] is not None:
+                        tids.add(t)
+        resolve_missing(c, world, tids)

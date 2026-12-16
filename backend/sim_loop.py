@@ -439,12 +439,17 @@ _RELATIONSHIP_RADIUS = 8
 _HOURS_PER_RELATIONSHIP_SWEEP = (CADENCE["relationships"] * TICK_RATE_SECONDS) / 3600.0
 
 
-def _near_each_other(c, o):
+def _near_each_other(c, o, world=None):
     first_impression(c, o)
     update_relationship_state(c, o["id"])
-    accumulate_hours(ensure_relationship(c, o["id"]), _HOURS_PER_RELATIONSHIP_SWEEP)
     first_impression(o, c)
     update_relationship_state(o, c["id"])
+    # hours toward the designation only when actually together: same building, and dealt with each other lately --
+    # not through the wall between two houses (systems/relationship_balance.py::together)
+    from systems.relationship_balance import together
+    if world is not None and not together(c, o, world):
+        return
+    accumulate_hours(ensure_relationship(c, o["id"]), _HOURS_PER_RELATIONSHIP_SWEEP)
     accumulate_hours(ensure_relationship(o, c["id"]), _HOURS_PER_RELATIONSHIP_SWEEP)
 
 
@@ -513,7 +518,10 @@ def _once_per_process(world):
                       ("phone numbers", "systems.phone_numbers:seed_all"),
                       ("bedrooms", "systems.bedroom_assignment:tick_bedroom_assignments"),   # before stocking: toys
                       ("home stock", "systems.home_stock:stock_all"),
-                      ("prop rooms", "systems.home_stock:stamp_prop_rooms")):
+                      ("prop rooms", "systems.home_stock:stamp_prop_rooms"),
+                      ("stale missing items", "systems.item_fetch:resolve_all_missing"),
+                      ("relationship recalibration", "systems.relationship_balance:recalibrate"),
+                      ("relationship limits", "systems.relationship_balance:stamp_limits")):
         try:
             mod, name = fn.split(":")
             import importlib
@@ -524,6 +532,14 @@ def _once_per_process(world):
 
 def _tick_impl(world):
     _once_per_process(world)
+    from systems import relationship_balance as _RB
+    _RB.set_day(world)
+    if _is_new_calendar_day(world, "relationship_fade"):
+        try:
+            _RB.stamp_limits(world)
+            _RB.fade_daily(world)
+        except Exception as exc:                              # noqa: BLE001
+            print(f"[sim_loop] relationship fade: {exc!r}")
     world["tick"] += 1
     t = world["tick"]
     _arrived = _announce_new_characters(world)
@@ -1118,7 +1134,7 @@ def _job_relationships(world, entry):
     from core import positions
     chars = world.get("characters", {})
     for a, b in positions.pairs_within(world, _RELATIONSHIP_RADIUS, keep=lambda r: not r[6]["workplace_npc"]):
-        _near_each_other(chars[a], chars[b])
+        _near_each_other(chars[a], chars[b], world)
 
 
 

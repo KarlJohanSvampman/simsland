@@ -117,6 +117,8 @@ def build_relationship_context(c, world, limit=10):
             summary = f"You know {name} a little — more acquaintance than friend."
         elif state == "enemy":
             summary = f"You and {name} have real hostility between you."
+        elif state == "conflicted":
+            summary = f"You care about {name}, but there's a lot of fighting and bad feeling between you right now."
         elif state == "distrusted":
             summary = f"You've met {name} but don't trust them."
         else:
@@ -132,7 +134,7 @@ def build_relationship_context(c, world, limit=10):
             extras.append(f"You feel very comfortable around {name}.")
         if trust < -20:
             extras.append(f"You don't fully trust {name}.")
-        if hostility > 30 and state != "enemy":
+        if hostility > 30 and state not in ("enemy", "conflicted"):
             extras.append(f"There's tension between you.")
         if extras:
             summary += " " + " ".join(extras)

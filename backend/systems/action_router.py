@@ -693,6 +693,37 @@ def _tell_busy(c, world, action):
         pass
 
 
+NEXT_TO = 2.0                  # tiles: beside someone
+MOVE_LOOP_S = 20 * 60          # going to the same place this often ...
+MOVE_LOOP_TIMES = 3            # ... this many times, with nothing done in between, is a loop
+MOVE_KINDS = ("move", "jog_to", "sneak_to")
+
+
+def _move_loop(c, world, target_id):
+    """Walking to the same person or room again and again with nothing done in between (live 2026-12-16: Patrick
+    "towards Alexander Carter" five times, Rachel kitchen -> living room -> kitchen six times in four minutes). The third
+    time within MOVE_LOOP_S: they're told, and don't go. Any other action resets it (route_action)."""
+    tick = world.get("tick", 0)
+    log = [e for e in c.get("_move_log") or [] if tick - e[1] <= MOVE_LOOP_S]
+    same = [e for e in log if e[0] == target_id]
+    rooms = [e for e in log if str(e[0]).startswith("room:")]
+    pacing = str(target_id).startswith("room:") and len(rooms) >= 2 * MOVE_LOOP_TIMES - 1 \
+        and len({e[0] for e in rooms}) <= 2
+    if len(same) >= MOVE_LOOP_TIMES - 1 or pacing:
+        c["_move_log"] = []
+        chars = world.get("characters") or {}
+        where = (chars.get(target_id) or {}).get("name") or str(target_id).split(":")[-1].replace("_", " ")
+        line = (f"You keep going to {where} without doing anything there. Decide what you actually want -- say it, "
+                f"do it, or drop it and do something else.")
+        c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(line)
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": line})
+        return True
+    log.append((target_id, tick))
+    c["_move_log"] = log[-12:]
+    return False
+
+
 def _route_move(c, world, action, mode="walk"):
     """
     action: {"type": "move"|"jog_to"|"sneak_to", "target": id}
@@ -715,6 +746,8 @@ def _route_move(c, world, action, mode="walk"):
 
     target_id = action.get("target")
     if not target_id:
+        return
+    if _move_loop(c, world, target_id):
         return
 
     # A room of the building ("towards the kitchen") -- brain/action_resolver.py
@@ -781,6 +814,13 @@ def _route_move(c, world, action, mode="walk"):
             if should_search(c, world, target_id) and _search(c, world, target_id, "to go to them"):
                 return
         t = chars[target_id]
+        if abs(t.get("x", 0) - c.get("x", 0)) + abs(t.get("y", 0) - c.get("y", 0)) <= NEXT_TO and \
+                t.get("building_id") == c.get("building_id"):
+            # already beside them: walking "towards" them again does nothing -- do what you came for
+            c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+                f"You're right next to {(t.get('name') or 'them').split(' ')[0]} already. Say or do what you came "
+                f"for (speak, help, give, show...), or leave them be.")
+            return
         c["move_target"] = {
             "x": t.get("x", 0),
             "y": t.get("y", 0),
@@ -2783,6 +2823,9 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
     from systems.traces import leave_trace
     leave_trace(c, world, action)
 
+    if (action_type not in MOVE_KINDS and action_type not in (None, "wait", "character_wait")) \
+            or (speech or {}).get("utterance"):
+        c.pop("_move_log", None)                        # did something: walking to the same place again isn't a loop
     if action_type == "move":
         _route_move(c, world, action)
 
