@@ -544,6 +544,14 @@ def _perceived_topic(observer_id, speaker_id, real_topic, clarity):
 # PERCEIVED ACTIVITY
 # =========================================================
 
+def _dnd(other):
+    try:
+        from systems.privacy import do_not_disturb
+        return do_not_disturb(other)
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
 def perceived_activity(other):
     """Return a human-readable description of what 'other' is doing.
     Checks the interaction field first (new system), then the activity
@@ -855,7 +863,11 @@ def perceive_people(
                     other.get(
                         "current_speech"
                     )
-                )
+                ),
+
+            # asleep / in the bathroom / on a work call (systems/privacy.py::do_not_disturb)
+            "do_not_disturb":
+                _dnd(other),
         })
 
     results.sort(

@@ -48,7 +48,7 @@ def test_sleepers_rule_and_refusal_in_prompt():
            "activity": {"type": "sleep"}}
     w = {"tick": 100, "characters": {"r": reb, "a": ant}}
     line = W.context_line(reb, w)
-    assert "Asleep right now: Anthony" in line and "hate being woken" in line
+    assert "asleep: Anthony" in line and "hate being woken" in line
     ok, _ = W.urgent(w, reb, ant, "Anthony, wake up! I have some news to share")
     assert not ok
     W.refuse(w, reb, ant, "I have some news to share")

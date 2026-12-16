@@ -110,6 +110,32 @@ def _activity_kind(c):
     return t
 
 
+DND_WHY = {"asleep": "asleep", "bathroom": "in the bathroom", "private": "busy with something private",
+           "work_call": "on a work call"}
+
+
+def do_not_disturb(o, world=None):
+    """Why someone isn't to be disturbed, or None (the user, 2026-12-16: "a DO NOT DISTURB thing on each described
+    person ... and we could use that also for restroom -- unless they've got an urgent need to go").
+    "asleep" | "bathroom" | "work_call" | "private"."""
+    act = o.get("activity") or {}
+    t = _activity_kind(o)
+    if act.get("type") in ("sleep", "nap", "take_nap") or t in ("sleep", "nap", "take_nap"):
+        return "asleep"
+    if t in ("work_video_call", "work_phone_call"):
+        return "work_call"
+    if t in PREFERRED or (room_kind(o.get("room_id") or "") in BATHROOM_KINDS and t not in (None, "wait", "move")):
+        return "bathroom"
+    if t in REQUIRED:
+        return "private"
+    return None
+
+
+def dnd_label(o, world=None):
+    why = do_not_disturb(o, world)
+    return f"DO NOT DISTURB ({DND_WHY[why]})" if why else None
+
+
 def others_in_room(world, c, room_key):
     return [o for o in (world.get("characters") or {}).values()
             if o.get("id") != c.get("id") and o.get("alive", True) and o.get("room_id") == room_key]
@@ -169,6 +195,18 @@ def has_pass(c, world, room_key):
     return bool(until) and world.get("tick", 0) < until
 
 
+URGENT_TO_GO = 70
+
+
+def _needs_to_go(c):
+    """Bladder or bowels urgent (systems/body.py: 100 = urgent): a reason to knock on an occupied bathroom."""
+    body = c.get("body") or {}
+    try:
+        return max(float(body.get("bladder") or 0), float(body.get("bowels") or 0)) >= URGENT_TO_GO
+    except (TypeError, ValueError):
+        return False
+
+
 def answer_knock(c, world, room_key):
     """c knocked: whoever is in there answers. Their partner, or a parent come to help their own small child, is let
     in -- unless what they're doing needs being alone; anyone else waits. Returns True if let in."""
@@ -176,6 +214,13 @@ def answer_knock(c, world, room_key):
     if not inside:
         return True
     o = (lambda h: next((x for x in inside if x.get("id") == h), inside[0]))((lock_of(world, room_key) or {}).get("by"))
+    if room_kind(room_key) in BATHROOM_KINDS and not _needs_to_go(c) and not _partners(c, o) \
+            and not _young_child_of(c, o) and not _young_child_of(o, c):
+        # Do not disturb (the user, 2026-12-16) -- unless they've an urgent need to go themselves: no knock, they wait
+        first = o.get("first_name") or (o.get("name") or "someone").split(" ")[0]
+        c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+            f"{first} is in the bathroom. Leave them be -- wait till they come out, unless you urgently need to go.")
+        return False
     try:
         from systems.pestering import note as _pester     # knocking again and again: it boils over
         _pester(world, c, o, "knocking on the door")

@@ -1525,6 +1525,9 @@ def build_scene_description(c, world):
                 bits.append(f"appears {p['appears']}")
             if p.get("speaking"):
                 bits.append("speaking")
+            if p.get("do_not_disturb"):
+                from systems.privacy import DND_WHY
+                bits.append(f"DO NOT DISTURB ({DND_WHY.get(p['do_not_disturb'], p['do_not_disturb'])})")
             lines.append(" — ".join(bits))
     else:
         lines.append("No one else is nearby.")

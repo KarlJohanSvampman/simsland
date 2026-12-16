@@ -174,12 +174,20 @@ def context_line(c, world):
     here = c.get("building_id")
     if not here:
         return None
-    asleep = [o for o in chars.values() if o is not c and o.get("building_id") == here and not o.get("off_grid")
-              and (o.get("activity") or {}).get("type") in ("sleep", "nap")]
-    if not asleep:
+    from systems.privacy import do_not_disturb
+    home = [o for o in chars.values() if o is not c and o.get("building_id") == here and not o.get("off_grid")]
+    asleep = [o for o in home if do_not_disturb(o) == "asleep"]
+    in_bath = [o for o in home if do_not_disturb(o) == "bathroom"]
+    if not asleep and not in_bath:
         return None
-    names = ", ".join((o.get("first_name") or (o.get("name") or "").split(" ")[0]) for o in asleep[:6])
-    lines = [f"Asleep right now: {names}. {RULE}"]
+    first = lambda o: o.get("first_name") or (o.get("name") or "").split(" ")[0]   # noqa: E731
+    lines = []
+    if asleep:
+        lines.append(f"DO NOT DISTURB -- asleep: {', '.join(first(o) for o in asleep[:6])}. {RULE}")
+    if in_bath:
+        lines.append(f"DO NOT DISTURB -- in the bathroom: {', '.join(first(o) for o in in_bath[:4])}. Don't knock, "
+                     f"call through the door or barge in -- unless you urgently need to go yourself, or it's an "
+                     f"emergency. Anything else waits till they come out.")
     tick = world.get("tick", 0)
     for oid, r in (c.get("_wake_refused") or {}).items():
         o = chars.get(oid)
