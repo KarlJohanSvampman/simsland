@@ -493,7 +493,30 @@ def ensure_schedule(c, world):
     adjust_for_household(c, world)
 
 
+_ONCE_DONE = set()
+
+
+def _once_per_process(world):
+    """Made once, in the process that runs the tick (the core) -- not at load, where every worker loads its own copy
+    and would make them there (live 2026-12-16: a worker stocked its copy, patched the household's "stocked" flag back,
+    and the core's homes stayed empty). Each is a no-op when already done."""
+    key = id(world)
+    if key in _ONCE_DONE:
+        return
+    _ONCE_DONE.add(key)
+    for label, fn in (("kinship", "systems.family:infer_missing_kinship"),
+                      ("phone numbers", "systems.phone_numbers:seed_all"),
+                      ("home stock", "systems.home_stock:stock_all")):
+        try:
+            mod, name = fn.split(":")
+            import importlib
+            getattr(importlib.import_module(mod), name)(world)
+        except Exception as exc:                              # noqa: BLE001
+            print(f"[sim_loop] {label}: {exc!r}")
+
+
 def _tick_impl(world):
+    _once_per_process(world)
     world["tick"] += 1
     t = world["tick"]
     _arrived = _announce_new_characters(world)

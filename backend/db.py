@@ -391,21 +391,8 @@ def _load_world_cold(sim_id):
         ensure_power_outlets(cached, cached["definitions"])
         from systems.home_tv import ensure_home_tvs
         ensure_home_tvs(cached)                 # every home has a TV (once per building; a no-op after that)
-        # The simulation loads through here (the cache), never through ensure_world_defaults below: what a home holds
-        # and whose numbers are in whose phone must be made here too, or only other processes' copies get them
-        # (live 2026-12-16: every home empty, though marked stocked)
-        try:
-            from systems.family import infer_missing_kinship
-            infer_missing_kinship(cached)
-        except Exception as exc:                          # noqa: BLE001
-            print(f"[load_world] kinship: {exc!r}")
-        try:
-            from systems.home_stock import stock_all
-            stock_all(cached)
-            from systems.phone_numbers import seed_all
-            seed_all(cached)
-        except Exception as exc:                          # noqa: BLE001
-            print(f"[load_world] home stock / numbers: {exc!r}")
+        # (what a home holds, whose numbers are in whose phone and implied kinship are made in the core's first tick:
+        #  sim_loop._once_per_process -- not here, where the workers' private copies would make them too)
         from systems.vehicles import ensure_vehicle_fields
         ensure_vehicle_fields(cached, cached["definitions"])
         # init_market_catalog() was previously only ever called once, at
