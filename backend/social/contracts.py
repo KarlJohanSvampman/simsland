@@ -205,9 +205,21 @@ def _drop_implicit(c, others, k):
         lst[:] = [e for e in lst if not any(w in words for w in e["expectation"].lower().split() if len(w) > 4)]
 
 
+SHOWN_PER_PERSON = 4           # agreements told per person in a turn; the rest as a count
+
+
 def context_lines(world, c, other_id):
+    """The agreements with one person: the ones under strain first (broken, disputed, renegotiating), then the newest;
+    one per title; at most SHOWN_PER_PERSON, the rest counted. (Live 2026-12-16: Daniel's every turn listed 102
+    agreements, 12,000 characters -- 40% of the prompt, and most of a 25-second model call.)"""
     out = []
-    for k in between(world, [c["id"], other_id]):
+    ks = between(world, [c["id"], other_id])
+    by_title = {}
+    for k in sorted(ks, key=lambda k: k.get("created_at") or k.get("created_tick") or 0, reverse=True):
+        by_title.setdefault(str(k.get("title") or "").strip().lower(), k)
+    ranked = sorted(by_title.values(), key=lambda k: (k["state"] == "active",
+                                                      -(k.get("created_at") or k.get("created_tick") or 0)))
+    for k in ranked[:SHOWN_PER_PERSON]:
         mine = [t["obligation"] for t in k["terms"] if t.get("responsible_party") == c["id"]]
         theirs = [t["obligation"] for t in k["terms"] if t.get("responsible_party") == other_id]
         bits = []
@@ -217,6 +229,9 @@ def context_lines(world, c, other_id):
             bits.append(f"you agreed to {', '.join(mine)}")
         state = "" if k["state"] == "active" else f" ({k['state']})"
         out.append(f"Agreement '{k['title']}'{state}: " + "; ".join(bits))
+    more = len(by_title) - min(len(by_title), SHOWN_PER_PERSON)
+    if more:
+        out.append(f"(and {more} more agreements with {name(world, other_id).split(' ')[0]}, nothing pressing about them)")
     for e in (c.get("implicit_expectations") or {}).get(other_id) or []:
         out.append(f"You expect {name(world, other_id).split(' ')[0]} to {e['expectation']} -- "
                    "though it was never actually agreed.")
