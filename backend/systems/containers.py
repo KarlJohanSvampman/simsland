@@ -190,6 +190,24 @@ def can_fit(container, item, quantity=1):
 # ADD / REMOVE ITEMS
 # =========================================================
 
+# Containers changed since the tick last collected its dirty set (sim_loop.collect_dirty): what's in a cupboard only
+# reaches the gateway replica -- the inspector, the Household tab -- when its prop is marked dirty, and nothing here
+# could, having no world (live 2026-12-16: every home stocked in the core, empty on screen).
+_CHANGED = set()
+
+
+def _changed(container):
+    cid = container.get("id") if isinstance(container, dict) else None
+    if cid and (container.get("template") or str(cid).startswith("prop_")):
+        _CHANGED.add(cid)
+
+
+def take_changed():
+    out = set(_CHANGED)
+    _CHANGED.clear()
+    return out
+
+
 def add_to_container(container, item, quantity=None):
     """
     Add item (or N units of it) to container.
@@ -218,6 +236,7 @@ def add_to_container(container, item, quantity=None):
                 add_qty      = min(qty, max_stack - existing_qty)
                 existing["quantity"] = existing_qty + add_qty
                 existing.setdefault("uses", existing["quantity"])
+                _changed(container)
                 return {"success": True, "reason": "stacked"}
 
     # New entry — clone with adjusted quantity
@@ -225,6 +244,7 @@ def add_to_container(container, item, quantity=None):
     entry = copy.deepcopy(item)
     entry["quantity"] = qty
     container["items"].append(entry)
+    _changed(container)
     return {"success": True, "reason": "added"}
 
 
@@ -239,12 +259,14 @@ def remove_from_container(container, item_id, quantity=None):
         if item["id"] == item_id:
             if quantity is None or quantity >= item.get("quantity", 1):
                 removed = container["items"].pop(i)
+                _changed(container)
                 return {"success": True, "item": removed, "reason": "ok"}
             else:
                 item["quantity"] -= quantity
                 import copy
                 partial = copy.deepcopy(item)
                 partial["quantity"] = quantity
+                _changed(container)
                 return {"success": True, "item": partial, "reason": "partial"}
     return {"success": False, "item": None, "reason": "not_found"}
 

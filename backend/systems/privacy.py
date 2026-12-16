@@ -110,6 +110,32 @@ def _activity_kind(c):
     return t
 
 
+DND_WHY = {"asleep": "asleep", "bathroom": "in the bathroom", "private": "busy with something private",
+           "work_call": "on a work call"}
+
+
+def do_not_disturb(o, world=None):
+    """Why someone isn't to be disturbed, or None (the user, 2026-12-16: "a DO NOT DISTURB thing on each described
+    person ... and we could use that also for restroom -- unless they've got an urgent need to go").
+    "asleep" | "bathroom" | "work_call" | "private"."""
+    act = o.get("activity") or {}
+    t = _activity_kind(o)
+    if act.get("type") in ("sleep", "nap", "take_nap") or t in ("sleep", "nap", "take_nap"):
+        return "asleep"
+    if t in ("work_video_call", "work_phone_call"):
+        return "work_call"
+    if t in PREFERRED or (room_kind(o.get("room_id") or "") in BATHROOM_KINDS and t not in (None, "wait", "move")):
+        return "bathroom"
+    if t in REQUIRED:
+        return "private"
+    return None
+
+
+def dnd_label(o, world=None):
+    why = do_not_disturb(o, world)
+    return f"DO NOT DISTURB ({DND_WHY[why]})" if why else None
+
+
 def others_in_room(world, c, room_key):
     return [o for o in (world.get("characters") or {}).values()
             if o.get("id") != c.get("id") and o.get("alive", True) and o.get("room_id") == room_key]
@@ -169,6 +195,18 @@ def has_pass(c, world, room_key):
     return bool(until) and world.get("tick", 0) < until
 
 
+URGENT_TO_GO = 70
+
+
+def _needs_to_go(c):
+    """Bladder or bowels urgent (systems/body.py: 100 = urgent): a reason to knock on an occupied bathroom."""
+    body = c.get("body") or {}
+    try:
+        return max(float(body.get("bladder") or 0), float(body.get("bowels") or 0)) >= URGENT_TO_GO
+    except (TypeError, ValueError):
+        return False
+
+
 def answer_knock(c, world, room_key):
     """c knocked: whoever is in there answers. Their partner, or a parent come to help their own small child, is let
     in -- unless what they're doing needs being alone; anyone else waits. Returns True if let in."""
@@ -176,6 +214,13 @@ def answer_knock(c, world, room_key):
     if not inside:
         return True
     o = (lambda h: next((x for x in inside if x.get("id") == h), inside[0]))((lock_of(world, room_key) or {}).get("by"))
+    if room_kind(room_key) in BATHROOM_KINDS and not _needs_to_go(c) and not _partners(c, o) \
+            and not _young_child_of(c, o) and not _young_child_of(o, c):
+        # Do not disturb (the user, 2026-12-16) -- unless they've an urgent need to go themselves: no knock, they wait
+        first = o.get("first_name") or (o.get("name") or "someone").split(" ")[0]
+        c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+            f"{first} is in the bathroom. Leave them be -- wait till they come out, unless you urgently need to go.")
+        return False
     try:
         from systems.pestering import note as _pester     # knocking again and again: it boils over
         _pester(world, c, o, "knocking on the door")
@@ -455,12 +500,81 @@ def ensure_doors(world):
         done.append(bid)
 
 
+def _entrances(world, building_id):
+    """[(entrance key, world x, world y, rotation)] -- where the house meets the outside (systems/building_grid.py)."""
+    from systems.room_targets import _building_and_rooms
+    from systems.templates import get_floorplan_template
+    from systems.transforms import local_to_world
+    from systems.building_grid import analyse
+    building, _rooms = _building_and_rooms(world, building_id)
+    if not building:
+        return []
+    fp = get_floorplan_template(world, building)
+    if not fp:
+        return []
+    out = []
+    for i, e in enumerate(analyse(fp).get("entrances") or []):
+        (x, y), (ox, oy) = e["inside"], e["outside"]
+        wx, wy = local_to_world(building, x, y)
+        wx2, wy2 = local_to_world(building, ox, oy)
+        rot = 1.5708 if wx2 != wx else 0.0
+        out.append((f"{building_id}:front_{i}", (wx + wx2) / 2, (wy + wy2) / 2, rot))
+    return out
+
+
+def ensure_front_doors(world):
+    """Every home's way in has a door (the user, 2026-12-16: "a door on the main entrance of each house like we did with
+    the toilet"), and the building a door record, so locking the house (personal_items.lock_home -- which found no door
+    on any generated building and so never worked) has something to lock. Drawn red while locked. Self-healing: what's
+    missing (a door item, a building's door record) is made again, so it holds whatever is or isn't saved."""
+    homes = set()
+    for hh in (world.get("households") or {}).values():
+        homes.update(hh.get("building_ids") or [])
+        if hh.get("home_id"):
+            homes.add(hh["home_id"])
+    items = world.setdefault("placed_items", {})
+    have = {}
+    for it in items.values():
+        if it.get("front_door_of"):
+            have.setdefault(it["front_door_of"], []).append(it)
+    tried = world.setdefault("_front_doors_tried", [])
+    for b in world.get("buildings") or []:
+        bid = b.get("id")
+        if bid not in homes:
+            continue
+        if not have.get(bid) and bid not in tried:
+            tried.append(bid)                             # a house with no entrance found isn't retried every pass
+            try:
+                for key, x, y, rot in _entrances(world, bid):
+                    did = DOOR_PREFIX + key.replace(":", "_")
+                    items[did] = {"id": did, "template_id": "front_door", "name": "front door", "object_type": "door",
+                                  "location": "placed", "x": x, "y": y, "rotation": rot, "building_id": bid,
+                                  "fixture": True, "front_door_of": bid}
+                    have.setdefault(bid, []).append(items[did])
+                    _dirty(world, did)
+            except Exception as exc:                      # noqa: BLE001
+                print(f"[privacy] front doors for {bid}: {exc!r}")
+        for it in have.get(bid) or []:
+            if not any(d.get("id") == it["id"] for d in b.get("doors") or []):
+                b.setdefault("doors", []).append({"id": it["id"], "home_id": bid, "front": True,
+                                                  "locked": it.get("object_type") == "door_locked"})
+
+
 def _sync_doors(world):
-    """A door is drawn locked (red) while its room is locked."""
+    """A door is drawn locked (red) while its room is locked -- a front door while the house is."""
     if not world.get("_doors_built"):
         ensure_doors(world)
+    ensure_front_doors(world)
     held = world.get("room_locks") or {}
+    house_locked = {b.get("id"): any(d.get("locked") for d in b.get("doors") or [])
+                    for b in world.get("buildings") or [] if b.get("doors")}
     for item in (world.get("placed_items") or {}).values():
+        if item.get("front_door_of"):
+            want = "door_locked" if house_locked.get(item["front_door_of"]) else "door"
+            if item.get("object_type") != want:
+                item["object_type"] = want
+                _dirty(world, item["id"])
+            continue
         room_key = item.get("door_of")
         if not room_key:
             continue

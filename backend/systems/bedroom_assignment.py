@@ -76,10 +76,37 @@ def assign_bedrooms_for_household(household, world):
 
     home = get_household_home(household, world)
     building = _get_building_for_home(home, world)
+    if not building and household.get("home_id"):
+        # home_id is the building's id (starter houses have no world["homes"] entry)
+        building = next((b for b in world.get("buildings") or [] if b.get("id") == household["home_id"]), None)
     if not building:
         return
 
-    bedrooms = [r for r in building.get("rooms", []) if r.get("type") == "bedroom"]
+    rooms = building.get("rooms") or []
+    if not rooms:
+        # The rooms live in the floorplan, not on the building (live 2026-12-16: no one had a bedroom_id -- this
+        # returned here for every home, every sweep)
+        try:
+            from systems.room_targets import _building_and_rooms
+            _b, rooms = _building_and_rooms(world, building.get("id"))
+            rooms = rooms or []
+        except Exception:                                 # noqa: BLE001
+            rooms = []
+    # a bedroom is a room typed so, or one with a bed in it (a starter house sleeps the kids in the dining room)
+    bed_rooms = set()
+    try:
+        from systems.privacy import prop_room
+        tpls = (world.get("definitions") or {}).get("prop_templates") or {}
+        for p in world.get("props") or []:
+            if p.get("building_id") == building.get("id") and (
+                    "bed" in ((tpls.get(p.get("template")) or {}).get("tags") or [])
+                    or str(p.get("template") or "").startswith("bed")):
+                r = prop_room(world, p)
+                if r:
+                    bed_rooms.add(str(r).split(":", 1)[-1])
+    except Exception:                                     # noqa: BLE001
+        pass
+    bedrooms = [r for r in rooms if r.get("type") == "bedroom" or r.get("id") in bed_rooms]
     if not bedrooms:
         return
 

@@ -43,7 +43,8 @@ _IS.fire_incidental = lambda c, kind, text, world, target_id=None: said.append((
 w2 = {"tick": 100, "characters": {}}
 brush = {"id": "dad", "room_id": R, "activity": {"type": "brush_teeth"}, "age": 40, "alive": True}
 wife = {"id": "mum", "room_id": "house:kitchen_1", "partner_id": "dad", "age": 38}
-son = {"id": "kid", "room_id": "house:hall_1", "age": 9, "relationships": {"dad": {"kinship": "parent"}}}
+son = {"id": "kid", "room_id": "house:hall_1", "age": 9, "relationships": {"dad": {"kinship": "parent"}},
+       "body": {"bladder": 90}}                         # needs to go: may knock (do not disturb otherwise)
 w2["characters"].update(dad=brush, mum=wife, kid=son)
 check("anyone in the bathroom, even at the sink: closed (knock first)", P.closed_to(son, w2, R))
 P.sweep(w2)
@@ -57,3 +58,15 @@ brush["room_id"] = "house:hall_1"
 P.sweep(w2)
 check("the last one out: unlocked", not P.lock_of(w2, R))
 print("all passed (2)")
+
+
+# ── 2026-12-16: do not disturb -- no urgent need, no knock: they wait, nothing said, no pestering ──
+said.clear()
+brush["room_id"] = R
+brush["activity"] = {"type": "use_toilet"}
+calm = {"id": "kid2", "room_id": "house:hall_1", "age": 30, "body": {"bladder": 20}}
+w2["characters"]["kid2"] = calm
+check("no urgent need: doesn't knock, not let in", P.answer_knock(calm, w2, R) is False and not said)
+check("...told to leave them be", "Leave them be" in calm["cognition"]["staged_knowledge"][-1])
+check("...and it isn't pestering", not (brush.get("_pestered") or {}).get("kid2"))
+print("dnd ok")

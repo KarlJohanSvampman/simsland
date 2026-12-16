@@ -1525,6 +1525,9 @@ def build_scene_description(c, world):
                 bits.append(f"appears {p['appears']}")
             if p.get("speaking"):
                 bits.append("speaking")
+            if p.get("do_not_disturb"):
+                from systems.privacy import DND_WHY
+                bits.append(f"DO NOT DISTURB ({DND_WHY.get(p['do_not_disturb'], p['do_not_disturb'])})")
             lines.append(" — ".join(bits))
     else:
         lines.append("No one else is nearby.")
@@ -2612,6 +2615,14 @@ def _sec_phone(c, world):
 # (key, tier, fn) — order is the assembly order (matches the pre-refactor
 # sequence exactly). tier "core" sections always run; "full" sections are
 # skipped in brief mode — see TIER_SETS / BRIEF_REASONS.
+def _sec_sleepers(c, world):
+    try:
+        from systems.waking import context_line
+        return context_line(c, world)
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
 def _sec_phone_numbers(c, world):
     try:
         from systems.phone_numbers import context_line
@@ -2672,6 +2683,7 @@ NARRATIVE_SECTIONS = [
     ("lying_around",          "core", _sec_lying_around),
     ("drug_sources",          "core", _sec_drug_sources),
     ("phone_numbers",         "core", _sec_phone_numbers),
+    ("sleepers",              "core", _sec_sleepers),
     ("identity",              "core", _sec_identity),
     ("going_in_circles",      "core", _sec_going_in_circles),
     ("social_script",         "core", _sec_social_script),

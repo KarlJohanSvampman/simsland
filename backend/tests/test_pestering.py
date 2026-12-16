@@ -55,3 +55,19 @@ def test_no_lashing_out_at_a_small_child(monkeypatch):
         w["tick"] += 20
         PS.note(w, a, b, "waking them")
     assert "impulsive_outburst" not in events
+
+
+def test_asleep_doesnt_count():
+    """Calls, texts, knocks and words at someone asleep aren't noticed: only being woken counts (2026-12-16)."""
+    from systems import pestering as PE
+    w = {"tick": 1000, "characters": {}}
+    a = {"id": "a", "name": "Rebecca Carter", "age": 34}
+    b = {"id": "b", "name": "Anthony Carter", "age": 36, "activity": {"type": "sleep"}}
+    for i in range(8):
+        w["tick"] += 30
+        assert PE.note(w, a, b, "starting another conversation") == 0
+        assert PE.note(w, a, b, "calling") == 0
+    assert not (b.get("_pestered") or {}).get("a")
+    b["activity"] = None                                  # woken up: now it counts
+    steps = [PE.note(w, a, b, "waking them") for _ in range(3)]
+    assert steps[-1] == 3, steps

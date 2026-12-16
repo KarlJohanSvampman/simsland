@@ -38,3 +38,24 @@ def test_not_urgent_is_refused(monkeypatch):
     monkeypatch.setattr("systems.pestering.note", lambda *a, **k: 0)
     assert WK.wake(w, kid, mum, "the kitchen is on fire")
     assert woken and "woke them up" in woken[0]
+
+
+def test_sleepers_rule_and_refusal_in_prompt():
+    """Asleep at home -> the rule is in the prompt; a refused wake-up is remembered there (2026-12-16)."""
+    from systems import waking as W
+    reb = {"id": "r", "name": "Rebecca Carter", "first_name": "Rebecca", "building_id": "h", "age": 34}
+    ant = {"id": "a", "name": "Anthony Carter", "first_name": "Anthony", "building_id": "h", "age": 36,
+           "activity": {"type": "sleep"}}
+    w = {"tick": 100, "characters": {"r": reb, "a": ant}}
+    line = W.context_line(reb, w)
+    assert "asleep: Anthony" in line and "hate being woken" in line
+    ok, _ = W.urgent(w, reb, ant, "Anthony, wake up! I have some news to share")
+    assert not ok
+    W.refuse(w, reb, ant, "I have some news to share")
+    assert "You already tried to wake Anthony" in W.context_line(reb, w)
+    ant["activity"] = None
+    assert W.context_line(reb, w) is None
+    for t in ("I'm missing you", "I'm hurt you didn't call", "my alarm went off at 5"):
+        assert not W.URGENT_RE.search(t), t
+    for t in ("the kitchen is on fire", "Alexander got hurt", "Pamela went missing", "I smell gas"):
+        assert W.URGENT_RE.search(t), t
