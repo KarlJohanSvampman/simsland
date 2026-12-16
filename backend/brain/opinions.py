@@ -17,7 +17,21 @@ just current state:
      "reasoning": str, "relevant_values": [category, ...]}
 """
 
-_OPINION_HISTORY_CAP = 6
+_OPINION_HISTORY_CAP = 4
+REASONING_CHARS = 280          # a stance's "why", not the whole reply it came from
+TOPICS_KEPT = 150              # beyond this the oldest personal (non-political) topics go
+# A check-in, a catch-up, small talk: not something to have an opinion on (live 2026-12-16: 655 "opinions" on Anthony,
+# most of them "checking in -- how they're doing, what they did yesterday and their plans for today ...", 783 KB
+# rewritten at every save)
+import re as _re
+NOT_A_TOPIC_RE = _re.compile(r"^(checking in|check-in|catching up|catch up|small talk|chit-?chat|how (they|you)('re| are) "
+                             r"doing|saying (hi|hello|goodbye|good night|good morning)|greeting|hello|hi\b|goodbye|"
+                             r"good (morning|night|evening))", _re.I)
+
+
+def is_topic(topic):
+    t = str(topic or "").strip()
+    return bool(t) and len(t) <= 120 and not NOT_A_TOPIC_RE.search(t)
 
 # Relocated from the retired brain/beliefs.py -- the same political-topic
 # grouping elections/factions (systems/politics.py) already read, now
@@ -50,14 +64,37 @@ def update_opinion(c, topic, stance, confidence, reasoning, relevant_values, tic
         "tick":            tick,
         "stance":          max(-1.0, min(1.0, float(stance))),
         "confidence":      max(0.0, min(1.0, float(confidence))),
-        "reasoning":       reasoning or "",
+        "reasoning":       str(reasoning or "")[:REASONING_CHARS],
         "relevant_values": list(relevant_values or []),
         "source_id":       source_id,
     }
-    history = c.setdefault("opinions", {}).setdefault(topic, [])
+    if not is_topic(topic):
+        return entry                                   # small talk: nothing kept
+    ops = c.setdefault("opinions", {})
+    history = ops.setdefault(topic, [])
     history.append(entry)
     del history[:-_OPINION_HISTORY_CAP]
+    if len(ops) > TOPICS_KEPT:
+        trim_topics(ops)
     return entry
+
+
+def _political_topics():
+    return {t for ts in IDEOLOGY_AXES.values() for t in ts}
+
+
+def trim_topics(ops, keep=None):
+    """Drop the topics last touched longest ago, beyond `keep` -- political ones always stay."""
+    keep = keep or TOPICS_KEPT
+    pol = _political_topics()
+    personal = [t for t in ops if t not in pol]
+    excess = len(ops) - keep
+    if excess <= 0:
+        return 0
+    personal.sort(key=lambda t: (ops[t][-1].get("tick", 0) if ops[t] else 0))
+    for t in personal[:excess]:
+        del ops[t]
+    return min(excess, len(personal))
 
 
 def get_current_opinion(c, topic):
