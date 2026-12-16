@@ -21,6 +21,8 @@ right after the action (results()), "id", "action", "with", and "ended_tick" onc
 SCREEN_LOG_KEPT = 30
 
 # action type -> (device, app)
+CONTINUE_WITHIN_S = 1800         # back at the same thing (nothing else on screen between): one session in the log
+
 APPS = {
     "call": ("phone", "Phone"), "phone_call": ("phone", "Phone"), "phone_answer": ("phone", "Phone"),
     "text": ("phone", "Messages"), "phone_send_text": ("phone", "Messages"), "phone_read_text": ("phone", "Messages"),
@@ -97,6 +99,13 @@ def on_activity_started(data, world):
         entry["in_their_words"] = reason[:160]
     c["screen"] = entry
     log = c.setdefault("screen_log", [])
+    prev = log[-1] if log else None
+    if prev and prev.get("activity") == t and prev.get("source") == "started" \
+            and tick - int(prev.get("ended_tick") or tick) <= CONTINUE_WITHIN_S:
+        # straight back to the same thing (idle time is handed out 10 minutes at a time): one session, not a new line
+        prev.pop("ended_tick", None)
+        prev["resumed"] = int(prev.get("resumed") or 0) + 1
+        return prev
     rec = dict(entry, id=f"scr{tick}_{len(log)}", action=t, source="started")
     log.append(rec)
     del log[:-SCREEN_LOG_KEPT]

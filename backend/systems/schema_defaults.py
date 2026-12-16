@@ -123,6 +123,13 @@ def ensure_world_defaults(world, defs=None):
     except Exception as exc:                              # noqa: BLE001
         print(f"[schema_defaults] trait conflicts: {exc!r}")
 
+    # Kinship the family tree implies (Rebecca and her sons, brothers, a grandfather) -- systems/family.py
+    try:
+        from systems.family import infer_missing_kinship
+        infer_missing_kinship(world)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[schema_defaults] kinship: {exc!r}")
+
     # Whose number is in whose phone (systems/phone_numbers.py) -- once per character
     try:
         from systems.phone_numbers import seed_all

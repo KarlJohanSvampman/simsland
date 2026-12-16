@@ -45,7 +45,10 @@ added = {p["template"]: p for p in props if p.get("added_by") == "home_stock"}
 assert {"toy_box", "bathroom_cabinet", "cabinet"} <= set(added), added.keys()
 bc = added["bathroom_cabinet"]
 brushes = {i.get("owner_id") for i in bc["items"] if i["template_id"] == "toothbrush"}
-assert brushes == {"mom", "dad", "kid"}, brushes              # three toothbrushes, not one stack
+loose_brushes = {i.get("owner_id") for i in w["placed_items"].values()
+                 if i.get("template_id") == "toothbrush" and "restroom" in str(i.get("room_id"))}
+assert brushes | loose_brushes == {"mom", "dad", "kid"}, (brushes, loose_brushes)   # three, not one stack
+assert len([i for i in bc["items"] if i["template_id"] == "toothbrush"]) == len(brushes)
 assert all(i.get("owner_id") == "kid" and i["category"] == "toys" for i in added["toy_box"]["items"])
 assert any(i["template_id"] == "vacuum_cleaner" and i.get("shared") for i in added["cabinet"]["items"])
 assert all(i.get("template_id") != "first_aid_kit" for i in added["toy_box"]["items"])
@@ -103,3 +106,34 @@ LT._near_surface = lambda c, world: None
 IF.on_activity_finished({"character_id": "kid", "activity_type": "brush_teeth"}, w, rng=random.Random(3))  # 0.24 < 0.7: left out
 assert "tb_k" in w["placed_items"] and w["placed_items"]["tb_k"]["left_by"] == "kid"
 print("all passed")
+
+# ── marked stocked, but the home lost it (2026-12-16: the simulation's props were never stocked) -> stocked again ──
+hh2 = w["households"]["hh"]
+for p in [p for p in w["props"] if p.get("added_by") == "home_stock"]:
+    w["props"].remove(p)
+for p in w["props"]:
+    if p.get("items"):
+        p["items"] = [i for i in p["items"] if not i.get("home_stock")]
+for k in [k for k, i in w["placed_items"].items() if i.get("home_stock") or i.get("kept_here")]:
+    del w["placed_items"][k]
+assert hh2["_home_stocked"] and not HS._stock_present(w, hh2)
+n2 = HS.stock(w, hh2)
+assert n2 > 40 and HS._stock_present(w, hh2) and HS.stock(w, hh2) == 0, n2
+assert sum(1 for i in mom["inventory"] if i["template_id"] == "house_key") == 1      # keys not doubled
+
+# ── brushing teeth through "interact" with the sink fetches the toothbrush first ──
+import systems.action_router as AR
+sink = next((p for p in w["props"] if p.get("building_id") == "home" and
+             any(a.get("interaction") == "brush_teeth" for a in p.get("anchors") or [])), None)
+if sink:
+    dad["activity"] = None
+    dad["activity_queue"] = []
+    dad["inventory"] = [i for i in dad["inventory"] if i.get("template_id") != "toothbrush"]
+    AR._route_interact(dad, w, {"type": "interact", "target": sink["id"], "interaction": "brush_teeth"},
+                       w["definitions"])
+    q = dad.get("activity_queue") or []
+    assert any(t["type"] == "retrieve_item" and t["params"].get("template_id") == "toothbrush" for t in q), q
+    beg = next(t for t in q if t["type"] == "begin_activity")
+    assert beg["params"]["action"]["interaction"] == "brush_teeth"
+    print("interact fetch ok")
+print("restock ok")

@@ -19,10 +19,11 @@ def P(i, name, hh, **kw):
 anthony = P("char_a", "Anthony Carter", "carter", job={"company_id": "acme"})
 rebecca = P("char_r", "Rebecca Carter", "carter")
 rachel = P("char_ra", "Rachel Martinez", "martinez",
-           relationships={"char_r": {"designation": "friend", "friendship": 40}})
+           relationships={"char_r": {"state": "friend", "friendship": 45}})
 daniel = P("char_d", "Daniel Martinez", "martinez")
 margaret = P("char_m", "Margaret Moore", "moore", job={"company_id": "acme"})
-rebecca["relationships"]["char_ra"] = {"designation": "friend", "friendship": 45}
+rebecca["relationships"]["char_ra"] = {"state": "close_friend", "friendship": 60}
+rebecca["relationships"]["char_d"] = {"designation": "close_friend", "state": "acquaintance", "friendship": 100}
 w = {"tick": 1000, "characters": {c["id"]: c for c in (anthony, rebecca, rachel, daniel, margaret)},
      "households": {}, "proposals": {}}
 
@@ -33,6 +34,11 @@ assert PN.knows(anthony, "char_m", w)                     # coworker
 assert not PN.knows(anthony, "char_ra", w)                # his wife's friend: not his
 assert PN.knows(rebecca, "char_ra", w) and PN.knows(rachel, "char_r", w)
 assert not PN.knows(margaret, "char_d", w)
+assert not PN.knows(rebecca, "char_d", w)                 # the label says close friend; they're acquaintances
+kid = P("char_k", "Alexander Carter", "carter", age=6, relationships={"char_ra": {"state": "friend", "friendship": 90}})
+w["characters"]["char_k"] = kid
+PN.seed(kid, w)
+assert PN.knows(kid, "char_a", w) and not PN.knows(kid, "char_ra", w)
 
 # a call to someone whose number you don't have doesn't go
 import systems.action_router as R

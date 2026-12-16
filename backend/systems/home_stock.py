@@ -74,6 +74,23 @@ COMMON = [
 ]
 PER_PERSON_COMMON = [("bath_towel", ("bathroom", "restroom"))]          # one each, still common use
 PERSONAL = [("toothbrush", ("bathroom", "restroom")), ("hair_comb", ("bathroom", "restroom", "bedroom"))]
+def _grooming(m, rng):
+    """A razor for those who'd shave, a makeup kit for those who'd wear it (item_fetch.NEEDS: shave, apply_makeup --
+    without them both always failed as "missing")."""
+    try:
+        age = float(m.get("age") or 30)
+    except (TypeError, ValueError):
+        age = 30.0
+    sex = str(m.get("sex") or m.get("gender") or "").lower()
+    female = sex.startswith("f") or sex == "woman"
+    out = []
+    if age >= 15 and rng.random() < (0.5 if female else 0.95):
+        out.append(("razor", ("bathroom", "restroom")))
+    if age >= 13 and rng.random() < (0.7 if female else 0.08):
+        out.append(("makeup_kit", ("bathroom", "restroom", "bedroom")))
+    return out
+
+
 TOYS = ("toy_car", "doll", "building_blocks", "stuffed_animal", "toy_ball")
 SHED_CATEGORIES = {"sports_equipment", "outdoor_gear", "tools"}
 # storage that isn't where things are kept (the roster still shows what's in them)
@@ -103,6 +120,7 @@ def storage_in_home(world, household):
     return out
 
 
+ONLY_TEMPLATES = {"towel_rail": {"bath_towel", "hand_towel", "towel", "beach_towel"}}   # a toothbrush isn't hung there
 ONLY = {"toy_box": {"toys", "games", "books_media"}}      # general storage meant for one kind of thing
 
 
@@ -134,6 +152,8 @@ def put_away(world, household, item, rooms=(), storage=None):
     best, best_key = None, None
     for prop, room in storage:
         if prop.get("template") in NOT_FOR_KEEPING:
+            continue
+        if prop.get("template") in ONLY_TEMPLATES and item.get("template_id") not in ONLY_TEMPLATES[prop["template"]]:
             continue
         acc = _accepts(prop, cat)
         if not acc or not can_fit(prop, item):
@@ -177,7 +197,22 @@ def _make(world, template_id, **fields):
         return None
     item.update(fields)
     item["location"] = "stored"
+    item["home_stock"] = True                 # so a stocked home can be recognised by its things (_stock_present)
     return item
+
+
+def _stock_present(world, household):
+    """Is any of what stock() put in the home still there? (The flag alone lied: live 2026-12-16, a process that never
+    saves its props stocked its copy, saved the household's flag, and the simulation kept its own empty props.)"""
+    homes = set(household.get("building_ids") or []) | ({household["home_id"]} if household.get("home_id") else set())
+    for p in world.get("props") or []:
+        if p.get("building_id") in homes and (p.get("added_by") == "home_stock" or any(
+                i.get("home_stock") or i.get("added_by") == "home_stock" for i in p.get("items") or [])):
+            return True
+    for i in (world.get("placed_items") or {}).values():
+        if (i.get("home_stock") or i.get("kept_here")) and i.get("building_id") in homes:
+            return True
+    return False
 
 
 def _has(c, template_id):
@@ -319,7 +354,9 @@ def _keys_and_clothes(world, household, members):
 def stock(world, household, rng=None):
     """Fill the home with its things, once. Returns how many items were put away."""
     if household.get("_home_stocked", 0) >= STOCK_VERSION:
-        return 0
+        if _stock_present(world, household):
+            return 0
+        print(f"[home_stock] {household.get('name')}: marked stocked but nothing of it is in the home -- stocking again")
     rng = rng or random.Random(f"home_stock:{household.get('id')}")
     chars = world.get("characters") or {}
     members = [chars[m] for m in household.get("members") or [] if m in chars]
@@ -349,7 +386,7 @@ def stock(world, household, rng=None):
         mine = tuple(r for r in (bedroom,) if r)
         for tid, rooms in PER_PERSON_COMMON:
             put(_make(world, tid, shared=True, household_id=hid), rooms)
-        for tid, rooms in PERSONAL:
+        for tid, rooms in PERSONAL + _grooming(m, rng):
             if not _has(m, tid):
                 put(_make(world, tid, owner_id=m["id"], household_id=hid), rooms + mine)
         hobbies = (world.get("definitions") or {}).get("hobby_templates") or {}
@@ -381,6 +418,18 @@ def stock(world, household, rng=None):
 def stock_all(world):
     for hh in (world.get("households") or {}).values():
         try:
-            stock(world, hh)
+            if stock(world, hh):
+                _touched(hh)
         except Exception as exc:                          # noqa: BLE001
             print(f"[home_stock] {hh.get('id')}: {exc!r}")
+
+
+def _touched(household):
+    """Changes made while loading aren't noted as touched: say so, or the next flush may not write them."""
+    try:
+        from core import world_view as WV
+        WV.touch("households", household.get("id"))
+        for m in household.get("members") or []:
+            WV.touch("characters", m)
+    except Exception:                                     # noqa: BLE001
+        pass

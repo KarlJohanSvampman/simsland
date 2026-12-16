@@ -299,7 +299,12 @@ def _dispatch_task(c, world, task):
     if t == "begin_activity":                               # what the fetching was for (systems/item_fetch.py)
         from systems.activities import start_activity
         c["_items_ready_for"] = p.get("activity")
-        ok = start_activity(c, world, p.get("activity"))
+        if p.get("action"):                                 # an interact (or other action) waiting on the things
+            from systems.action_router import route_action
+            route_action(c, world, p["action"], None, world.get("definitions") or {})
+            ok = bool(c.get("activity"))
+        else:
+            ok = start_activity(c, world, p.get("activity"))
         c.pop("_items_ready_for", None)
         if ok:
             task["status"] = "done"
