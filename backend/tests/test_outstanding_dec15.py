@@ -11,6 +11,8 @@ CS.wake_character = lambda c, w, kind, data=None, **k: told.append((c["id"], kin
 
 import systems.talk_scripts as TS
 import systems.action_router as AR
+import systems.phone_numbers as _PN
+_PN.knows = lambda c, other_id, world=None: True      # numbers: tests/test_phone_numbers.py
 
 # a text thread between them doesn't block a call; a call or a face-to-face talk does
 w = {"tick": 10, "talk_scripts": {"cv_text": {"participants": ["a", "r"], "medium": "text"}}}

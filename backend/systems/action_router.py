@@ -3144,6 +3144,8 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
         _route_buy_prop_item_second_hand(c, world, action)
     elif action_type == "estimate_avg_sell_value":
         _route_estimate_avg_sell_value(c, world, action)
+    elif action_type == "ask_for_number":
+        _route_ask_for_number(c, world, action)
     elif action_type == "call_dealer":
         _route_call_dealer(c, world, action)
     elif action_type == "browse_darknet_market":
@@ -5497,11 +5499,42 @@ def _route_door_signal(c, world, action, method):
     start_door_wait(c, world, household, target_id=target_id)
 
 
+def _have_number(c, world, target_id):
+    """A call or text needs their number (systems/phone_numbers.py). False (and they're told) when they don't have it."""
+    if not target_id or target_id not in (world.get("characters") or {}):
+        return True
+    from systems.phone_numbers import knows, no_number_line
+    if knows(c, target_id, world):
+        return True
+    from brain.cognition_scheduler import wake_character
+    wake_character(c, world, "cant_talk", {"line": no_number_line(c, world, target_id)})
+    return False
+
+
+def _route_ask_for_number(c, world, action):
+    """ask_for_number: target = who you ask (in person, or on a call/text you're in); detail = whose number -- empty
+    for their own, a name, or "someone who sells"."""
+    target_id = action.get("target_id") or action.get("target")
+    asked = (world.get("characters") or {}).get(target_id)
+    from brain.cognition_scheduler import wake_character
+    if not asked:
+        wake_character(c, world, "cant_talk", {"line": "Ask who? Pick the person to ask."})
+        return
+    from systems.phone_numbers import ask
+    res = ask(world, c, asked, action.get("detail") or action.get("about") or action.get("what"))
+    if not res.get("ok"):
+        wake_character(c, world, "cant_talk", {"line": res["line"]})
+    c["activity"] = _occupy(c, world, _scaffold(c, world, "ask_for_number", target_id=target_id,
+                                                interaction="talk", duration=20))
+
+
 def _route_phone_call(c, world, action):
     phone = _require_phone(c, world)
     if not phone:
         return
     target_id = action.get("target_id") or action.get("target")
+    if not _have_number(c, world, target_id):
+        return
     from systems import talk_scripts as _talk_live
     live = _talk_live.active_between(world, c["id"], target_id, _talk_live.LIVE_MEDIUMS) if target_id else None
     if live:
@@ -5649,6 +5682,8 @@ def _route_phone_send_text(c, world, action):
         return
     target_id = action.get("target_id") or action.get("target")
     message   = action.get("message", "")
+    if not _have_number(c, world, target_id):
+        return
     other = (world.get("characters") or {}).get(target_id) if target_id else None
     if other is not None and message:
         # texts with words count as tries too (systems/contact_attempts.py): a few unanswered and they leave it a while

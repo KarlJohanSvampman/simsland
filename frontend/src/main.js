@@ -5459,7 +5459,9 @@ function openActivityModal(charId){
     ["Eating", act.state?.food_name],
     ["Started", act.phase_started_tick != null ? _dateTimeAt(act.phase_started_tick) : null],
     ["Ends", act.duration != null && act.phase_started_tick != null ? _dateTimeAt(act.phase_started_tick + act.duration) : null],
-    ["Waiting for", act.state?.waiting_for ? JSON.stringify(act.state.waiting_for) : null],
+    ["Waiting for", act.state?.waiting_for ? (() => { const wf = act.state.waiting_for;
+      const who = typeof wf.ref === "string" && /^(char_|npc_)/.test(wf.ref) ? _charName(wf.ref) : null;
+      return who ? `${who}${wf.kind ? ` (${wf.kind})` : ""}` : JSON.stringify(wf); })() : null],
     ["Moving", c.is_moving ? "yes" : "no"],
   ];
   const problems = [];
@@ -5605,6 +5607,8 @@ function renderCharacterInspector(id){
         const propId = wf.ref.split(":")[0];
         const prop = _findProp(propId);
         if(prop?.template) target = prop.template.replace(/_/g, " ");
+      } else if(typeof wf.ref === "string" && /^(char_|npc_)/.test(wf.ref)){
+        target = _charName(wf.ref) || target;             // a person: their name, not the id
       }
       const bangs = wf.bang_count || 0;
       const mood = bangs >= 3 ? " — furious" : bangs >= 1 ? " — getting impatient" : "";

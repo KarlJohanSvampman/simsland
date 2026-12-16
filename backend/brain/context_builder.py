@@ -921,6 +921,13 @@ def build_available_actions(c, world):
     action_types.append("add_rule_exception")
     if nearby_people:
         action_types.append("propose_request")
+    try:                                                  # "can I have your number?" -- face to face or on a call/text
+        from systems import talk_scripts as _ts
+        _remote = bool(_ts.active_for(world, c["id"]))
+    except Exception:                                     # noqa: BLE001
+        _remote = False
+    if nearby_people or _remote:
+        action_types.append("ask_for_number")
 
     # Behavior-based suspicion (see systems/worries.py) — form_theory
     # only offered once there's actually something to have a theory
@@ -2605,6 +2612,14 @@ def _sec_phone(c, world):
 # (key, tier, fn) — order is the assembly order (matches the pre-refactor
 # sequence exactly). tier "core" sections always run; "full" sections are
 # skipped in brief mode — see TIER_SETS / BRIEF_REASONS.
+def _sec_phone_numbers(c, world):
+    try:
+        from systems.phone_numbers import context_line
+        return context_line(c, world)
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
 def _sec_drug_sources(c, world):
     try:
         from systems.drug_contacts import context_lines
@@ -2656,6 +2671,7 @@ NARRATIVE_SECTIONS = [
     ("claustrophobia",        "core", _sec_claustrophobia),
     ("lying_around",          "core", _sec_lying_around),
     ("drug_sources",          "core", _sec_drug_sources),
+    ("phone_numbers",         "core", _sec_phone_numbers),
     ("identity",              "core", _sec_identity),
     ("going_in_circles",      "core", _sec_going_in_circles),
     ("social_script",         "core", _sec_social_script),

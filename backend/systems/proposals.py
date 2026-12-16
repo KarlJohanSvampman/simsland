@@ -371,7 +371,10 @@ def _maybe_resolve(proposal, world):
     elif proposal["kind"] in ("social_ask", "request"):
         recipient_id = proposal["recipients"][0]
         accepted = proposal["responses"].get(recipient_id) == "accept"
-        if proposal["chore_id"].startswith("opinion_on_"):
+        if str(proposal["chore_id"]).startswith(("number_of:", "dealer_number:")):
+            from systems.phone_numbers import on_request_resolved
+            on_request_resolved(proposal, world, accepted)
+        elif proposal["chore_id"].startswith("opinion_on_"):
             # systems/validation.py::_ask_about_choice() -- an accepted
             # "what do you think of X" ask counts as real validation
             # received for the character who asked; a decline is a

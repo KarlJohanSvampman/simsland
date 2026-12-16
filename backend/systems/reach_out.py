@@ -102,6 +102,9 @@ def reach_out(c, o, world, medium, why=""):
     phone = R._require_phone(c, world)
     if not phone:
         return False
+    from systems.phone_numbers import knows
+    if not knows(c, o["id"], world):                      # no number for them: they'd have to go over, or ask for it
+        return False
     if c.get("activity"):
         from systems.occupancy import interrupt_activity
         interrupt_activity(c, world, reason=f"to {'call' if medium == 'call' else 'text'} {o.get('name', 'someone')}")

@@ -124,6 +124,7 @@ ACTION_SPECS = {
     "sell_prop_item_second_hand":     {"group": "computer", "target": "any", "doc": "List one of your own household's furniture props for sale on the second-hand marketplace."},
     "buy_prop_item_second_hand":      {"group": "computer", "target": "any", "doc": "Buy a listed item from the second-hand marketplace."},
     "estimate_avg_sell_value":        {"group": "computer", "target": "any", "doc": "Get an estimated resale value for a piece of furniture before listing it."},
+    "ask_for_number":                 {"group": "social", "target": "character", "detail": "whose", "doc": "Ask someone for a phone number: theirs (leave detail empty), someone else's (detail: the name), or a dealer's (detail: someone who sells). They decide whether to give it."},
     "call_dealer":                    {"group": "phone", "target": "any", "detail": "what", "doc": "Call a dealer you have a number for (target: their name; detail: what you want). Cash up front; they meet you within the hour."},
     "browse_darknet_market":          {"group": "computer", "target": "none", "doc": "Browse the darknet marketplace -- drugs, stolen data, fake IDs, counterfeit money, and hired-service listings."},
     "order_darknet_listing":          {"group": "computer", "target": "any", "doc": "Order a darknet listing. Targeted categories (hitman/PI services) also need a target character."},
