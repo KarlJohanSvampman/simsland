@@ -48,6 +48,7 @@ No file: a single profile, "env", built from the LLM_* / OLLAMA_* variables abov
 import contextvars
 import json
 import os
+import re
 import threading
 import time
 
@@ -264,15 +265,37 @@ def chat_request(messages, max_tokens=None, profile=None):
     return f"{s['base_url']}/api/chat", body, _headers(s)
 
 
+_THINK_RE = re.compile(r"<(think|thinking|reasoning)>.*?</\1>", re.S | re.I)
+_THINK_OPEN_RE = re.compile(r"^.*?</(think|thinking|reasoning)>", re.S | re.I)
+
+
+def strip_thinking(text):
+    """A "thinking" model (Qwen 3.x, DeepSeek R/V4, GLM, gpt-oss on some servers) can put its reasoning before the
+    answer, in <think>...</think>: only the answer goes on. Also an unclosed opening tag at the very start whose close
+    came without its opener (some servers drop the "<think>" and keep the "</think>"), and a reply cut off while still
+    thinking (an open <think> with no close: nothing usable)."""
+    if not text or "think" not in text.lower() and "reasoning>" not in text.lower():
+        return text
+    out = _THINK_RE.sub("", text)
+    if re.search(r"</(think|thinking|reasoning)>", out, re.I):
+        out = _THINK_OPEN_RE.sub("", out, count=1)
+    m = re.search(r"<(think|thinking|reasoning)>", out, re.I)
+    if m:
+        out = out[:m.start()]
+    return out.strip()
+
+
 def reply_text(data, profile=None):
-    """The reply's text out of the provider's response body (either shape)."""
+    """The reply's text out of the provider's response body (either shape), without any "thinking" before the answer
+    (strip_thinking; a separate reasoning field -- reasoning_content, thinking -- is never part of it)."""
     if "choices" in data or (name(profile) == "openai" and "message" not in data):
         choices = data.get("choices") or []
         content = ((choices[0] if choices else {}).get("message") or {}).get("content")
         if isinstance(content, list):                  # some services return content parts
-            content = "".join(p.get("text", "") for p in content if isinstance(p, dict))
-        return content or ""
-    return (data.get("message") or {}).get("content", "")
+            content = "".join(p.get("text", "") for p in content
+                              if isinstance(p, dict) and p.get("type") not in ("reasoning", "thinking"))
+        return strip_thinking(content or "")
+    return strip_thinking((data.get("message") or {}).get("content", ""))
 
 
 # What the service said about the last call in this task -- tokens, model, its own timings -- for the LLM log
