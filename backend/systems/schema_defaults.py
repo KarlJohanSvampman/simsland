@@ -123,26 +123,7 @@ def ensure_world_defaults(world, defs=None):
     except Exception as exc:                              # noqa: BLE001
         print(f"[schema_defaults] trait conflicts: {exc!r}")
 
-    # Kinship the family tree implies (Rebecca and her sons, brothers, a grandfather) -- systems/family.py
-    try:
-        from systems.family import infer_missing_kinship
-        infer_missing_kinship(world)
-    except Exception as exc:                              # noqa: BLE001
-        print(f"[schema_defaults] kinship: {exc!r}")
-
-    # Whose number is in whose phone (systems/phone_numbers.py) -- once per character
-    try:
-        from systems.phone_numbers import seed_all
-        seed_all(world)
-    except Exception as exc:                              # noqa: BLE001
-        print(f"[schema_defaults] phone numbers: {exc!r}")
-
-    # A home has its things, kept where they belong (systems/home_stock.py) -- once per household
-    try:
-        from systems.home_stock import stock_all
-        stock_all(world)
-    except Exception as exc:                              # noqa: BLE001
-        print(f"[schema_defaults] home stock: {exc!r}")
+    # (home stock, phone numbers, implied kinship: the core's first tick -- sim_loop._once_per_process)
 
     # Active intercourse scenes (systems/intercourse_session.py)
     world.setdefault("intercourse_sessions", {})
