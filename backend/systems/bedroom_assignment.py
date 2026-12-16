@@ -135,12 +135,27 @@ def assign_bedrooms_for_household(household, world):
             room = bedrooms[room_idx]
             room_idx += 1
         else:
-            # Out of rooms -- double up into the last room rather than
-            # leaving anyone unassigned.
-            room = bedrooms[-1]
+            # Out of rooms: double up -- with their own parent first, then a brother or sister, then the emptiest room
+            # (live 2026-12-16: "the last room" put Pamela, 15, in with her grandfather while her mother slept alone)
+            room = _room_to_share(group, bedrooms, world)
         room["assigned_to"].extend(m["id"] for m in group)
         for m in group:
             m["bedroom_id"] = room["id"]
+
+
+def _room_to_share(group, bedrooms, world):
+    chars = world.get("characters") or {}
+    me = group[0]
+    rels = me.get("relationships") or {}
+
+    def rank(room):
+        kin = [str((rels.get(o) or {}).get("kinship") or "") for o in room.get("assigned_to") or []]
+        if "child" in kin:                                # one of them is my parent (I'm their child)
+            return 0
+        if "sibling" in kin:
+            return 1
+        return 2 + len(room.get("assigned_to") or [])
+    return min(bedrooms, key=rank)
 
 
 def tick_bedroom_assignments(world):

@@ -116,8 +116,31 @@ def storage_in_home(world, household):
     out = []
     for p in (props.values() if isinstance(props, dict) else props):
         if p.get("building_id") in homes and ensure_prop_storage(p, world) is not None:
-            out.append((p, prop_room(world, p)))
+            out.append((p, prop_room(world, p) or p.get("room_id")))
     return out
+
+
+def stamp_prop_rooms(world):
+    """Write each home prop's room on it (the core, once): the gateway replica can't work it out (no navigation data),
+    so the Household tab showed the house's own cupboards in no room (live 2026-12-16)."""
+    from systems.privacy import prop_room
+    homes = set()
+    for hh in (world.get("households") or {}).values():
+        homes |= home_buildings(hh)
+    changed = []
+    for p in world.get("props") or []:
+        if p.get("building_id") in homes and not p.get("room_id"):
+            r = prop_room(world, p)
+            if r:
+                p["room_id"] = r
+                changed.append(p["id"])
+    if changed:
+        try:
+            from sim_loop import _mark_dirty
+            _mark_dirty(world, prop_ids=changed)
+        except Exception:                                 # noqa: BLE001
+            pass
+    return len(changed)
 
 
 ONLY_TEMPLATES = {"towel_rail": {"bath_towel", "hand_towel", "towel", "beach_towel"}}   # a toothbrush isn't hung there

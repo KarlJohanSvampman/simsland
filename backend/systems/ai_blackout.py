@@ -29,6 +29,8 @@ CALM_PER_LINE = 0.2
 CRISIS_INTENSITY = 0.85
 ERRATIC_CHANCE = 0.25               # per failed turn, scaled by intensity
 TRIGGER = "ai_blackout"
+BACKOFF_BASE_S = 30
+BACKOFF_MAX_S = 600
 OWNER = "aiblackout"
 
 _LOST = ["What?", "Huh?", "Hm?", "Wait... what?", "Uh...", "Huh? What was I...?"]
@@ -65,6 +67,9 @@ def decision(c, world, why=None):
     b["failures"] += 1
     b["last"] = t
     b["why"] = str(why or "")[:200]
+    # don't ask the model again at once: 30 s, doubling to 10 min (live 2026-12-16: an OpenAI account with no credits
+    # was asked every 2 seconds for three characters -- every wake reset the usual idle back-off)
+    c.setdefault("cognition", {})["_ai_backoff_until"] = t + min(BACKOFF_MAX_S, BACKOFF_BASE_S * 2 ** min(b["failures"] - 1, 6))
     intensity = _escalate(c, world)
     options = [x for x in _THOUGHTS if x[0] <= intensity]
     lo, thought, said = random.choice(options[-3:] if intensity > 0 else options)
@@ -88,6 +93,7 @@ def decision(c, world, why=None):
 def on_success(c, world):
     """The AI answered: the blackout streak is over (an episode already under way doesn't just stop)."""
     c.pop("_ai_blackout", None)
+    (c.get("cognition") or {}).pop("_ai_backoff_until", None)
 
 
 def _escalate(c, world):

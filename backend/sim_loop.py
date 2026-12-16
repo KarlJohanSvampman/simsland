@@ -512,7 +512,8 @@ def _once_per_process(world):
     for label, fn in (("kinship", "systems.family:infer_missing_kinship"),
                       ("phone numbers", "systems.phone_numbers:seed_all"),
                       ("bedrooms", "systems.bedroom_assignment:tick_bedroom_assignments"),   # before stocking: toys
-                      ("home stock", "systems.home_stock:stock_all")):
+                      ("home stock", "systems.home_stock:stock_all"),
+                      ("prop rooms", "systems.home_stock:stamp_prop_rooms")):
         try:
             mod, name = fn.split(":")
             import importlib
