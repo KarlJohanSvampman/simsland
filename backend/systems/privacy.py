@@ -500,12 +500,81 @@ def ensure_doors(world):
         done.append(bid)
 
 
+def _entrances(world, building_id):
+    """[(entrance key, world x, world y, rotation)] -- where the house meets the outside (systems/building_grid.py)."""
+    from systems.room_targets import _building_and_rooms
+    from systems.templates import get_floorplan_template
+    from systems.transforms import local_to_world
+    from systems.building_grid import analyse
+    building, _rooms = _building_and_rooms(world, building_id)
+    if not building:
+        return []
+    fp = get_floorplan_template(world, building)
+    if not fp:
+        return []
+    out = []
+    for i, e in enumerate(analyse(fp).get("entrances") or []):
+        (x, y), (ox, oy) = e["inside"], e["outside"]
+        wx, wy = local_to_world(building, x, y)
+        wx2, wy2 = local_to_world(building, ox, oy)
+        rot = 1.5708 if wx2 != wx else 0.0
+        out.append((f"{building_id}:front_{i}", (wx + wx2) / 2, (wy + wy2) / 2, rot))
+    return out
+
+
+def ensure_front_doors(world):
+    """Every home's way in has a door (the user, 2026-12-16: "a door on the main entrance of each house like we did with
+    the toilet"), and the building a door record, so locking the house (personal_items.lock_home -- which found no door
+    on any generated building and so never worked) has something to lock. Drawn red while locked. Self-healing: what's
+    missing (a door item, a building's door record) is made again, so it holds whatever is or isn't saved."""
+    homes = set()
+    for hh in (world.get("households") or {}).values():
+        homes.update(hh.get("building_ids") or [])
+        if hh.get("home_id"):
+            homes.add(hh["home_id"])
+    items = world.setdefault("placed_items", {})
+    have = {}
+    for it in items.values():
+        if it.get("front_door_of"):
+            have.setdefault(it["front_door_of"], []).append(it)
+    tried = world.setdefault("_front_doors_tried", [])
+    for b in world.get("buildings") or []:
+        bid = b.get("id")
+        if bid not in homes:
+            continue
+        if not have.get(bid) and bid not in tried:
+            tried.append(bid)                             # a house with no entrance found isn't retried every pass
+            try:
+                for key, x, y, rot in _entrances(world, bid):
+                    did = DOOR_PREFIX + key.replace(":", "_")
+                    items[did] = {"id": did, "template_id": "front_door", "name": "front door", "object_type": "door",
+                                  "location": "placed", "x": x, "y": y, "rotation": rot, "building_id": bid,
+                                  "fixture": True, "front_door_of": bid}
+                    have.setdefault(bid, []).append(items[did])
+                    _dirty(world, did)
+            except Exception as exc:                      # noqa: BLE001
+                print(f"[privacy] front doors for {bid}: {exc!r}")
+        for it in have.get(bid) or []:
+            if not any(d.get("id") == it["id"] for d in b.get("doors") or []):
+                b.setdefault("doors", []).append({"id": it["id"], "home_id": bid, "front": True,
+                                                  "locked": it.get("object_type") == "door_locked"})
+
+
 def _sync_doors(world):
-    """A door is drawn locked (red) while its room is locked."""
+    """A door is drawn locked (red) while its room is locked -- a front door while the house is."""
     if not world.get("_doors_built"):
         ensure_doors(world)
+    ensure_front_doors(world)
     held = world.get("room_locks") or {}
+    house_locked = {b.get("id"): any(d.get("locked") for d in b.get("doors") or [])
+                    for b in world.get("buildings") or [] if b.get("doors")}
     for item in (world.get("placed_items") or {}).values():
+        if item.get("front_door_of"):
+            want = "door_locked" if house_locked.get(item["front_door_of"]) else "door"
+            if item.get("object_type") != want:
+                item["object_type"] = want
+                _dirty(world, item["id"])
+            continue
         room_key = item.get("door_of")
         if not room_key:
             continue

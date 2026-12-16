@@ -39,3 +39,23 @@ tick_bedroom_assignments(w)
 assert all(c.get("bedroom_id") for c in w["characters"].values()), {k: c.get("bedroom_id") for k, c in w["characters"].items()}
 assert w["characters"]["mom"]["bedroom_id"] == w["characters"]["dad"]["bedroom_id"] == "bedroom_5"
 print("all passed")
+
+# front doors: one per way in, a building door record, locking the house turns them red (2026-12-16)
+from systems import privacy as PV
+PV._sync_doors(w)
+fd = [i for i in w["placed_items"].values() if i.get("front_door_of") == "home"]
+assert fd and len(w["buildings"][0]["doors"]) == len(fd), (fd, w["buildings"][0].get("doors"))
+import systems.personal_items as PI
+PI.has_key_for = lambda c, h: True
+PI._resolve_home_building_id = lambda c, world: "home"
+assert PI.lock_home(w["characters"]["mom"], w)                  # had nothing to lock before
+PV._sync_doors(w)
+assert all(i["object_type"] == "door_locked" for i in fd)
+PI.unlock_home(w["characters"]["mom"], w)
+PV._sync_doors(w)
+assert all(i["object_type"] == "door" for i in fd)
+w["buildings"][0].pop("doors")                                  # buildings unsaved: the record comes back
+PV._sync_doors(w)
+assert len(w["buildings"][0]["doors"]) == len(fd) and len([i for i in w["placed_items"].values()
+                                                             if i.get("front_door_of")]) == len(fd)
+print("front doors ok")
