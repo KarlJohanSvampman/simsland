@@ -110,6 +110,9 @@ def order_darknet_listing(buyer, world, listing_id, target_id=None):
     """Single entry point. target_id is required for hitman_service/
     private_investigation listings (both need a real target); ignored
     for every other category."""
+    from systems.purchases import refuse_minor
+    if refuse_minor(buyer, world):
+        return {"ok": False, "reason": "too_young", "result": "too_young"}
     listings = world.get("darknet_listings", [])
     listing = next((l for l in listings if l["id"] == listing_id), None)
     if not listing:

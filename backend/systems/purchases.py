@@ -49,3 +49,35 @@ def view(c, world):
     return {"tick": now, "purchases": rows, "subscriptions": subs,
             "weekly_total": round(sum(s.get("weekly_cost") or 0 for s in subs), 2),
             "claims": list(reversed(hh.get("insurance_claims") or []))[:20]}
+
+
+# ── who may buy online ──────────────────────────────────────────────────────────────────────────────────────────────
+# The user, 2026-12-16: "kids ought not buy insurance or anything online". Online orders, subscriptions (insurance,
+# services), the darknet, the second-hand marketplace and stocks: adults only. Kids can still look.
+MIN_ONLINE_AGE = 18
+
+
+def minor(c):
+    try:
+        return float((c or {}).get("age") or 30) < MIN_ONLINE_AGE
+    except (TypeError, ValueError):
+        return False
+
+
+def too_young_line(c, what="buy things online"):
+    return (f"You're too young to {what} -- you'd need a grown-up's card and say-so. Ask a parent to get it for you "
+            f"if you really want it.")
+
+
+def refuse_minor(c, world, what="buy things online"):
+    """True (and they're told) when c is a minor."""
+    if not minor(c):
+        return False
+    line = too_young_line(c, what)
+    c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(line)
+    try:
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": line})
+    except Exception:                                     # noqa: BLE001
+        pass
+    return True

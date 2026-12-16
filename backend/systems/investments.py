@@ -89,6 +89,9 @@ def buy_stock(c, world, ticker, cash_amount):
     for more than what's currently tradeable either partial-fills (buys
     whatever's left) or fails outright if the float is already exhausted.
     """
+    from systems.purchases import minor
+    if minor(c):
+        return 0
     stock = world.get("stocks", {}).get(ticker)
     price = get_stock_price(world, ticker)
     if not stock or not price or price <= 0:

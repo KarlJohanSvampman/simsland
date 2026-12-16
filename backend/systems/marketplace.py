@@ -54,6 +54,9 @@ def buy_marketplace_listing(c, world, listing_id):
     """Pays the seller, removes the listing, and schedules real prop
     delivery into the buyer's household -- same shape as buying new
     furniture (procurement.py::schedule_delivery_prop)."""
+    from systems.purchases import refuse_minor
+    if refuse_minor(c, world):
+        return {"ok": False, "reason": "too_young"}
     listings = world.get("marketplace_listings", [])
     listing = next((l for l in listings if l["id"] == listing_id), None)
     if not listing:

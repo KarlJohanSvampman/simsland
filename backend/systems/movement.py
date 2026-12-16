@@ -99,7 +99,10 @@ def _auto_lock_on_exit(c, world):
         return
     h = world.get("households", {}).get(hid, {})
     if h.get("home_id") == current_building:
-        lock_home(c, world)
+        # the last one out locks up -- not behind them with the family still inside (systems/house_locks.py)
+        from systems.house_locks import anyone_home
+        if not anyone_home(world, h, leaving=c):
+            lock_home(c, world)
 
 
 # Locomotion speeds are stored per character in the old "tiles per tick at 1x"
@@ -344,6 +347,29 @@ def _advance(c, world, state):
             elif next_segment["type"] == "indoor":
 
                 new_building = next_segment.get("building_id")
+                if not c.get("building_id") and new_building:
+                    # In from outdoors: a locked front door stops whoever has no key (systems/house_locks.py)
+                    try:
+                        from systems import house_locks as HL
+                        last = (route[-1].get("tiles") or [None])[-1] if route else None
+                        c["target_x"], c["target_y"] = (last[0], last[1]) if last else (None, None)
+                        if not HL.can_enter(c, world, new_building):
+                            c["route"] = []
+                            c["route_segment_index"] = 0
+                            c["path_index"] = 0
+                            c["is_moving"] = False
+                            c["animation_state"] = "idle"
+                            c["activity"] = {"type": "wait", "phase": "using", "phase_started_tick": world.get("tick", 0),
+                                             "duration": 120, "reason": "the front door is locked",
+                                             "state": {"locked_out_of": new_building}}
+                            try:
+                                from systems.path_debug import finish
+                                finish(c, world, "front door locked")
+                            except Exception:                 # noqa: BLE001
+                                pass
+                            return "stop"
+                    except Exception as exc:                  # noqa: BLE001
+                        print(f"[movement] front door: {exc!r}")
                 c["building_id"] = new_building
 
         return "again"

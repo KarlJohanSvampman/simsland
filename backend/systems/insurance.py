@@ -31,6 +31,9 @@ RENEWAL_LEAD_DAYS = 14
 def enroll(c, world, plan_id):
     if plan_id not in INSURANCE_PLANS:
         return False
+    from systems.purchases import refuse_minor           # a child is on a parent's plan, doesn't sign up
+    if refuse_minor(c, world, "take out insurance"):
+        return False
     tick = world.get("tick", 0)
     c["insurance"] = {
         "plan_id": plan_id,

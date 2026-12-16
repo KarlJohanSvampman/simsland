@@ -17,6 +17,8 @@ let _view = "log";
 let _last = { id: null, at: 0, rows: [], log: [] };
 
 const MEDIUM_ICON = { call: "📞", text: "💬", email: "✉️", voicemail: "📵" };
+// a call that connected: the phone on a green badge (the user, 2026-12-16)
+const CONNECTED = `<span title="connected" style="background:#238636;border-radius:4px;padding:0 3px">📞</span>`;
 const ALERT_ICON = { text: "💬", email: "✉️", missed_call: "📵", voicemail: "📵", notification: "🔔", call: "📞" };
 const DEVICE_ICON = { phone: "📱", computer: "💻" };
 
@@ -81,7 +83,7 @@ function renderLog(el, c, ctx) {
     return `<div style="display:flex;gap:8px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.06)">
       <span style="opacity:.55;min-width:118px">${esc(ctx.fmt(e.tick) || "")}</span>
       <span style="min-width:14px">${out ? "↗" : "↙"}</span>
-      <span>${MEDIUM_ICON[e.kind] || "•"} ${what}</span></div>`;
+      <span>${e.kind === "call" && (e.conv_id || e.connected) ? CONNECTED : (MEDIUM_ICON[e.kind] || "•")} ${what}</span></div>`;
   };
   el.innerHTML = toggle() + ctx.section(`Phone Log (${log.length})`,
     log.length ? log.map(row).join("") : ctx.empty("No calls, texts, emails or voicemails yet."));
@@ -111,7 +113,7 @@ function renderDetails(el, c, ctx) {
   const card = (r, i) => {
     const last = (r.lines || []).slice(-1)[0];
     return `<div class="viewerCard viewerCardClickable" data-comms-conv="${i}">
-      <div>${MEDIUM_ICON[r.medium] || "•"} <b>${esc((r.with || []).join(", ") || "someone")}</b>
+      <div>${r.medium === "call" && (r.lines || []).length ? CONNECTED : (MEDIUM_ICON[r.medium] || "•")} <b>${esc((r.with || []).join(", ") || "someone")}</b>
         <span style="opacity:.6">· ${r.medium === "voicemail" ? (r.direction === "out" ? "voicemail left" : "voicemail") : `${esc(r.medium)} · ${(r.lines || []).length} lines`}</span>
         · <span style="color:${r.active ? "#3fb950" : "#8b949e"}">${esc(liveStatus(r))}</span></div>
       ${last ? `<div style="font-size:.9em;opacity:.85">${esc(last.speaker_name || "")}: ${esc(last.utterance || "")}</div>` : ""}

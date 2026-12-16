@@ -109,6 +109,10 @@ def purchase_from_catalog(c, household, world, catalog_id, method="in_person"):
       type == "prop" + requires_assembly → make_assembly_box() → c["inventory"]
       type == "prop" + not requires_assembly → schedule_delivery_prop()
     """
+    if method == "online":
+        from systems.purchases import refuse_minor
+        if refuse_minor(c, world):
+            return False
     catalog = world.get("market", {}).get("catalog", {})
     entry   = catalog.get(catalog_id)
     if not entry:
