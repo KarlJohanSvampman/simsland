@@ -565,3 +565,33 @@ def ollama_status_ep():
                 __import__("threading").Thread(target=_refresh_ollama_status, daemon=True,
                                                name="ollama-status").start()
     return dict(cached, age_s=round(time.monotonic() - _ollama_status_cache["at"], 1))
+
+
+@router.get("/home_stock/{char_id}")
+@core_only
+def home_stock_in_core(char_id: str, sim_id: str = "default"):
+    """What the CORE's world holds for this character's home (the gateway replica can lag behind it): furniture stocking
+    added, what's stored in the home's props, what's kept loose, bedrooms. A check for systems/home_stock.py."""
+    from db import read_world
+    with read_world(sim_id) as world:
+        c = (world.get("characters") or {}).get(char_id)
+        if not c:
+            return JSONResponse({"error": f"no character '{char_id}'"}, status_code=404)
+        hh = (world.get("households") or {}).get(c.get("household_id")) or {}
+        homes = set(hh.get("building_ids") or []) | ({hh["home_id"]} if hh.get("home_id") else set())
+        props = [p for p in world.get("props") or [] if p.get("building_id") in homes]
+        chars = world.get("characters") or {}
+        return {
+            "household": hh.get("name"), "stocked_flag": hh.get("_home_stocked"), "no_room": hh.get("_home_stock_no_room"),
+            "added_furniture": [p.get("template") for p in props if p.get("added_by") == "home_stock"],
+            "stored": {f"{p.get('template')}": len(p.get("items") or []) for p in props if p.get("items")},
+            "stocked_items_in_storage": sum(1 for p in props for i in p.get("items") or [] if i.get("home_stock")),
+            "kept_loose": sum(1 for i in (world.get("placed_items") or {}).values()
+                              if i.get("kept_here") and i.get("building_id") in homes),
+            "toothbrushes": [i.get("owner_id") for p in props for i in p.get("items") or []
+                             if i.get("template_id") == "toothbrush"]
+                            + [i.get("owner_id") for i in (world.get("placed_items") or {}).values()
+                               if i.get("template_id") == "toothbrush" and i.get("building_id") in homes],
+            "bedrooms": {chars[m].get("name"): chars[m].get("bedroom_id") for m in hh.get("members") or [] if m in chars},
+            "tick": world.get("tick"),
+        }

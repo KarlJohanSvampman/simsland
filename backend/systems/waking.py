@@ -29,11 +29,15 @@ from core import scheduler as _scheduler
 OWNER = "waking"
 ARRIVE_GIVE_UP_S = 5 * 60
 
+# Tightened 2026-12-16 (the user: "the stupidest reasons for waking people"): bare "hurt" ("I'm hurt you didn't call"),
+# "missing" ("missing you"), "alarm", "gas", "ill" and "breath" let small talk through as an emergency.
 URGENT_RE = re.compile(
-    r"\b(fire|smoke|burn(ing|t)?|hurt|injur\w*|bleed\w*|blood|sick|ill\b|fever|vomit\w*|threw up|throw(ing)? up|puk\w*|"
-    r"can'?t breathe|breath\w*|chok\w*|faint\w*|collaps\w*|emergenc\w*|ambulance|hospital|police|burglar|break-?in|"
-    r"intruder|someone('s| is)? (in the house|outside|at the door)|stranger|flood\w*|leak\w*|gas|alarm|danger|help me|"
-    r"fell|fallen|broke (my|his|her)|accident|dying|died|dead|heart attack|seizure|poison\w*|missing)\b", re.I)
+    r"\b(fire|smoke|burning|(is|are|'s|got|been|badly|getting) hurt|hurt (my|his|her|their)(self| \w+)|injur\w*|"
+    r"bleed\w*|blood|sick|fever|vomit\w*|threw up|throw(ing)? up|puk\w*|can'?t breathe|not breathing|chok\w*|faint\w*|"
+    r"collaps\w*|emergenc\w*|ambulance|hospital|police|burglar|break-?in|intruder|"
+    r"someone('s| is)? (in the house|outside|at the door)|stranger|flood\w*|leak\w*|smell\w* gas|gas leak|"
+    r"(fire|smoke|burglar) alarm|danger|help me|fell|fallen|broke (my|his|her)|accident|dying|heart attack|seizure|"
+    r"poison\w*|(is|are|'s|went|gone) missing)\b", re.I)
 CHILD_NEED_RE = re.compile(
     r"\b(scared|afraid|frightened|nightmare|bad dream|monster|dark|wet (the|my) bed|peed|potty|toilet|hungry|thirsty|"
     r"tummy|stomach|ache|cry\w*|lonely|can'?t sleep|cold|hot)\b", re.I)
@@ -90,6 +94,8 @@ def urgent(world, c, target, text=""):
 
 
 def refuse(world, c, target, why_text):
+    c.setdefault("_wake_refused", {})[target.get("id")] = {"tick": world.get("tick", 0),
+                                                           "why": str(why_text or "")[:80]}
     name = target.get("first_name") or (target.get("name") or "them").split(" ")[0]
     what = (why_text or "that").strip().rstrip(".")[:80] or "that"
     msg = f"Let {name} sleep -- {what} can wait till they're up."
@@ -153,3 +159,32 @@ def sweep(world, entry=None):
 
 
 _scheduler.register_recurring(OWNER, sweep, 5, 3)
+
+
+RULE = ("Waking someone is only for an emergency (fire, someone hurt or sick, a break-in), a small child's real need "
+        "(scared, sick, wet the bed), so they won't be late for work or school, or because they asked you to. Anything "
+        "else -- news, a chat, a question, a complaint, the chores, a plan -- waits till they're up. People hate being "
+        "woken for nothing, and they'll be angry with you.")
+REFUSED_KEPT_S = 3 * 3600
+
+
+def context_line(c, world):
+    """For the prompt: who at home is asleep right now, the rule, and any wake-up you were already told to drop."""
+    chars = world.get("characters") or {}
+    here = c.get("building_id")
+    if not here:
+        return None
+    asleep = [o for o in chars.values() if o is not c and o.get("building_id") == here and not o.get("off_grid")
+              and (o.get("activity") or {}).get("type") in ("sleep", "nap")]
+    if not asleep:
+        return None
+    names = ", ".join((o.get("first_name") or (o.get("name") or "").split(" ")[0]) for o in asleep[:6])
+    lines = [f"Asleep right now: {names}. {RULE}"]
+    tick = world.get("tick", 0)
+    for oid, r in (c.get("_wake_refused") or {}).items():
+        o = chars.get(oid)
+        if o in asleep and tick - int(r.get("tick") or 0) < REFUSED_KEPT_S:
+            first = o.get("first_name") or (o.get("name") or "").split(" ")[0]
+            lines.append(f"You already tried to wake {first} (\"{r.get('why')}\") and let it go: it can wait till "
+                         f"{first} is up. Don't try again for that.")
+    return "\n".join(lines)
