@@ -123,6 +123,9 @@ def tick_waiting(c, world):
     brain/agent_loop.py::update_internal_state). No-ops unless the
     character is currently waiting-for-a-reason."""
     tick_door_wait(c, world)
+    if c.get("_locked_out"):                     # at a locked front door: in once someone unlocks it
+        from systems.house_locks import tick_locked_out
+        tick_locked_out(c, world)
 
     act = c.get("activity")
     if not act or act.get("type") != "wait":

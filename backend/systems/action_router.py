@@ -1693,6 +1693,9 @@ def _route_cancel_subscription(c, world, action):
     household = world.get("households", {}).get(c.get("household_id"))
     if not sub_id or not household:
         return
+    from systems.purchases import refuse_minor
+    if refuse_minor(c, world, "cancel the household's services or insurance"):
+        return
     from systems.subscriptions import cancel_household_subscription
     cancel_household_subscription(household, sub_id)
 
@@ -5346,12 +5349,16 @@ def _route_lock_door(c, world, action, lock):
     semantics (a real household usually has one working set of keys, not a
     separate lock state per door someone has to remember). Instant, same as
     toggle_light -- no need to walk to a specific door for this."""
-    from systems.personal_items import lock_home, unlock_home
+    # At home or on the doorstep, with a key unless inside (systems/house_locks.py) -- it used to find no door at all
+    from systems.house_locks import lock_action
     from brain.memory import store_memory
-    ok = lock_home(c, world) if lock else unlock_home(c, world)
+    ok, line = lock_action(c, world, lock)
     if ok:
         store_memory(c, "You locked the door." if lock else "You unlocked the door.",
                     importance=0.15, tags=["flavor"], tick=world.get("tick", 0), source="internal")
+    else:
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": line})
 
 
 _TV_TAGS = {"entertainment", "tv"}

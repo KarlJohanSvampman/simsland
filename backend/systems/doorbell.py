@@ -136,8 +136,9 @@ def resolve_door_signal(visitor, world, household, target_id=None, method="ring_
     from cpl.lifecycle import interrupt as _cpl_interrupt     # someone talking is interrupted (cpl/lifecycle.py)
     for occ in heard_by:
         _cpl_interrupt(world, occ["id"], by=visitor.get("id"), kind="doorbell")
+        from systems.house_locks import door_signal_note
         wake_character(occ, world, "door_signal", {
-            "visitor_name": visitor.get("name", "someone"),
+            "visitor_name": visitor.get("name", "someone") + door_signal_note(world, household),
         })
 
     # someone who lives here doesn't need announcing -- they let themselves in (live: Rachel was told for 22 hours that

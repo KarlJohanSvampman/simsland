@@ -658,12 +658,15 @@ def build_available_actions(c, world):
                       ("cocaine", "amphetamines", "ketamine", "cannabis"))
         if _age >= 18 or (_age >= 14 and (_hooked or _tr & {"rebellious", "criminal", "reckless", "rule_breaker"})):
             action_types.append("browse_darknet_market")
-            if world.get("darknet_listings"):
+            if world.get("darknet_listings") and _age >= 18:
                 action_types.append("order_darknet_listing")
-        action_types.extend([
-            "computer_list_stocks", "computer_buy_stock", "computer_sell_stock",
-            "computer_check_stock_value", "computer_order_item", "computer_order_service",
-        ])
+        # buying online, stocks, services and insurance: grown-ups (the user, 2026-12-16: "kids ought not buy insurance
+        # or anything online" -- systems/purchases.py::refuse_minor holds the line in each route too)
+        if _age >= 18:
+            action_types.extend([
+                "computer_list_stocks", "computer_buy_stock", "computer_sell_stock",
+                "computer_check_stock_value", "computer_order_item", "computer_order_service",
+            ])
         # Social events (systems/social_projects.py) — browsing/planning
         # need no pre-existing state (same "route validates" pattern as
         # hire_service); rsvp/comment/attend need a real event_id, only

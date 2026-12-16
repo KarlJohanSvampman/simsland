@@ -205,14 +205,18 @@ def _stock_present(world, household):
     """Is any of what stock() put in the home still there? (The flag alone lied: live 2026-12-16, a process that never
     saves its props stocked its copy, saved the household's flag, and the simulation kept its own empty props.)"""
     homes = set(household.get("building_ids") or []) | ({household["home_id"]} if household.get("home_id") else set())
+    n = 0
     for p in world.get("props") or []:
-        if p.get("building_id") in homes and (p.get("added_by") == "home_stock" or any(
-                i.get("home_stock") or i.get("added_by") == "home_stock" for i in p.get("items") or [])):
+        if p.get("building_id") not in homes:
+            continue
+        if p.get("added_by") == "home_stock":
             return True
-    for i in (world.get("placed_items") or {}).values():
-        if (i.get("home_stock") or i.get("kept_here")) and i.get("building_id") in homes:
-            return True
-    return False
+        n += sum(1 for i in p.get("items") or [] if i.get("home_stock") or i.get("added_by") == "home_stock")
+    n += sum(1 for i in (world.get("placed_items") or {}).values()
+             if (i.get("home_stock") or i.get("kept_here")) and i.get("building_id") in homes)
+    # a stray stocked thing isn't a stocked home (live 2026-12-16: one leftover made every home "stocked" and empty)
+    return n >= PRESENT_AT
+PRESENT_AT = 10
 
 
 def _has(c, template_id):

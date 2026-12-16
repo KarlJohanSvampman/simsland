@@ -93,7 +93,7 @@ def assign_bedrooms_for_household(household, world):
         except Exception:                                 # noqa: BLE001
             rooms = []
     # a bedroom is a room typed so, or one with a bed in it (a starter house sleeps the kids in the dining room)
-    bed_rooms = set()
+    bed_rooms = {}
     try:
         from systems.privacy import prop_room
         tpls = (world.get("definitions") or {}).get("prop_templates") or {}
@@ -103,12 +103,16 @@ def assign_bedrooms_for_household(household, world):
                     or str(p.get("template") or "").startswith("bed")):
                 r = prop_room(world, p)
                 if r:
-                    bed_rooms.add(str(r).split(":", 1)[-1])
+                    k = str(r).split(":", 1)[-1]
+                    bed_rooms[k] = bed_rooms.get(k, 0) + 1
     except Exception:                                     # noqa: BLE001
         pass
     bedrooms = [r for r in rooms if r.get("type") == "bedroom" or r.get("id") in bed_rooms]
     if not bedrooms:
         return
+    # the real bedroom and the rooms with more beds go first -- to the couple (live 2026-12-16: the parents got the
+    # dining room's one single bed, the kids the bedroom's two)
+    bedrooms.sort(key=lambda r: (r.get("type") != "bedroom", -bed_rooms.get(r.get("id"), 0), str(r.get("id"))))
 
     chars = world.get("characters", {})
     members = [chars[mid] for mid in household.get("members", []) if mid in chars]

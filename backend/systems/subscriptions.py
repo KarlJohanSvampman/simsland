@@ -36,6 +36,10 @@ def subscribe_household(world, household, service_id, by=None, how=None):
     """Returns the new subscription dict, or None if service_id doesn't
     resolve to a real service_template. by: the character who signed up (their Purchases tab, systems/purchases.py) --
     it starts now and is paid with the next weekly household bill (systems/economy.py)."""
+    if by:
+        from systems.purchases import refuse_minor
+        if refuse_minor(by, world, "sign up for services or insurance"):
+            return None
     defs = world.get("definitions", {})
     st = defs.get("service_templates", {}).get(service_id)
     if not st:

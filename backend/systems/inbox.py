@@ -131,12 +131,12 @@ def entries(c, world, limit=200):
         have.add((m.get("kind"), d, other, m.get("tick")))
     convs = {e.get("conv_id") for e in out if e.get("conv_id")}
 
-    def put(kind, d, other, tick, name=None, note=None):
+    def put(kind, d, other, tick, name=None, note=None, connected=False):
         if tick is None or (kind, d, other, tick) in have:
             return
         have.add((kind, d, other, tick))
         out.append({"tick": tick, "kind": kind, "dir": d, "with": other, "with_name": name or _name(world, other),
-                    "note": note})
+                    "note": note, "connected": connected})
 
     for v in c.get("sent_voicemails") or []:            # left before outgoing ones went on the store
         put("voicemail", "out", v.get("to"), v.get("tick"), v.get("to_name"), "no answer")
@@ -156,7 +156,7 @@ def entries(c, world, limit=200):
         if medium == "call":
             first = (e.get("participants") or [None])[0]
             put("call", "out" if first == c.get("id") else "in", others[0] if others else None,
-                e.get("started_tick") or (lines[0].get("tick") if lines else None))
+                e.get("started_tick") or (lines[0].get("tick") if lines else None), connected=bool(lines))
         else:
             for ln in lines:
                 sp = ln.get("speaker")
