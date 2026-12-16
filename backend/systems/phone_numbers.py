@@ -16,8 +16,10 @@ c["phone_numbers"] = {other_id: {"how", "from", "tick"}}.
   CHECKED  a call or text to someone whose number they don't have doesn't go: they're told so, and how to get it.
 """
 
-SEED_VERSION = 1
-FRIEND_AT = 30.0
+SEED_VERSION = 2
+FRIEND_AT = 40.0
+KID_UNTIL = 12          # a young child has the family's numbers, not the neighbours'
+SEEDED_HOW = {"family at home", "family", "partner", "friend", "coworker"}
 FAMILY_STATES = {"partner", "spouse", "dating", "married", "engaged", "girlfriend", "boyfriend", "lover", "ex"}
 FRIEND_WORDS = {"friend", "close_friend", "best_friend"}
 DEALER_WORDS = ("dealer", "sells", "seller", "drugs", "weed", "coke", "plug", "supplier", "connect")
@@ -53,6 +55,14 @@ def seed(c, world):
     chars = world.get("characters") or {}
     hh = c.get("household_id")
     co = _company(c)
+    # v1 used the relationship's designation, which live (2026-12-16) is "friend"/"close_friend" for nearly everyone:
+    # every sim had every number, a 6-year-old the neighbours'. Re-seed: drop what seeding gave, keep what was learned
+    for oid in [o for o, e in book(c).items() if (e or {}).get("how") in SEEDED_HOW]:
+        del book(c)[oid]
+    try:
+        kid = float(c.get("age") or 30) < KID_UNTIL
+    except (TypeError, ValueError):
+        kid = False
     for oid, other in chars.items():
         if oid == c.get("id"):
             continue
@@ -62,10 +72,11 @@ def seed(c, world):
             how = "family at home"
         elif rel.get("kinship"):
             how = "family"
-        elif str(rel.get("state") or "") in FAMILY_STATES or str(rel.get("designation") or "") in FAMILY_STATES:
+        elif kid:
+            pass
+        elif str(rel.get("state") or "") in FAMILY_STATES:
             how = "partner"
-        elif str(rel.get("designation") or "") in FRIEND_WORDS or str(rel.get("state") or "") in FRIEND_WORDS \
-                or float(rel.get("friendship") or 0) >= FRIEND_AT:
+        elif str(rel.get("state") or "") in FRIEND_WORDS and float(rel.get("friendship") or 0) >= FRIEND_AT:
             how = "friend"
         elif co and _company(other) == co:
             how = "coworker"
@@ -84,7 +95,13 @@ def seed(c, world):
 
 def seed_all(world):
     for c in (world.get("characters") or {}).values():
-        seed(c, world)
+        if c.get("_numbers_v") != SEED_VERSION:
+            seed(c, world)
+            try:
+                from core import world_view as WV
+                WV.touch("characters", c.get("id"))
+            except Exception:                             # noqa: BLE001
+                pass
 
 
 def on_message(world, c, kind, direction, other_id):

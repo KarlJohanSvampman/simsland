@@ -408,3 +408,58 @@ def get_family_summary(family, world):
                 entry["relations_to_others"][target.get("name", to_id)] = label
         result["members"].append(entry)
     return result
+
+
+# ---------------------------------------------------------------------------
+# Kinship the family tree implies but nobody stamped (live 2026-12-16)
+# ---------------------------------------------------------------------------
+# A family is generated around one person: only their own pairs got a kinship. Rebecca Carter had none with her sons,
+# Christopher and Alexander weren't siblings, Daniel Martinez wasn't Pamela's grandfather. rel[A][B]["kinship"] is
+# what A is to B ("parent": A is B's parent).
+
+def infer_missing_kinship(world):
+    """Fills in the kinship the existing links imply: a parent's spouse is a parent too, children of one parent are
+    siblings, a parent's parent is a grandparent. Only where no kinship is set. Returns the pairs added."""
+    from brain.relationships import ensure_relationship
+    chars = world.get("characters") or {}
+
+    def kin(a, b):
+        return ((chars.get(a) or {}).get("relationships") or {}).get(b, {}).get("kinship")
+
+    def set_pair(a, b, ab, ba, added):
+        if a == b or a not in chars or b not in chars or kin(a, b) or kin(b, a):
+            return
+        ensure_relationship(chars[a], b)["kinship"] = ab
+        ensure_relationship(chars[b], a)["kinship"] = ba
+        added.append((a, b, ab))
+
+    added = []
+    for _ in range(2):                                    # a second pass picks up what the first one made possible
+        parent_of = {}
+        for a, c in chars.items():
+            for b, rel in (c.get("relationships") or {}).items():
+                if rel.get("kinship") == "parent" and b in chars:
+                    parent_of.setdefault(a, set()).add(b)
+        for p, kids in list(parent_of.items()):
+            for s, rel in (chars[p].get("relationships") or {}).items():
+                if rel.get("kinship") == "spouse":
+                    for k in kids:
+                        set_pair(s, k, "parent", "child", added)
+            for k1 in kids:
+                for k2 in kids:
+                    if k1 < k2:
+                        set_pair(k1, k2, "sibling", "sibling", added)
+                for gk in parent_of.get(k1, ()):
+                    set_pair(p, gk, "grandparent", "grandchild", added)
+    if added:
+        try:
+            from core import world_view as WV
+            for a, b, _ in added:
+                WV.touch("characters", a)
+                WV.touch("characters", b)
+        except Exception:                                 # noqa: BLE001
+            pass
+        print(f"[family] filled in {len(added)} missing kinship links: "
+              + ", ".join(f"{(chars[a].get('name') or a).split(' ')[0]} {k} of "
+                          f"{(chars[b].get('name') or b).split(' ')[0]}" for a, b, k in added[:12]))
+    return added

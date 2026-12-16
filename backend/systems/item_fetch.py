@@ -77,7 +77,9 @@ def _tname(world, tid):
             or str(tid).replace("_", " ")).lower()
 
 
-def prepare(c, world, activity):
+def prepare(c, world, activity, resume_action=None):
+    """resume_action: an action to route once the things are in hand (an "interact" with the sink), instead of
+    start_activity(activity)."""
     if c.get("_items_ready_for") == activity:
         c.pop("_items_ready_for", None)
         return "ok"
@@ -116,7 +118,7 @@ def prepare(c, world, activity):
         last = queue_task(c, "retrieve_item", {"item_id": it["id"], "template_id": it.get("template_id"),
                                                "container_id": src.get("container_id"), "placed": bool(src.get("placed")),
                                                "for": activity}, depends_on=[last] if last else None)
-    queue_task(c, "begin_activity", {"activity": activity}, depends_on=[last])
+    queue_task(c, "begin_activity", {"activity": activity, "action": resume_action}, depends_on=[last])
     process_activity_queue(c, world)
     return "fetching"
 

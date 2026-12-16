@@ -1065,6 +1065,13 @@ def _route_interact(c, world, action, definitions):
     target_id = action.get("target")
     if not target_id:
         return
+    # brushing teeth at the sink, painting at the easel...: the things it needs are fetched first (systems/item_fetch.py
+    # -- before, only start_activity() checked, and an "interact" went ahead with no toothbrush at all)
+    _inter = action.get("interaction")
+    if _inter:
+        from systems.item_fetch import NEEDS as _NEEDS, prepare as _prepare
+        if _inter in _NEEDS and _prepare(c, world, _inter, resume_action=dict(action)) != "ok":
+            return
 
     props = world.get("props", {})
     # props may be a dict keyed by id or a list
