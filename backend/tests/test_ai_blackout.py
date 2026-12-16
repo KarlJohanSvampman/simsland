@@ -88,3 +88,21 @@ if failures:
     print(f"FAILED: {len(failures)}")
     sys.exit(1)
 print("all passed")
+
+# back-off: a failing model isn't asked again at once -- 30 s, doubling, to 10 min; cleared on success (2026-12-16)
+from systems import ai_blackout as _AB
+from brain import cognition_scheduler as _CS
+_c = {"id": "bo", "name": "Back Off", "cognition": {"next_think_tick": 0, "wake_reason": "idle"}}
+_w = {"tick": 1000}
+_AB.decision(_c, _w, why="http 429: no credits")
+assert _c["cognition"]["_ai_backoff_until"] == 1030 and _CS.should_think(_c, _w) is None
+_AB.decision(_c, _w, why="again")
+assert _c["cognition"]["_ai_backoff_until"] == 1060
+for _ in range(10):
+    _AB.decision(_c, _w, why="again")
+assert _c["cognition"]["_ai_backoff_until"] == 1600
+_w["tick"] = 1601
+assert _CS.should_think(_c, _w)
+_AB.on_success(_c, _w)
+assert "_ai_backoff_until" not in _c["cognition"]
+print("backoff ok")

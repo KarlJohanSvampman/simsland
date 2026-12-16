@@ -184,6 +184,8 @@ def should_think(c, world):
 
     if tick < cog.get("next_think_tick", 0):
         return None
+    if tick < cog.get("_ai_backoff_until", 0):          # the AI keeps failing for them: ask again later (ai_blackout)
+        return None
 
     return cog.get("wake_reason") or "idle"
 
@@ -199,7 +201,9 @@ def spoken_to_due(c, world):
     """True when someone spoke to this character, the decision that answers it hasn't been asked for yet, and they are
     due to think."""
     cog = c.get("cognition") or {}
-    return bool(cog.get("spoken_to")) and world.get("tick", 0) >= cog.get("next_think_tick", 0)
+    tick = world.get("tick", 0)
+    return bool(cog.get("spoken_to")) and tick >= cog.get("next_think_tick", 0) \
+        and tick >= cog.get("_ai_backoff_until", 0)
 
 
 def wake_character(c, world, reason, payload=None, delay=0):
