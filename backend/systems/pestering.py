@@ -47,9 +47,20 @@ def _age(c):
         return 30.0
 
 
+def _asleep(c):
+    act = c.get("activity") or {}
+    return act.get("type") in ("sleep", "nap") or c.get("posture") == "sleeping"
+
+
 def note(world, by, to, kind="contact", rng=random):
     """One more go at `to` by `by`. Returns the step reached (0 if it's not too much yet)."""
     if not by or not to or by is to or to.get("off_grid") or to.get("alive") is False:
+        return 0
+    if _asleep(to) and kind != "waking them":
+        # Asleep, they never noticed: the call that rang out, the text, the knock, their name called, a word to the
+        # sleeping body. Live (2026-12-16): Rebecca "pestered" Anthony 11 times in 20 minutes while he slept on --
+        # each one counted, and a grievance and resentment would have piled up in his sleep. Only actually being woken
+        # counts (systems/waking.py, after the interrupt).
         return 0
     tick = world.get("tick", 0)
     log = to.setdefault("_pestered", {})

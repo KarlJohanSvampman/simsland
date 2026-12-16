@@ -114,10 +114,10 @@ def wake(world, c, target, why_text=""):
         return False
     from systems.woken import note as _woken
     _woken(target, world, c["id"], why_text)
-    from systems.pestering import note as _pester
-    _pester(world, c, target, "waking them")
     from systems.occupancy import interrupt_activity
     interrupt_activity(target, world, reason=f"{c.get('name', 'someone')} woke them up")
+    from systems.pestering import note as _pester         # counted once they're actually up
+    _pester(world, c, target, "waking them")
     try:
         from systems.debug_log import log_debug_event
         log_debug_event(c, world, "wake", f"woke {target.get('name')}: {why}")
