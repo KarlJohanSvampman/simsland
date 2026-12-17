@@ -58,7 +58,10 @@ def _find_at_home(c, world, templates):
     from systems.home_stock import storage_in_home, home_buildings
     homes = home_buildings(hh)
     cands = []
+    from systems.prop_locks import may_open
     for prop, _room in storage_in_home(world, hh):
+        if prop.get("lock") and not may_open(c, world, prop, tell=False):
+            continue                                       # locked and they can't get in (systems/prop_locks.py)
         for it in prop.get("items") or []:
             if it.get("template_id") in templates and _mine_or_ours(c, it):
                 cands.append((it, {"container_id": prop["id"]}, prop.get("x", 0), prop.get("y", 0)))

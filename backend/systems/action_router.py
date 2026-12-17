@@ -3442,6 +3442,9 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
         _route_take_from_stack(c, world, action)
     elif action_type == "pocket_item":
         _route_pocket_item(c, world, action)
+    elif action_type in ("lock_storage", "unlock_storage", "fit_lock", "give_access", "revoke_access", "change_combination"):
+        from systems.prop_locks import route as _locks
+        _locks(c, world, action_type, action)
     elif action_type in ("issue_ultimatum", "respond_to_ultimatum", "withdraw_ultimatum", "enforce_ultimatum"):
         from systems.conditional_demands import route as _ultimatum
         _ultimatum(c, world, action_type, action)
@@ -4019,6 +4022,10 @@ def _route_put_in_container(c, world, action):
     container = resolve_container(c, world, container_id)
     if not container:
         return
+    if container.get("lock"):                              # locked: only with a key or the code (systems/prop_locks.py)
+        from systems.prop_locks import may_open
+        if not may_open(c, world, container):
+            return
     item = _take_item_anywhere(c, world, item_id)
     if not item:
         return

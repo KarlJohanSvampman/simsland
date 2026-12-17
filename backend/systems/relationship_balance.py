@@ -95,6 +95,17 @@ def _kin(a, b_id):
     return bool(((a.get("relationships") or {}).get(b_id) or {}).get("kinship"))
 
 
+_PARTNER_KIN = {"spouse", "husband", "wife", "partner", "fiance", "fiancee", "fiancé", "fiancée", "boyfriend",
+                "girlfriend", "ex_spouse", "ex_partner", "ex"}
+
+
+def _blood_kin(a, b_id):
+    """Family that can't be romantic -- not a spouse or a partner. (Live 2026-12-17: _kin() counted "spouse", so every
+    married couple got _no_romance and their attraction was zeroed every day.)"""
+    k = str(((a.get("relationships") or {}).get(b_id) or {}).get("kinship") or "").lower().replace("-", "_")
+    return bool(k) and k not in _PARTNER_KIN
+
+
 def child_pair(a, b):
     """An adult and someone else's child (or a child and an unrelated adult)."""
     if (_age(a) >= ADULT_AT) == (_age(b) >= ADULT_AT):
@@ -118,7 +129,7 @@ def stamp_limits(world):
                 rel["_cap"] = CHILD_CAP
             else:
                 rel.pop("_cap", None)
-            if minor_involved or _kin(a, oid):
+            if minor_involved or _blood_kin(a, oid) or _blood_kin(b, a.get("id")):
                 rel["_no_romance"] = True
             else:
                 rel.pop("_no_romance", None)

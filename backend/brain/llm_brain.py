@@ -354,7 +354,7 @@ OUTPUT FORMAT  (strict JSON, no other text)
 _ID_ONLY_KEYS = (
     "open_proposals", "snoopable_devices", "wearable_items", "worn_slots",
     "assembly_boxes", "tile_boxes", "paint_buckets", "nearby_walls",
-    "held_stack_names", "held_item", "active_incidents", "hands", "ultimatums",
+    "held_stack_names", "held_item", "active_incidents", "hands", "ultimatums", "locks",
 )
 
 
@@ -366,7 +366,7 @@ def _prose_scene(available_actions):
         lines.append(f"People here: {names}.")
     props = available_actions.get("interactable_props") or []
     if props:
-        names = sorted({p.get("template") or p["id"] for p in props})
+        names = sorted({(p.get("name") or p.get("template") or p["id"]) for p in props})
         lines.append(f"Things here: {', '.join(names)}.")
     contacts = available_actions.get("known_contacts") or []
     if contacts:
@@ -407,6 +407,7 @@ _ID_ONLY_LABELS = {
     "held_stack_names":  "What's in your stack",
     "hands":             "Your hands",
     "ultimatums":        "Ultimatums",
+    "locks":             "Your locks",
     "active_incidents":  "Things happening nearby",
 }
 

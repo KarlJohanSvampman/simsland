@@ -493,7 +493,14 @@ def match_option(c, world, words):
 
 
 def _room_spot(c, world):
-    """Where their closet is: their bedroom, in their home."""
+    """Where their closet is: their wardrobe (systems/prop_locks.py), else their bedroom, in their home."""
+    try:
+        from systems.prop_locks import wardrobe_of
+        wr = wardrobe_of(world, c)
+        if wr:
+            return {"x": wr.get("x", 0), "y": wr.get("y", 0), "building_id": wr.get("building_id"), "room_id": wr.get("room_id")}
+    except Exception:                                     # noqa: BLE001
+        pass
     hh = (world.get("households") or {}).get(c.get("household_id")) or {}
     if not c.get("bedroom_id") or not hh.get("home_id"):
         return None
