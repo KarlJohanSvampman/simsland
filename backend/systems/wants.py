@@ -192,6 +192,11 @@ def buy_wants(c, household, world, method="in_person"):
                 pass
         if purchase_from_catalog(c, household, world, entry["id"], method=method):
             bought.append((entry.get("name", entry["id"]), entry["current_price"]))
+            if w.get("for_id"):                          # clothes for someone else (systems/clothing_size.py)
+                got = next((i for i in reversed(c.get("inventory") or []) if i.get("template_id") == entry["id"]), None)
+                if got is not None:
+                    got["for_id"] = w["for_id"]
+                    got["fit_size"] = w.get("fit_size")
             c["wants"] = [x for x in wants(c) if x is not w]
             c.setdefault("_bought_for", {})[w.get("source") or "self"] = world.get("tick", 0)
     return bought

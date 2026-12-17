@@ -648,7 +648,7 @@ def on_eat_complete(c, nutrition=0.5, calories=None):
     b["recent_intake"] = min(100, b["recent_intake"] + 50)
 
     from systems.body_composition import record_calories_in
-    record_calories_in(c, nutrition)
+    record_calories_in(c, nutrition, calories)
     touch(c)
 
 

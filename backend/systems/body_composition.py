@@ -61,9 +61,16 @@ def ensure_body_composition(c):
     return c["body_composition"]
 
 
-def record_calories_in(c, nutrition):
+KCAL_PER_UNIT = 20.0             # BASELINE_DAILY_BURN 100 units = a 2000 kcal day
+
+
+def record_calories_in(c, nutrition, calories=None):
+    """A meal, in the same units as the burn: its real kcal when it has them, else what it does to hunger (body.py: ~8
+    kcal a point). Before: nutrition (0-1) x 60, so three meals came to ~60 against a burn of 100 and everyone lost
+    weight every day (live 2026-12-17: all nine at the floor)."""
     bc = ensure_body_composition(c)
-    bc["calories_in_today"] += max(0.0, nutrition) * CALORIE_SCALE
+    kcal = float(calories) if calories else (40 + max(0.0, nutrition) * 40) * 8
+    bc["calories_in_today"] = bc.get("calories_in_today", 0.0) + max(0.0, kcal) / KCAL_PER_UNIT
 
 
 def record_calories_burned(c, amount):
