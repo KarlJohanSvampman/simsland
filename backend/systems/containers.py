@@ -504,9 +504,11 @@ def collect_item(c, world, source, item_id=None, dest_id=None):
         source.setdefault("items", []).append(item)
         return False
 
-    from systems.item_stack import add_to_held_stack
-    add_to_held_stack(c, item)
-    return True
+    from systems.hands import take_into_hands               # the pile, a pocket or a hand -- if there's room
+    if take_into_hands(c, item):
+        return True
+    source.setdefault("items", []).append(item)
+    return False
 
 
 def container_summary(container):

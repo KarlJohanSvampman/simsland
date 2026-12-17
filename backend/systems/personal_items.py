@@ -516,10 +516,17 @@ def pick_up_item(c, item_id, world):
     Returns item or None.
     """
     placed = world.get("placed_items", {})
-    item = placed.pop(item_id, None)
+    item = placed.get(item_id)
     if not item:
         return None
-    item["location"] = "pocket"
+    from systems.hands import where, tell_full         # small things in a pocket, bigger ones in the hands
+    loc = where(c, item)
+    if loc is None:
+        tell_full(c, item)
+        return None
+    placed.pop(item_id, None)
+    item["location"] = loc
+    item.pop("kept_here", None)
     item.pop("x", None)
     item.pop("y", None)
     item.pop("placed_by", None)
@@ -546,8 +553,15 @@ def give_item(giver, receiver, item_id, world):
     item = get_item_by_id(giver, item_id)
     if not item:
         return False
+    from systems.hands import where
+    loc = where(receiver, item)
+    if loc is None:                                       # their hands are full -- they can't take it
+        giver.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+            f"{(receiver.get('name') or 'They').split(' ')[0]} couldn't take the {item.get('name') or 'thing'} -- "
+            f"their hands are full.")
+        return False
     remove_item(giver, item_id)
-    item["location"] = "pocket"
+    item["location"] = loc
     prior_owner = item.get("owner_id")
     item["owner_id"] = receiver.get("id")
     record_item_history(item, world, "gifted",

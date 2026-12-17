@@ -1413,6 +1413,7 @@ def build_available_actions(c, world):
         "nearby_walls":          nearby_walls,
         "active_incidents":      active_incidents,
         "held_stack_names":      held_stack_names,
+        "hands":                 __import__("systems.hands", fromlist=["context_line"]).context_line(c),
         "held_item":             (
             {"item_id": held_item["id"], "name": held_item.get("name")}
             if held_item else None

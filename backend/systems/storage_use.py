@@ -115,8 +115,11 @@ def grab(c, world, prop, wanted=None):
         item["id"] = f"{entry['id']}_{world.get('tick', 0)}_{len(c.get('held_stack') or [])}"
     item["quantity"] = 1
     item["location"] = "held"
-    from systems.item_stack import add_to_held_stack
-    add_to_held_stack(c, item)
+    from systems.hands import take_into_hands                # the pile, a pocket or a hand -- if there's room
+    if not take_into_hands(c, item):
+        from systems.containers import add_to_container
+        add_to_container(prop, item)
+        return None
     _tell(c, f"You took a {item.get('name') or item.get('template_id')} from the {_label(prop)}.")
     return item
 

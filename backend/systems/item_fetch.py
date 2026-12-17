@@ -32,6 +32,7 @@ NEEDS = {
     "make_drawing": [("markers", "pencil", "paint_set")],
     "paint":        [("paint_set",), ("canvas",), ("brush",)],
     "water_plants": [("watering_can",)],
+    "clean_floors": [("vacuum_cleaner",)],     # carried there (both hands); the mop and bucket stay abstract
 }
 REACH = 1.6
 FETCH_GIVE_UP_S = 5 * 60
@@ -199,6 +200,17 @@ def execute(c, world, act):
             return _done(c, world, kind, True, f"put the {it.get('name', 'thing')} back where it's kept")
         return _done(c, world, kind, False, "nothing to put back")
     item_id = act.get("item_id")
+    # Hands first (systems/hands.py): what they hold that isn't for this goes down here; still no room -> can't.
+    look = (next((i for i in prop.get("items") or [] if i.get("id") == item_id), None) if prop is not None
+            else (world.get("placed_items") or {}).get(item_id))
+    if look:
+        from systems.hands import make_room
+        for_this = (act.get("_task_params") or {}).get("for") or act.get("for")
+        keep = {i.get("id") for i in c.get("inventory") or [] if (i.get("_fetched") or {}).get("for") == for_this}
+        if not make_room(c, world, look, keep=keep):
+            from systems.hands import tell_full
+            tell_full(c, look)
+            return _done(c, world, kind, False, "hands full")
     if prop is not None:
         it = next((i for i in prop.get("items") or [] if i.get("id") == item_id
                    or (not item_id and i.get("template_id") == act.get("item_type"))), None)
