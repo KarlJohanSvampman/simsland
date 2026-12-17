@@ -28,7 +28,7 @@ from systems.conversation_acts import ACTS
 
 # A
 T, I, M, P = REG.topics(), REG.intentions(), REG.moves(), REG.patterns()
-check("A: 49 topics, 18 intentions, 12 moves, 108 patterns", (len(T), len(I), len(M), len(P)) == (49, 18, 12, 108),
+check("A: 51 topics, 18 intentions, 12 moves, 108 patterns", (len(T), len(I), len(M), len(P)) == (51, 18, 12, 108),
       (len(T), len(I), len(M), len(P)))
 check("A: pattern ids unique", len({p["id"] for p in P}) == len(P))
 check("A: every pattern serves a known intention with a known act",

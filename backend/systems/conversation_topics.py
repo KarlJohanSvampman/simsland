@@ -368,6 +368,19 @@ def _r_leisure_event(c, other, world, t):
     return {"subject": ev.get("title"), "event": f"the {str(ev.get('label', 'event')).lower()}", "when": when}
 
 
+def _r_outfit(kind):
+    """What other is wearing, when it stands out to c the right way (systems/outfits.py) -- and c is the kind to say."""
+    def resolve(c, other, world, t):
+        if not other:
+            return None
+        from systems.outfits import notable, would_say
+        got = notable(c, other, world)
+        if not got or got[0] != kind or not would_say(c, other, kind, world):
+            return None
+        return {"subject": got[1]}
+    return resolve
+
+
 def _r_upcoming(c, other, world, t):
     hit = _r_leisure_event(c, other, world, t)
     if hit:
@@ -497,6 +510,7 @@ RESOLVERS = {
     "leisure_event": _r_leisure_event, "hobby": _r_hobby, "sports": _r_sports, "politics": _r_politics,
     "religion": _r_religion, "rumor": _r_rumor, "mutual_contact": _r_mutual_contact,
     "relationships": _r_relationships, "between_us": _r_between_us, "media": _r_media,
+    "outfit_compliment": _r_outfit("compliment"), "outfit_tease": _r_outfit("tease"),
 }
 
 

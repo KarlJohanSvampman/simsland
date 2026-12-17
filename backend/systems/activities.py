@@ -1971,6 +1971,10 @@ def execute_activity(
     if activity_type in ("retrieve_item", "return_item"):
         return _execute_retrieve_or_return(c, world, act)
 
+    if activity_type == "change_outfit":                    # to their room, change (systems/outfits.py)
+        from systems.outfits import execute as _change_outfit
+        return _change_outfit(c, world, act)
+
     # =====================================================
     # USE SEAT — walk to chair, sit, mark as seated
     # =====================================================

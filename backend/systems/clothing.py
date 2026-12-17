@@ -347,9 +347,15 @@ def mark_item_dirty(item):
 
 
 def launder_item(item):
-    """Clean an item."""
+    """Clean an item: the days since it was washed start again; each wash wears it a little."""
     if item:
+        was_dirty = item.get("dirty")
         item["dirty"] = False
+        item["days_since_wash"] = 0
+        if was_dirty and item.get("slot"):
+            item["washes"] = int(item.get("washes") or 0) + 1
+            item["condition"] = round(max(0.0, float(item.get("condition") if item.get("condition") is not None else 1.0)
+                                          - 0.008), 4)
 
 
 def launder_inventory(c, category=None):
@@ -373,12 +379,9 @@ def tick_clothing_dirty(c, world):
     Called periodically: worn clothes accumulate dirt over time.
     Each worn item has a small chance of becoming dirty per tick.
     """
-    import random
-    for item in c.get("worn", {}).values():
-        if item and not item.get("dirty", True):
-            # ~1% chance per slow tick (≈ every 30s sim time)
-            if random.random() < 0.01:
-                item["dirty"] = True
+    # Was a 1% roll every slow tick: most clothes were dirty within the hour. Clothes now get dirty by days of wear
+    # (systems/wardrobe.py::wear_day) and from a workout (systems/outfits.py).
+    return
 
 
 # =========================================================
