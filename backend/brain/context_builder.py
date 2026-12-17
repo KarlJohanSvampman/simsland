@@ -767,6 +767,16 @@ def build_available_actions(c, world):
         action_types.extend(["wear", "undress"])
     if c.get("closet"):
         action_types.append("change_outfit")                # systems/outfits.py
+    try:                                                    # ultimatums (systems/conditional_demands.py)
+        from systems.conditional_demands import mine as _ultimatums
+        if (c.get("age") or 0) >= 8:
+            action_types.append("issue_ultimatum")
+        if _ultimatums(world, c, as_source=False):
+            action_types.append("respond_to_ultimatum")
+        if _ultimatums(world, c, as_source=True):
+            action_types.extend(["withdraw_ultimatum", "enforce_ultimatum"])
+    except Exception:                                       # noqa: BLE001
+        pass
 
     # Assembly boxes — prop boxes and tile boxes
     from systems.assembly import assembly_boxes_in_inventory, tile_boxes_in_inventory
@@ -1416,6 +1426,7 @@ def build_available_actions(c, world):
         "active_incidents":      active_incidents,
         "held_stack_names":      held_stack_names,
         "hands":                 __import__("systems.hands", fromlist=["context_line"]).context_line(c),
+        "ultimatums":            __import__("systems.conditional_demands", fromlist=["prompt_line"]).prompt_line(c, world),
         "held_item":             (
             {"item_id": held_item["id"], "name": held_item.get("name")}
             if held_item else None

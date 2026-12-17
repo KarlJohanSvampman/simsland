@@ -54,6 +54,10 @@ _CAR_PROBABILITY = 0.8
 def choose_travel_mode(c, world):
     car = household_car(world, c.get("household_id"))
     car_available = car is not None and not car.get("state", {}).get("in_use")
+    if car_available and (c.get("prop_bans") or {}).get(car.get("id")):      # an ultimatum took the car away
+        from systems.conditional_demands import prop_banned
+        if prop_banned(c, world, car.get("id")):
+            car_available = False
     if car_available:
         # Confirmed real gap: before this, any character with car access
         # simply drove, unconditionally -- including children. This also

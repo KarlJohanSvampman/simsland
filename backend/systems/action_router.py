@@ -3442,6 +3442,9 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
         _route_take_from_stack(c, world, action)
     elif action_type == "pocket_item":
         _route_pocket_item(c, world, action)
+    elif action_type in ("issue_ultimatum", "respond_to_ultimatum", "withdraw_ultimatum", "enforce_ultimatum"):
+        from systems.conditional_demands import route as _ultimatum
+        _ultimatum(c, world, action_type, action)
     elif action_type == "change_outfit":
         from systems.outfits import match_option, start_change
         words = action.get("about") or action.get("detail") or action.get("option") or action.get("reason") or ""
