@@ -236,3 +236,15 @@ def _list_ultimatums(world, char_id, scope):
                              "by": _name(world, b.get("by"), full=True), "until": _when(world, b.get("until")),
                              "why": b.get("why")})
     return {"tick": world.get("tick", 0), "ultimatums": rows, "bans": bans}
+
+
+# ---- fandom (systems/fandom.py) ------------------------------------------------------------------------------------
+
+@router.get("/fandom")
+def fandom(char_id: str, sim_id: str = "default"):
+    from systems.fandom import describe
+    with read_world(sim_id) as world:
+        c = (world.get("characters") or {}).get(char_id)
+        if not c:
+            return {"error": "no such character"}
+        return describe(c, world)

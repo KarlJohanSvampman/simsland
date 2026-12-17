@@ -4170,6 +4170,8 @@ def _route_music_activity(c, world, action, activity_type):
         interaction=activity_type,
         duration=_MUSIC_DURATION_TICKS[activity_type],
     ))
+    if activity_type == "listen_to_music":
+        _what_is_on(c, world, action)
 
 
 def _route_listen_to_music(c, world, action):
@@ -5522,12 +5524,30 @@ def _route_watch_tv(c, world, action):
             "phase_started_tick": world.get("tick", 0),
             "duration": duration, "target_id": tv["id"], "interaction": "watch_tv", "state": {},
         })
+        _what_is_on(c, world, action)
         return
 
     from systems.posture import set_posture
     set_posture(c, world, "sitting_seat")
     c["activity"] = _occupy(c, world, _scaffold(c, world, "watch_tv", target_id=tv["id"], interaction="watch_tv",
                               duration=duration))
+    _what_is_on(c, world, action)
+
+
+def _what_is_on(c, world, action):
+    """The show (or game) they asked for, or one of theirs (systems/fandom.py)."""
+    act = c.get("activity")
+    if not act:
+        return
+    req = action.get("what") or action.get("detail") or action.get("about") or action.get("program")
+    key = "music_request" if act.get("type") == "listen_to_music" else "program_request"
+    if req:
+        act[key] = str(req)[:120]
+    try:
+        from systems.fandom import begin
+        begin(c, world, act)
+    except Exception as exc:                               # noqa: BLE001
+        print(f"[fandom] {c.get('id')}: {exc!r}")
 
 
 def _route_wake(c, world, action):

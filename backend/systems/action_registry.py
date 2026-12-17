@@ -314,7 +314,7 @@ ACTION_SPECS = {
     "ring_doorbell":    {"group": "core", "target": "character", "doc": "Ring the doorbell to get a household's attention -- carries well, even likely to wake someone asleep."},
     "knock_on_door":    {"group": "core", "target": "character", "doc": "Knock on someone's door -- quieter than a doorbell, easy to miss if they're asleep, showering, or have music on."},
     "lock_door":        {"group": "core", "target": "none", "doc": "Lock your home's door(s)."},
-    "watch_tv":         {"group": "core", "target": "prop", "doc": "Sit down where you can actually see it and watch TV."},
+    "watch_tv":         {"group": "core", "target": "prop", "detail": "what", "doc": "Sit down where you can actually see it and watch TV -- say what, if you want something in particular: a show, a kind of show (the kids' show, something funny, a documentary), or the game."},
     "unlock_door":      {"group": "core", "target": "none", "doc": "Unlock your home's door(s)."},
     "put_away_items":   {"group": "core", "target": "none", "doc": "Put away whatever of the household's is actually lying around the house (see what's lying around) -- your things back with you, other people's back with them. If nothing is lying around there's nothing to do."},
     "shop_online":      {"group": "core", "target": "none", "doc": "Look something up online on your phone or a computer -- a product or a service (field \"search\": what, e.g. \"insurance\", \"internet\", \"laptop\"). You get what's on offer, with prices and who provides it, and can then order a product (computer_order_item) or sign up for a service (subscribe_service, starts right away, paid with the weekly bill)."},
@@ -400,7 +400,7 @@ ACTION_SPECS = {
     # reactions) but, same class of gap as everything else in this block,
     # was never actually offered in context_builder.py's action_types --
     # fixed there rather than duplicated here.
-    "listen_to_music": {"group": "leisure", "target": "prop", "doc": "Put on music and listen -- a record player or a room with its own music-listening spot."},
+    "listen_to_music": {"group": "leisure", "target": "prop", "detail": "what", "doc": "Put on music and listen on the stereo or record player -- say what if you like: an artist or a kind of music (jazz, hip hop...). Others in the room hear it too."},
     "play_instrument": {"group": "leisure", "target": "prop", "doc": "Play a piano, keyboard, drum kit, or other instrument you can see."},
     "dance":           {"group": "leisure", "target": "none", "doc": "Dance, just for the fun of it."},
 

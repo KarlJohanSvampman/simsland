@@ -53,6 +53,7 @@ import social.tick           # noqa: F401 -- social discourse: handlers, the old
 import systems.rifts          # noqa: F401 -- registers the rift timers and the hourly standing scan
 import brain.intention_history  # noqa: F401 -- finished intentions, for the inspector
 import systems.conditional_demands  # noqa: F401 -- ultimatums
+import systems.fandom    # noqa: F401 -- what's on TV / the stereo, tastes, idols, inspirations
 import systems.outfits   # noqa: F401 -- dressing for the occasion, style, compliments and teasing
 import systems.wardrobe  # noqa: F401 -- clothes: dressed awake, pyjamas asleep, laundry (every 10 sim-minutes + activity events)
 import systems.screen_activity  # noqa: F401 -- what's on their phone / computer, and what came of it
@@ -527,7 +528,9 @@ def _once_per_process(world):
                       ("trim old history", "systems.char_size:slim_all"),
                       ("ended jobs", "systems.jobs:clear_ended_jobs"),
                       ("clothing sizes", "systems.clothing_size:stamp_all"),
-                      ("wardrobes and safes", "systems.prop_locks:furnish_all")):
+                      ("wardrobes and safes", "systems.prop_locks:furnish_all"),
+                      ("fandom", "systems.fandom:ensure_all"),
+                      ("stereos", "systems.fandom:ensure_stereos")):
         try:
             mod, name = fn.split(":")
             import importlib

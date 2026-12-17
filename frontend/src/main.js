@@ -6,6 +6,7 @@ import { renderArgumentsTab, openArgumentModal, renderStandingTab, openStandingM
 import { showSocial } from "./agreementsTab.js";
 import { showComms } from "./commsTab.js";
 import { showIntel } from "./intelTab.js";
+import { showFandom } from "./fandomTab.js";
 import { showEmergencies } from "./emergenciesTab.js";
 import { showPurchases } from "./purchasesTab.js";
 import { showHousehold } from "./householdTab.js";
@@ -5833,6 +5834,8 @@ function renderCharacterInspector(id){
   if(commsEl && !commsEl.classList.contains("hidden")) showComms(commsEl, c, _socialCtx());
   const intelEl = document.getElementById("viewerIntelTab");                  // Intel (src/intelTab.js)
   if(intelEl && !intelEl.classList.contains("hidden")) showIntel(intelEl, c, _socialCtx());
+  const fanEl = document.getElementById("viewerFandomTab");                   // Fandom (src/fandomTab.js)
+  if(fanEl && !fanEl.classList.contains("hidden")) showFandom(fanEl, c, _socialCtx());
   const emEl = document.getElementById("viewerEmergenciesTab");               // Emergencies (src/emergenciesTab.js)
   if(emEl && !emEl.classList.contains("hidden")) showEmergencies(emEl, c, _socialCtx());
   const buyEl = document.getElementById("viewerPurchasesTab");                // Purchases (src/purchasesTab.js)
@@ -8545,6 +8548,7 @@ const VIEWER_TAB_PANELS = {
   social:        "viewerSocialTab",
   comms:         "viewerCommsTab",
   intel:         "viewerIntelTab",
+  fandom:        "viewerFandomTab",
   emergencies:   "viewerEmergenciesTab",
   purchases:     "viewerPurchasesTab",
   household:     "viewerHouseholdTab",
@@ -8568,6 +8572,10 @@ document.getElementById("viewerTabs")?.addEventListener("click", (e) => {
   if(tab === "intel"){
     const ci = _worldState.characters?.[selectedCharacterId];
     if(ci) showIntel(document.getElementById("viewerIntelTab"), ci, _socialCtx(), true);
+  }
+  if(tab === "fandom"){
+    const cf = _worldState.characters?.[selectedCharacterId];
+    if(cf) showFandom(document.getElementById("viewerFandomTab"), cf, _socialCtx(), true);
   }
   if(tab === "emergencies"){
     const ce = _worldState.characters?.[selectedCharacterId];
