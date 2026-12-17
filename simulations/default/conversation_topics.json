@@ -1225,6 +1225,26 @@
     ]
    },
    "cooldown_hours": 72
+  },
+  "society.trends": {
+   "category": "society",
+   "label": "What everyone's talking about lately",
+   "types": {
+    "smalltalk": 3,
+    "share": 2,
+    "inquiry": 1
+   },
+   "subject": "trends",
+   "keywords": [
+    "trend",
+    "everyone",
+    "lately",
+    "viral",
+    "talking about"
+   ],
+   "sensitivity": 0,
+   "min_age": 8,
+   "cooldown_hours": 12
   }
  }
 }

@@ -314,6 +314,7 @@ ACTION_SPECS = {
     "ring_doorbell":    {"group": "core", "target": "character", "doc": "Ring the doorbell to get a household's attention -- carries well, even likely to wake someone asleep."},
     "knock_on_door":    {"group": "core", "target": "character", "doc": "Knock on someone's door -- quieter than a doorbell, easy to miss if they're asleep, showering, or have music on."},
     "lock_door":        {"group": "core", "target": "none", "doc": "Lock your home's door(s)."},
+    "play_video_game":  {"group": "leisure", "target": "prop", "detail": "what", "doc": "Play a game on the games console (it uses its TV): name a game or a kind (racing, party game...), and 'with <name>' to ask someone to play too. Someone already playing: join them if there's a free controller."},
     "watch_tv":         {"group": "core", "target": "prop", "detail": "what", "doc": "Sit down where you can actually see it and watch TV -- say what, if you want something in particular: a show, a kind of show (the kids' show, something funny, a documentary), or the game."},
     "unlock_door":      {"group": "core", "target": "none", "doc": "Unlock your home's door(s)."},
     "put_away_items":   {"group": "core", "target": "none", "doc": "Put away whatever of the household's is actually lying around the house (see what's lying around) -- your things back with you, other people's back with them. If nothing is lying around there's nothing to do."},

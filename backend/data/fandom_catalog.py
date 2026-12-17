@@ -7,7 +7,7 @@ to -- each with the outlook they're known for, which colours how a character who
 from every field and across the political spectrum, and described by their outlook, not judged.
 """
 
-TV_GENRES = ["kids", "cartoons", "sports", "news", "drama", "comedy", "reality", "documentary", "cooking", "crime",
+TV_GENRES = ["kids", "cartoons", "sports", "esports", "news", "drama", "comedy", "reality", "documentary", "cooking", "crime",
              "sci_fi", "soap", "game_show", "talk_show", "anime", "horror", "romance", "nature"]
 ADULT_GENRES = {"crime": 13, "horror": 15}            # youngest age a genre is for
 
@@ -47,6 +47,8 @@ TV_SHOWS = [
     ("channel_7_news", "Channel 7 News", "news", (16, 90), "the day's news"),
     ("world_report", "World Report", "news", (20, 90), "what's happening around the world"),
     ("sports_center_tonight", "Sports Center Tonight", "sports", (8, 90), "scores, highlights and analysis"),
+    ("pro_league_live", "Pro League Live", "esports", (10, 45), "the e-sports league: Team Vortex, NightOwls and the rest"),
+    ("speedrun_showdown", "Speedrun Showdown", "esports", (10, 40), "the fastest gamers race the clock"),
 ]
 
 MUSIC_GENRES = ["pop", "rock", "hip_hop", "country", "jazz", "classical", "electronic", "metal", "rnb", "folk",
@@ -153,4 +155,89 @@ INSPIRATIONS = [
      ["selfless", "kind", "spiritual", "humble", "caring"], "quiet charity and serving the poorest"),
     ("benjamin_franklin", "Benjamin Franklin", "politics", "1706-1790", ["thrift", "self-improvement", "wit"],
      ["frugal", "curious", "witty", "practical", "studious"], "thrift, self-improvement and practical wit"),
+]
+
+
+
+
+# ── video games ──────────────────────────────────────────────────────────────────────────────────────────────────
+# Consoles: (id, name, most players at once, controllers in the box). Any game runs on any console.
+CONSOLES = [
+    ("nova_station", "Nova Station 5", 4, 2), ("zbox_series", "Z-Box Series", 4, 2), ("switchback", "Switchback", 4, 2),
+    ("retro_mini", "Retro Mini", 2, 2), ("pocket_dock", "Pocket Dock", 2, 1),
+]
+GAME_GENRES = ["racing", "shooter", "sports", "party", "platformer", "rpg", "fighting", "puzzle", "sandbox", "horror",
+               "strategy", "dance"]
+# (id, title, genre, most players together, rating E | T | M, one line). E for everyone, T 13+, M 17+.
+GAMES = [
+    ("turbo_kart", "Turbo Kart Rally", "racing", 4, "E", "kart racing with banana peels and shortcuts"),
+    ("street_speed", "Street Speed X", "racing", 2, "T", "illegal street racing in a neon city"),
+    ("frontline_ops", "Frontline Ops", "shooter", 4, "M", "squad-based military shooter"),
+    ("galaxy_raiders", "Galaxy Raiders", "shooter", 4, "T", "co-op shooter against alien swarms"),
+    ("pro_soccer_25", "Pro Soccer 25", "sports", 4, "E", "the big football game, every league"),
+    ("hoops_legends", "Hoops Legends", "sports", 4, "E", "street and pro basketball"),
+    ("party_planet", "Party Planet", "party", 4, "E", "silly minigames for the whole family"),
+    ("jumpy_jack", "Jumpy Jack Adventures", "platformer", 2, "E", "a hero in a cap saves the mushroom valley"),
+    ("realm_of_ash", "Realm of Ash", "rpg", 1, "M", "a dark fantasy world of monsters and choices"),
+    ("starbound_tales", "Starbound Tales", "rpg", 1, "T", "a space adventure across a hundred planets"),
+    ("knuckle_kings", "Knuckle Kings", "fighting", 2, "T", "one-on-one street fighting tournament"),
+    ("block_drop", "Block Drop", "puzzle", 2, "E", "falling blocks, faster and faster"),
+    ("craftworld", "CraftWorld", "sandbox", 4, "E", "build anything out of blocks with friends"),
+    ("silent_manor", "Silent Manor", "horror", 1, "M", "survive the night in a haunted house"),
+    ("empire_dawn", "Empire Dawn", "strategy", 2, "T", "build an empire and outwit your rival"),
+    ("dance_frenzy", "Dance Frenzy", "dance", 4, "E", "dance along to the hits"),
+    ("battle_royale_x", "Last Squad Standing", "shooter", 4, "T", "100 players, one winner"),
+]
+RATING_AGE = {"E": 0, "T": 13, "M": 17}
+
+# E-sports: pro teams (fictional) and the games they play.
+ESPORTS_TEAMS = [
+    ("team_vortex", "Team Vortex", "battle_royale_x"), ("nightowls_gg", "NightOwls GG", "frontline_ops"),
+    ("crimson_kings", "Crimson Kings", "knuckle_kings"), ("apex_wolves", "Apex Wolves", "battle_royale_x"),
+    ("blue_comets", "Blue Comets", "pro_soccer_25"), ("iron_legion", "Iron Legion", "empire_dawn"),
+    ("pixel_pirates", "Pixel Pirates", "turbo_kart"), ("shadow_five", "Shadow Five", "frontline_ops"),
+]
+
+# ── trends: what society's talking about (systems/trends.py keeps 50 of these going at a time) ─────────────────────
+# (tag, category, subcategory or None)
+TREND_POOL = [
+    ("air fryer recipes", "food", "cooking"), ("sourdough baking", "food", "baking"), ("plant-based burgers", "food", "diet"),
+    ("ghost kitchens", "food", "restaurants"), ("bubble tea", "food", "drinks"), ("fermented everything", "food", "health"),
+    ("meal prepping", "food", "diet"), ("spicy noodle challenge", "food", "challenge"), ("cold brew", "food", "drinks"),
+    ("pickleball", "sports", "racket"), ("cold plunges", "fitness", "recovery"), ("12-3-30 treadmill workout", "fitness", "cardio"),
+    ("run clubs", "fitness", "running"), ("home gyms", "fitness", "strength"), ("pilates reformer", "fitness", "classes"),
+    ("step counting", "fitness", "wearables"), ("marathon training", "fitness", "running"),
+    ("AI chatbots", "tech", "ai"), ("AI-made art", "tech", "ai"), ("smart glasses", "tech", "gadgets"),
+    ("foldable phones", "tech", "phones"), ("electric bikes", "tech", "transport"), ("home batteries", "tech", "energy"),
+    ("password managers", "tech", "security"), ("deepfake scams", "tech", "security"),
+    ("thrifting", "fashion", "secondhand"), ("retro sneakers", "fashion", "shoes"), ("quiet luxury", "fashion", "style"),
+    ("oversized blazers", "fashion", "style"), ("Y2K fashion", "fashion", "retro"), ("cargo pants", "fashion", "style"),
+    ("bucket hats", "fashion", "accessories"), ("capsule wardrobes", "fashion", "minimalism"),
+    ("vinyl records comeback", "music", "formats"), ("bedroom pop", "music", "genres"), ("K-pop world tours", "music", "kpop"),
+    ("90s throwback hits", "music", "nostalgia"), ("country goes pop", "music", "genres"), ("Ava Soleil's new album", "music", "releases"),
+    ("Turbo Kart speedruns", "gaming", "speedrun"), ("Last Squad Standing season", "gaming", "esports"),
+    ("retro game collecting", "gaming", "collecting"), ("CraftWorld mega builds", "gaming", "sandbox"),
+    ("cozy games", "gaming", "genres"), ("game streaming", "gaming", "streaming"), ("Team Vortex's win streak", "gaming", "esports"),
+    ("true crime podcasts", "media", "podcasts"), ("Island Love finale", "tv", "reality"), ("Precinct 9 plot twist", "tv", "crime"),
+    ("Dragon Academy movie", "tv", "anime"), ("binge-watching", "tv", "habits"), ("nature documentaries", "tv", "documentary"),
+    ("dance challenges", "social_media", "challenges"), ("day-in-my-life videos", "social_media", "vlogs"),
+    ("influencer apologies", "social_media", "drama"), ("unboxing videos", "social_media", "vlogs"),
+    ("de-influencing", "social_media", "consumer"), ("going viral for good deeds", "social_media", "feel_good"),
+    ("digital detox", "lifestyle", "wellbeing"), ("tiny houses", "lifestyle", "home"), ("van life", "lifestyle", "travel"),
+    ("minimalism", "lifestyle", "home"), ("journaling", "lifestyle", "wellbeing"), ("houseplants", "lifestyle", "home"),
+    ("4-day work week", "work", "policy"), ("working from cafes", "work", "remote"), ("side hustles", "work", "money"),
+    ("quiet quitting", "work", "culture"), ("job hopping", "work", "career"),
+    ("budget challenges", "finance", "saving"), ("crypto coins", "finance", "investing"), ("index funds", "finance", "investing"),
+    ("buy now, pay later", "finance", "credit"), ("rising rents", "finance", "housing"),
+    ("mindfulness apps", "health", "mental"), ("sleep tracking", "health", "sleep"), ("gut health", "health", "diet"),
+    ("therapy talk", "health", "mental"), ("sunscreen every day", "health", "skin"),
+    ("staycations", "travel", "budget"), ("solo travel", "travel", "style"), ("road trips", "travel", "style"),
+    ("glamping", "travel", "outdoors"), ("hiking trails", "outdoors", "hiking"), ("community gardens", "outdoors", "gardening"),
+    ("backyard chickens", "outdoors", "gardening"), ("stargazing", "outdoors", "nature"),
+    ("board game cafes", "hobbies", "games"), ("pottery classes", "hobbies", "crafts"), ("knitting comeback", "hobbies", "crafts"),
+    ("birdwatching", "hobbies", "nature"), ("puzzle nights", "hobbies", "games"), ("escape rooms", "hobbies", "games"),
+    ("the local team's playoff run", "sports", "local"), ("women's football boom", "sports", "football"),
+    ("fantasy sports leagues", "sports", "fandom"), ("sports betting apps", "sports", "betting"),
+    ("electric cars", "cars", "ev"), ("car-free Sundays", "cars", "city"), ("classic car restoring", "cars", "hobby"),
+    ("pet influencers", "pets", "social_media"), ("dog yoga", "pets", "fitness"), ("adopt don't shop", "pets", "adoption"),
 ]

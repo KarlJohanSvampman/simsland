@@ -3112,6 +3112,9 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
         _route_lock_door(c, world, action, lock=False)
     elif action_type == "watch_tv":
         _route_watch_tv(c, world, action)
+    elif action_type == "play_video_game":                 # a console and its TV (systems/video_games.py)
+        from systems.video_games import start as _play
+        _play(c, world, action)
 
     # ── Phone ──────────────────────────────────────────────────────────────────
     elif action_type == "phone_call":
@@ -5537,7 +5540,7 @@ def _route_watch_tv(c, world, action):
 def _what_is_on(c, world, action):
     """The show (or game) they asked for, or one of theirs (systems/fandom.py)."""
     act = c.get("activity")
-    if not act:
+    if not act or action.get("_for_game"):
         return
     req = action.get("what") or action.get("detail") or action.get("about") or action.get("program")
     key = "music_request" if act.get("type") == "listen_to_music" else "program_request"

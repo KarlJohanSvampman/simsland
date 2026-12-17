@@ -1165,6 +1165,92 @@
      "Played a few rated games."
     ]
    ]
+  },
+  "esports_team": {
+   "kind": "leisure",
+   "format": "team",
+   "label": "E-sports team",
+   "category": "games",
+   "ages": [
+    12,
+    35
+   ],
+   "hobbies": [
+    "esports",
+    "video_games"
+   ],
+   "traits": [
+    "competitive",
+    "focused",
+    "introverted"
+   ],
+   "days": [
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday"
+   ],
+   "hours": [
+    17,
+    22
+   ],
+   "session_minutes": [
+    90,
+    150
+   ],
+   "sessions_per_week": [
+    1,
+    2
+   ],
+   "distance_km": [
+    0.5,
+    8
+   ],
+   "cost_per_session": 5,
+   "skill": "video_games",
+   "group_size": [
+    5,
+    6
+   ],
+   "group_names": [
+    "Elmwood Esports",
+    "Harbor Gaming Club",
+    "Southgate Raiders GG"
+   ],
+   "public_event": {
+    "label": "Tournament",
+    "chance_per_week": 0.35,
+    "minutes": [
+     120,
+     240
+    ],
+    "days": [
+     "saturday",
+     "sunday"
+    ],
+    "hours": [
+     12,
+     20
+    ]
+   },
+   "key_events": [
+    [
+     "Warm-up matches",
+     0.25,
+     "A few warm-up rounds."
+    ],
+    [
+     "Scrims",
+     0.5,
+     "Practice matches against another team."
+    ],
+    [
+     "Review",
+     0.25,
+     "Went over the replays together."
+    ]
+   ]
   }
  }
 }
