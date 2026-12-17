@@ -264,6 +264,12 @@ def resolve_in_view(c, world, action_type, description, available_actions):
             return {"id": room, "score": ACCEPT_THRESHOLD, "kind": room.split(":", 1)[0],
                     "ranked": [(room, ACCEPT_THRESHOLD)] + ranked[:4], "ambiguous": False}
 
+    if ambiguous:                                  # the same kind of thing twice: the nearest one (a second ceiling light
+        pick = _nearest_of_tied(ranked, available_actions)   # isn't a different choice -- live 2026-12-17, Margaret
+        if pick:                                             # asked about "the ceiling light" three times running)
+            record_resolver_outcome("accept")
+            return {"id": pick, "score": top_score, "kind": kind, "ranked": ranked[:5], "ambiguous": False}
+
     if top_score < ACCEPT_THRESHOLD or ambiguous:
         record_resolver_outcome("ambiguous" if ambiguous else "fail")
         return {
@@ -276,6 +282,43 @@ def resolve_in_view(c, world, action_type, description, available_actions):
         "id": top_id, "score": top_score, "kind": kind,
         "ranked": ranked[:5], "ambiguous": False,
     }
+
+
+def _entries_by_id(available_actions):
+    out = {}
+    for key in ("interactable_props", "nearby_characters", "known_contacts", "held_stack_names", "snoopable_devices",
+                "open_proposals", "nearby_walls", "town_places"):
+        for e in (available_actions or {}).get(key) or []:
+            if isinstance(e, dict):
+                eid = e.get("id") or e.get("item_id") or e.get("proposal_id") or e.get("wall_id")
+                if eid:
+                    out[eid] = e
+    return out
+
+
+def _label(e):
+    return str(e.get("name") or e.get("template") or e.get("kind") or "").replace("_", " ").strip().lower()
+
+
+def _nearest_of_tied(ranked, available_actions):
+    """Of the candidates tied at the top, all the same kind of thing (same template / name): the nearest. None when
+    they're genuinely different things."""
+    top = ranked[0][1]
+    tied = [cid for cid, s in ranked if top - s < AMBIGUITY_MARGIN]
+    entries = _entries_by_id(available_actions)
+    labels = {cid: _label(entries.get(cid) or {}) for cid in tied}
+    best_label = labels.get(ranked[0][0])
+    same = [cid for cid in tied if labels.get(cid) and labels[cid] == best_label]
+    if not best_label or len(same) < 1:
+        return None
+    others = [s for cid, s in ranked if cid in tied and cid not in same]
+    if others and min(s for cid, s in ranked if cid in same) - max(others) < 0.02:
+        return None                                       # something different scores as well: really ambiguous
+
+    def dist(cid):
+        d = (entries.get(cid) or {}).get("distance")
+        return d if isinstance(d, (int, float)) else 1e9
+    return min(same, key=dist)
 
 
 def resolve_and_apply(c, world, action, available_actions):
@@ -310,11 +353,18 @@ def resolve_and_apply(c, world, action, available_actions):
 
     from brain.cognition_scheduler import wake_character
     if result["ambiguous"]:
-        options = ", ".join(f'"{cid}"' for cid, _ in result["ranked"][:3])
+        entries = _entries_by_id(available_actions)    # the things by what they are, not their ids
+        options = ", ".join(f'"{_label(entries.get(cid) or {}) or cid}"' for cid, _ in result["ranked"][:3])
         text = (
             f"You reach for \"{description}\" but there's more than one thing "
             f"that could match ({options}) — you'll need to be more specific."
         )
+    elif action.get("type") in _ROOM_MOVE_TYPES and re.search(r"\bbus\b|\bbus stop|\btown\b|\bcity\b|\bstation\b",
+                                                              str(description), re.I):
+        # live 2026-12-17: "move | towards the bus stop | to catch the bus to town", three times running -- a stop isn't
+        # a place to walk to; the trip is
+        text = (f"\"{description}\" isn't somewhere you walk to here. To go into town, choose visit_place with where "
+                f"you want to go -- you'll get there (by bus or car) on your own.")
     else:
         text = (
             f"You reach for \"{description}\" but there's nothing here matching "

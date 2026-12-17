@@ -142,3 +142,10 @@ O.wear(f, w4, O.options(f, w4, "formal")[0], "formal", at_home=False)
 hit = CT.resolve(e, f, w4, "appearance.outfit_compliment")
 assert hit and "sharp" in hit["subject"], hit
 print("activity and topic ok")
+
+# a top for school or going out is a shirt, not a vest or a sports top
+for occ in ("school", "going_out", "errand", "work_casual"):
+    for o in O.options(a, w, occ):
+        tops = [i for i in a["closet"] + [v for v in a["worn"].values() if v] if i["id"] in o["items"] and i.get("slot") in O.TOPS]
+        assert all(t["slot"] == "torso" for t in tops), (occ, o)
+print("tops ok")

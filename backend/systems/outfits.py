@@ -293,9 +293,14 @@ def options(c, world, occasion, n=3):
     by = {}
     for slot in ("top", "legs", "feet", "outerwear"):
         from systems.clothing_size import wearable
-        pool = [i for i in closet if (i.get("slot") in TOPS if slot == "top" else i.get("slot") == slot)
+        # a top is a shirt (torso); a vest or a sports top (undershirt) only for sport or swimming -- live 2026-12-17
+        # the boys went to school in a tank top and a compression shirt
+        top_slots = TOPS if occasion in ("sport", "swim") else ("torso",)
+        pool = [i for i in closet if (i.get("slot") in top_slots if slot == "top" else i.get("slot") == slot)
                 and wearable(c, i)]
-        cur = worn.get(slot) if slot != "top" else (worn.get("torso") or worn.get("undershirt"))
+        if slot == "top" and not pool:
+            pool = [i for i in closet if i.get("slot") in TOPS and wearable(c, i)]
+        cur = worn.get(slot) if slot != "top" else (worn.get("torso") or (worn.get("undershirt") if top_slots == TOPS else None))
         if cur and wearable(c, cur):
             pool.append(cur)                              # what they have on can stay part of it
         pool.sort(key=lambda i: _score(c, i, occasion, recent), reverse=True)
