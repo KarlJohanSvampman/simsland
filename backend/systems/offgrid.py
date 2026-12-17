@@ -1202,13 +1202,13 @@ def notice_missed_shift(c, world):
         why = f"you were out ({(c.get('off_grid_reason') or 'away').replace('_', ' ')})"
     elif act == "sleep":
         why = "you overslept"
-    elif c.get("_last_work_miss_reason"):
-        why = c["_last_work_miss_reason"]
+    elif c.get("_last_work_miss_reason"):          # snapshotted at the shift's start (brain/agent_loop.py), today's
+        why = c.pop("_last_work_miss_reason")
     elif act:
         why = f"you got caught up {act.replace('_', ' ')}"
     else:
         why = "you lost track of time"
-    c["_last_work_miss_reason"] = why
+    # (it was stored back here, so the first day's reason -- "you got caught up eat meal" -- was given for every miss after)
     absences = c.setdefault("work_absences", [])
     absences.append({"tick": world.get("tick", 0), "why": why})
     del absences[:-10]

@@ -300,6 +300,7 @@ def maybe_fire(c, world):
         c["employed"]      = False
         c["job_searching"] = True
         c["job_id"]        = None
+        clear_job(c, world)
         store_memory(c, "Got laid off from work.", 0.85, ["job", "layoff", "stress"], "job", world["tick"])
         emit("character_fired", {"character_id": c["id"]})
 
@@ -831,10 +832,8 @@ def _hire(c, world, job, wage):
 def _record_job_end(c, world, reason="quit"):
     """Move current job into work_history with elapsed time."""
     start_tick = c.get("current_job_start_tick")
-    if start_tick is None:
-        return
-
-    elapsed = world["tick"] - start_tick
+    # a job they started with (generated) has no start tick: it still ends, and goes in the history
+    elapsed = world["tick"] - start_tick if start_tick is not None else 0
     years   = _ticks_to_years(elapsed)
 
     job = c.get("job") if isinstance(c.get("job"), dict) else {}
@@ -881,6 +880,30 @@ def _record_job_end(c, world, reason="quit"):
     c["hourly_wage"] = None
 
 
+
+def clear_ended_jobs(world):
+    """Once at start: anyone out of work still carrying the job they lost (before clear_job existed)."""
+    for c in (world.get("characters") or {}).values():
+        job = c.get("job") if isinstance(c.get("job"), dict) else {}
+        if not c.get("employed") and job.get("id") and job.get("id") != "retired" and not c.get("is_workplace_npc"):
+            clear_job(c, world)
+
+
+def clear_job(c, world):
+    """After a job ends (fired, laid off, quit): no trace of it left driving their days. Live 2026-12-17: Anthony, fired on
+    the 14th, kept "senior_host" as his job -- so every week's schedule still gave him work blocks
+    (systems/scheduling.py reads c["job"]) -- and the boss's "don't miss another shift" intention."""
+    c["job"] = {}
+    c["current_job_start_tick"] = None
+    for k in ("job_template_id", "company_id", "_late_for_work", "_last_work_miss_reason", "_pre_work_outfit"):
+        c.pop(k, None)
+    c["active_intentions"] = [i for i in c.get("active_intentions") or [] if i.get("type") not in ("keep_job", "explain_absence")]
+    week = (c.get("schedule") or {}).get("week") or {}
+    for day, blocks in week.items():
+        if isinstance(blocks, list):
+            week[day] = [b for b in blocks if b.get("activity") not in ("work", "work_from_home")
+                         and b.get("source") != "work"]
+
 def quit_job(c, world):
     """Called when a character voluntarily leaves a job."""
     if not c.get("employed"):
@@ -895,6 +918,7 @@ def quit_job(c, world):
     c["employed"]      = False
     c["job_searching"] = True
     c["job_id"]        = None
+    clear_job(c, world)
     store_memory(c, "Quit my job.", 0.6, ["job", "quit"], "job", world["tick"])
     emit("character_quit_job", {"character_id": c["id"]})
 

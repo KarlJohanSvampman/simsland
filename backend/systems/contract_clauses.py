@@ -107,6 +107,8 @@ def _effect_quit_without_penalty(c, world, document, effect):
 def _effect_terminate_contract(c, world, document, effect):
     c["employment_contract"] = None
     c["employed"] = False
+    from systems.jobs import clear_job
+    clear_job(c, world)
 
 
 def _effect_refund(c, world, document, effect):
