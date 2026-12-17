@@ -10,6 +10,7 @@ const REFRESH_MS = 20000;
 let _scope = "mine";            // "mine" | "all"
 let _lastFetch = { id: null, scope: null, at: 0 };
 let _rows = [];
+let _ults = { ultimatums: [], bans: [] };
 
 const STATE_COLOR = { active: "#3fb950", accepted: "#3fb950", violated: "#f85149", disputed: "#d29922",
                       renegotiating: "#d29922", proposed: "#8b949e", negotiated: "#8b949e",
@@ -30,6 +31,10 @@ export async function showSocial(el, charId, ctx, force = false) {
     const r = await fetch(`/admin/social/contracts?sim_id=default&char_id=${encodeURIComponent(charId)}&scope=${_scope}`);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     _rows = (await r.json()).contracts || [];
+    try {                                              // ultimatums (backend/systems/conditional_demands.py)
+      const u = await fetch(`/admin/social/ultimatums?sim_id=default&char_id=${encodeURIComponent(charId)}&scope=${_scope}`);
+      _ults = u.ok ? await u.json() : { ultimatums: [], bans: [] };
+    } catch (_) { _ults = { ultimatums: [], bans: [] }; }
   } catch (err) {
     el.innerHTML = ctx.section("Social", ctx.empty(`Couldn't load the agreements (${ctx.esc(String(err.message || err))}).`));
     return;
@@ -60,7 +65,9 @@ function render(el, charId, ctx) {
     html += ctx.section(`In force (${live.length})`, live.length ? live.map(card).join("") : ctx.empty("None in force."));
     if (ended.length) html += ctx.section(`Ended (${ended.length})`, ended.map(card).join(""));
   }
+  html += renderUltimatums(ctx);
   el.innerHTML = html;
+  el.querySelectorAll("[data-ultimatum-id]").forEach(c => c.addEventListener("click", () => openUltimatumModal(c.dataset.ultimatumId, ctx)));
   el.querySelectorAll("[data-social-scope]").forEach(b => b.addEventListener("click", () => {
     _scope = b.dataset.socialScope;
     showSocial(el, charId, ctx, true);
@@ -133,5 +140,48 @@ export async function openContractModal(id, ctx) {
       row("Compliance", k.compliance != null ? `${Math.round(Number(k.compliance) * 100)}%` : null) +
       h("What was agreed") + list(terms, "No terms.") +
       h("Who's involved") + people.join("");
+  });
+}
+
+
+// ---- ultimatums --------------------------------------------------------------------------------------------------
+const ULT_COLOR = { active: "#d29922", unannounced: "#8b949e", met: "#3fb950", failed: "#f85149", withdrawn: "#8b949e" };
+const RESPONSE_TEXT = { comply: "going along with it", defy: "refused" };
+
+function renderUltimatums(ctx) {
+  const esc = ctx.esc;
+  const rows = _ults.ultimatums || [], bans = _ults.bans || [];
+  if (!rows.length && !bans.length) return ctx.section("Ultimatums", ctx.empty("No ultimatums."));
+  const card = (u) => `
+    <div class="viewerCard viewerCardClickable" data-ultimatum-id="${esc(u.id)}">
+      <div>${badge(u.state_text, ULT_COLOR[u.state], esc)} · <b>${esc(u.from)}</b> → <b>${esc(u.to)}</b>${
+        u.state === "active" ? ` · ${u.done}/${u.times}` : ""}${
+        u.response ? ` · <span style="opacity:.8">${esc(RESPONSE_TEXT[u.response] || u.response)}</span>` : ""}</div>
+      <div style="font-size:.9em">${esc(u.condition)}${u.target ? ` <span style="opacity:.7">(to ${esc(u.target)})</span>` : ""}${
+        u.expires ? ` <span style="opacity:.7">· by ${esc(u.expires)}</span>` : ""}</div>
+      <div style="font-size:.9em;opacity:.85">or: ${esc(u.stakes.map(s => s.text || s.kind).join("; "))}</div>
+    </div>`;
+  const live = rows.filter(u => u.live), ended = rows.filter(u => !u.live);
+  let html = ctx.section(`Ultimatums (${live.length} in effect or pending)`, live.length ? live.map(card).join("") : ctx.empty("None now."));
+  if (ended.length) html += ctx.section(`Past ultimatums (${ended.length})`, ended.map(card).join(""));
+  if (bans.length) html += ctx.section("Not allowed to use", bans.map(b => `
+    <div class="viewerCard"><b>${esc(b.who)}</b>: the ${esc(b.what)} until ${esc(b.until || "?")} <span style="opacity:.7">(${esc(b.by)}'s ultimatum${b.why ? `: ${esc(b.why)}` : ""})</span></div>`).join(""));
+  return html;
+}
+
+function openUltimatumModal(id, ctx) {
+  const esc = ctx.esc;
+  const u = (_ults.ultimatums || []).find(x => x.id === id);
+  if (!u) return;
+  ctx.modal(`Ultimatum: ${u.from} → ${u.to}`, (body) => {
+    body.innerHTML = `
+      <div>${badge(u.state_text, ULT_COLOR[u.state], esc)}${u.response ? ` · ${esc(u.to)} is ${esc(RESPONSE_TEXT[u.response] || u.response)}` : u.state === "active" ? ` · ${esc(u.to)} hasn't answered` : ""}</div>
+      <p><b>What was said:</b> "${esc(u.said || "")}"</p>
+      <p><b>Condition</b> (${esc(u.kind)}): ${esc(u.condition)}${u.target ? ` -- to ${esc(u.target)}` : ""}<br>
+         <b>Times:</b> ${u.done}/${u.times}${u.expires ? ` · <b>by</b> ${esc(u.expires)}` : " · no deadline"}</p>
+      <p><b>If not met:</b></p>
+      <ul>${u.stakes.map(s => `<li>${esc(s.text || "")} <span style="opacity:.6">(${esc(s.kind)})</span></li>`).join("")}</ul>
+      <p style="opacity:.75">Made ${esc(u.made || "?")}${u.told ? ` · told ${esc(u.told)}` : " · not told yet (not in effect)"}${u.ended ? ` · ended ${esc(u.ended)}` : ""}</p>
+      ${u.log.length ? `<p><b>What happened</b></p><ul>${u.log.map(e => `<li>${esc(e.when || "")}: ${esc(e.what)}</li>`).join("")}</ul>` : ""}`;
   });
 }

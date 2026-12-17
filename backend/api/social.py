@@ -187,3 +187,52 @@ def _one_contract(world, kid):
                 "compliance": k.get("compliance_score"), "terms_detail": terms, "people": people,
                 "breach_records": breaches})
     return out
+
+
+# ---- ultimatums (systems/conditional_demands.py) -----------------------------------------------------------------
+
+@router.get("/ultimatums")
+def ultimatums(char_id: str = None, scope: str = "mine", sim_id: str = "default"):
+    with read_world(sim_id) as world:
+        return _list_ultimatums(world, char_id=char_id, scope=scope)
+
+
+_ULT_STATE = {"unannounced": "not told yet", "active": "in effect", "met": "met", "failed": "failed",
+              "withdrawn": "withdrawn"}
+
+
+def _list_ultimatums(world, char_id, scope):
+    from systems.conditional_demands import summary
+    rows = []
+    for d in (world.get("conditional_demands") or {}).values():
+        if scope != "all" and char_id and char_id not in (d.get("source_id"), d.get("subject_id")):
+            continue
+        cond = d.get("condition") or {}
+        rows.append({
+            "id": d.get("id"), "state": d.get("state"), "state_text": _ULT_STATE.get(d.get("state"), d.get("state")),
+            "live": d.get("state") in ("unannounced", "active"),
+            "from": _name(world, d.get("source_id"), full=True), "to": _name(world, d.get("subject_id"), full=True),
+            "source_id": d.get("source_id"), "subject_id": d.get("subject_id"),
+            "condition": cond.get("text"), "kind": cond.get("kind"),
+            "target": _name(world, cond.get("target_id"), full=True) if cond.get("target_id") else None,
+            "done": d.get("done", 0), "times": d.get("times", 1),
+            "expires": _when(world, d.get("expires_tick")),
+            "stakes": [{"kind": s.get("kind"), "text": s.get("text")} for s in d.get("stakes") or []],
+            "response": d.get("response"),
+            "made": _when(world, d.get("created_tick")), "told": _when(world, d.get("informed_tick")),
+            "ended": _when(world, d.get("ended_tick")),
+            "summary": summary(world, d), "said": d.get("text"),
+            "log": [{"when": _when(world, e.get("tick")), "what": e.get("what")} for e in d.get("log") or []][-12:],
+            "created_tick": d.get("created_tick") or 0,
+        })
+    rows.sort(key=lambda r: (not r["live"], -r["created_tick"]))
+    bans = []
+    for c in (world.get("characters") or {}).values():
+        if scope != "all" and char_id and c.get("id") != char_id:
+            continue
+        for pid, b in (c.get("prop_bans") or {}).items():
+            if (b.get("until") or 0) >= world.get("tick", 0):
+                bans.append({"who": _name(world, c.get("id"), full=True), "what": b.get("name") or pid,
+                             "by": _name(world, b.get("by"), full=True), "until": _when(world, b.get("until")),
+                             "why": b.get("why")})
+    return {"tick": world.get("tick", 0), "ultimatums": rows, "bans": bans}
