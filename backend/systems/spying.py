@@ -247,6 +247,8 @@ def sweep(world, entry=None):
         if kind == "spy":
             _note_seen(world, spy, target, p)
             _phone_code(world, spy, target, p)
+            from systems.prop_locks import spy_on_code                # opening a combination lock (systems/prop_locks.py)
+            spy_on_code(world, spy, target, p, _dist(spy, target))
 
 
 def on_line(world, conv, speaker_id, utterance):

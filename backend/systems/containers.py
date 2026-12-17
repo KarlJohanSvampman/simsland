@@ -483,6 +483,10 @@ def collect_item(c, world, source, item_id=None, dest_id=None):
     hand" mechanic). If the dest rejects the item (full / wrong
     category), it's put back in source rather than lost. Returns True on
     success."""
+    if c is not None and source.get("lock"):              # a locked one: only those who can get in (systems/prop_locks.py)
+        from systems.prop_locks import may_open
+        if not may_open(c, world, source):
+            return False
     if item_id is None:
         items = source.get("items", [])
         if not items:

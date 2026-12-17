@@ -526,7 +526,8 @@ def _once_per_process(world):
                       ("relationship limits", "systems.relationship_balance:stamp_limits"),
                       ("trim old history", "systems.char_size:slim_all"),
                       ("ended jobs", "systems.jobs:clear_ended_jobs"),
-                      ("clothing sizes", "systems.clothing_size:stamp_all")):
+                      ("clothing sizes", "systems.clothing_size:stamp_all"),
+                      ("wardrobes and safes", "systems.prop_locks:furnish_all")):
         try:
             mod, name = fn.split(":")
             import importlib

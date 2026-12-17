@@ -74,6 +74,9 @@ def _tell(c, text):
 
 def open_storage(c, world, prop):
     from systems.containers import ensure_prop_storage
+    from systems.prop_locks import may_open
+    if not may_open(c, world, prop):                      # locked (systems/prop_locks.py)
+        return None
     stock(world, prop)
     if ensure_prop_storage(prop, world) is None:
         return None
@@ -99,6 +102,9 @@ def find(prop, wanted):
 def grab(c, world, prop, wanted=None):
     """One of `wanted` (or the first thing) out of prop into their hand. Returns the item, or None."""
     from systems.containers import ensure_prop_storage, remove_from_container
+    from systems.prop_locks import may_open
+    if not may_open(c, world, prop):                      # locked (systems/prop_locks.py)
+        return None
     stock(world, prop)
     if ensure_prop_storage(prop, world) is None:
         return None

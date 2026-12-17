@@ -792,6 +792,39 @@
       "base_price": 60,
       "icon": "decor"
     },
+    "safe": {
+      "name": "Safe",
+      "category": "furniture",
+      "anchors": [
+        {
+          "name": "anchor_open_storage",
+          "interaction": "open_storage"
+        },
+        {
+          "name": "anchor_grab_item",
+          "interaction": "grab_item"
+        }
+      ],
+      "footprint": [
+        {
+          "dx": 0,
+          "dy": 0
+        }
+      ],
+      "storage": {
+        "slots": 12,
+        "accepted_categories": [
+          "*"
+        ]
+      },
+      "tags": [
+        "furniture",
+        "storage",
+        "safe",
+        "valuables"
+      ],
+      "description": "A small steel safe with a combination lock."
+    },
     "wardrobe": {
       "name": "Wardrobe",
       "category": "furniture",

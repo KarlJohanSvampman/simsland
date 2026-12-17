@@ -117,7 +117,7 @@ def _character_bag(entry):
 
 
 def _prop_bag(entry):
-    bag = [entry.get("template")]
+    bag = [entry.get("template"), entry.get("name")]
     bag.extend(entry.get("tags") or [])
     bag.extend(entry.get("interactions") or [])
     return [b for b in bag if b]

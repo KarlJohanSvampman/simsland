@@ -433,13 +433,17 @@ def build_available_actions(c, world):
             if not tags and not interactions:
                 continue
 
-        interactable.append({
+        entry = {
             "id":           prop["id"],
             "template":     prop.get("template"),
             "distance":     prop.get("distance"),
             "tags":         tags,
             "interactions": interactions,
-        })
+        }
+        if prop.get("personal") or prop.get("lock"):      # whose it is, and whether they can get in (systems/prop_locks.py)
+            from systems.prop_locks import prop_label_for
+            entry["name"] = prop_label_for(c, world, prop)
+        interactable.append(entry)
 
     # -----------------------------------------------
     # NEARBY CHARACTERS  (for speak/socialize targets)
@@ -767,6 +771,17 @@ def build_available_actions(c, world):
         action_types.extend(["wear", "undress"])
     if c.get("closet"):
         action_types.append("change_outfit")                # systems/outfits.py
+    if any(p.get("lock") or p.get("personal") for p in interactable):     # systems/prop_locks.py
+        action_types.extend(["lock_storage", "unlock_storage", "fit_lock"])
+    try:
+        from systems.prop_locks import owner_of as _owner_of
+        mine = [p for p in (world.get("props") or []) if _owner_of(p) == c.get("id") and p.get("lock")]
+        if mine:
+            action_types.extend(["give_access", "revoke_access"])
+            if any(p["lock"].get("type") == "combination" for p in mine):
+                action_types.append("change_combination")
+    except Exception:                                       # noqa: BLE001
+        pass
     try:                                                    # ultimatums (systems/conditional_demands.py)
         from systems.conditional_demands import mine as _ultimatums
         if (c.get("age") or 0) >= 8:
@@ -1427,6 +1442,7 @@ def build_available_actions(c, world):
         "held_stack_names":      held_stack_names,
         "hands":                 __import__("systems.hands", fromlist=["context_line"]).context_line(c),
         "ultimatums":            __import__("systems.conditional_demands", fromlist=["prompt_line"]).prompt_line(c, world),
+        "locks":                 __import__("systems.prop_locks", fromlist=["owned_line"]).owned_line(c, world),
         "held_item":             (
             {"item_id": held_item["id"], "name": held_item.get("name")}
             if held_item else None
