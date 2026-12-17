@@ -351,8 +351,7 @@ def clean_floors_ready(c, world, zone_key):
     if not mop:
         return False
     bucket, _ = find_bucket(c, world)
-    from systems.containers import water_uses_remaining
-    if not bucket or water_uses_remaining(bucket) <= 0:
+    if not bucket:                  # an empty one is filled at the tap when they start (nothing else ever filled it)
         return False
     vacuum, _ = find_vacuum_cleaner(c, world)
     if not vacuum:
@@ -646,6 +645,12 @@ def _find_item_of_template(c, world, template_id):
         for item in storage.get("items", []):
             if item.get("template_id") == template_id:
                 return item, storage
+    # kept loose in the house -- too big for any cupboard (a vacuum cleaner, home_stock.keep_loose) -- or lying about.
+    # (Live 2026-12-17: only cupboards were searched, so the vacuum was never found and floors were never cleaned.)
+    homes = {building_id} | set((household or {}).get("building_ids") or [])
+    for item in (world.get("placed_items") or {}).values():
+        if isinstance(item, dict) and item.get("template_id") == template_id and item.get("building_id") in homes:
+            return item, None
     return None, None
 
 

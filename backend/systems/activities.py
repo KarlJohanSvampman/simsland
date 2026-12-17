@@ -2759,9 +2759,11 @@ def complete_activity(
                     # confirmed a filled bucket was on hand before this
                     # activity was ever allowed to start.
                     from systems.chores import find_bucket
-                    from systems.containers import use_water
+                    from systems.containers import use_water, water_uses_remaining, fill_with_water
                     bucket, _source = find_bucket(c, world)
                     if bucket:
+                        if water_uses_remaining(bucket) <= 0:
+                            fill_with_water(bucket)       # filled at the tap first
                         use_water(bucket)
 
     # =====================================

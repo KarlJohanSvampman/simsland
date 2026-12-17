@@ -4014,9 +4014,12 @@ def _route_put_in_container(c, world, action):
     if not item:
         return
     result = add_to_container(container, item)
-    if not result.get("success"):
-        from systems.item_stack import add_to_held_stack
-        add_to_held_stack(c, item)
+    if not result.get("success"):                          # didn't fit: back in their hands, or set down by them
+        from systems.hands import take_into_hands
+        if not take_into_hands(c, item):
+            item.update(location="placed", x=c.get("x", 0), y=c.get("y", 0), placed_by=c.get("id"),
+                        placed_at_tick=world.get("tick", 0))
+            world.setdefault("placed_items", {})[item["id"]] = item
 
 
 def _route_stow_prop(c, world, action):
@@ -7026,7 +7029,14 @@ def _route_add_to_stack(c, world, action):
         return
     placed = world.setdefault("placed_items", {})
     item = placed.get(item_id)
-    if not item or item.get("stack_position", "not_stackable") == "not_stackable":
+    if not item:
+        return
+    from systems.hands import can_stack, stackable, STACK_SLOTS
+    if not can_stack(c, item):                            # too big, marked so, or the pile is full (systems/hands.py)
+        c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+            f"The {item.get('name') or 'thing'} won't go on your pile -- "
+            + ("it's not something you can stack." if not stackable(item)
+               else f"the pile is as much as you can carry ({STACK_SLOTS} slots), or your hands are full."))
         return
     del placed[item_id]
     item.pop("x", None)
@@ -7097,6 +7107,11 @@ def _route_pocket_item(c, world, action):
         return
     item = get_item_by_id(c, item_id)
     if item and item.get("location") == "held":
+        from systems.hands import pocketable
+        if not pocketable(item):                          # a vacuum cleaner doesn't go in a pocket
+            c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+                f"The {item.get('name') or 'thing'} is too big for a pocket -- put it down or carry it.")
+            return
         item["location"] = "pocket"
 
 
