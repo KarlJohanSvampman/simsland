@@ -524,7 +524,8 @@ def _once_per_process(world):
                       ("relationship recalibration", "systems.relationship_balance:recalibrate"),
                       ("relationship limits", "systems.relationship_balance:stamp_limits"),
                       ("trim old history", "systems.char_size:slim_all"),
-                      ("ended jobs", "systems.jobs:clear_ended_jobs")):
+                      ("ended jobs", "systems.jobs:clear_ended_jobs"),
+                      ("clothing sizes", "systems.clothing_size:stamp_all")):
         try:
             mod, name = fn.split(":")
             import importlib

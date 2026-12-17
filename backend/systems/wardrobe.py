@@ -118,6 +118,7 @@ def ensure_closet(world, c):
             if item:
                 item["dirty"] = False
                 item["acquired_day"] = ""                # had it all along -- not "new"
+                _stamp_size(item, c)
                 closet.append(item)
         c["_closet_stocked"] = True
         c["_closet_version"] = CLOSET_VERSION
@@ -130,6 +131,7 @@ def ensure_closet(world, c):
             if item:
                 item["dirty"] = False
                 item["acquired_day"] = ""
+                _stamp_size(item, c)
                 closet.append(item)
                 have.add(tid)
         c["_closet_version"] = CLOSET_VERSION
@@ -138,12 +140,24 @@ def ensure_closet(world, c):
 
 # ── dressing ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
+def _stamp_size(item, c):
+    from systems.clothing_size import stamp
+    stamp(item, c)
+
+
+def _wearable(c, item):
+    if c is None:
+        return True
+    from systems.clothing_size import wearable
+    return wearable(c, item)
+
+
 def _is_sleepwear(item):
     return _SLEEP_TAG in (item.get("tags") or []) or item.get("template_id") == "pyjama_bottoms"
 
 
-def _pick(closet, slot, sleep, rng):
-    items = [i for i in closet if i.get("slot") == slot]
+def _pick(closet, slot, sleep, rng, c=None):
+    items = [i for i in closet if i.get("slot") == slot and _wearable(c, i)]     # not what they've grown out of
     if sleep:
         pref = [i for i in items if _is_sleepwear(i) and not i.get("dirty")] or [i for i in items if _is_sleepwear(i)]
     else:
@@ -189,9 +203,9 @@ def dress(world, c, sleep=False):
         if c["worn"].get(slot):
             continue
         item = next((i for i in closet if i.get("id") in (pick_keen or ()) and i.get("slot") == slot), None) \
-            or _pick(closet, slot, sleep, rng)
+            or _pick(closet, slot, sleep, rng, c)
         if not item and sleep and slot in ("torso", "underwear"):
-            item = _pick(closet, slot, False, rng)           # an old t-shirt, ordinary underwear, to sleep in
+            item = _pick(closet, slot, False, rng, c)        # an old t-shirt, ordinary underwear, to sleep in
         if item:
             closet.remove(item)
             c["worn"][slot] = item
@@ -235,6 +249,9 @@ def check(world, c):
     if _exempt(world, c):
         return
     asleep = ((c.get("activity") or {}).get("type") or "") in _ASLEEP
+    if not asleep and any(i and not _wearable(c, i) for s, i in (c.get("worn") or {}).items() if s in ("torso", "legs")):
+        change(world, c, sleep=False)                   # can't keep wearing what they've grown out of
+        return
     if asleep and not _wearing_sleepwear(c):
         change(world, c, sleep=True)
     elif not asleep and (c.get("is_nude") or _wearing_sleepwear(c)):
@@ -352,12 +369,18 @@ def put_away_new(world, c):
     if not new:
         return
     closet = ensure_closet(world, c)
+    chars = world.get("characters") or {}
     for i in new:
         inv.remove(i)
         i["location"] = "closet"
         i.setdefault("acquired_day", _today(world))
         i.setdefault("dirty", False)
-        closet.append(i)
+        whose = chars.get(i.pop("for_id", None)) or c       # bought for a child: in the child's closet, in their size
+        if whose is not c:
+            i["owner_id"] = whose["id"]
+            ensure_closet(world, whose)
+        _stamp_size(i, whose)
+        whose.setdefault("closet", []).append(i)
 
 
 def sweep(world, entry=None):
@@ -370,6 +393,8 @@ def sweep(world, entry=None):
             if not c.get("off_grid") and ((c.get("activity") or {}).get("type") not in _ASLEEP):
                 wear_day(world, c)
             put_away_new(world, c)
+            from systems.clothing_size import check as _size_check
+            _size_check(c, world)
             check(world, c)
         except Exception as exc:                       # noqa: BLE001
             print(f"[wardrobe] {c.get('id')}: {exc!r}")
@@ -426,6 +451,10 @@ def prompt_line(world, c):
         if repeat_days(c) >= 4 and style_sense(c) >= 0.35:
             bits.append("You've worn this most days lately.")
         line = choice_line(c, world)
+        if line:
+            bits.append(line)
+        from systems.clothing_size import prompt_line as _size_line
+        line = _size_line(c, world)
         if line:
             bits.append(line)
     except Exception:                                      # noqa: BLE001

@@ -96,8 +96,8 @@ def tags(item):
     return set((item or {}).get("tags") or [])
 
 
-def effective_style(item):
-    """An item's style, as worn: dirt and wear take it down."""
+def effective_style(item, wearer=None):
+    """An item's style, as worn: dirt and wear take it down, and so does a bad fit on the wearer."""
     base = item.get("style")
     try:
         base = float(base) if base is not None else 0.5
@@ -106,6 +106,9 @@ def effective_style(item):
     cond = item.get("condition")
     cond = 1.0 if cond is None else max(0.0, min(1.0, float(cond)))
     s = base * (0.55 + 0.45 * cond)
+    if wearer is not None:
+        from systems.clothing_size import style_factor
+        s *= style_factor(wearer, item)
     return s * 0.5 if item.get("dirty") else s
 
 
@@ -118,9 +121,9 @@ def worn_core(c):
     return {s: worn.get(s) for s in ("torso", "undershirt", "legs", "feet", "outerwear") if worn.get(s)}
 
 
-def outfit_style(items):
+def outfit_style(items, wearer=None):
     items = [i for i in items if i]
-    return sum(effective_style(i) for i in items) / len(items) if items else 0.0
+    return sum(effective_style(i, wearer) for i in items) / len(items) if items else 0.0
 
 
 def signature(c):
@@ -236,6 +239,10 @@ def fits(c, occasion):
     top = w.get("torso") or w.get("undershirt")
     if not top or not w.get("legs"):
         return False, "you're not dressed"
+    from systems.clothing_size import wearable
+    small = [i for i in w.values() if not wearable(c, i)]
+    if small:
+        return False, f"your {_name(small[0])} doesn't fit you any more"
     if occasion != "home":
         dirty = [i for i in w.values() if i.get("dirty") and i.get("slot") != "feet"]
         if dirty:
@@ -249,7 +256,7 @@ def fits(c, occasion):
         if not (tags(w["legs"]) & spec["want"]) and not (tags(top) & spec["want"]):
             return False, f"what you have on isn't for {spec['label']}"
     need = spec["style"] * (0.5 + 0.6 * style_sense(c))
-    if need and outfit_style(list(w.values())) < need:
+    if need and outfit_style(list(w.values()), c) < need:
         return False, f"what you have on isn't smart enough for {spec['label']}"
     return True, None
 
@@ -262,7 +269,7 @@ def _score(c, item, occasion, recent):
     s = 2.0 * len(t & spec["want"]) - 6.0 * (bool(t & spec["avoid"]) and not (t & spec["want"]))
     if "sleep" in t and occasion != "home" and not (t & (spec["want"] - {"casual"})):
         s -= 8                                             # sweatpants: for the gym, not for going out
-    s += (1 + 3 * style_sense(c)) * effective_style(item)
+    s += (1 + 3 * style_sense(c)) * effective_style(item, c)
     if item.get("dirty"):
         s -= 6 if occasion != "home" else 1
     if item.get("template_id") in recent:
@@ -285,9 +292,11 @@ def options(c, world, occasion, n=3):
     worn = c.get("worn") or {}
     by = {}
     for slot in ("top", "legs", "feet", "outerwear"):
-        pool = [i for i in closet if (i.get("slot") in TOPS if slot == "top" else i.get("slot") == slot)]
+        from systems.clothing_size import wearable
+        pool = [i for i in closet if (i.get("slot") in TOPS if slot == "top" else i.get("slot") == slot)
+                and wearable(c, i)]
         cur = worn.get(slot) if slot != "top" else (worn.get("torso") or worn.get("undershirt"))
-        if cur:
+        if cur and wearable(c, cur):
             pool.append(cur)                              # what they have on can stay part of it
         pool.sort(key=lambda i: _score(c, i, occasion, recent), reverse=True)
         by[slot] = pool
@@ -313,7 +322,7 @@ def options(c, world, occasion, n=3):
         seen.add(key)
         items = [x for x in (top, legs, feet, outer) if x]
         outs.append({"id": "ABC"[len(outs)], "items": [x["id"] for x in items], "label": describe(items),
-                     "style": round(outfit_style(items), 2)})
+                     "style": round(outfit_style(items, c), 2)})
     return outs
 
 
@@ -403,7 +412,7 @@ def wear(c, world, option, occasion=None, rng=random, at_home=True):
         it["location"] = "worn"
     for s in ("underwear", "socks"):                       # fresh ones where they took the old off
         if not c["worn"].get(s):
-            fresh = _pick(closet, s, False, rng)
+            fresh = _pick(closet, s, False, rng, c)
             if fresh:
                 closet.remove(fresh)
                 c["worn"][s] = fresh
@@ -608,7 +617,7 @@ def notable(viewer, wearer, world):
         return None
     eye = style_sense(viewer)
     first = str(wearer.get("name") or "they").split(" ")[0]
-    style = outfit_style(w.values())
+    style = outfit_style(w.values(), wearer)
     today = _today(world)
     new = [i for i in w.values() if i.get("acquired_day") and i.get("acquired_day") >= _days_ago(world, 3)
            and (i.get("times_worn") or 0) <= 2]
@@ -624,6 +633,10 @@ def notable(viewer, wearer, world):
                          f"again -- most days lately. Do they ever buy new clothes?")
     if worn_out:
         return "tease", f"{first}'s {_name(worn_out[0])} is looking worn out."
+    from systems.clothing_size import fit_word
+    snug = [i for i in w.values() if fit_word(wearer, i) in ("tight", "loose")]
+    if snug and eye >= 0.5:
+        return "tease", f"{first}'s {_name(snug[0])} looks a bit {fit_word(wearer, snug[0])} on them."
     if dirty and eye >= 0.4:
         return "tease", f"{first}'s {_name(dirty[0])} could do with a wash."
     return None
