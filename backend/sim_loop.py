@@ -522,7 +522,8 @@ def _once_per_process(world):
                       ("stale missing items", "systems.item_fetch:resolve_all_missing"),
                       ("relationship recalibration", "systems.relationship_balance:recalibrate"),
                       ("relationship limits", "systems.relationship_balance:stamp_limits"),
-                      ("trim old history", "systems.char_size:slim_all")):
+                      ("trim old history", "systems.char_size:slim_all"),
+                      ("ended jobs", "systems.jobs:clear_ended_jobs")):
         try:
             mod, name = fn.split(":")
             import importlib

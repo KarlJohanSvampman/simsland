@@ -1113,17 +1113,24 @@ def update_agent(
         now_minute = world.get("calendar", {}).get("minute_of_day", -1)
         snooze = c.get("_alarm_snooze")
         # The minutes that matter while asleep are known: the alarm's and a snooze's recheck (brain/agent_wake.py).
+        from systems.work_attendance import work_alarm_minute, next_work_alarm_minute
+        work_alarm = work_alarm_minute(c, world) if act_type == "sleep" else None   # everyone with a job has one
         if act_type == "sleep":
             from brain import agent_wake
             if alarm and alarm.get("minute_of_day") is not None and not snooze:
                 agent_wake.wake_at_minute(c, world, alarm["minute_of_day"], "alarm")
+            if not snooze:
+                nxt = next_work_alarm_minute(c, world)
+                if nxt is not None:
+                    agent_wake.wake_at_minute(c, world, nxt, "work_alarm")
             if snooze and snooze.get("next_check_minute") is not None:
                 agent_wake.wake_at_minute(c, world, snooze["next_check_minute"], "alarm_snooze")
         _bed_cooldown_end = c.get("_bedtime_interrupt_tick", -10 ** 9) + 600
         if world.get("tick", 0) < _bed_cooldown_end:
             from brain import agent_wake
             agent_wake.wake_at(c, world, agent_wake.at_tick(world, _bed_cooldown_end), "bedtime_cooldown")
-        alarm_ringing = act_type == "sleep" and alarm and alarm.get("minute_of_day") == now_minute and not snooze
+        alarm_ringing = act_type == "sleep" and not snooze and (
+            (alarm and alarm.get("minute_of_day") == now_minute) or work_alarm == now_minute)
         alarm_rechecking = act_type == "sleep" and snooze and snooze.get("next_check_minute") == now_minute
 
         if alarm_ringing or alarm_rechecking:

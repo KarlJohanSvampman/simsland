@@ -407,6 +407,7 @@ def dismiss(c, world, why):
     if slot:
         slot["filled"] = max(0, slot["filled"] - 1)
     c["employed"], c["job_searching"], c["job_id"] = False, True, None
+    jobs.clear_job(c, world)
     _remember(c, world, f"I was fired: {why}.", ["job", "fired", "stress"], importance=0.9,
               people=[boss["id"]] if boss else None)
     c["stress"] = min(100.0, (c.get("stress") or 0) + 30)
@@ -639,3 +640,56 @@ def daily(world, entry=None):
 
 _scheduler.register_recurring(OWNER, sweep, SWEEP_S, offset=3)
 _scheduler.register_daily(OWNER + ":daily", daily, at=5 * 3600 + 30 * 60)
+
+
+# ---- the workday alarm ----------------------------------------------------------------------------------------------------------------
+# Live 2026-12-10..14: shifts missed asleep ("you were sleep") -- nobody woke a sleeping grown-up for work; only an alarm the model
+# itself thought to set could. Everyone with a job has one set for work days: an hour before the shift (WORK_ALARM_LEAD_MIN), unless
+# their own alarm already rings earlier. It can still fail to wake them (the snooze roll in brain/agent_loop.py), as alarms do.
+WORK_ALARM_LEAD_MIN = 60
+_WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+
+
+def _work_start(blocks):
+    b = next((b for b in blocks or [] if b.get("activity") == "work" and b.get("start")), None)
+    if not b:
+        return None
+    try:
+        h, m = (int(x) for x in str(b["start"]).split(":")[:2])
+    except ValueError:
+        return None
+    return h * 60 + m
+
+
+def _alarm_for(c, start):
+    if start is None:
+        return None
+    minute = max(0, start - WORK_ALARM_LEAD_MIN)
+    own = (c.get("phone_alarm") or {}).get("minute_of_day")
+    if own is not None and own <= minute:
+        return None                                      # their own alarm goes off first
+    return minute
+
+
+def work_alarm_minute(c, world):
+    """Today's workday alarm (minute of day), or None: no job, no shift today, called in, or their own alarm is earlier."""
+    if not c.get("employed") or (c.get("age") or 0) < 16 or called_in(c, world):
+        return None
+    from systems.offgrid import _todays_schedule_blocks
+    return _alarm_for(c, _work_start(_todays_schedule_blocks(c, world)))
+
+
+def next_work_alarm_minute(c, world):
+    """The next workday alarm to wake for -- today's if it's still ahead, else tomorrow's (for scheduling the wake-up)."""
+    if not c.get("employed") or (c.get("age") or 0) < 16:
+        return None
+    now = (world.get("calendar") or {}).get("minute_of_day", 0)
+    today = work_alarm_minute(c, world)
+    if today is not None and today > now:
+        return today
+    day = str((world.get("calendar") or {}).get("weekday") or "").lower()
+    if day not in _WEEKDAYS:
+        return None
+    tomorrow = _WEEKDAYS[(_WEEKDAYS.index(day) + 1) % 7]
+    blocks = [b for b in (((c.get("schedule") or {}).get("week") or {}).get(tomorrow) or []) if not b.get("date")]
+    return _alarm_for(c, _work_start(blocks))
