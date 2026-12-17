@@ -62,9 +62,24 @@ function render(el, ctx) {
         <div style="margin-left:18px;font-size:11px;opacity:.65">values: ${esc((i.values || []).join(", "))}${i.why ? ` · fits their ${esc(pretty(i.why))}` : ""}</div></div>`).join("")
     : ctx.empty("No one they look up to yet.");
   const recent = (d.recent || []).length
-    ? d.recent.map((r) => `<div class="memoryRow" style="padding:2px 0;font-size:12px">${r.kind === "music" ? "🎵" : "📺"} ${esc(r.what)}
+    ? d.recent.map((r) => `<div class="memoryRow" style="padding:2px 0;font-size:12px">${r.kind === "music" ? "🎵" : r.kind === "game" ? "🎮" : "📺"} ${esc(r.what)}
         <span style="opacity:.65">· ${esc(pretty(r.genre))} · ${esc(ctx.clock ? ctx.clock(r.tick) : String(r.tick))}</span></div>`).join("")
     : ctx.empty("Nothing yet.");
-  el.innerHTML = ctx.section("TV", tv) + ctx.section("Music", music) + ctx.section("Sports", sports)
-    + ctx.section("Idols", idols) + ctx.section("Looks up to", insp) + ctx.section("Lately", recent);
+  const g = d.games || {}, st = g.stats || null;
+  const games = `
+    <div>${chips(g.genres, esc) || ctx.empty("Not much of a gamer.")}</div>
+    ${(g.titles || []).map((t) => `<div class="memoryRow" style="padding:3px 0">🎮 <b>${esc(t.title)}</b> <span style="opacity:.7">· ${esc(pretty(t.genre))}</span></div>`).join("")}
+    ${st ? `<div style="opacity:.75;margin-top:4px">Skill ${Math.round((st.level || 0) * 100)}/100 · played ${st.played || 0} · won ${st.wins || 0} · lost ${st.losses || 0}</div>` : ""}
+    ${(d.esports || []).map((t) => `<div class="memoryRow" style="padding:3px 0">🏆 follows <b>${esc(t.name)}</b> <span style="opacity:.7">(e-sports)</span></div>`).join("")}`;
+  const tr = d.trends || {};
+  const heard = (tr.exposure || []).length
+    ? tr.exposure.slice(0, 12).map((e) => `<div class="memoryRow" style="padding:2px 0">💬 <b>${esc(e.tag)}</b>
+        <span style="opacity:.7">· ${esc(pretty(e.category))} · heard ${e.n}× · last via ${esc(e.how || "?")}</span></div>`).join("")
+    : ctx.empty("Hasn't picked up on any trends yet.");
+  const hot = (tr.trending || []).slice(0, 15).map((x) => `<span title="${esc(pretty(x.category))}${x.subcategory ? " / " + esc(pretty(x.subcategory)) : ""}"
+      style="margin:2px;display:inline-block;padding:1px 7px;border-radius:9px;background:rgba(255,140,0,${(0.15 + 0.5 * (x.heat || 0)).toFixed(2)});font-size:12px">${esc(x.tag)}</span>`).join("");
+  el.innerHTML = ctx.section("TV", tv) + ctx.section("Music", music) + ctx.section("Games", games)
+    + ctx.section("Sports", sports) + ctx.section("Idols", idols) + ctx.section("Looks up to", insp)
+    + ctx.section("Keeps hearing about", heard) + ctx.section("Trending now (top 15 of 50)", hot)
+    + ctx.section("Lately", recent);
 }

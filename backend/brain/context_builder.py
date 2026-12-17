@@ -782,6 +782,9 @@ def build_available_actions(c, world):
                 action_types.append("change_combination")
     except Exception:                                       # noqa: BLE001
         pass
+    if (c.get("age") or 0) >= 4 and any(p.get("template") == "gaming_console" and p.get("building_id") == c.get("building_id")
+                                        for p in world.get("props") or []):
+        action_types.append("play_video_game")              # systems/video_games.py
     try:                                                    # ultimatums (systems/conditional_demands.py)
         from systems.conditional_demands import mine as _ultimatums
         if (c.get("age") or 0) >= 8:
@@ -1442,6 +1445,8 @@ def build_available_actions(c, world):
         "held_stack_names":      held_stack_names,
         "hands":                 __import__("systems.hands", fromlist=["context_line"]).context_line(c),
         "fandom":                __import__("systems.fandom", fromlist=["prompt_line"]).prompt_line(c, world),
+        "games":                 __import__("systems.video_games", fromlist=["context_line"]).context_line(c, world),
+        "trends":                __import__("systems.trends", fromlist=["prompt_line"]).prompt_line(c, world),
         "ultimatums":            __import__("systems.conditional_demands", fromlist=["prompt_line"]).prompt_line(c, world),
         "locks":                 __import__("systems.prop_locks", fromlist=["owned_line"]).owned_line(c, world),
         "held_item":             (

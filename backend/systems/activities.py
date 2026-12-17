@@ -63,6 +63,7 @@ INTERACTION_ANIMATIONS = {
 
     # --- screens / entertainment ---
     "watch_tv":     {"walking": "walk", "using": "sit_idle",   "finishing": "stand_up"},
+    "play_video_game": {"walking": "walk", "using": "sit_idle", "finishing": "stand_up"},
     "use_computer": {"walking": "walk", "using": "sit_idle",   "finishing": "stand_up"},
     "play_computer_game": {"walking": "walk", "using": ["work", "work_type"], "finishing": "stand_up"},
     "watch_online_videos": {"walking": "walk", "using": ["work", "work_read"], "finishing": "stand_up"},
@@ -1216,6 +1217,8 @@ ACTIVITIES = {
     # at the home computer (anchor computer_use): what worry relief and idle time can start by themselves
     "play_computer_game": {"interaction": "computer_use", "base_duration_minutes": 60, "interruptible": True,
                            "category": "leisure"},
+    "play_video_game": {"interaction": "play_games", "base_duration_minutes": 45, "interruptible": True,
+                        "category": "leisure"},          # on a console, in front of its TV (systems/video_games.py)
     "watch_online_videos": {"interaction": "computer_use", "base_duration_minutes": 40, "interruptible": True,
                             "category": "leisure"},
 
@@ -1401,6 +1404,7 @@ _ACTIVITY_POSTURE = {
     "masturbate_to_porn_tv": "sitting_seat",
     "masturbate_in_bed": "lying",
     "watch_tv": "sitting_seat",
+    "play_video_game": "sitting_seat",
 }
 
 

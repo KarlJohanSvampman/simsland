@@ -381,6 +381,12 @@ def _r_outfit(kind):
     return resolve
 
 
+def _r_trends(c, other, world, t):
+    """What everyone's talking about -- the trend they keep coming across (systems/trends.py)."""
+    from systems.trends import topic_subject
+    return topic_subject(c, other, world)
+
+
 def _r_upcoming(c, other, world, t):
     hit = _r_leisure_event(c, other, world, t)
     if hit:
@@ -511,6 +517,7 @@ RESOLVERS = {
     "religion": _r_religion, "rumor": _r_rumor, "mutual_contact": _r_mutual_contact,
     "relationships": _r_relationships, "between_us": _r_between_us, "media": _r_media,
     "outfit_compliment": _r_outfit("compliment"), "outfit_tease": _r_outfit("tease"),
+    "trends": _r_trends,
 }
 
 

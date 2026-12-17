@@ -243,8 +243,9 @@ def _list_ultimatums(world, char_id, scope):
 @router.get("/fandom")
 def fandom(char_id: str, sim_id: str = "default"):
     from systems.fandom import describe
+    from systems.trends import describe as trends_of
     with read_world(sim_id) as world:
         c = (world.get("characters") or {}).get(char_id)
         if not c:
             return {"error": "no such character"}
-        return describe(c, world)
+        return {**describe(c, world), "trends": trends_of(c, world)}

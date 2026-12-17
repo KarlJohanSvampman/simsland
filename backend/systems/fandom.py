@@ -31,7 +31,7 @@ import zlib
 
 from data.fandom_catalog import TV_SHOWS, TV_GENRES, ADULT_GENRES, MUSIC_GENRES, ARTISTS, INSPIRATIONS
 
-VERSION = 1
+VERSION = 2
 FAVOURITE_AFTER = 3
 RECENT_KEPT = 20
 SHOWS = {s[0]: {"id": s[0], "title": s[1], "genre": s[2], "ages": s[3], "about": s[4]} for s in TV_SHOWS}
@@ -86,7 +86,7 @@ def _tv_genres_for(c):
     if age < 13:
         return ["cartoons", "anime", "comedy", "sci_fi", "game_show", "nature", "sports"]
     if age < 20:
-        return ["anime", "reality", "comedy", "sci_fi", "horror", "romance", "sports", "drama"]
+        return ["anime", "reality", "comedy", "sci_fi", "horror", "romance", "sports", "drama", "esports"]
     if age < 60:
         return ["drama", "comedy", "crime", "reality", "sports", "cooking", "documentary", "sci_fi", "news", "soap",
                 "romance", "talk_show", "horror"]
@@ -144,10 +144,33 @@ def ensure(c, world=None):
          "music": {"genres": mg, "artists": artists[:2], "dislikes": r2.sample(m_dis, 1) if m_dis and age >= 10 else []},
          "sports": {"teams": teams, "watches": bool(teams) or "sports" in genres},
          "idols": [i for i in idols if i],
+         "games": _seed_games(c, r),
+         "esports": _seed_esports(c, r, hobbies),
          "inspirations": pick_inspirations(c),
          "counts": (f or {}).get("counts") or {}, "recent": (f or {}).get("recent") or []}
     c["fandom"] = f
     return f
+
+
+def _seed_games(c, r):
+    from data.fandom_catalog import GAMES, GAME_GENRES, RATING_AGE
+    age = _age(c)
+    hob = " ".join(str(h.get("name") if isinstance(h, dict) else h) for h in (c.get("hobbies") or [])).lower()
+    keen = 6 <= age < 30 or "video" in hob or "esport" in hob
+    if not keen and r.random() < 0.6:
+        return {"genres": [], "titles": []}
+    ok = [g for g in GAMES if age >= RATING_AGE[g[4]]]
+    gen = r.sample(sorted({g[2] for g in ok}), min(2, len({g[2] for g in ok}))) if ok else []
+    titles = [g[0] for g in ok if g[2] in gen]
+    r.shuffle(titles)
+    return {"genres": gen, "titles": titles[:2]}
+
+
+def _seed_esports(c, r, hobbies):
+    from data.fandom_catalog import ESPORTS_TEAMS
+    if not ("esport" in hobbies or (10 <= _age(c) < 35 and r.random() < 0.25)):
+        return {"teams": []}
+    return {"teams": [r.choice(ESPORTS_TEAMS)[0]]}
 
 
 def pick_inspirations(c):
@@ -276,6 +299,9 @@ def _already_on(world, c, tv_id):
         if o is c:
             continue
         a = o.get("activity") or {}
+        if a.get("type") == "play_video_game" and a.get("target_id") == tv_id and a.get("game"):
+            return ({"id": f"gaming_{a['game']['id']}", "title": f"{str(o.get('name') or '').split(' ')[0]} playing "
+                                                               f"{a['game']['title']}", "genre": "gaming"}, o)
         if a.get("type") == "watch_tv" and a.get("target_id") == tv_id and a.get("program") and a.get("phase") != "walking":
             return a["program"], o
     return None, None
@@ -391,8 +417,15 @@ def prompt_line(c, world):
     bits.append("you listen to " + (", ".join(arts) + " and other " if arts else "")
                 + "/".join(g.replace("_", " ") for g in f["music"]["genres"][:3]))
     teams = _team_names(world, f["sports"]["teams"])
+    from data.fandom_catalog import ESPORTS_TEAMS, GAMES
+    et = {t[0]: t[1] for t in ESPORTS_TEAMS}
+    teams += [et[t] for t in (f.get("esports") or {}).get("teams") or [] if t in et]
     if teams:
         bits.append("you follow " + ", ".join(teams))
+    gt = {g[0]: g[1] for g in GAMES}
+    games = [gt[g] for g in (f.get("games") or {}).get("titles") or [] if g in gt]
+    if games:
+        bits.append("you play " + ", ".join(games))
     line = ("Tastes: " + "; ".join(bits) + ".") if bits else ""
     insp = [INSP[i["id"]] for i in f["inspirations"] if i.get("id") in INSP]
     if insp:
@@ -424,6 +457,12 @@ def describe(c, world):
                    "watches": f["sports"]["watches"]},
         "idols": [{"id": i, "name": (celebs.get(i) or {}).get("name") or i, "category": (celebs.get(i) or {}).get("category")}
                   for i in f["idols"]],
+        "games": {"genres": (f.get("games") or {}).get("genres") or [],
+                  "titles": [{"id": g[0], "title": g[1], "genre": g[2]} for g in __import__("data.fandom_catalog", fromlist=["GAMES"]).GAMES
+                             if g[0] in ((f.get("games") or {}).get("titles") or [])],
+                  "stats": c.get("game_stats")},
+        "esports": [{"id": t[0], "name": t[1], "game": t[2]} for t in __import__("data.fandom_catalog", fromlist=["ESPORTS_TEAMS"]).ESPORTS_TEAMS
+                    if t[0] in ((f.get("esports") or {}).get("teams") or [])],
         "inspirations": [dict(INSP[i["id"]], why=i.get("why")) for i in f["inspirations"] if i.get("id") in INSP],
         "recent": list(reversed(f.get("recent") or []))[:12],
         "counts": f.get("counts") or {},
