@@ -1441,6 +1441,7 @@ def build_available_actions(c, world):
         "active_incidents":      active_incidents,
         "held_stack_names":      held_stack_names,
         "hands":                 __import__("systems.hands", fromlist=["context_line"]).context_line(c),
+        "fandom":                __import__("systems.fandom", fromlist=["prompt_line"]).prompt_line(c, world),
         "ultimatums":            __import__("systems.conditional_demands", fromlist=["prompt_line"]).prompt_line(c, world),
         "locks":                 __import__("systems.prop_locks", fromlist=["owned_line"]).owned_line(c, world),
         "held_item":             (

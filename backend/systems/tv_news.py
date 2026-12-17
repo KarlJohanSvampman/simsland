@@ -43,6 +43,8 @@ def watchers(world):
             tv = act.get("target_id")
         elif c.get("_relaxing") and c.get("view_target_id"):
             tv = c["view_target_id"]
+        if tv and (act.get("program") or {}).get("genre") not in (None, "news"):
+            continue                                       # a show or a game on: not the news (systems/fandom.py)
         if tv:
             out.setdefault(tv, []).append(c)
     return out
