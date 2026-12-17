@@ -354,7 +354,7 @@ OUTPUT FORMAT  (strict JSON, no other text)
 _ID_ONLY_KEYS = (
     "open_proposals", "snoopable_devices", "wearable_items", "worn_slots",
     "assembly_boxes", "tile_boxes", "paint_buckets", "nearby_walls",
-    "held_stack_names", "held_item", "active_incidents", "hands",
+    "held_stack_names", "held_item", "active_incidents", "hands", "ultimatums",
 )
 
 
@@ -406,6 +406,7 @@ _ID_ONLY_LABELS = {
     "nearby_walls":      "Nearby walls",
     "held_stack_names":  "What's in your stack",
     "hands":             "Your hands",
+    "ultimatums":        "Ultimatums",
     "active_incidents":  "Things happening nearby",
 }
 

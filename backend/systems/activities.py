@@ -1971,6 +1971,16 @@ def execute_activity(
     if activity_type in ("retrieve_item", "return_item"):
         return _execute_retrieve_or_return(c, world, act)
 
+    if act.get("target_id") and (c.get("prop_bans") or {}).get(act.get("target_id")):   # an ultimatum's ban
+        from systems.conditional_demands import prop_banned
+        ban = prop_banned(c, world, act.get("target_id"))
+        if ban:
+            c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+                f"You're not allowed to use the {ban.get('name') or 'it'} -- the ultimatum.")
+            from systems.occupancy import interrupt_activity
+            interrupt_activity(c, world, reason="not allowed to use it", outcome="interrupted")
+            return False
+
     if activity_type == "change_outfit":                    # to their room, change (systems/outfits.py)
         from systems.outfits import execute as _change_outfit
         return _change_outfit(c, world, act)
