@@ -52,6 +52,7 @@ import systems.ai_blackout   # noqa: F401 -- the AI not answering: confusion, an
 import social.tick           # noqa: F401 -- social discourse: handlers, the old-data conversion, upkeep
 import systems.rifts          # noqa: F401 -- registers the rift timers and the hourly standing scan
 import brain.intention_history  # noqa: F401 -- finished intentions, for the inspector
+import systems.outfits   # noqa: F401 -- dressing for the occasion, style, compliments and teasing
 import systems.wardrobe  # noqa: F401 -- clothes: dressed awake, pyjamas asleep, laundry (every 10 sim-minutes + activity events)
 import systems.screen_activity  # noqa: F401 -- what's on their phone / computer, and what came of it
 import systems.personal_space  # noqa: F401 -- nobody stands on top of anybody (every 2 sim-seconds)

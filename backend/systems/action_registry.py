@@ -159,6 +159,7 @@ ACTION_SPECS = {
     "take_from_stack":  {"group": "item", "target": "item", "doc": "Take one item out of your stack."},
     "pocket_item":      {"group": "item", "target": "item", "doc": "Put your held item away."},
     "wear":             {"group": "item", "target": "item", "doc": "Put on a wearable item."},
+    "change_outfit":    {"group": "item", "target": "none", "detail": "about", "doc": "Change into another outfit from your closet (at home, in your room): A, B or C when you've been given outfits to choose from, or say what you want to wear (something smart, comfy, for the gym...)."},
     "undress":          {"group": "item", "target": "item", "doc": "Take off a worn item."},
     "wield_item":       {"group": "item", "target": "item", "doc": "Ready a weapon-capable item in hand."},
     "trash":            {"group": "item", "target": "prop", "doc": "Throw a prop away."},

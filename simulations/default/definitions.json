@@ -29352,6 +29352,16 @@
     }
   },
   "trait_templates": {
+    "fashion_conscious": {
+      "name": "Fashion-Conscious",
+      "polarity": "neutral",
+      "description": "Has a keen eye for clothes and style: dresses with care for the occasion, notices what others wear, and minds being seen in the same thing again.",
+      "need_modifiers": {},
+      "skill_modifiers": {},
+      "behavior_flags": [
+        "fashion_conscious"
+      ]
+    },
     "cognition_logical": {
       "name": "Logical Cognition",
       "polarity": "neutral",

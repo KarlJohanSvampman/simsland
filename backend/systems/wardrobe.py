@@ -33,6 +33,12 @@ _DAY_SLOTS = ("underwear", "socks", "torso", "legs", "feet")
 _SLEEP_TAG = "sleep"
 
 LAUNDRY_PILE = 8
+CLOSET_VERSION = 2                # 2: sportswear, something to go out in, swimwear for some (systems/outfits.py)
+# days of wear before a piece needs washing (worn at all that day counts as a day)
+DIRTY_AFTER = {"underwear": 1, "socks": 1, "undershirt": 1, "torso": 2, "legs": 4, "outerwear": 10, "neck": 10,
+               "head": 14, "hands": 14}
+WEAR_PER_DAY = 0.004              # condition lost per day worn (1.0 new; below 0.3 it looks worn out)
+WEAR_PER_WASH = 0.008
 CHECK_EVERY = 600                 # sim seconds between sweeps (nude while awake, laundry pile)
 UNDRESSED_ON_PURPOSE_TICKS = 1800
 _ASLEEP = {"sleep", "nap", "take_nap"}
@@ -74,20 +80,59 @@ def starter_kit(world, c):
     kit += [rng.choice(_SHOES), rng.choice(_OUTER), "pyjama_bottoms"]
     if 22 <= age < 65 and c.get("occupation") not in (None, "", "none"):
         kit += ["shirt_dress", "suit_trousers" if male else rng.choice(["suit_trousers", "dress_casual"]), "shoes_dress"]
+    kit += extra_kit(world, c)
     return [t for t in kit if _fits(world, c, t)]
 
 
+def extra_kit(world, c):
+    """Version 2 of the starter wardrobe (systems/outfits.py's occasions): something to exercise in, something to go out
+    in, swimwear for some; a little more for the ones who care how they look."""
+    rng = random.Random(f"wardrobe2:{c.get('id')}")
+    age, male = c.get("age") or 30, (c.get("sex") or "male") == "male"
+    kit = ["sweatpants", rng.choice(["running_shoes", "gym_shoes"])]
+    kit += ["compression_shirt" if male else "sports_bra", "tank_top"]
+    if rng.random() < 0.6:
+        kit.append("swimwear")
+    if age >= 14:
+        kit += [rng.choice(["jacket_denim", "shirt_flannel"]) if male else rng.choice(["dress_casual", "top_crop", "jacket_denim"])]
+    try:
+        from systems.outfits import style_sense
+        keen = style_sense(c) >= 0.6
+    except Exception:                                    # noqa: BLE001
+        keen = False
+    if keen and age >= 14:
+        kit += [rng.choice(["fedora", "necklace_chain", "sunglasses"] if male else ["necklace_chain", "purse", "sunglasses"]),
+                rng.choice(["jeans_black", "sneakers_white", "jacket_denim"])]
+    if age >= 18 and male and rng.random() < 0.5:
+        kit.append("necktie")
+    return kit
+
+
 def ensure_closet(world, c):
-    """Stock c's closet once (existing characters too: lazily, the first time anyone looks)."""
-    if c.get("_closet_stocked"):
-        return c.setdefault("closet", [])
+    """Stock c's closet once (existing characters too: lazily, the first time anyone looks); topped up to the current
+    CLOSET_VERSION once."""
     closet = c.setdefault("closet", [])
-    for tid in starter_kit(world, c):
-        item = _make(world, c, tid)
-        if item:
-            item["dirty"] = False
-            closet.append(item)
-    c["_closet_stocked"] = True
+    if not c.get("_closet_stocked"):
+        for tid in starter_kit(world, c):
+            item = _make(world, c, tid)
+            if item:
+                item["dirty"] = False
+                item["acquired_day"] = ""                # had it all along -- not "new"
+                closet.append(item)
+        c["_closet_stocked"] = True
+        c["_closet_version"] = CLOSET_VERSION
+    elif (c.get("_closet_version") or 1) < CLOSET_VERSION:
+        have = {i.get("template_id") for i in closet} | {i.get("template_id") for i in (c.get("worn") or {}).values() if i}
+        for tid in extra_kit(world, c):
+            if tid in have or not _fits(world, c, tid):
+                continue
+            item = _make(world, c, tid)
+            if item:
+                item["dirty"] = False
+                item["acquired_day"] = ""
+                closet.append(item)
+                have.add(tid)
+        c["_closet_version"] = CLOSET_VERSION
     return closet
 
 
@@ -131,10 +176,20 @@ def dress(world, c, sleep=False):
     if not sleep and _outdoor_weather_cold(world):
         slots = slots + ("outerwear",)
     put_on = []
+    pick_keen = None
+    if not sleep:
+        try:                                               # the ones who care pick what goes together, for the day ahead
+            from systems.outfits import options, style_sense, _pick_for
+            if style_sense(c) >= 0.5:
+                opts = options(c, world, "errand", n=2)
+                pick_keen = {iid for iid in (_pick_for(c, opts, rng) or {}).get("items") or []}
+        except Exception:                                  # noqa: BLE001
+            pick_keen = None
     for slot in slots:
         if c["worn"].get(slot):
             continue
-        item = _pick(closet, slot, sleep, rng)
+        item = next((i for i in closet if i.get("id") in (pick_keen or ()) and i.get("slot") == slot), None) \
+            or _pick(closet, slot, sleep, rng)
         if not item and sleep and slot in ("torso", "underwear"):
             item = _pick(closet, slot, False, rng)           # an old t-shirt, ordinary underwear, to sleep in
         if item:
@@ -142,6 +197,12 @@ def dress(world, c, sleep=False):
             c["worn"][slot] = item
             put_on.append(item.get("name") or item.get("template_id"))
     recompute_nudity_state(c)
+    if not sleep and put_on:
+        try:
+            from systems.outfits import log_today
+            log_today(c, world)
+        except Exception:                                  # noqa: BLE001
+            pass
     return put_on
 
 
@@ -230,7 +291,25 @@ def launder_closets(world, household):
     """A load is done (systems/task_process.py::_laundry_on_complete): everyone's dirty clothes are clean again."""
     from systems.clothing import launder_item
     from brain.intentions import remove_intention
-    for m in _members(world, household):
+    members = _members(world, household)
+    by_id = {m["id"]: m for m in members}
+    homes = set(household.get("building_ids") or []) | ({household.get("home_id")} if household.get("home_id") else set())
+    placed = world.get("placed_items") or {}
+    for iid, item in list(placed.items()):          # what was left on the floor goes in the wash, then back in its closet
+        owner = by_id.get(item.get("owner_id") or item.get("left_by"))
+        if owner and item.get("slot") and item.get("building_id") in homes and not item.get("kept_here"):
+            placed.pop(iid, None)
+            item["location"] = "closet"
+            for k in ("x", "y", "placed_by", "placed_at_tick", "left_by", "room_id"):
+                item.pop(k, None)
+            item["dirty"] = True
+            owner.setdefault("closet", []).append(item)
+            try:
+                from sim_loop import _mark_dirty
+                _mark_dirty(world, placed_item_ids={iid})
+            except Exception:                              # noqa: BLE001
+                pass
+    for m in members:
         for item in m.get("closet") or []:
             if item.get("dirty"):
                 launder_item(item)
@@ -240,9 +319,57 @@ def launder_closets(world, household):
             pass
 
 
+def _today(world):
+    cal = world.get("calendar") or {}
+    return f"{cal.get('year')}-{cal.get('month')}-{cal.get('day')}"
+
+
+def wear_day(world, c):
+    """Once a day for each thing they have on: a day's wear (times_worn, days_since_wash, condition), and dirty once it's
+    been worn as long as that kind of thing goes between washes (DIRTY_AFTER). Before (clothing.tick_clothing_dirty): a
+    1% roll every slow tick -- most clothes were dirty within the hour, and nothing was counted."""
+    today = _today(world)
+    for slot, item in (c.get("worn") or {}).items():
+        if not item or slot == "hair" or item.get("last_worn_day") == today:
+            continue
+        item["last_worn_day"] = today
+        item["times_worn"] = int(item.get("times_worn") or 0) + 1
+        item["days_since_wash"] = int(item.get("days_since_wash") or 0) + 1
+        item["condition"] = round(max(0.0, float(item.get("condition") if item.get("condition") is not None else 1.0)
+                                      - WEAR_PER_DAY), 4)
+        if slot != "feet" and item["days_since_wash"] >= DIRTY_AFTER.get(slot, 7):
+            item["dirty"] = True
+
+
+def put_away_new(world, c):
+    """Clothes they've bought (in their pockets or bags) go in the closet at home -- new ones marked as new."""
+    hh = (world.get("households") or {}).get(c.get("household_id")) or {}
+    if c.get("off_grid") or c.get("building_id") not in (set(hh.get("building_ids") or []) | {hh.get("home_id")}):
+        return
+    inv = c.get("inventory") or []
+    new = [i for i in inv if isinstance(i, dict) and i.get("slot") and i.get("slot") != "hair"
+           and not ({"uniform", "disguise"} & set(i.get("tags") or [])) and i.get("location") in (None, "pocket", "held")]
+    if not new:
+        return
+    closet = ensure_closet(world, c)
+    for i in new:
+        inv.remove(i)
+        i["location"] = "closet"
+        i.setdefault("acquired_day", _today(world))
+        i.setdefault("dirty", False)
+        closet.append(i)
+
+
 def sweep(world, entry=None):
     for c in (world.get("characters") or {}).values():
         try:
+            if c.get("_closet_stocked"):
+                ensure_closet(world, c)                     # the version top-up
+                for i in list(c.get("closet") or []) + [v for v in (c.get("worn") or {}).values() if v]:
+                    i.setdefault("acquired_day", "")      # what they had before anyone counted
+            if not c.get("off_grid") and ((c.get("activity") or {}).get("type") not in _ASLEEP):
+                wear_day(world, c)
+            put_away_new(world, c)
             check(world, c)
         except Exception as exc:                       # noqa: BLE001
             print(f"[wardrobe] {c.get('id')}: {exc!r}")
@@ -274,8 +401,9 @@ def _on_ended(data, world):
     t = data.get("activity_type") or data.get("type")
     if t in _ASLEEP or t in ("take_shower", "take_bath", "shower", "bath"):
         if t in ("take_shower", "take_bath", "shower", "bath"):
-            for item in (c.get("worn") or {}).values():          # fresh clothes after a wash
-                if item:
+            for slot, item in (c.get("worn") or {}).items():     # fresh underwear and socks after a wash; the rest when due
+                if item and (slot in ("underwear", "socks", "undershirt")
+                             or int(item.get("days_since_wash") or 0) >= DIRTY_AFTER.get(slot, 7)):
                     item["dirty"] = True
         change(world, c, sleep=False)
 
@@ -289,6 +417,19 @@ def prompt_line(world, c):
         bits.append("You're wearing " + ", ".join(n.lower() for n in worn if n) + ".")
     if c.get("_closet_stocked") and _out_of_clean(c) and (c.get("age") or 0) >= 12:
         bits.append("You're out of clean clothes -- the laundry needs doing.")
+    worn_out = [i.get("name") for i in (c.get("worn") or {}).values()
+                if i and (i.get("condition") if i.get("condition") is not None else 1) < 0.3]
+    if worn_out:
+        bits.append(f"Your {worn_out[0].lower()} is worn out -- time for a new one.")
+    try:
+        from systems.outfits import repeat_days, choice_line, style_sense
+        if repeat_days(c) >= 4 and style_sense(c) >= 0.35:
+            bits.append("You've worn this most days lately.")
+        line = choice_line(c, world)
+        if line:
+            bits.append(line)
+    except Exception:                                      # noqa: BLE001
+        pass
     return " ".join(bits)
 
 

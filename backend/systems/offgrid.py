@@ -724,6 +724,10 @@ def send_offgrid(c, world, reason, duration_minutes):
     from systems.childcare_arrangement import maybe_arrange_childcare_before_departure
     maybe_arrange_childcare_before_departure(c, world, reason)
 
+    # Dressed for where they're going -- or a quick change at the door (systems/outfits.py)
+    from systems.outfits import on_departure
+    on_departure(c, world, reason)
+
     # Getting there and back is part of the trip (simulations/<sim>/offgrid_activities.json's distance_km): an errand or an
     # appointment takes its travel time on top. A leisure session's plan already holds its travel (systems/leisure.py).
     c.pop("_trip_travel", None)

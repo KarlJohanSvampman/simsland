@@ -53,6 +53,14 @@ def _person(c, world, oid):
         bits.append("you'd like things to be better between you")
     line = "; ".join(bits) + "."
     lines.append(line[0].upper() + line[1:])
+    try:                                                  # how they look today, if it stands out (systems/outfits.py)
+        from systems.outfits import observer_line
+        other = (world.get("characters") or {}).get(oid)
+        seen = observer_line(c, other, world) if other else None
+        if seen:
+            lines.append(seen)
+    except Exception:                                     # noqa: BLE001
+        pass
     if s <= -20:
         lines.append(f"Thinking little of {nm} makes you shorter with them, less patient, quicker to take what they say "
                      f"the wrong way -- though you can just as well keep out of their way as have it out.")

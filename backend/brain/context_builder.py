@@ -765,6 +765,8 @@ def build_available_actions(c, world):
 
     if wearable_in_inventory or worn_slots:
         action_types.extend(["wear", "undress"])
+    if c.get("closet"):
+        action_types.append("change_outfit")                # systems/outfits.py
 
     # Assembly boxes — prop boxes and tile boxes
     from systems.assembly import assembly_boxes_in_inventory, tile_boxes_in_inventory

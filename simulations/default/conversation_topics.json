@@ -1166,6 +1166,65 @@
    "min_age": 0,
    "drawn_to": {},
    "cooldown_hours": 72
+  },
+  "appearance.outfit_compliment": {
+   "category": "appearance",
+   "label": "How nice they look today (a compliment)",
+   "types": {
+    "praise": 4,
+    "smalltalk": 1
+   },
+   "subject": "outfit_compliment",
+   "keywords": [
+    "outfit",
+    "shirt",
+    "dress",
+    "clothes",
+    "wearing",
+    "look nice",
+    "sharp"
+   ],
+   "sensitivity": 1,
+   "min_age": 5,
+   "drawn_to": {
+    "traits": [
+     "fashion_conscious",
+     "charming",
+     "friendly",
+     "flirty",
+     "kind"
+    ]
+   },
+   "cooldown_hours": 24
+  },
+  "appearance.outfit_tease": {
+   "category": "appearance",
+   "label": "Their clothes -- the same thing again, or worn out (teasing)",
+   "types": {
+    "critique": 3,
+    "smalltalk": 1
+   },
+   "subject": "outfit_tease",
+   "keywords": [
+    "same clothes",
+    "new clothes",
+    "wearing that again",
+    "worn out",
+    "outfit"
+   ],
+   "sensitivity": 1,
+   "min_age": 6,
+   "drawn_to": {
+    "traits": [
+     "blunt",
+     "tactless",
+     "sarcastic",
+     "playful",
+     "mischievous",
+     "fashion_conscious"
+    ]
+   },
+   "cooldown_hours": 72
   }
  }
 }

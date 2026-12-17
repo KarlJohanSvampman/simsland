@@ -3442,6 +3442,12 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
         _route_take_from_stack(c, world, action)
     elif action_type == "pocket_item":
         _route_pocket_item(c, world, action)
+    elif action_type == "change_outfit":
+        from systems.outfits import match_option, start_change
+        words = action.get("about") or action.get("detail") or action.get("option") or action.get("reason") or ""
+        option, occasion = match_option(c, world, words)
+        if option:
+            start_change(c, world, option, occasion)
 
 # =========================================================
 # SOCIAL CONTRACT HANDLERS
