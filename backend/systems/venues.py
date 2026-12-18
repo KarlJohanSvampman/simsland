@@ -367,14 +367,14 @@ def places_for(c, world):
         if what:
             summary += f": {what}"
         out.append({"id": v["id"], "name": v["name"], "kind": s.get("name"), "summary": summary, "_d": d})
+    out.sort(key=lambda e: e.pop("_d"))
+    out = out[:PLACES_SHOWN - 1]
+    # The park is always listed (it's the farthest thing from most homes, so nearest-first used to cut it).
     park = next((z for z in world.get("outdoor_zones") or ZONES if z["id"] == PARK_ID), None)
     if park and park.get("park"):
-        x1, y1, x2, y2 = park["park"]
-        d = _dist(c, (x1 + x2) // 2, (y1 + y2) // 2)
         out.append({"id": PARK_ID, "name": park["name"].replace("the ", ""), "kind": "park",
-                    "summary": "Central Park (always open): a walk, a jog, or sitting in the grass -- time outdoors", "_d": d})
-    out.sort(key=lambda e: e.pop("_d"))
-    return out[:PLACES_SHOWN]
+                    "summary": "Central Park (always open): a walk, a jog, or sitting in the grass -- time outdoors"})
+    return out
 
 
 def _tell(c, text):

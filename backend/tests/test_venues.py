@@ -269,3 +269,12 @@ def test_visit_place_to_a_room_is_a_walk(world, monkeypatch):
     assert moved == ["room:house_1:dining_room_1"] and not c.get("_venue_trip")
     from brain.action_resolver import _ROOM_MOVE_TYPES
     assert "visit_place" in _ROOM_MOVE_TYPES
+
+
+def test_park_listed_even_when_farthest(world, monkeypatch):
+    """Nearest-first used to cut the park for everyone with eight closer places; it's always listed now."""
+    monkeypatch.setattr(V, "PLACES_SHOWN", 2)
+    c = _char(x=95, y=2)
+    world["characters"]["a"] = c
+    ids = [p["id"] for p in V.places_for(c, world)]
+    assert ids[-1] == "central_park" and len(ids) == 2
