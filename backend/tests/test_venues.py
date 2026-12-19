@@ -269,3 +269,28 @@ def test_visit_place_to_a_room_is_a_walk(world, monkeypatch):
     assert moved == ["room:house_1:dining_room_1"] and not c.get("_venue_trip")
     from brain.action_resolver import _ROOM_MOVE_TYPES
     assert "visit_place" in _ROOM_MOVE_TYPES
+
+
+
+def test_all_places_listed_by_relevance(world):
+    """Every place is listed; what matters to them now comes first, with why; distance only breaks ties."""
+    c = _char(x=95, y=2)
+    world["characters"]["a"] = c
+    base = [p["id"] for p in V.places_for(c, world)]
+    assert "central_park" in base and "hospital_1" in base and "corner_store_1" in base
+    c["body"] = {"hunger": 90, "hydration": 80}
+    first = V.places_for(c, world)[0]
+    assert first["id"] == "corner_store_1" and "hungry" in first["summary"], first
+    c["body"] = {"hunger": 10, "hydration": 80}
+    c["lt_needs"] = {"nature": {"points": 20, "frustration": 0.9}}
+    first = V.places_for(c, world)[0]
+    assert first["id"] == "central_park" and "outdoors" in first["summary"], first
+    c["lt_needs"] = {}
+    c["active_intentions"] = [{"type": "go_to_doctor", "reason": "my back has been in pain", "priority": 70}]
+    assert V.places_for(c, world)[0]["id"] == "hospital_1"
+    c["active_intentions"] = [{"type": "errand", "reason": "send a package to grandma", "priority": 60}]
+    assert V.places_for(c, world)[0]["id"] == "post_office_1"
+    c["active_intentions"] = []
+    c["addictions"] = {"cigarettes": {"severity": 0.6}}
+    first = V.places_for(c, world)[0]
+    assert first["id"] == "liquor_1" and "crave cigarettes" in first["summary"], first

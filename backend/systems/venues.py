@@ -41,7 +41,6 @@ SELLER_STEP_EVERY_S = SWEEP_S     # one tile a sweep
 LABEL_EVERY_S = 60
 SELLER_NEW_WAYPOINT_S = 90
 SELLER_SEEN_TILES = 12             # a seller is among the places a character knows of only this close (or when offered)
-PLACES_SHOWN = 8
 LEASE_AT_S = 6 * 3600               # once a day, at six in the morning
 
 # The map: blocks between the roads (every 20 tiles; sidewalks at +1/+19). Houses stand along the top (y < 20).
@@ -338,10 +337,12 @@ def _where(v):
 
 
 def places_for(c, world):
-    """The places c could walk to, for their context: [{id, name, summary}] -- nearest first; a seller only when close
-    by or just offered, and nothing a minor shouldn't be offered."""
+    """Every place c could walk to, for their context: [{id, name, summary}] -- the ones that matter to them right now
+    first (relevance()), each with why when there's a reason; a seller only when close by or just offered, and nothing
+    a minor shouldn't be offered."""
     offer = c.get("_vendor_offer") or {}
     fresh = world.get("tick", 0) - (offer.get("tick") or -10 ** 9) < _ticks(OFFER_KEEP_S / 60)
+    sig = _signals(c, world)
     out = []
     for v in venues(world).values():
         s = spec(world, v)
@@ -358,7 +359,8 @@ def places_for(c, world):
         what = ", ".join(f"{lbl} ${price:g}" if price else lbl for _, _, lbl, price in items[:5])
         if len(items) > 5:
             what += f", and {len(items) - 5} more"
-        state = "open" if is_open(world, v) else "closed"
+        open_now = is_open(world, v)
+        state = "open" if open_now else "closed"
         if v.get("kind") == "mobile":
             who = s.get("name", "someone").lower()
             summary = f"{v['name']}, a {who} {'nearby' if d <= 4 else 'in ' + zone_at(world, x, y)['name']}"
@@ -366,15 +368,132 @@ def places_for(c, world):
             summary = f"{v['name']} ({state}, {_hours_text(s.get('opening_hours'))})"
         if what:
             summary += f": {what}"
-        out.append({"id": v["id"], "name": v["name"], "kind": s.get("name"), "summary": summary, "_d": d})
+        score, why = relevance(c, world, sig, items, s, open_now, d)
+        if why:
+            summary += f" -- {why}"
+        out.append({"id": v["id"], "name": v["name"], "kind": s.get("name"), "summary": summary, "_r": score})
     park = next((z for z in world.get("outdoor_zones") or ZONES if z["id"] == PARK_ID), None)
     if park and park.get("park"):
         x1, y1, x2, y2 = park["park"]
         d = _dist(c, (x1 + x2) // 2, (y1 + y2) // 2)
-        out.append({"id": PARK_ID, "name": park["name"].replace("the ", ""), "kind": "park",
-                    "summary": "Central Park (always open): a walk, a jog, or sitting in the grass -- time outdoors", "_d": d})
-    out.sort(key=lambda e: e.pop("_d"))
-    return out[:PLACES_SHOWN]
+        score, why = relevance(c, world, sig, [("park", {}, "a walk", 0.0)], {"_park": True}, True, d)
+        summary = "Central Park (always open): a walk, a jog, or sitting in the grass -- time outdoors"
+        if why:
+            summary += f" -- {why}"
+        out.append({"id": PARK_ID, "name": park["name"].replace("the ", ""), "kind": "park", "summary": summary,
+                    "_r": score})
+    out.sort(key=lambda e: -e.pop("_r"))
+    return out
+
+
+# ── what makes a place matter to someone right now ──────────────────────────────────────────────────────────────────
+
+# Words in an intention (its type and reason) that point at a kind of place.
+_INTENT_WORDS = (
+    ("food", ("eat", "hungry", "food", "meal", "snack", "groceries", "grocery", "lunch", "dinner", "breakfast")),
+    ("drink", ("drink", "thirst", "dehydrat")),
+    ("medical", ("doctor", "medical", "injur", "sick", "hospital", "checkup", "pain", "wound", "prescription", "medicine")),
+    ("police", ("police", "report", "crime", "complain", "fine", "assault", "stolen", "theft")),
+    ("mail", ("mail", "letter", "package", "parcel", "post", "stamp")),
+    ("outdoors", ("walk", "jog", "run", "exercise", "outdoors", "outside", "nature", "fresh air", "park")),
+)
+_PARK_NEEDS = {"nature": 1.0, "exercise": 0.8, "solitude": 0.5}
+
+
+def _signals(c, world):
+    """What c wants right now, as {signal: (weight 0-1, why)}."""
+    sig = {}
+
+    def add(k, w, why):
+        if w > sig.get(k, (0, ""))[0]:
+            sig[k] = (min(1.0, w), why)
+
+    body = c.get("body") or {}
+    hunger, hydration = body.get("hunger"), body.get("hydration")
+    if isinstance(hunger, (int, float)) and hunger >= 50:
+        add("food", (hunger - 40) / 60, "you're hungry")
+    if isinstance(hydration, (int, float)) and hydration <= 40:
+        add("drink", (50 - hydration) / 50, "you're thirsty")
+    if isinstance(body.get("sickness"), (int, float)) and body["sickness"] >= 30:
+        add("medical", body["sickness"] / 100, "you're feeling sick")
+    parts = ((c.get("health_state") or {}).get("body_parts") or {}).values()
+    hurt = [p for p in parts if isinstance(p, dict) and p.get("severity_level") in ("medium", "high", "severe", "critical")]
+    if hurt or (c.get("health_state") or {}).get("active_emergencies"):
+        add("medical", 0.9, "you're hurt")
+    for typ, a in (c.get("addictions") or {}).items():
+        sev = (a or {}).get("severity") or 0
+        if typ != "food" and sev > 0:
+            add("addiction:" + typ, 0.3 + 0.7 * min(1.0, sev), f"you crave {typ.replace('_', ' ')}")
+    for nid, w in _PARK_NEEDS.items():
+        f = ((c.get("lt_needs") or {}).get(nid) or {}).get("frustration") or 0
+        if f > 0.3:
+            add("outdoors", f * w, {"nature": "you've been missing time outdoors", "exercise": "you haven't exercised in a while",
+                                    "solitude": "you could use time to yourself"}[nid])
+    intents = list(c.get("active_intentions") or [])
+    if isinstance(c.get("current_intention"), dict):
+        intents.append(c["current_intention"])
+    words = []
+    for it in intents:
+        if not isinstance(it, dict):
+            continue
+        text = f"{it.get('type', '')} {it.get('reason', '')} {it.get('goal', '')} {it.get('description', '')}".lower()
+        text = text.replace("_", " ").replace(":", " ")
+        words.append(text)
+        pri = min(1.0, (it.get("priority") or 50) / 100)
+        for k, keys in _INTENT_WORDS:
+            if any(w in text for w in keys):
+                add(k, 0.5 + 0.5 * pri, "something you mean to do")
+    sig["_intent_text"] = (0, " ".join(words))
+    return sig
+
+
+def relevance(c, world, sig, items, s, open_now, d):
+    """(score, why) of a place for c now: what it offers against what they want, whether it's open, whether they can
+    pay, and how far it is (a tie-breaker)."""
+    item_tpl = (world.get("definitions") or {}).get("item_templates") or {}
+    offers = {}                                             # signal -> True
+    if s.get("_park"):
+        offers["outdoors"] = True
+    for kind, entry, label, price in items:
+        if kind == "product":
+            t = item_tpl.get(entry.get("item_template")) or {}
+            cat = t.get("category")
+            if cat == "food":
+                offers["food"] = True
+            if cat == "drink" and not t.get("addiction_type") == "alcohol":
+                offers["drink"] = True
+            if t.get("addiction_type"):
+                offers["addiction:" + t["addiction_type"]] = True
+            if cat == "drug" and not t.get("addiction_type"):
+                for a in ("cannabis", "weed"):
+                    offers["addiction:" + a] = True
+        eff = str(entry.get("effect") or "")
+        if eff.startswith("medical") or eff == "prescription":
+            offers["medical"] = True
+        if eff in ("report_crime", "complaint", "pay_fine"):
+            offers["police"] = True
+        if eff == "mail":
+            offers["mail"] = True
+    score, why = 0.0, ""
+    for k in offers:
+        w, reason = sig.get(k, (0, ""))
+        if w > score:
+            score, why = w, reason
+    text = sig.get("_intent_text", (0, ""))[1]
+    if text:                                                # an intention that names what the place offers
+        for _, entry, label, _ in items:
+            lbl = str(label).lower()
+            if len(lbl) > 3 and lbl in text and 0.8 > score:
+                score, why = 0.8, f"you mean to get {label.lower()}"
+    if not open_now:
+        score *= 0.3
+        why = f"{why} (but it's closed)" if why else ""
+    money = c.get("money")
+    prices = [p for *_, p in items if p]
+    if why and prices and isinstance(money, (int, float)) and money < min(prices):
+        score *= 0.3
+        why += " (but you can't afford it)"
+    return score - min(d, 200) / 2000.0, why
 
 
 def _tell(c, text):
