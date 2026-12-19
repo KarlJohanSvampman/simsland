@@ -39,6 +39,29 @@ class Settings:
     # When true the loop still builds prompts and asks the LLM, but never executes.
     dry_run: bool = False
 
+    # Probability (0..1) of using freeform action mode instead of option-menu mode.
+    # Can be overridden per character via MW_FREEFORM_PROBABILITIES="charA:0.2,charB:1.0".
+    freeform_action_probability: float = 0.2
+    freeform_action_probabilities: str = ""
+
+
+def parse_probability_map(raw: str) -> dict[str, float]:
+    """Parse 'charA:0.2,charB:1.0' into a dict."""
+    out: dict[str, float] = {}
+    for part in (raw or "").split(","):
+        part = part.strip()
+        if not part or ":" not in part:
+            continue
+        key, value = part.rsplit(":", 1)
+        key = key.strip()
+        if not key:
+            continue
+        try:
+            out[key] = max(0.0, min(1.0, float(value.strip())))
+        except ValueError:
+            continue
+    return out
+
 
 def get_settings() -> Settings:
     return Settings(
@@ -55,4 +78,6 @@ def get_settings() -> Settings:
         max_concurrency=_i("MW_MAX_CONCURRENCY", 2),
         manage_characters=os.getenv("MW_MANAGE_CHARACTERS", ""),
         dry_run=_b("MW_DRY_RUN", False),
+        freeform_action_probability=max(0.0, min(1.0, _f("MW_FREEFORM_PROBABILITY", 0.2))),
+        freeform_action_probabilities=os.getenv("MW_FREEFORM_PROBABILITIES", ""),
     )

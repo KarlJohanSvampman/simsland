@@ -243,7 +243,7 @@ class SituationRegistry:
             options.append(Option(seed.id, desc, outcome, speech=speech,
                                   priority=sit.priority - len(options), kind="situation",
                                   speaks=seed.speaks, situation=sit.id))
-        options = self._trim(options, random.Random(f"{ctx.tick}:{sit.id}"), sit.ordered)
+        options = self._trim(options, random.Random(f"{ctx.tick}:{sit.id}"), sit.ordered, ctx)
         return CompiledSituation(sit, trig, ctx, sit.describe(ctx), options, unresolved)
 
     PROP_ACTIONS = ("interact", "sleep", "sit_down", "eat", "lie_down")
@@ -265,17 +265,67 @@ class SituationRegistry:
         return act.get("type") == outcome.get("type") and not act.get("target_id")
 
     @staticmethod
-    def _trim(options: List[Option], rng: random.Random, ordered: bool = False) -> List[Option]:
-        """At most MAX_OPTIONS. Deliberate no-ops always survive; the rest are
-        sampled, so a situation with many possible things to do doesn't offer the
-        same first few forever."""
+    def _trim(options: List[Option], rng: random.Random, ordered: bool = False,
+              ctx: Optional[SituationContext] = None) -> List[Option]:
+        """At most MAX_OPTIONS. Deliberate no-ops always survive.
+
+        When over the cap, prefer options that fit the character's current
+        needs, intentions, and mood (falling back to stable/random order only
+        as a tiebreaker) so the menu shown to the AI is character-relevant.
+        """
         cap = SituationDefinition.MAX_OPTIONS
         if len(options) <= cap:
             return options
         keep = [o for o in options if o.outcome is None]
         rest = [o for o in options if o.outcome is not None]
         room = max(0, cap - len(keep))
-        picked = set(id(o) for o in (rest[:room] if ordered else rng.sample(rest, room)))
+        if ordered:
+            selected = rest[:room]
+        else:
+            scored = []
+            for idx, o in enumerate(rest):
+                s = 0.0
+                if ctx is not None:
+                    body = ctx.dc.body
+                    mood = ((ctx.res.get("character.mood") or {}).get("emotion") or "").lower()
+                    intentions = ctx.res.get("character.intentions") or []
+                    oid = o.id.lower()
+                    desc = o.description.lower()
+                    action_type = ((o.outcome or {}).get("type") or "").lower()
+                    hunger = float(body.get("hunger") or 0)
+                    fatigue = float(body.get("fatigue") or 0)
+                    bladder = float(body.get("bladder") or 0)
+                    hydration = body.get("hydration")
+                    thirst = max(0.0, 100.0 - float(hydration)) if hydration is not None else 0.0
+
+                    if "eat" in oid or "food" in oid or action_type == "eat":
+                        s += hunger
+                    if "sleep" in oid or "rest" in oid or action_type in {"sleep", "sit_down"}:
+                        s += fatigue
+                    if "bathroom" in oid or "toilet" in oid:
+                        s += bladder
+                    if "drink" in oid or "water" in oid:
+                        s += thirst
+
+                    for i in intentions:
+                        t = (i.get("type") or "").lower()
+                        if t and (t in oid or t.split(":")[0] in oid or t.split(":")[0] in desc):
+                            s += 30
+                            break
+
+                    social = o.kind == "social" or action_type in {"speak", "socialize"}
+                    if mood in {"lonely", "sad", "depressed"} and social:
+                        s += 10
+                    if mood in {"tired", "exhausted", "sleepy"} and ("sleep" in oid or "rest" in oid):
+                        s += 10
+                    if mood in {"angry", "stressed", "anxious", "overwhelmed"} and ("relax" in oid or "rest" in oid or "quiet" in oid):
+                        s += 10
+                # Small deterministic jitter to avoid always-identical ties when state is equal.
+                s += rng.random() * 0.01
+                scored.append((s, -idx, o))
+            scored.sort(reverse=True)
+            selected = [o for _, _, o in scored[:room]]
+        picked = set(id(o) for o in selected)
         return [o for o in options if o.outcome is None or id(o) in picked]
 
     # ---- reporting -------------------------------------------------------

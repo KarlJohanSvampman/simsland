@@ -134,18 +134,85 @@ def _urgency(sit: SituationDefinition, trig: Trigger, ctx: SituationContext) -> 
     return float(top)
 
 
+def _need_urgency(sit: SituationDefinition, ctx: SituationContext) -> float:
+    """0..100. How strongly the character's current body needs point at this situation."""
+    body = ctx.dc.body
+    hunger = float(body.get("hunger") or 0)
+    fatigue = float(body.get("fatigue") or 0)
+    bladder = float(body.get("bladder") or 0)
+    hydration = body.get("hydration")
+    thirst = max(0.0, 100.0 - float(hydration)) if hydration is not None else 0.0
+    hygiene = body.get("hygiene")
+    dirtiness = max(0.0, 100.0 - float(hygiene)) if hygiene is not None else 0.0
+
+    sid = sit.id
+    cat = sit.category
+    # Direct need matches get the relevant need value.
+    if "hungry" in sid or "eat" in sid or cat == "need" and "hunger" in sid:
+        return hunger
+    if "tired" in sid or "sleep" in sid or "rest" in sid:
+        return fatigue
+    if "bathroom" in sid or "bladder" in sid or "toilet" in sid:
+        return bladder
+    if "thirst" in sid or "drink" in sid:
+        return thirst
+    if "hygiene" in sid or "shower" in sid or "wash" in sid:
+        return dirtiness
+
+    # For general/other situations, pressing unmet needs reduce relevance a bit
+    # by returning a small pressure signal only when there's no direct match.
+    if cat == "need":
+        return max(hunger, fatigue, bladder, thirst, dirtiness)
+    return 0.0
+
+
+def _mood_affinity(sit: SituationDefinition, ctx: SituationContext) -> float:
+    """Small bonus/penalty based on current mood/emotion."""
+    mood = ((ctx.res.get("character.mood") or {}).get("emotion") or "").lower()
+    if not mood:
+        return 0.0
+    cat = sit.category
+    sid = sit.id
+    score = 0.0
+
+    if mood in {"lonely", "sad", "depressed"}:
+        if cat in {"conversation", "social", "romance"} or "chat" in sid or "social" in sid:
+            score += 12
+        if "alone" in sid or "quiet" in sid:
+            score -= 5
+    if mood in {"angry", "stressed", "anxious", "overwhelmed"}:
+        if "quiet" in sid or "relax" in sid or "rest" in sid:
+            score += 10
+        if "confront" in sid or "argument" in sid:
+            score += 5
+    if mood in {"tired", "exhausted", "sleepy"}:
+        if "sleep" in sid or "rest" in sid or "tired" in sid:
+            score += 12
+        if cat in {"social", "romance", "work"}:
+            score -= 6
+    if mood in {"happy", "playful", "excited", "flirty"}:
+        if cat in {"conversation", "social", "romance", "play"}:
+            score += 8
+    if mood in {"bored"}:
+        if cat in {"cognition", "fun", "social"} or "quiet" in sid or "hobby" in sid:
+            score += 8
+    return score
+
+
 def _relevance(sit: SituationDefinition, ctx: SituationContext) -> float:
-    """0..100. How much this situation's own category matches what the
-    character is already actively pursuing (an open intention/expectation
-    of the same category) -- real overlap, not a guess."""
+    """0..100. How much this situation matches what the character is actively
+    pursuing or needs right now (intentions/expectations + current needs)."""
     cat = sit.category
     score = 0.0
     for i in ctx.res.get("character.intentions") or []:
-        if cat and cat in (i.get("type") or ""):
+        itype = i.get("type") or ""
+        if cat and (cat in itype or itype.split(":")[0] in sit.id):
             score = max(score, float(i.get("priority") or 0))
     for e in ctx.res.get("character.expectations") or []:
         if e.get("status") == "missed" and cat and cat in (e.get("category") or e.get("id") or ""):
             score = max(score, 40.0 + float(e.get("frustration") or 0) * 40.0)
+    # Needs are real current pressure; include them so body-state matters.
+    score = max(score, _need_urgency(sit, ctx))
     return min(100.0, score)
 
 
@@ -243,7 +310,7 @@ def score_candidate(sit: SituationDefinition, trig: Trigger, ctx: SituationConte
     novelty = _novelty(sit, history, ctx.tick)
     event_significance = (event.severity * 100.0) if event else 0.0
     relationship_significance = _relationship_significance(ctx)
-    trait_affinity = _trait_affinity(sit, ctx)
+    trait_affinity = _trait_affinity(sit, ctx) + _mood_affinity(sit, ctx)
     cooldown_penalty = _cooldown_penalty(sit, history, ctx.tick)
     base_priority = float(sit.priority)
 

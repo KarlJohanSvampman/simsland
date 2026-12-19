@@ -88,3 +88,72 @@ def parse_choice(raw: str, options: List[Option]) -> Choice:
     else:
         speech = None
     return Choice(option=option, via=via, thought=thought, speech=speech)
+
+
+def parse_freeform_choice(raw: str) -> Choice:
+    """Parse a freeform action response into a synthetic Choice."""
+    data = extract_json(raw)
+    if not isinstance(data, dict):
+        raise ChoiceRejected("reply was not a JSON object")
+
+    action = data.get("action")
+    outcome: Optional[Dict[str, Any]] = None
+    if isinstance(action, dict):
+        action_type = action.get("type")
+        if isinstance(action_type, str) and action_type.strip():
+            outcome = {"type": action_type.strip()}
+            target = action.get("target")
+            if isinstance(target, str) and target.strip():
+                outcome["target"] = target.strip()
+            reason = action.get("reason")
+            if isinstance(reason, str) and reason.strip():
+                outcome["reason"] = reason.strip()[:200]
+            # Pass through common optional fields when present.
+            for k in ("interaction", "utterance", "mode", "item_id", "prop_id", "quantity"):
+                v = action.get(k)
+                if v is not None and not (isinstance(v, str) and not v.strip()):
+                    outcome[k] = v
+    elif action is None:
+        outcome = None
+    else:
+        raise ChoiceRejected("action must be an object or null")
+
+    thought = data.get("thought")
+    if isinstance(thought, str) and thought.strip():
+        thought = thought.strip()[:MAX_THOUGHT_CHARS]
+    else:
+        thought = None
+
+    speech = data.get("speech")
+    if isinstance(speech, str) and speech.strip():
+        speech = speech.strip().strip('"')[:MAX_SPEECH_CHARS]
+    else:
+        speech = None
+
+    # If the model gave speech but no explicit speak action, keep speech as text.
+    # Executor will only send speech through speak action; we still preserve it in thought/record.
+    description = (outcome or {}).get("reason") or (outcome or {}).get("type") or "freeform action"
+    option = Option(
+        id="freeform_action",
+        description=str(description)[:120],
+        outcome=outcome,
+        speech=None,
+        priority=0,
+        kind="freeform",
+        speaks=bool(speech and outcome and outcome.get("type") in {"speak", "socialize", "dismiss_conversation"}),
+        situation=None,
+    )
+    # For speak-like freeform actions, let executor apply speech to utterance.
+    if option.speaks and speech and outcome is not None:
+        outcome["utterance"] = speech
+        option = Option(
+            id="freeform_action",
+            description=str(description)[:120],
+            outcome=outcome,
+            speech={"utterance": speech, "speech_act": "say", "target": outcome.get("target")},
+            priority=0,
+            kind="freeform",
+            speaks=True,
+            situation=None,
+        )
+    return Choice(option=option, via="freeform", thought=thought, speech=speech if option.speaks else None)
