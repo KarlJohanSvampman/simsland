@@ -75,3 +75,37 @@ def correction_message(reason: str, options: List[Option]) -> Dict[str, str]:
     return {"role": "user", "content": (
         f"That reply was rejected: {reason}. Reply with ONLY a JSON object like "
         f"{{\"choice\": \"<id>\"}} using exactly one of these ids: {ids}.")}
+
+
+FREEFORM_SYSTEM_TEMPLATE = (
+    "You are playing {name}, a person living in a simulated neighbourhood. "
+    "Decide what {name} does next, the way {name} would -- their needs, history, feelings and "
+    "relationships all matter.\n"
+    "Reply with ONLY a JSON object describing the action. Use this shape:\n"
+    "{{\"action\": {{\"type\": \"<action_type>\", \"target\": \"<id or null>\", \"reason\": \"<short reason>\"}}, "
+    "\"thought\": \"<optional private thought>\", \"speech\": \"<optional words to say>\"}}\n"
+    "Action type must be one of the actions available in the situation (e.g. interact, move, speak, socialize, "
+    "sleep, sit_down, eat, wait, look_around, recall, examine, work, clean_floors, write_diary, browse_news, "
+    "practice_juggling, sit_ups, phone_call, dismiss_conversation). "
+    "If you speak/socialize, set target to a nearby character id. If you interact/sleep/sit/eat, set target to a nearby prop id. "
+    "If no action makes sense, use {{\"action\": null}}. No explanation outside JSON."
+)
+
+
+def build_freeform_messages(snapshot: ConsciousnessSnapshot, options: List[Option],
+                            situation: Optional[str] = None) -> List[Dict[str, str]]:
+    """Prompt for freeform action mode (no fixed choice menu)."""
+    user = snapshot.render()
+    system = FREEFORM_SYSTEM_TEMPLATE.format(name=snapshot.name)
+    if situation:
+        user += "\n\nWHAT'S HAPPENING\n" + situation
+    elif snapshot.wake_line:
+        user += "\n\nJUST NOW\n" + snapshot.wake_line
+    # Still show possible options as context, but do not require picking one.
+    if options:
+        user += "\n\nPOSSIBLE ACTIONS (context, not required)\n" + render_options(options)
+    user += "\n\nWhat do you do? Reply as JSON."
+    return [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
+    ]

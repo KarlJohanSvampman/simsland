@@ -210,10 +210,12 @@ def rule_raise_issue(dc: DecisionContext) -> List[Option]:
     here = {p["id"]: p for p in dc.people if p.get("activity") != "sleeping"}
     out: List[Option] = []
     used = set()
-    for e in dc.res.get("character.expectations") or []:
-        if e["status"] != "missed" or e["frustration"] < 0.3:
-            continue
-        for pid in e["blame"]:
+    expectations = sorted(
+        [e for e in dc.res.get("character.expectations") or []
+         if e.get("status") == "missed" and (e.get("frustration") or 0) >= 0.3],
+        key=lambda e: -(e.get("frustration") or 0))
+    for e in expectations:
+        for pid in e.get("blame") or []:
             if pid in here and pid not in used and pid in dc.relationships and not dc.is_dependent(pid):
                 used.add(pid)
                 name = dc.relationships[pid]["name"]
@@ -223,17 +225,17 @@ def rule_raise_issue(dc: DecisionContext) -> List[Option]:
                     f"ask_{dc.handle(pid)}_about_{e['id']}", f"Ask {name} about it: did they {label}?",
                     {"type": "speak", "target": pid, "utterance": line},
                     speech={"utterance": line, "speech_act": "ask", "topic": label, "target": pid},
-                    priority=45 + int(e["frustration"] * 20), kind="social"))
+                    priority=45 + int((e.get("frustration") or 0) * 20), kind="social"))
     grievances = dc.res.get("character.grievances") or {}
-    for pid, g in grievances.items():
-        if g["total"] >= 4 and pid in here and pid in dc.relationships and not dc.is_dependent(pid):
+    for pid, g in sorted(grievances.items(), key=lambda kv: -((kv[1] or {}).get("total") or 0)):
+        if (g.get("total") or 0) >= 4 and pid in here and pid in dc.relationships and not dc.is_dependent(pid):
             name = dc.relationships[pid]["name"]
             line = f"{name}, I'm really frustrated about how things have been around here."
             out.append(Option(
                 f"tell_{dc.handle(pid)}_frustrated", f"Tell {name} you're frustrated.",
                 {"type": "speak", "target": pid, "utterance": line},
                 speech={"utterance": line, "speech_act": "declare", "topic": "frustration", "target": pid},
-                priority=40, kind="social"))
+                priority=40 + int(min(20, (g.get("total") or 0))), kind="social"))
     return out
 
 
@@ -249,16 +251,37 @@ def rule_socialize(dc: DecisionContext) -> List[Option]:
     systems/action_router.py and systems/social.py."""
     if not dc.allowed("socialize"):
         return []
-    out: List[Option] = []
+
+    mood = ((dc.res.get("character.mood") or {}).get("emotion") or "").lower()
+    wants_company = mood in {"lonely", "sad", "bored", "happy", "playful", "excited", "flirty"}
+    avoids_company = mood in {"angry", "stressed", "anxious", "overwhelmed", "tired", "exhausted", "sleepy"}
+
+    candidates = []
     for p in dc.people:
         if p.get("activity") == "sleeping":
             continue
         rel = dc.relationships.get(p["id"])
-        if rel and (rel.get("friendship") or 0) >= 40:
-            out.append(Option(f"chat_{dc.handle(p['id'])}", f"Spend some time chatting with {rel['name']}.",
-                              {"type": "socialize", "target": p["id"]}, priority=25, kind="social"))
-        if len(out) >= MAX_CHAT_OPTIONS:
-            break
+        if not rel or (rel.get("friendship") or 0) < 40:
+            continue
+        friendship = float(rel.get("friendship") or 0)
+        trust = float(rel.get("trust") or 0)
+        score = friendship + trust * 0.25
+        if wants_company:
+            score += 10
+        if avoids_company:
+            score -= 10
+        candidates.append((score, friendship, p, rel))
+    candidates.sort(key=lambda t: (-t[0], -t[1], (t[2].get("name") or "")))
+
+    out: List[Option] = []
+    for score, friendship, p, rel in candidates[:MAX_CHAT_OPTIONS]:
+        priority = 25 + int(max(0, friendship - 40) // 10)
+        if wants_company:
+            priority += 5
+        if avoids_company:
+            priority -= 5
+        out.append(Option(f"chat_{dc.handle(p['id'])}", f"Spend some time chatting with {rel['name']}.",
+                          {"type": "socialize", "target": p["id"]}, priority=priority, kind="social"))
     return out
 
 

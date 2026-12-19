@@ -10,6 +10,7 @@ Each stage is a separate, replaceable object; this class only sequences them.
 from __future__ import annotations
 
 import logging
+import random
 import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -25,7 +26,7 @@ from ..decisions import executor
 from ..decisions.options import DecisionContext, Option, OptionGenerator
 from ..situations.library import default_registry
 from ..situations.registry import CompiledSituation, SituationRegistry
-from ..decisions.validator import Choice, ChoiceRejected, parse_choice
+from ..decisions.validator import Choice, ChoiceRejected, parse_choice, parse_freeform_choice
 from ..llm.client import LLMClient
 from ..narrative.compiler import ConsciousnessSnapshot, compile_snapshot
 from ..sessions.manager import SessionManager
@@ -54,6 +55,7 @@ class Prepared:
     # situation compiled (options-only, generic-menu decisions have no
     # SituationInstance to narrate).
     situation_prompt: Optional[SituationPrompt] = None
+    mode: str = "options"  # "options" | "freeform"
 
 
 @dataclass
@@ -73,13 +75,15 @@ class DecisionRecord:
     replies: List[str] = field(default_factory=list)
     rejections: List[str] = field(default_factory=list)
     choice_id: Optional[str] = None
-    via: Optional[str] = None            # id | index | only_option | fallback
+    via: Optional[str] = None            # id | index | only_option | fallback | freeform
     fallback: bool = False
     executed: bool = False
     action: Optional[Dict[str, Any]] = None
     simsland_response: Optional[Dict[str, Any]] = None
     elapsed_ms: int = 0
     finished_at: float = field(default_factory=time.time)
+    mode: str = "options"  # options | freeform
+    freeform_probability: float = 0.0
     # Real Spec A objects (contracts/decisions.py) for the same decision --
     # LLMDecision/ValidatedDecision wrap the already-validated Choice
     # (simsland_mw/decisions/validator.py already enforces every runtime
@@ -109,6 +113,26 @@ class CognitionEngine:
         self.sessions = sessions or SessionManager()
         self.situations = situations if situations is not None else default_registry()
 
+    def _freeform_probability(self, char_id: str, res: Resolution) -> float:
+        """Per-character probability of using freeform action mode.
+
+        Precedence: character.identity.freeform_action_probability (if present)
+        -> MW_FREEFORM_PROBABILITIES map entry -> MW_FREEFORM_PROBABILITY default.
+        """
+        ident = res.get("character.identity") or {}
+        for key in ("freeform_action_probability", "freeform_probability"):
+            if key in ident and ident[key] is not None:
+                try:
+                    return max(0.0, min(1.0, float(ident[key])))
+                except (TypeError, ValueError):
+                    pass
+        # Lazy import to avoid config cycles at module import time.
+        from ..config import parse_probability_map
+        overrides = parse_probability_map(self.settings.freeform_action_probabilities)
+        if char_id in overrides:
+            return overrides[char_id]
+        return max(0.0, min(1.0, float(self.settings.freeform_action_probability)))
+
     async def prepare(self, char_id: str, wake_reason: Optional[str] = None,
                       profile: Optional[str] = None, commit: bool = False) -> Prepared:
         """Everything up to (not including) the LLM call. `commit=False` (previews)
@@ -128,10 +152,19 @@ class CognitionEngine:
             session, self.generator.generate(res), env.get("tick"))
         if not compiled and all(o.kind == "idle" for o in options):
             # Nothing to act on: offer real things to do rather than a bare "nothing".
+            # Prefer an intention-driven agenda when the character has intentions;
+            # otherwise fall back to a quiet moment.
+            intentions = res.get("character.intentions") or []
+            force_id = "cognition.idle_agenda" if intentions else "cognition.quiet_moment"
             compiled = self.situations.select(
                 char_id, DecisionContext(res), wake_reason or env.get("wake_reason"),
                 env.get("wake_payload"), env.get("tick"), commit=False,
-                force="cognition.quiet_moment") or compiled
+                force=force_id) or compiled
+            if not compiled and force_id != "cognition.quiet_moment":
+                compiled = self.situations.select(
+                    char_id, DecisionContext(res), wake_reason or env.get("wake_reason"),
+                    env.get("wake_payload"), env.get("tick"), commit=False,
+                    force="cognition.quiet_moment") or compiled
             if compiled:
                 options = compiled.options
         situation_prompt = None
@@ -166,12 +199,20 @@ class CognitionEngine:
         started = time.monotonic()
         dry = self.settings.dry_run if dry_run is None else dry_run
         p = await self.prepare(char_id, wake_reason, profile, commit=not dry)
+        prob = self._freeform_probability(char_id, p.resolution)
+        use_freeform = prob > 0 and (prob >= 1.0 or random.random() < prob)
+        if use_freeform:
+            p.mode = "freeform"
+            p.messages = prompts.build_freeform_messages(
+                p.snapshot, p.options,
+                p.situation.description if p.situation else None)
         rec = DecisionRecord(
             char_id=char_id, wake_reason=wake_reason, profile=p.profile, waves=p.resolution.waves,
             errors=p.resolution.errors, options=[o.public() for o in p.options], prompt=p.messages,
             situation_id=p.situation.situation.id if p.situation else None,
             unresolved=[{"option": o, "reason": r}
-                        for o, r in (p.situation.unresolved if p.situation else [])])
+                        for o, r in (p.situation.unresolved if p.situation else [])],
+            mode=p.mode, freeform_probability=prob)
 
         choice = await self._choose(p, rec)
         result = await executor.execute(self.sim, char_id, choice, wake_reason, dry_run=dry)
@@ -224,7 +265,103 @@ class CognitionEngine:
         rec.finished_at = time.time()
         return rec
 
+    def _fallback_choice(self, p: Prepared) -> Choice:
+        """Last-resort pick when the LLM never returns a valid choice.
+
+        Prefer the option that best fits the character's current needs,
+        intentions, and mood rather than a static menu order.
+        """
+        body = (p.res.get("character.needs") or {}).get("body") or {}
+        mood = ((p.res.get("character.mood") or {}).get("emotion") or "").lower()
+        intentions = p.res.get("character.intentions") or []
+        intent_types = {(i.get("type") or "").lower() for i in intentions}
+        intent_reasons = " ".join((i.get("reason") or "").lower() for i in intentions)
+
+        def score(opt: Option) -> tuple:
+            s = float(opt.priority)
+            oid = opt.id.lower()
+            desc = opt.description.lower()
+            outcome = opt.outcome or {}
+            action_type = (outcome.get("type") or "").lower()
+
+            # Needs: boost options that address the most pressing body state.
+            hunger = body.get("hunger") or 0
+            fatigue = body.get("fatigue") or 0
+            bladder = body.get("bladder") or 0
+            hydration = body.get("hydration")
+            if opt.kind == "need":
+                if oid in ("eat_at_home",) or action_type == "eat" or "eat" in oid:
+                    s += hunger
+                if oid in ("go_to_sleep", "sit_and_rest") or action_type in ("sleep", "sit_down"):
+                    s += fatigue * (1.2 if "sleep" in oid or action_type == "sleep" else 0.8)
+                if oid == "use_bathroom":
+                    s += bladder * 1.3
+                if oid == "get_water":
+                    s += max(0, 100 - (hydration if hydration is not None else 100))
+
+            # Intentions: prefer options that clearly serve an active intention.
+            for t in intent_types:
+                if not t:
+                    continue
+                t_head = t.split(":")[0]
+                if t in oid or t_head in oid or t_head in desc:
+                    s += 25
+                    break
+            if intent_reasons:
+                for token in ("eat", "sleep", "bathroom", "drink", "work", "chat", "talk", "clean"):
+                    if token in intent_reasons and token in (oid + " " + desc):
+                        s += 10
+                        break
+
+            # Mood: nudge toward options that fit the character's emotional state.
+            social = opt.kind == "social" or action_type in ("speak", "socialize", "dismiss_conversation")
+            if mood in {"lonely", "sad", "depressed", "bored"} and social and action_type != "dismiss_conversation":
+                s += 15
+            if mood in {"angry", "stressed", "anxious", "overwhelmed"}:
+                if oid.startswith("do_nothing") or "rest" in oid or "sit" in oid:
+                    s += 15
+                if social and "frustrated" in oid:
+                    s += 10
+            if mood in {"tired", "exhausted", "sleepy"} and ("sleep" in oid or "rest" in oid):
+                s += 20
+            if mood in {"happy", "playful", "excited"} and social and action_type != "dismiss_conversation":
+                s += 10
+
+            # Prefer a real action over pure idling when something matters.
+            if outcome is None and opt.kind != "idle":
+                s -= 5
+            return (s, opt.priority)
+
+        if not p.options:
+            return Choice(option=Option(id="do_nothing", description="Do nothing for now.", outcome=None, kind="idle"), via="fallback")
+        best = max(p.options, key=score)
+        return Choice(option=best, via="fallback")
+
     async def _choose(self, p: Prepared, rec: DecisionRecord) -> Choice:
+        if p.mode == "freeform":
+            messages = list(p.messages)
+            for _ in range(MAX_ATTEMPTS):
+                raw = await self._llm_freeform(messages)
+                rec.replies.append(raw)
+                try:
+                    choice = parse_freeform_choice(raw)
+                except ChoiceRejected as e:
+                    rec.rejections.append(str(e))
+                    messages = messages + [
+                        {"role": "assistant", "content": raw},
+                        {"role": "user", "content": (
+                            f"That reply was rejected: {e}. Reply with ONLY a JSON object like "
+                            "{\"action\": {\"type\": \"interact\", \"target\": \"<id>\", \"reason\": \"...\"}, "
+                            "\"thought\": \"...\"}. Use action null if no action.")},
+                    ]
+                    continue
+                rec.choice_id, rec.via = choice.option.id, "freeform"
+                return choice
+            # Freeform failed; fall back to character-aware menu option.
+            choice = self._fallback_choice(p)
+            rec.choice_id, rec.via, rec.fallback = choice.option.id, "fallback", True
+            return choice
+
         if len(p.options) == 1:  # nothing to decide; skip the model call
             rec.choice_id, rec.via = p.options[0].id, "only_option"
             return Choice(option=p.options[0], via="only_option")
@@ -244,8 +381,15 @@ class CognitionEngine:
             rec.choice_id, rec.via = choice.option.id, choice.via
             return choice
 
-        # The model never produced a valid selection. Degrade to the rule-based
-        # best option rather than letting the character stall or invent an action.
-        best = p.options[0]  # OptionGenerator sorts by priority
-        rec.choice_id, rec.via, rec.fallback = best.id, "fallback", True
-        return Choice(option=best, via="fallback")
+        # The model never produced a valid selection. Degrade to the most
+        # character-appropriate option rather than letting them stall.
+        choice = self._fallback_choice(p)
+        rec.choice_id, rec.via, rec.fallback = choice.option.id, "fallback", True
+        return choice
+
+    async def _llm_freeform(self, messages: List[Dict[str, str]]) -> str:
+        fn = getattr(self.llm, "choose_freeform", None)
+        if callable(fn):
+            return await fn(messages)
+        # Backward compat: use normal choose with a permissive dummy option list.
+        return await self.llm.choose(messages, ["freeform_action"])

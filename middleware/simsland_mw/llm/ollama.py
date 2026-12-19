@@ -18,6 +18,11 @@ def choice_schema(option_ids: Sequence[str]) -> Dict[str, Any]:
     }
 
 
+def freeform_schema() -> Dict[str, Any]:
+    # Permissive JSON-object schema for freeform action mode.
+    return {"type": "object"}
+
+
 class OllamaClient:
     def __init__(self, base_url: str, model: str, num_ctx: int = 8192, keep_alive: str = "10m",
                  temperature: float = 0.7, timeout: float = 120.0,
@@ -38,6 +43,20 @@ class OllamaClient:
     async def choose(self, messages: List[Dict[str, str]], option_ids: Sequence[str]) -> str:
         try:
             r = await self._chat(messages, choice_schema(option_ids))
+            if r.status_code == 400:  # older Ollama: no JSON-schema `format`, only "json"
+                r = await self._chat(messages, "json")
+        except httpx.HTTPError as e:
+            raise LLMError(f"ollama unreachable: {type(e).__name__}: {e}") from e
+        if r.status_code >= 400:
+            raise LLMError(f"ollama HTTP {r.status_code}: {r.text[:300]}")
+        try:
+            return r.json()["message"]["content"]
+        except (KeyError, ValueError) as e:
+            raise LLMError(f"unexpected ollama response: {r.text[:300]}") from e
+
+    async def choose_freeform(self, messages: List[Dict[str, str]]) -> str:
+        try:
+            r = await self._chat(messages, freeform_schema())
             if r.status_code == 400:  # older Ollama: no JSON-schema `format`, only "json"
                 r = await self._chat(messages, "json")
         except httpx.HTTPError as e:
