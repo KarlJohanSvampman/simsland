@@ -1471,7 +1471,7 @@ def _holding_for_decision(c, world):
 # to the end first, as before. Live (2026-11-01): two children "socializing" with each other could
 # never answer each other -- every line was "ignored" and every conversation died after one line.
 LISTENING_ACTIVITIES = {
-    "socialize", "speak", "wait", "sit_and_relax", "watch_tv", "listen_to_music", "read_newspaper",
+    "socialize", "speak", "wait", "sit_and_relax", "watch_tv", "watch_movie", "listen_to_music", "read_newspaper",
     "browse_news", "hangout", "meditate", "daydream", "reflect", "make_drawing",
     "lie_down",            # lying awake (in bed, on the sofa): talks without getting up (systems/stance.py)
 }

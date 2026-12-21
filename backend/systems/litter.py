@@ -291,7 +291,7 @@ def _free(c):
     if c.get("off_grid") or c.get("is_moving") or c.get("alive") is False:
         return False
     a = c.get("activity")
-    return not a or a.get("filler") or a.get("type") in ("wait", "idle", "watch_tv", "browse_phone", "phone_check")
+    return not a or a.get("filler") or a.get("type") in ("wait", "idle", "watch_tv", "watch_movie", "browse_phone", "phone_check")
 
 
 def notice(c, world):

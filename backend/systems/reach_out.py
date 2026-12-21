@@ -35,7 +35,7 @@ URGENT = 0.85
 # active_intentions that are about reaching a person
 REACH_INTENTIONS = {"call_person", "check_in_on", "invite_out_concerned", "apologize_to", "invite_over", "make_plans_with",
                     "reconnect_with", "ask_for_help", "share_news"}
-FREE_ACTIVITIES = {"wait", "idle", "watch_tv", "browse_phone", "phone_check", "computer_social_media", "computer_news",
+FREE_ACTIVITIES = {"wait", "idle", "watch_tv", "watch_movie", "browse_phone", "phone_check", "computer_social_media", "computer_news",
                    "computer_videos", "sit", "lean_against_wall"}
 
 

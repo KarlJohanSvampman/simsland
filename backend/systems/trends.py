@@ -171,7 +171,7 @@ def sweep(world, entry=None, rng=random):
             continue
         act = c.get("activity") or {}
         t = act.get("type") or ""
-        if t in ("watch_tv", "watch_movie_together") and act.get("phase") != "walking":
+        if t in ("watch_tv", "watch_movie", "watch_movie_together") and act.get("phase") != "walking":
             if (act.get("program") or {}).get("genre") in ("kids", "cartoons"):
                 continue
             if rng.random() < TV_CHANCE:

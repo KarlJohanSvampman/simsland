@@ -108,6 +108,7 @@ ACTIVITY_INTERRUPTIBILITY = {
     "socialize":    MEDIUM,
     "sing_karaoke": MEDIUM,
     "watch_tv":     HIGH_INTERRUPTIBILITY,
+    "watch_movie":  HIGH_INTERRUPTIBILITY,
     "walk":         HIGH_INTERRUPTIBILITY,
     "interact":     MEDIUM,
     "wait":         HIGH_INTERRUPTIBILITY,
