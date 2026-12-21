@@ -11,7 +11,7 @@ VERBS = {
     "use_toilet": "in the bathroom", "use_toilet_bowels": "in the bathroom", "take_shower": "taking a shower",
     "brush_teeth": "brushing their teeth", "cook_recipe": "cooking", "roam": "wandering about", "jog": "out for a jog",
     "reflect": "lost in thought", "dust_and_wipe": "cleaning", "wait": "waiting around", "relax": "relaxing",
-    "socialize": "talking", "watch_tv": "watching TV", "read": "reading", "check_on_kids": "checking on the kids",
+    "socialize": "talking", "watch_tv": "watching TV", "watch_movie": "watching a movie", "read": "reading", "check_on_kids": "checking on the kids",
     "computer_social_media": "scrolling social media", "work_type": "working at the computer", "meditate": "meditating",
     "homework": "doing homework", "play": "playing",
 }

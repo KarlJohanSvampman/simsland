@@ -241,3 +241,38 @@ TREND_POOL = [
     ("electric cars", "cars", "ev"), ("car-free Sundays", "cars", "city"), ("classic car restoring", "cars", "hobby"),
     ("pet influencers", "pets", "social_media"), ("dog yoga", "pets", "fitness"), ("adopt don't shop", "pets", "adoption"),
 ]
+
+# Movies for a watch_movie session: (id, title, genre, runtime_minutes). A curated top-list per genre (not a live IMDb scrape) -- the sim picks a genre, then a title from that genre's list, and uses that title's runtime for the activity. If a title has no runtime, the session falls back to a random 90-120 minutes.
+MOVIE_GENRES = ["action", "adventure", "animation", "comedy", "crime", "drama", "horror", "romance", "sci_fi", "thriller"]
+MOVIES = [
+    ("the_dark_knight", "The Dark Knight", "action", 152),
+    ("mad_max_fury_road", "Mad Max: Fury Road", "action", 120),
+    ("john_wick", "John Wick", "action", 101),
+    ("spider_verse", "Spider-Man: Into the Spider-Verse", "animation", 117),
+    ("finding_nemo", "Finding Nemo", "animation", 100),
+    ("shrek", "Shrek", "animation", 90),
+    ("the_godfather", "The Godfather", "crime", 175),
+    ("pulp_fiction", "Pulp Fiction", "crime", 154),
+    ("seven", "Se7en", "crime", 127),
+    ("the_matrix", "The Matrix", "sci_fi", 136),
+    ("blade_runner_2049", "Blade Runner 2049", "sci_fi", 164),
+    ("inception", "Inception", "sci_fi", 148),
+    ("parasite", "Parasite", "thriller", 132),
+    ("the_silence_of_the_lambs", "The Silence of the Lambs", "thriller", 118),
+    ("gone_girl", "Gone Girl", "thriller", 149),
+    ("the_shawshank_redemption", "The Shawshank Redemption", "drama", 142),
+    ("forrest_gump", "Forrest Gump", "drama", 142),
+    ("the_green_mile", "The Green Mile", "drama", 189),
+    ("when_harry_met_sally", "When Harry Met Sally...", "romance", 96),
+    ("pride_and_prejudice", "Pride & Prejudice", "romance", 129),
+    ("la_la_land", "La La Land", "romance", 128),
+    ("get_out", "Get Out", "horror", 104),
+    ("the_exorcist", "The Exorcist", "horror", 122),
+    ("hereditary", "Hereditary", "horror", 127),
+    ("back_to_the_future", "Back to the Future", "adventure", 116),
+    ("the_princess_bride", "The Princess Bride", "adventure", 98),
+    ("jurassic_park", "Jurassic Park", "adventure", 127),
+    ("groundhog_day", "Groundhog Day", "comedy", 101),
+    ("the_big_lebowski", "The Big Lebowski", "comedy", 117),
+    ("superbad", "Superbad", "comedy", 118),
+]

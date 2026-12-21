@@ -60,6 +60,7 @@ DEFAULT_RELIEF = {
     "visit_person":        {"mode": "inform", "reduce_pct": 30},
     "text_person":         {"mode": "inform", "reduce_pct": 15},
     "watch_tv":            {"mode": "distract", "reduce_pct": 10},
+    "watch_movie":         {"mode": "distract", "reduce_pct": 10},
     "listen_to_music":     {"mode": "distract", "reduce_pct": 10},
     "jog":                 {"mode": "distract", "reduce_pct": 12},
     "exercise":            {"mode": "distract", "reduce_pct": 12},
@@ -82,7 +83,7 @@ DEFAULT_RELIEF = {
 # activities the mitigation intention can start by itself (the others -- a drink -- are the character's own choice)
 AUTOPILOT = {
     "inform": ["call_person", "browse_news", "visit_person", "read_newspaper"],
-    "distract": ["listen_to_music", "watch_tv", "jog", "walk_neighborhood", "sit_in_park", "sit_and_relax",
+    "distract": ["listen_to_music", "watch_tv", "watch_movie", "jog", "walk_neighborhood", "sit_in_park", "sit_and_relax",
                  "play_computer_game", "watch_online_videos"],
     "transcend": ["meditate", "reflect", "journal"],
 }

@@ -3112,6 +3112,8 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
         _route_lock_door(c, world, action, lock=False)
     elif action_type == "watch_tv":
         _route_watch_tv(c, world, action)
+    elif action_type == "watch_movie":
+        _route_watch_tv(c, world, action, movie=True)
     elif action_type == "play_video_game":                 # a console and its TV (systems/video_games.py)
         from systems.video_games import start as _play
         _play(c, world, action)
@@ -5433,13 +5435,14 @@ _TV_LOS_SEARCH_RADIUS = 15  # tiles -- generous enough for a real room (confirme
 
 
 def _find_tv(world, c, target_id):
-    """The TV to watch: a real TV (tagged "tv") before anything merely "entertainment" (a TV stand), one in the building
-    they're in before any other, then the nearest. Before, the nearest anything-entertainment won, whichever house it
-    was in -- and the stand, not a TV."""
+    """The TV to watch: one in their own household first (the user, 2026-12-21), then a real TV (tagged "tv")
+    before anything merely "entertainment" (a TV stand), then one in the building they're in, then the nearest.
+    Before, the nearest anything-entertainment won, whichever house it was in -- and the stand, not a TV."""
     from systems.props import get_prop_by_id
     if target_id:
         return get_prop_by_id(world, target_id)
-    from systems.props import get_prop_tags, prop_distance
+    from systems.props import get_prop_tags, owner_household_id, prop_distance
+    hid = c.get("household_id")
     best, best_key = None, None
     for p in world.get("props", []):
         tags = set(get_prop_tags(world, p))
@@ -5449,22 +5452,23 @@ def _find_tv(world, c, target_id):
         same = bool(c.get("building_id")) and p.get("building_id") == c.get("building_id")
         if not same and d > _TV_LOS_SEARCH_RADIUS:
             continue
-        key = (0 if same else 1, 0 if "tv" in tags else 1, d)
+        own = bool(hid) and owner_household_id(world, p) == hid
+        key = (0 if own else 1, 0 if same else 1, 0 if "tv" in tags else 1, d)
         if best_key is None or key < best_key:
             best, best_key = p, key
     return best
 
 
-def _seat_with_view_of(world, tv):
-    """A free seat near the TV that can actually SEE it -- per the user's
-    explicit ask, real line-of-sight (brain/perception.py::line_of_sight,
-    already built: tile-by-tile, blocked by blocks_los props and closed
-    doors), not just "close enough". Nearest qualifying seat wins.
+def _seat_with_view_of(world, tv, require_los=True):
+    """A free seat near the TV -- with real line-of-sight by default (brain/perception.py::line_of_sight, tile-by-tile,
+    blocked by blocks_los props and closed doors), not just "close enough". With require_los=False, the nearest free
+    seat in the TV's building is returned even if something is in the way: the user, 2026-12-21, wants the sim to go
+    to the TV and *try* to find a seat rather than have the activity refuse to start, so a seat without a perfect view
+    still counts as a fallback.
 
     Any free spot to sit (a sofa, an armchair, a chair) or, for a TV in a bedroom, a bed -- in the TV's building.
     Before, only movable chairs counted (systems/seating_planner.py's carry-a-chair list): never the sofa or the
-    armchair in front of the TV, so the only "seats" were the dining chairs in another room, which can't see it --
-    and nobody ever watched TV. Returns (seat, interaction) or (None, None)."""
+    armchair in front of the TV. Returns (seat, interaction) or (None, None)."""
     from brain.perception import line_of_sight
     from systems.props import prop_distance
     found = []
@@ -5479,61 +5483,79 @@ def _seat_with_view_of(world, tv):
                     found.append((0 if want == "sit" else 1, d, p, want))
                 break
     for _, _, seat, want in sorted(found, key=lambda t: (t[1], t[0])):
-        if line_of_sight(seat, tv, world):
+        if not require_los or line_of_sight(seat, tv, world):
             return seat, want
     return None, None
 
 
-def _route_watch_tv(c, world, action):
-    """Per the user's explicit ask: watching TV means finding an empty seat
-    that can actually see the TV, not just sitting down anywhere. No
-    real "watch_tv" anchor interaction exists on any prop template today
-    (tv_stand's own only anchor is browse_shelf) -- this targets the
-    TV/entertainment prop directly instead, the same way eat/sleep are
-    their own dedicated action types rather than going through interact."""
+def _route_watch_tv(c, world, action, movie=False):
+    """Go to a TV in the household and watch something. The user, 2026-12-21: a sim picks the activity BEFORE knowing
+    whether it can be carried out this second -- the only selection-time requirement is that a TV exists in their
+    household. Here, at routing time, they walk to it and try to find a seat: nearest free seat with a real view first,
+    then any free seat near the TV, then (all seats taken) sit on the floor and watch whatever's on. systems/fandom.py
+    joins an in-progress program on that TV, so somebody already watching is watched along with.
+
+    No real "watch_tv" anchor exists on any prop template today (tv_stand's own only anchor is browse_shelf) -- this
+    targets the TV/entertainment prop directly, the same way eat/sleep are their own dedicated action types."""
     tv = _find_tv(world, c, action.get("target"))
     if not tv:
         return
+
     seat, seat_how = _seat_with_view_of(world, tv)
+    on_floor = False
     if not seat:
-        return   # nowhere to actually watch from -- do nothing rather than fake it
+        seat, seat_how = _seat_with_view_of(world, tv, require_los=False)
+    if not seat:
+        on_floor = True   # all seats taken -- they still watch, sitting on the floor by the TV
 
+    activity_type = "watch_movie" if movie else "watch_tv"
     from systems.props import prop_distance
-    duration = _INTERACTION_DURATIONS.get("watch_tv", 2700)   # 45 min, matches the automatic hobby system's own value
+    chosen = None
+    if movie:
+        from systems.fandom import pick_movie
+        chosen = pick_movie(c, world, action.get("what") or action.get("detail") or action.get("about"))
+        runtime = chosen.get("runtime")
+        duration = (int(runtime) * 60) if runtime else random.randint(90, 120) * 60   # 1.5-2 h if runtime unknown
+    else:
+        duration = _INTERACTION_DURATIONS.get("watch_tv", 2700)   # 45 min, matches the automatic hobby system's own value
 
-    # Reserve the seat now (same convention _route_interact already uses for
-    # its own target prop -- claimed at decision time, released by
-    # interrupt_activity()/occupancy.release_anchor() if abandoned), not only
-    # once they arrive -- otherwise two characters could both set off for
-    # the one free seat with a view.
-    from systems.occupancy import find_free_anchor, reserve_anchor
-    seat_anchor = find_free_anchor(seat, "sit")
-    if seat_anchor:
-        reserve_anchor(c, seat, seat_anchor)
-    c["seat_prop_id"] = seat["id"]
+    # Reserve the seat now (same convention _route_interact already uses for its own target prop -- claimed at decision
+    # time, released by interrupt_activity()/occupancy.release_anchor() if abandoned), not only once they arrive.
+    if seat:
+        from systems.occupancy import find_free_anchor, reserve_anchor
+        seat_anchor = find_free_anchor(seat, "sit")
+        if seat_anchor:
+            reserve_anchor(c, seat, seat_anchor)
+        c["seat_prop_id"] = seat["id"]
 
-    if prop_distance(c, seat) > INTERACT_WALK_RADIUS:
+    destination = seat or tv
+    if prop_distance(c, destination) > INTERACT_WALK_RADIUS:
         if c.get("posture") not in (None, "standing"):
             from systems.posture import set_posture
             set_posture(c, world, "standing")
         from systems.navigation import plan_character_route
-        wx, wy = _walk_target_for(seat, seat_how)
+        wx, wy = _walk_target_for(destination, seat_how or "watch_tv")
         if plan_character_route(world, c, wx, wy):
             c["animation_state"] = "walk"
             from systems.movement import start_moving
             start_moving(c, world)
-        c["activity"] = _occupy(c, world, {
-            "type": "watch_tv", "phase": "walking",
+        act = {
+            "type": activity_type, "phase": "walking",
             "phase_started_tick": world.get("tick", 0),
             "duration": duration, "target_id": tv["id"], "interaction": "watch_tv", "state": {},
-        })
+        }
+        if chosen:
+            act["movie"] = dict(chosen)
+        c["activity"] = _occupy(c, world, act)
         _what_is_on(c, world, action)
         return
 
     from systems.posture import set_posture
-    set_posture(c, world, "sitting_seat")
-    c["activity"] = _occupy(c, world, _scaffold(c, world, "watch_tv", target_id=tv["id"], interaction="watch_tv",
-                              duration=duration))
+    set_posture(c, world, "sitting_floor" if on_floor else "sitting_seat")
+    act = _scaffold(c, world, activity_type, target_id=tv["id"], interaction="watch_tv", duration=duration)
+    if chosen:
+        act["movie"] = dict(chosen)
+    c["activity"] = _occupy(c, world, act)
     _what_is_on(c, world, action)
 
 

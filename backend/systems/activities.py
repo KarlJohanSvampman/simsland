@@ -63,6 +63,7 @@ INTERACTION_ANIMATIONS = {
 
     # --- screens / entertainment ---
     "watch_tv":     {"walking": "walk", "using": "sit_idle",   "finishing": "stand_up"},
+    "watch_movie":  {"walking": "walk", "using": "sit_idle",   "finishing": "stand_up"},
     "play_video_game": {"walking": "walk", "using": "sit_idle", "finishing": "stand_up"},
     "use_computer": {"walking": "walk", "using": "sit_idle",   "finishing": "stand_up"},
     "play_computer_game": {"walking": "walk", "using": ["work", "work_type"], "finishing": "stand_up"},
@@ -571,6 +572,16 @@ ACTIVITIES = {
         "interaction": "watch_tv",
 
         "base_duration_minutes": 45,
+
+        "interruptible": True,
+
+        "category": "leisure"
+    },
+    "watch_movie": {
+
+        "interaction": "watch_tv",
+
+        "base_duration_minutes": 105,   # overridden per-session with the chosen movie's runtime (90-120 min fallback)
 
         "interruptible": True,
 
@@ -1404,6 +1415,7 @@ _ACTIVITY_POSTURE = {
     "masturbate_to_porn_tv": "sitting_seat",
     "masturbate_in_bed": "lying",
     "watch_tv": "sitting_seat",
+    "watch_movie": "sitting_seat",
     "play_video_game": "sitting_seat",
 }
 
@@ -1528,6 +1540,16 @@ def start_activity(
     if blocks_start(c, world, activity_type):
         maybe_raise_mitigation(c, world, force=True)
         return False
+
+    # TV activities have a dedicated route: television props do not expose a
+    # normal watch_tv interaction anchor, and seat/line-of-sight discovery is
+    # intentionally deferred until after the activity has been selected.
+    if activity_type in ("watch_tv", "watch_movie"):
+        from systems.action_router import _route_watch_tv
+        before = c.get("activity")
+        _route_watch_tv(c, world, {}, movie=activity_type == "watch_movie")
+        act = c.get("activity")
+        return bool(act and act is not before and act.get("type") == activity_type)
 
     # A nap is a short sleep, not an activity of its own (the user, 2026-12-14: "nap is just a short sleep" -- and as
     # its own type it was missed everywhere sleep is handled: Pamela napped standing up, and a nap recovered nothing,

@@ -44,6 +44,7 @@ ATTENTION = {
     "dust_and_wipe": {"focus": 0.2, "hearing": 0.0, "sight": 0.1},
     "do_laundry": {"focus": 0.2, "hearing": 0.1, "sight": 0.0},
     "watch_tv": {"focus": 0.5, "hearing": 0.3, "sight": 0.6},
+    "watch_movie": {"focus": 0.7, "hearing": 0.3, "sight": 0.6},
     "watch_movie_together": {"focus": 0.6, "hearing": 0.3, "sight": 0.6},
     "masturbate_to_porn_tv": {"focus": 0.8, "hearing": 0.3, "sight": 0.7},
     "listen_to_music": {"focus": 0.4, "hearing": 0.5, "sight": 0.0},
@@ -315,7 +316,7 @@ FREE_TO_TURN = {"socialize", "speak", "hangout", "wait", "sit_and_relax", "daydr
 
 def free_to_attend(c):
     act = (c.get("activity") or {}).get("type")
-    return not act or act in FREE_TO_TURN or act in ("watch_tv",)
+    return not act or act in FREE_TO_TURN or act in ("watch_tv", "watch_movie")
 
 
 def attend(c, world, heard):
@@ -330,7 +331,7 @@ def attend(c, world, heard):
         s = e.get("clarity", 0) * (0.5 + e.get("alarm", 0))
         if e.get("type") == "speech" and e.get("to_me"):
             s += 0.5
-        if (c.get("activity") or {}).get("type") == "watch_tv" and e.get("alarm", 0) < ALARMING:
+        if (c.get("activity") or {}).get("type") in ("watch_tv", "watch_movie") and e.get("alarm", 0) < ALARMING:
             continue                                          # only an alarming sound pulls them off the screen
         if s > score:
             best, score = e, s

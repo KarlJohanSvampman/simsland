@@ -597,6 +597,7 @@ def perceived_activity(other):
     mapping = {
         # --- interactions (new system) ---
         "watch_tv":     "watching television",
+        "watch_movie":  "watching a movie",
         "sit":             "sitting down",
         "sit_down_seat":   "sitting down",
         "lie_down":        "lying down",
@@ -1605,7 +1606,7 @@ def _coarse_doing(other):
     act = (other.get("activity") or {}).get("type")
     if other.get("is_moving") or act in ("roam", "jog", "walk"):
         return "moving about"
-    if act in ("sit_down_seat", "relax", "watch_tv", "read"):
+    if act in ("sit_down_seat", "relax", "watch_tv", "watch_movie", "read"):
         return "sitting"
     return "standing there"
 

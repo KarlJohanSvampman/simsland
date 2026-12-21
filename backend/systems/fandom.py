@@ -29,12 +29,14 @@ import random
 import re
 import zlib
 
-from data.fandom_catalog import TV_SHOWS, TV_GENRES, ADULT_GENRES, MUSIC_GENRES, ARTISTS, INSPIRATIONS
+from data.fandom_catalog import (TV_SHOWS, TV_GENRES, ADULT_GENRES, MUSIC_GENRES, ARTISTS, INSPIRATIONS,
+                                 MOVIES, MOVIE_GENRES)
 
 VERSION = 2
 FAVOURITE_AFTER = 3
 RECENT_KEPT = 20
 SHOWS = {s[0]: {"id": s[0], "title": s[1], "genre": s[2], "ages": s[3], "about": s[4]} for s in TV_SHOWS}
+MOVIE = {m[0]: {"id": m[0], "title": m[1], "genre": m[2], "runtime": m[3], "kind": "movie"} for m in MOVIES}
 ARTIST = {a[0]: {"id": a[0], "name": a[1], "genre": a[2], "ages": a[3]} for a in ARTISTS}
 INSP = {i[0]: {"id": i[0], "name": i[1], "field": i[2], "years": i[3], "values": i[4], "fits": i[5], "outlook": i[6]}
         for i in INSPIRATIONS}
@@ -249,6 +251,22 @@ def pick_show(c, world, words=None, rng=random):
     return _fit_age(dict(rng.choice(pool)), age, c)
 
 
+def pick_movie(c, world, words=None, rng=random):
+    """A movie to put on the TV: a top-listed title from a random genre (or the one they asked for). Each title carries
+    its runtime in minutes, which the watch_movie route uses as the activity's duration (90-120 min if unknown)."""
+    low = str(words or "").lower()
+    if low:
+        for m in MOVIE.values():
+            if m["title"].lower() in low or m["id"].replace("_", " ") in low:
+                return dict(m)
+        genre = next((g for g in MOVIE_GENRES if g.replace("_", " ") in low or g in low), None)
+    else:
+        genre = None
+    genre = genre or rng.choice(MOVIE_GENRES)
+    pool = [m for m in MOVIE.values() if m["genre"] == genre]
+    return dict(rng.choice(pool or list(MOVIE.values())))
+
+
 def _fit_age(show, age, c):
     """A horror show for a nine-year-old: a kids' show instead (and they're told)."""
     if age < ADULT_GENRES.get(show["genre"], 0) or (age < 13 and show["ages"][0] >= 16):
@@ -302,7 +320,7 @@ def _already_on(world, c, tv_id):
         if a.get("type") == "play_video_game" and a.get("target_id") == tv_id and a.get("game"):
             return ({"id": f"gaming_{a['game']['id']}", "title": f"{str(o.get('name') or '').split(' ')[0]} playing "
                                                                f"{a['game']['title']}", "genre": "gaming"}, o)
-        if a.get("type") == "watch_tv" and a.get("target_id") == tv_id and a.get("program") and a.get("phase") != "walking":
+        if a.get("type") in ("watch_tv", "watch_movie") and a.get("target_id") == tv_id and a.get("program") and a.get("phase") != "walking":
             return a["program"], o
     return None, None
 
@@ -316,7 +334,23 @@ def on_started(data, world):
 def begin(c, world, act):
     """What's on: called when watching / listening starts (the action routes, and activity_started)."""
     t = act.get("type")
-    if t in ("watch_tv", "watch_movie_together") and not act.get("program"):
+    if t == "watch_movie" and not act.get("program"):
+        # A movie already on that TV: sit down and watch it with them. Otherwise play the one picked at routing time
+        # (a title from a top list in a random genre), whose runtime set this activity's duration.
+        on, who = _already_on(world, c, act.get("target_id"))
+        if on:
+            act["program"] = dict(on)
+            if on.get("kind") == "movie":
+                act["movie"] = dict(on)
+                if on.get("runtime"):
+                    act["duration"] = int(on["runtime"]) * 60
+        else:
+            act["program"] = dict(act.get("movie") or pick_movie(c, world, act.get("program_request")))
+            act["movie"] = dict(act["program"])
+        _bubble(world, _prop(world, act.get("target_id")), f"Now playing: {act['program']['title']}")
+        _note(c, world, "tv", act["program"]["title"], act["program"]["genre"])
+        c["_last_program"] = dict(act["program"])
+    elif t in ("watch_tv", "watch_movie_together") and not act.get("program"):
         on, who = _already_on(world, c, act.get("target_id"))
         if on:
             act["program"] = dict(on)
@@ -377,7 +411,7 @@ def _note(c, world, kind, what, genre):
 def on_finished(data, world):
     c = (world.get("characters") or {}).get((data or {}).get("character_id"))
     t = (data or {}).get("activity_type")
-    if not c or t not in ("watch_tv", "watch_movie_together", "listen_to_music"):
+    if not c or t not in ("watch_tv", "watch_movie", "watch_movie_together", "listen_to_music"):
         return
     prog = c.pop("_last_program", None) if t != "listen_to_music" else None   # the activity's gone by now
     mus = c.pop("_last_music", None) if t == "listen_to_music" else None

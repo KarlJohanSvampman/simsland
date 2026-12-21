@@ -106,19 +106,22 @@ def pass_time(c, world, rng=random):
     from systems.personal_items import home_computer
     pc = home_computer(c, world, free_for=c.get("id"))
     if pc and pc.get("building_id") == c.get("building_id"):
-        age = float(c.get("age") or 30)
-        options.append(("computer", 2.0 if age < 16 else 0.7))     # kids game (the user, 2026-12-15)
+        options.append(("computer", 1.0))     # same chance as TV / scrolling
     options.append(("sit", 0.4))
     pick = rng.choices([o for o, _ in options], weights=[w for _, w in options])[0]
     if pick == "tv":
-        from systems.activities import start_activity
-        if start_activity(c, world, "watch_tv"):
+        # Go to a TV and try to watch it (action_router._route_watch_tv): a household TV is enough to select the
+        # activity; finding a seat / what's on happens there. start_activity("watch_tv") used to look for a prop
+        # anchor named "watch_tv", which no live prop has, so this path nearly always failed and sent the sim to
+        # their phone instead (user, 2026-12-21).
+        AR._route_watch_tv(c, world, {})
+        if (c.get("activity") or {}).get("type") == "watch_tv":
             _cap(c, world)
             return "tv"
         pick = "scroll" if phone else "sit"
     if pick == "computer":
         from systems.activities import start_activity
-        what = "play_computer_game" if (float(c.get("age") or 30) < 16 or rng.random() < 0.4) else "watch_online_videos"
+        what = "play_computer_game" if (float(c.get("age") or 30) < 16 or rng.random() < 0.5) else "watch_online_videos"
         if start_activity(c, world, what):
             _cap(c, world)
             return what

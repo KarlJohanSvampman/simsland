@@ -511,6 +511,28 @@ def owner_household_id(world, prop):
     return None
 
 
+def household_has_prop(world, household_id, tag=None, template=None):
+    """Selection-time requirement: at least ONE prop of the given kind exists in this household.
+
+    Deliberately only a presence check. A sim picks an activity before knowing whether it can be carried out this
+    second -- the TV might be in use, or every seat with a view taken. Those are routing-time problems for the
+    activity to discover when it gets there (user, 2026-12-21: 'select an activity before knowing if they can
+    satisfy the requirements, as long as a television prop exists in the household'). `tag` matches a prop template
+    tag (e.g. "tv"); `template` matches prop["template"] by substring (e.g. "television"). Either/both may be given.
+    """
+    if not household_id:
+        return False
+    for prop in world.get("props") or []:
+        if owner_household_id(world, prop) != household_id:
+            continue
+        if template and template.lower() not in str(prop.get("template") or "").lower():
+            continue
+        if tag and tag not in get_prop_tags(world, prop):
+            continue
+        return True
+    return False
+
+
 def may_use_fixture(c, world, prop, household_id=None):
     """Their own household's, a public one, or the home they're a welcome guest in right now (systems/guests.py)."""
     owner = owner_household_id(world, prop)

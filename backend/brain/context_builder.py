@@ -495,7 +495,13 @@ def build_available_actions(c, world):
 
     if c.get("household_id"):
         action_types.extend(["lock_door", "unlock_door"])
-        action_types.append("watch_tv")
+        # TV activities are offered whenever the household has at least one television -- the sim chooses first, then
+        # finds out at the TV whether a seat is free / what's on (user, 2026-12-21). A required_prop-style presence
+        # check, not a "can I carry this out right now" check.
+        from systems.props import household_has_prop
+        if household_has_prop(world, c["household_id"], tag="tv") or household_has_prop(world, c["household_id"], template="television"):
+            action_types.append("watch_tv")
+            action_types.append("watch_movie")
 
     # describe (Round 8) / recall (Round 9) — cost no in-world time but do
     # cost one of a small per-decision-cycle turn budget (see
