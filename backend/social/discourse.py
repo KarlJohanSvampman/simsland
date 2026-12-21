@@ -295,6 +295,15 @@ def after(world, entry, tags):
                          issue_id=(conf or {}).get("issue_id") or next((i["id"] for i in issue_by_ref.values()), None))
             if k:
                 entry.setdefault("contract_ids", []).append(k["id"])
+                # The archive/tagging worker normally runs later than the
+                # conversation.  Sync now so an accepted plan immediately
+                # becomes an expectation and appears in the character's
+                # active planning context rather than existing only as prose.
+                try:
+                    from systems.agreements import sync
+                    sync(world)
+                except Exception as exc:
+                    print(f"[discourse] agreement sync: {exc!r}")
     if tags.get("requests"):                              # asked to do something: their choice, stated (systems/requests.py)
         try:
             from systems.requests import on_tagged

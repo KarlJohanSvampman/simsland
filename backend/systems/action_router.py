@@ -101,6 +101,14 @@ def apply_speech(c, world, speech):
     # activity, couldn't cleanly -- name anyone.
     from cpl import participants as _parts            # who it is for, and whether it can reach them (cpl/participants.py)
     target_id = _parts.addressee(c, target_id, utterance, world)
+    if target_id:
+        other = (world.get("characters") or {}).get(target_id)
+        from systems.child_adult_contact import reject as _reject_child_contact
+        blocked = _reject_child_contact(c, other, world, speech.get("medium", "in_person"))
+        if blocked:
+            from brain.cognition_scheduler import wake_character
+            wake_character(c, world, "cant_talk", {"line": blocked})
+            return
 
     # What they're going for with this person (systems/conversation_acts.py): the line carries the act -- and the
     # speech act the tone / relationship analysis reacts to (praise -> compliment, rage -> insult, ...)
@@ -5655,6 +5663,13 @@ def _route_phone_call(c, world, action):
     if not phone:
         return
     target_id = action.get("target_id") or action.get("target")
+    other = (world.get("characters") or {}).get(target_id) if target_id else None
+    from systems.child_adult_contact import reject as _reject_child_contact
+    blocked = _reject_child_contact(c, other, world, "call")
+    if blocked:
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": blocked})
+        return
     if not _have_number(c, world, target_id):
         return
     from systems import talk_scripts as _talk_live
@@ -5803,6 +5818,13 @@ def _route_phone_send_text(c, world, action):
     elif not _require_phone_or_computer(c, world, action):
         return
     target_id = action.get("target_id") or action.get("target")
+    other = (world.get("characters") or {}).get(target_id) if target_id else None
+    from systems.child_adult_contact import reject as _reject_child_contact
+    blocked = _reject_child_contact(c, other, world, "text")
+    if blocked:
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": blocked})
+        return
     message   = action.get("message", "")
     if not _have_number(c, world, target_id):
         return

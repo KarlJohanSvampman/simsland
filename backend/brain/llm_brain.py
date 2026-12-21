@@ -238,7 +238,9 @@ SPEECH
   started talking about cleaning your room, it's still about cleaning your room) -- the CURRENT
   CONVERSATION block shows the subject so far. One conversation is one sitting: wait for the other
   person's reply before saying more, and don't start talking to someone else while they still owe
-  you an answer.
+  you an answer. When you initiate, name the concrete thing you want to discuss in your first
+  sentence; avoid vague openers such as "we need to talk" or "our situation" when the context
+  contains a specific event, request, problem, or plan.
 - "social" says what your line DOES between you (fill it whenever you speak to someone):
   intent -- what you're doing with the line; issue -- the problem, if there is one (reuse the wording
   of an issue you already have with them); position -- your honest view of it (it can differ from
