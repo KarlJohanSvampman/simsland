@@ -452,6 +452,10 @@ def build_available_actions(c, world):
 
     from systems.body import get_odor_label, get_breath_label
     for person in perception.get("visible_people", []):
+        other = world.get("characters", {}).get(person.get("id"))
+        from systems.child_adult_contact import allowed as _contact_allowed
+        if other and not _contact_allowed(c, other, world):
+            continue
         entry = {
             "id":       person["id"],
             "name":     person.get("name"),
@@ -1229,6 +1233,9 @@ def build_available_actions(c, world):
             continue
         other = chars.get(other_id)
         if not other:
+            continue
+        from systems.child_adult_contact import allowed as _contact_allowed
+        if not _contact_allowed(c, other, world):
             continue
         # Confirmed live bug (player report, screenshot): a 50-year-old
         # texted a 6-year-old neighbor's kid content that read like a

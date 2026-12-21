@@ -276,6 +276,11 @@ def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=T
     have = active_between(world, a["id"], b["id"], LIVE_MEDIUMS if medium in LIVE_MEDIUMS else (medium,))
     if have:
         return have
+    # Do not let a scripted route bypass the same child/adult boundary used by
+    # direct speech and phone/text actions.
+    from systems.child_adult_contact import reject as _reject_child_contact
+    if _reject_child_contact(a, b, world, medium):
+        return None
     if medium == "in_person":
         # on the phone (either of them, with someone else): no conversation in the room till they hang up
         from systems.voice_channels import blocks_in_person

@@ -43,6 +43,9 @@ def update_social_intentions(
 
         if not other:
             continue
+        from systems.child_adult_contact import allowed as _contact_allowed
+        if not _contact_allowed(c, other, world):
+            continue
 
         # Workplace NPCs (systems/workplace_npc.py) are real relationship
         # entries (a boss/colleague) but are never physically present --
