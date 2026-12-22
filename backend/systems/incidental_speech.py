@@ -48,7 +48,7 @@ INQUIRY_PROB = {
 
 # ── Core speech firing ────────────────────────────────────────────────────
 
-def fire_incidental(character, speech_type, text, world, target_id=None):
+def fire_incidental(character, speech_type, text, world, target_id=None, tone="normal"):
     """
     Set a speech bubble on character without touching their activity.
     Uses the same current_speech field as apply_speech() but is called
@@ -72,10 +72,13 @@ def fire_incidental(character, speech_type, text, world, target_id=None):
     if is_repeat(character, world, text, target_id):
         return
 
+    from systems.speech_tone import normalize
+    tone = normalize(tone)
     tick = world.get("tick", 0)
     character["current_speech"] = {
         "utterance":       text,
         "speech_act":      speech_type,
+        "tone":            tone,
         "topic":           "incidental",
         "target":          target_id,
         "expires_at_tick": tick + 6,
@@ -85,6 +88,7 @@ def fire_incidental(character, speech_type, text, world, target_id=None):
         "tick":      tick,
         "utterance": text,
         "target":    target_id,
+        "tone":      tone,
         "type":      speech_type,
     })
     character["speech_log"] = character["speech_log"][-20:]

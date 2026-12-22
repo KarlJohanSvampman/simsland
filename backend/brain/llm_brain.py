@@ -87,6 +87,7 @@ Reply in EXACTLY this shape, one line each. Skip a line entirely if it doesn't a
 ACTION: <type> | <target, in your own words> | <extra detail, if needed>
 SAY: <exact words, REQUIRED whenever your action is speak/socialize/phone_call/phone_answer -- never leave this blank if you're talking to someone>
 REMARK: <words said aloud when you are NOT talking with anyone -- an exclaim, mutter, vent, curse or yell that isn't meant to start a conversation; use this instead of SAY>
+TONE: <one of: discomfort | indifferent | normal | nervous | tired | sad | panicked | afraid | angry | aggressive | intimidating | threatening | insulting | sarcastic | humiliating | patronizing | glad | happy | worried | whispering | yelling | embarrassed | shaking | stressed | playful | erotic | seductive | enthusiastic | supportive | comforting | demanding | casual | hurtful | serious | naive | sensual | mocking | authoritarian | confused | sick>
 INTENT: <hurt | help | deceive | neutral> | <who it is aimed at, in your own words, if anyone> | <how covert 0-10, optional> -- ONLY when you mean to hurt, help or deceive someone with your words or action
 USES: <the [ids] of remembered things about the person you are talking with that your words actually bring up -- ONLY if your SAY draws on one of the memories listed in your context>
 THEN: <short next intention>
@@ -518,6 +519,7 @@ _CPL_LINE_RE    = re.compile(r'(?im)^[ \t>*_-]*(ANSWERS|ACT|CONDITION|NEXT|STANC
 _THEN_LINE_RE   = re.compile(r'(?im)^[ \t>*_-]*THEN[ \t]*:[ \t]*(.*)$')
 _REMARK_LINE_RE = re.compile(r'(?im)^[ \t>*_-]*REMARK[ \t]*:[ \t]*(.*)$')
 _INTENT_LINE_RE = re.compile(r'(?im)^[ \t>*_-]*INTENT[ \t]*:[ \t]*(.*)$')
+_TONE_LINE_RE   = re.compile(r'(?im)^[ \t>*_-]*TONE[ \t]*:[ \t]*(.*)$')
 _USES_LINE_RE   = re.compile(r'(?im)^[ 	>*_-]*USES[ 	]*:[ 	]*(.*)$')
 _TAGS_LINE_RE   = re.compile(r'(?im)^[ \t>*_-]*TAGS[ \t]*:[ \t]*(.*)$')
 
@@ -596,8 +598,8 @@ def _clean_narration(text):
 # lost turn spent waiting (live, 2026-11-01). Only real action types count, so narration that just
 # happens to contain a "|" is not mistaken for an action.
 
-_INLINE_LABEL_RE = re.compile(r"(?i)\s*\b(?:SAY|REMARK|INTENT|USES|THEN|TAGS)[ \t]*:.*$")
-_OTHER_LABEL_LINE_RE = re.compile(r"(?i)^[ \t>*_-]*(?:SAY|REMARK|INTENT|USES|THEN)[ \t]*:")
+_INLINE_LABEL_RE = re.compile(r"(?i)\s*\b(?:SAY|REMARK|TONE|INTENT|USES|THEN|TAGS)[ \t]*:.*$")
+_OTHER_LABEL_LINE_RE = re.compile(r"(?i)^[ \t>*_-]*(?:SAY|REMARK|TONE|INTENT|USES|THEN)[ \t]*:")
 
 # Words a model uses for an action -> the action type (only used when the type itself is missing
 # or not a real type). First match in the reply wins.
@@ -695,6 +697,7 @@ def _parse_compact_envelope(raw):
     then_match = _THEN_LINE_RE.search(text)
     remark_match = _REMARK_LINE_RE.search(text)
     intent_match = _INTENT_LINE_RE.search(text)
+    tone_match = _TONE_LINE_RE.search(text)
     uses_match = _USES_LINE_RE.search(text)
     tags_match = _TAGS_LINE_RE.search(text)
 
@@ -714,6 +717,7 @@ def _parse_compact_envelope(raw):
         "say": "" if not say_match or _meaningless(say_match.group(1)) else say_match.group(1).strip(),
         "remark": "" if not remark_match or _meaningless(remark_match.group(1)) else remark_match.group(1).strip(),
         "intent": _parse_intent_line(intent_match.group(1)) if intent_match else None,
+        "tone": tone_match.group(1).strip().lower() if tone_match else "normal",
         "uses": _parse_uses_line(uses_match.group(1)) if uses_match else [],
         "then": then_match.group(1).strip() if then_match else "",
         "tags": _parse_tags_line(tags_match.group(1)) if tags_match else None,
@@ -1249,6 +1253,7 @@ def _to_legacy_decision(envelope, char_id=None):
             "mode": "remark",
             "topic": "",
             "target": None,
+            "tone": envelope.get("tone", "normal"),
         }
         if intent and intent.get("target_description"):
             decision["speech"]["target_description"] = intent["target_description"]
@@ -1260,6 +1265,7 @@ def _to_legacy_decision(envelope, char_id=None):
             "speech_act": "declare",
             "topic": "",
             "target": None,
+            "tone": envelope.get("tone", "normal"),
         }
         if envelope.get("cpl_lines"):
             speech["cpl"] = envelope["cpl_lines"]          # ANSWERS / ACT / NEXT (cpl/turns.py)
@@ -1508,6 +1514,7 @@ def think(
                     "speech_act": "declare",
                     "topic": "",
                     "target": None,
+                    "tone": "normal",
                 }
                 target_name = target_description or _extract_speech_target_name(narration_text)
                 if target_name:

@@ -72,6 +72,8 @@ def apply_speech(c, world, speech):
     if not utterance:
         return
     speech["utterance"] = utterance
+    from systems.speech_tone import normalize as _normalize_tone
+    speech["tone"] = _normalize_tone(speech.get("tone"))
 
     # One-way expressions (exclaim/mutter/vent/yell, or the model's REMARK line) --
     # no conversation, no default listener, no floor. systems/expressions.py.
@@ -83,6 +85,8 @@ def apply_speech(c, world, speech):
     tick = world.get("tick", 0)
     speech_act = speech.get("speech_act", "speak")
     topic = speech.get("topic", "")
+    from systems.speech_tone import normalize as _normalize_tone
+    tone = _normalize_tone(speech.get("tone"))
     target_id = speech.get("target")
 
     # Confirmed live bug (real player report): a spoken line with no
@@ -125,6 +129,9 @@ def apply_speech(c, world, speech):
             topic = speech.get("topic") or topic
     except Exception as exc:                          # noqa: BLE001
         print(f"[action_router] conversation act: {exc!r}")
+    from systems.speech_tone import effective_speech_act, perceived_tone
+    speech_act = effective_speech_act(utterance, speech_act, speech["tone"])
+    speech["speech_act"] = speech_act
     try:                                              # a kid calls their mother Mom, not "Rebecca" (systems/family_address.py)
         from systems.family_address import fix_vocative
         fixed = fix_vocative(world, c, target_id, utterance)
@@ -208,6 +215,7 @@ def apply_speech(c, world, speech):
     c["current_speech"] = {
         "utterance":      utterance,
         "speech_act":     speech_act,
+        "tone":           speech["tone"],
         "topic":          topic,
         "target":         target_id,
         "volume":         volume,
@@ -224,6 +232,7 @@ def apply_speech(c, world, speech):
         "tick":      tick,
         "utterance": utterance,
         "target":    target_id,
+        "tone":      speech["tone"],
     })
     c["speech_log"] = c["speech_log"][-20:]   # keep last 20
 
@@ -231,6 +240,7 @@ def apply_speech(c, world, speech):
     emit("speech_spoken", {
         "character_id": c["id"], "utterance": utterance,
         "target_id": target_id, "speech_act": speech_act,
+        "tone": speech["tone"],
         "x": c.get("x"), "y": c.get("y"), "building_id": c.get("building_id"),
     })
 
@@ -405,9 +415,12 @@ def apply_speech(c, world, speech):
         if not _defer_opener:
             if speech.get("cpl"):
                 c["_cpl_turn"] = speech["cpl"]                  # read by cpl/shadow.py::on_line as the line is added
+            _perceived_tone = perceived_tone(c, listener, speech["tone"], utterance)
+            speech["perceived_tone"] = _perceived_tone
             add_message(
                 world, conv, c["id"], utterance, speech_act,
-                topic or conv.get("topic", "general"), tick
+                topic or conv.get("topic", "general"), tick, tone=speech["tone"],
+                perceived_tone=_perceived_tone
             )
             c.pop("_cpl_turn", None)
             _last = (conv.get("history") or [{}])[-1]
@@ -435,7 +448,9 @@ def apply_speech(c, world, speech):
             from cpl.adapters.events import deliver
             deliver(world, {"speaker": c, "listener": listener, "conv": conv, "utterance": utterance,
                             "speech_act": speech_act, "topic": topic, "tick": tick, "medium": medium, "volume": volume,
-                            "speech": speech, "conversation_type": conversation_type, "target_id": target_id})
+                            "speech": speech, "conversation_type": conversation_type, "target_id": target_id,
+                            "tone": speech["tone"],
+                            "perceived_tone": speech.get("perceived_tone", speech["tone"])})
 
         if _script_this and not _no_script:
             _talk.start(world, conv, c, listener, medium, opener=utterance, engagement=engagement,
@@ -578,10 +593,14 @@ def apply_speech_to_group(c, world, speech, participant_ids):
     tick = world.get("tick", 0)
     speech_act = speech.get("speech_act", "speak")
     topic = speech.get("topic", "")
+    from systems.speech_tone import normalize as _normalize_tone, effective_speech_act
+    tone = _normalize_tone(speech.get("tone"))
+    speech_act = effective_speech_act(utterance, speech_act, tone)
 
     c["current_speech"] = {
         "utterance":       utterance,
         "speech_act":      speech_act,
+        "tone":            tone,
         "topic":           topic,
         "target":          None,
         "volume":          speech.get("volume") or "high",
@@ -589,7 +608,7 @@ def apply_speech_to_group(c, world, speech, participant_ids):
     }
 
     c.setdefault("speech_log", [])
-    c["speech_log"].append({"tick": tick, "utterance": utterance, "target": None})
+    c["speech_log"].append({"tick": tick, "utterance": utterance, "target": None, "tone": tone})
     c["speech_log"] = c["speech_log"][-20:]
 
     from brain.conversations import get_or_create_conversation, add_message
@@ -606,7 +625,8 @@ def apply_speech_to_group(c, world, speech, participant_ids):
     if conversation_type:
         conv["conversation_type"] = conversation_type
 
-    add_message(world, conv, c["id"], utterance, speech_act, topic or conv.get("topic", "general"), tick)
+    add_message(world, conv, c["id"], utterance, speech_act, topic or conv.get("topic", "general"), tick,
+                tone=tone)
 
     characters = world.get("characters", {})
     topic_str = topic or conv.get("topic", "general")

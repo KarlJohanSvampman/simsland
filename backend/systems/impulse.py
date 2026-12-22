@@ -279,14 +279,18 @@ def _trigger_outburst(c, imp, threshold, world):
 
     severity_roll = pressure_over + aggression_mod + sexism_mod + random.gauss(0, 0.05)
     if severity_roll < 0.15:
-        act_type = "threat"          # verbal
+        # A pressure spike cannot create a verbal threat by itself. Threats
+        # require an actual utterance with a threatening tone in the speech
+        # pipeline; this branch is only an unexpressed angry outburst.
+        act_type = None
     elif severity_roll < 0.40:
         act_type = "shove"           # physical minor
     else:
         act_type = "assault"         # serious
 
     # Apply consequences
-    _apply_outburst_consequences(c, target, act_type, world)
+    if act_type:
+        _apply_outburst_consequences(c, target, act_type, world)
 
     # Partial reset — anger lingers but not at peak
     imp["anger_pressure"] = round(imp["anger_pressure"] * 0.45, 4)
@@ -297,7 +301,7 @@ def _trigger_outburst(c, imp, threshold, world):
         emit("impulsive_outburst", {
             "actor_id":   cid,
             "target_id":  best_target_id,
-            "act_type":   act_type,
+            "act_type":   act_type or "angry_outburst",
             "pressure":   imp["anger_pressure"],
             "tick":       tick,
         })

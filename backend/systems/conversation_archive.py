@@ -52,6 +52,8 @@ def archive(world, conv):
             print(f"[conversation_archive] plan: {exc!r}")
     chars = world.get("characters") or {}
     lines = [{"tick": h.get("tick"), "speaker": h.get("speaker"), "utterance": h.get("utterance"),
+              "tone": h.get("tone", "normal"),
+              "perceived_tone": h.get("perceived_tone", h.get("tone", "normal")),
               "speech_act": h.get("speech_act"),
               **({"conv_act": h["conv_act"]} if h.get("conv_act") else {})}      # systems/conversation_acts.py
              for h in conv.get("history") or [] if h.get("utterance")]

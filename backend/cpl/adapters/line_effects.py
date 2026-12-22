@@ -26,7 +26,10 @@ def subject_and_social_line(world, d):
     _social = speech.get("social") if isinstance(speech.get("social"), dict) else {}
     set_subject(conv, _social.get("issue") or speech.get("subject") or topic, by=c["id"])
     emit("social_line", {"conversation_id": conv.get("id"), "speaker_id": c["id"], "target_id": target_id,
-                         "utterance": utterance, "speech_act": speech_act, "social": _social, "tick": tick,
+                         "utterance": utterance, "speech_act": speech_act,
+                         "tone": speech.get("tone", "normal"),
+                         "perceived_tone": d.get("perceived_tone", speech.get("tone", "normal")),
+                         "social": _social, "tick": tick,
                          "listeners": [p.get("id") for p in (c.get("perception") or {}).get("visible_people", [])]})
 
 

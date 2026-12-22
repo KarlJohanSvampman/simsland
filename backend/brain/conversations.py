@@ -360,8 +360,13 @@ def add_message(
 
     topic,
 
-    tick
+    tick,
+    tone="normal",
+    perceived_tone=None
 ):
+    from systems.speech_tone import normalize, effective_speech_act
+    tone = normalize(tone)
+    speech_act = effective_speech_act(utterance, speech_act, tone)
 
     # Confirmed live bug (player report: a conversation reads as a
     # monologue -- the same character says the same line 4+ times with
@@ -437,6 +442,10 @@ def add_message(
 
         "speech_act":
             speech_act,
+        "tone":
+            tone,
+        "perceived_tone":
+            perceived_tone or tone,
 
         "topic":
             topic,

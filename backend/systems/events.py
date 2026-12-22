@@ -44,7 +44,7 @@ _TIER_SEVERITY_BASE = {"unpleasant": 0.0, "argument": 15.0, "conflict": 30.0}
 # SAME real grievance ledger every other conflict-adjacent system in this
 # codebase already writes to and reads from).
 _SEVERITY_GRIEVANCE_WEIGHT = {"Minor": 2.0, "Low": 5.0, "Medium": 10.0, "High": 18.0, "Intense": 28.0}
-_TIER_GRIEVANCE_EVENT_TYPE = {"unpleasant": "disrespected", "argument": "insulted", "conflict": "threatened"}
+_TIER_GRIEVANCE_EVENT_TYPE = {"unpleasant": "disrespected", "argument": "disagreement", "conflict": "disagreement"}
 
 
 def _location_name(world, location_id):

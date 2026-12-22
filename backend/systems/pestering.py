@@ -12,10 +12,9 @@ question asked over and over -- and nobody minded.
                               wake-up (action_router._speak_to_sleeper), their name called (house_search._yell), a
                               knock while they're in the bathroom (privacy.answer_knock), a call or a text
                               (reach_out.reach_out). to["_pestered"][by] = recent ticks (WINDOW_S kept).
-  in WINDOW_S, the Nth time:
-     3  raised voice -- "What?! Again?"
-     4  an insult, and a grievance against them ("pestering"), anger up
-     5  a threat ("Ask me one more time, I swear...")
+   in WINDOW_S, the Nth time:
+      3  raised voice -- "What?! Again?"
+      4+ a clear request to stop and anger rises
      6+ they take it out on something nearby -- a door slammed, a chair kicked (impulsive_outburst, act
         "property_damage") -- and their anger jumps, so the outburst system (systems/impulse.py) may turn on whoever
         it is next
@@ -31,10 +30,9 @@ EXEMPT_KINDS = ()
 
 LINES = {
     3: ["What?! Again?", "What now?!", "You JUST asked me that!", "Oh my god, what?!", "Seriously -- again?!"],
-    4: ["Leave me alone, you're driving me crazy!", "Will you give it a rest, you pest!", "God, you're exhausting!",
-        "Can you not hear yourself? Stop it!", "You're unbelievable, you know that?"],
-    5: ["Ask me one more time -- I swear to God...", "Do that again and you'll regret it.",
-        "I'm warning you. One more time.", "Keep it up and see what happens."],
+    4: ["Please leave me alone for a while.", "I need you to stop asking me.",
+        "Please stop contacting me right now.", "I need some quiet."],
+    5: ["Stop contacting me.", "I have asked you to stop.", "Give me some space, please."],
 }
 TAKE_IT_OUT = ["slams the door", "kicks a chair across the room", "throws something at the wall",
                "bangs a fist on the table", "knocks something off the shelf"]
@@ -79,7 +77,8 @@ def note(world, by, to, kind="contact", rng=random):
 def _say(world, c, text, target_id):
     try:
         from systems.incidental_speech import fire_incidental
-        fire_incidental(c, "statement", text, world, target_id=target_id)
+        fire_incidental(c, "statement", text, world, target_id=target_id,
+                        tone="yelling" if text.endswith("!") else "demanding")
         sp = c.get("current_speech")
         if isinstance(sp, dict):
             sp["volume"] = "high"
@@ -98,14 +97,10 @@ def _react(world, by, to, step, kind, rng):
         line = rng.choice(LINES[min(step, 5) if not (kid or small_child) else min(step, 4)])
         _say(world, to, line, by["id"])
     if step >= 4:
-        try:
-            from systems.grievances import add_grievance
-            add_grievance(to, by["id"], "pestering", world, severity=2.0 + step,
-                          details={"how": kind, "times": step})
-        except Exception:                                # noqa: BLE001
-            pass
+        # Repeated contact can create frustration, but cannot manufacture an
+        # insult or threat. Those require an utterance and hostile tone.
         rel = to.setdefault("relationships", {}).setdefault(by["id"], {})
-        rel["resentment"] = min(100.0, float(rel.get("resentment", 0) or 0) + 3 * step)
+        rel["resentment"] = min(100.0, float(rel.get("resentment", 0) or 0) + 2 * step)
     if step >= 6 and not kid and not small_child:
         what = rng.choice(TAKE_IT_OUT)
         _say(world, to, rng.choice(["That's IT!", "ENOUGH!", "I can't take this anymore!"]), by["id"])
