@@ -18,7 +18,7 @@ def _w(age_by=40, age_to=40):
 def test_escalates(monkeypatch):
     said, events, grievances = [], [], []
     monkeypatch.setattr("systems.incidental_speech.fire_incidental",
-                        lambda c, kind, text, world, target_id=None: said.append((c["id"], text)))
+                        lambda c, kind, text, world, target_id=None, tone="normal": said.append((c["id"], text, tone)))
     monkeypatch.setattr("core.event_bus.emit", lambda name, data: events.append((name, data)))
     monkeypatch.setattr("systems.grievances.add_grievance", lambda c, by, kind, world, **k: grievances.append((by, kind)))
     monkeypatch.setattr("brain.memory.store_memory", lambda *a, **k: None)
@@ -30,7 +30,7 @@ def test_escalates(monkeypatch):
         steps.append(PS.note(w, a, b, "calling their name", random.Random(i)))
     assert steps == [0, 0, 3, 4, 5, 6, 6]
     assert said and said[0][0] == "b"
-    assert ("a", "pestering") in grievances
+    assert not grievances, "repeated contact must not manufacture an insult/threat grievance"
     assert any(n == "impulsive_outburst" and d["act_type"] == "property_damage" and d["because_of"] == "a" for n, d in events)
     assert b["impulse_state"]["anger_pressure"] > 0.7
 
