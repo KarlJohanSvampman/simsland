@@ -378,7 +378,7 @@ def initiate(world, a, b, medium="call"):
             _missed(world, a, b, b.pop("_call_busy_excuse", None), medium)
             return None
     from systems.conversation_interest import check_conversation_interest
-    accepted, engagement, excuse = check_conversation_interest(b, world, "general", a["id"])
+    accepted, engagement, excuse = check_conversation_interest(b, world, "general", a["id"], medium=medium)
     if not accepted:
         _missed(world, a, b, excuse, medium)
         _stats(world)["declined"] += 1

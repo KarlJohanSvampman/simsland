@@ -97,6 +97,11 @@ check("a counter-question doesn't settle it", not conv.get("outcome"))
 say(w, conv, "kathleen", "Tag!", "declare")
 say(w, conv, "susan", "Sure, after dinner!", "accept")
 check("'Sure, after dinner!' settles it: later", (conv.get("outcome") or {}).get("verdict") == "later")
+check("... records a visible resolution and bilateral conversation plan",
+      (conv.get("resolution") or {}).get("status") == "postponed"
+      and len(conv.get("conversation_plans") or []) == 2
+      and all(any(i.get("type") == "conversation_plan" for i in c.get("active_intentions") or [])
+              for c in (k, s)))
 check("... both children have the plan, for 19:00",
       all((c.get("_play_plans") or [{}])[0].get("at_tick") == w["tick"] + 4 * 3600 for c in (k, s)),
       str([c.get("_play_plans") for c in (k, s)]))

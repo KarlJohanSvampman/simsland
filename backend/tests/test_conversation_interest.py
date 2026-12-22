@@ -44,11 +44,12 @@ gate.run_llm_call = fake({"error": "timeout"})
 check("... the gate's timeout too", ci.check_conversation_interest(listener, w, "x", "a") == (True, "engage_briefly", None))
 gate.run_llm_call = fake("CHOICE: decline_busy\nREASON: I've got my hands full with this dusting, give me ten minutes?")
 ok, eng, excuse = ci.check_conversation_interest(listener, w, "the weather", "a")
-check("a decline carries the listener's own reason", not ok and eng == "decline_busy" and "ten minutes" in excuse, excuse)
-check("the prompt asks for a real reason and says most people stop", "Only turn them down for a real reason" in prompts[-1]
-      and "Most people stop" in prompts[-1])
-gate.run_llm_call = fake("engage_fully")
-check("a bare id (the old format) still works", ci.check_conversation_interest(listener, w, "x", "a")[1] == "engage_fully")
+check("ordinary work is paused for an in-person approach", ok and eng == "engage_briefly" and excuse is None,
+      str((ok, eng, excuse)))
+check("the model is not asked to turn ordinary activity into a busy refusal", not prompts or
+      "the weather" not in prompts[-1])
+check("ordinary face-to-face approaches do not turn pauseable work into a refusal",
+      ci.check_conversation_interest(listener, w, "x", "a") == (True, "engage_briefly", None))
 
 # ── being turned down ───────────────────────────────────────────────────────────────────────────────────────────────
 import brain.cognition_scheduler as cs
@@ -64,9 +65,8 @@ r2 = rejection.on_rejected(w, asker, listener, "Not now.", "uninterested")
 check("the second time: last time is looked back on, with when", r2["previous"] and "turned you down too" in woken[-1][2]["hint"]
       and "30 minutes ago" in woken[-1][2]["hint"], woken[-1][2])
 check("the listener now knows they turned Anna down once already... twice", rejection.declined_recently(listener, "a", w) == 2)
-gate.run_llm_call = fake("CHOICE: engage_briefly\nREASON: ok")
-ci.check_conversation_interest(listener, w, "x", "a")
-check("... and the willingness prompt tells the model so", "already turned Anna down 2 times today" in prompts[-1], prompts[-1][-300:])
+check("repeated approaches still get a brief answer",
+      ci.check_conversation_interest(listener, w, "x", "a") == (True, "engage_briefly", None))
 w["tick"] += 600; w["sim_time"] += 600
 r3 = rejection.on_rejected(w, asker, listener, "Busy.", "busy")
 check("the third time in a day: a pattern, remembered once", r3["routine"] and

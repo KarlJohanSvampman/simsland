@@ -59,7 +59,19 @@ def talking_in_person(world, c, besides=None):
     e = live_with(world, c, "in_person")
     if e and besides and besides in (e.get("participants") or []):
         return None
-    return e
+    if e:
+        return e
+    # Not every conversation has a talk-script entry (for example during
+    # fallback/legacy playback), but it still occupies the person's attention.
+    for conv in (world.get("conversations") or {}).values():
+        if not conv.get("active") or conv.get("medium", "in_person") != "in_person":
+            continue
+        if c.get("id") not in (conv.get("participants") or []):
+            continue
+        if besides and besides in (conv.get("participants") or []):
+            continue
+        return conv
+    return None
 
 
 def caller_kind(callee, caller_id, world):

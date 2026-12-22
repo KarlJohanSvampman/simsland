@@ -89,6 +89,13 @@
     </section>
 
     <section>
+      <h3>Pose bones <span><button class="small" id="resetPose">Reset pose</button></span></h3>
+      <label class="f">Bone <select id="poseBone"><option value="">(load a body first)</option></select></label>
+      <div class="hint">Pose the body before fitting or computing weights. Rotate the selected bone in its local rest-pose axes.</div>
+      <div id="boneRotation"></div>
+    </section>
+
+    <section>
       <h3>Weighting</h3>
       <label class="f">Neighbours <input type="number" id="k" value="4" min="1" max="12" step="1"></label>
       <label class="f">Smoothing <input type="number" id="smooth" value="2" min="0" max="20" step="1"></label>
@@ -104,7 +111,7 @@
       <h3>Test</h3>
       <label class="f">Animation <select id="anim"><option value="">rest pose</option></select></label>
       <label class="f">Bend <input type="range" id="bend" min="0" max="1" step="0.01" value="0"></label>
-      <div class="hint">Bend lowers the arms and bends the knees and elbows, to see how it moves.</div>
+      <div class="hint">Bend lowers the arms and bends the knees and elbows, to see how it moves after weighting.</div>
     </section>
 
     <section>

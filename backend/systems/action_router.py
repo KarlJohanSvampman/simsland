@@ -244,6 +244,22 @@ def apply_speech(c, world, speech):
     # activity path. See the LLM-conversations plan for the full trace.
     # =====================================================
     listener = world.get("characters", {}).get(target_id) if target_id else None
+    medium = speech.get("medium", "in_person")
+
+    # Text is asynchronous and must not interrupt a live face-to-face talk or
+    # call. It still arrives in the inbox and can be answered afterwards.
+    if listener and medium in ("text", "email"):
+        from systems.voice_channels import on_call, talking_in_person
+        if on_call(world, listener) or talking_in_person(world, listener):
+            from systems.inbox import record
+            record(world, c, medium, "out", target_id, utterance, note="sent while they were occupied")
+            record(world, listener, medium, "in", c["id"], utterance,
+                   note="deferred until current conversation ends")
+            listener.setdefault("_deferred_messages", []).append({
+                "from": c["id"], "medium": medium, "text": utterance,
+                "sent_tick": tick, "available_after": tick,
+            })
+            return
 
     # Said aloud to someone who can't hear it (too far away / through walls -- the same test perception uses): it is
     # still said (the bubble shows, people nearby hear it), but it doesn't reach them -- no line in a conversation, no
@@ -330,12 +346,12 @@ def apply_speech(c, world, speech):
             if _script_this and medium != "call":         # told what was said: their first answer answers it
                 from systems.conversation_interest import check_and_answer
                 accepted, engagement, _said_back = check_and_answer(
-                    listener, world, topic_for_interest, c["id"], said=utterance)
+                    listener, world, topic_for_interest, c["id"], said=utterance, medium=medium)
                 excuse = None if accepted else _said_back
                 _first_answer = _said_back if accepted else None
             else:
                 accepted, engagement, excuse = check_conversation_interest(
-                    listener, world, topic_for_interest, c["id"])
+                    listener, world, topic_for_interest, c["id"], medium=medium)
             if not accepted and _script_this and medium in ("text", "email"):
                 _no_script = True        # a text left unanswered: it arrives, nothing is written, nobody is told why
                 from systems.talk_scripts import alert as _alert

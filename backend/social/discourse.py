@@ -320,6 +320,10 @@ def after(world, entry, tags):
 
     # how the opener's approach was received
     resp = tags.get("initiative_response")
+    if resp and isinstance(entry.get("resolution"), dict):
+        entry["resolution"]["initiative_response"] = resp
+    if ag and isinstance(entry.get("resolution"), dict):
+        entry["resolution"]["agreement_recorded"] = bool(entry.get("contract_ids"))
     opener = cs.get(entry.get("initiator"))
     if resp and opener and resp in initiative.OUTCOMES:
         for o in ps:
