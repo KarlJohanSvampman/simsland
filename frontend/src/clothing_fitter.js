@@ -62,6 +62,8 @@ const S = {
 };
 
 const fit = { offset: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], uniform: 1, inflate: 0 };
+const bonePose = new Map(); // bone -> [local X, Y, Z] rotation offsets in degrees
+const boneUI = {};
 
 function status(msg, kind = "") {
   const el = $("status");
@@ -116,7 +118,11 @@ async function loadBase(key) {
   $("anim").innerHTML = `<option value="">rest pose</option>` +
     S.base.clips.map((c, i) => `<option value="${i}">${c.name}</option>`).join("");
   $("showBone").innerHTML = `<option value="">(textures)</option>` +
-    body.skeleton.bones.map((bn, i) => `<option value="${i}">${bn.name.replace(/^mixamorig:?/, "")}</option>`).join("");
+     body.skeleton.bones.map((bn, i) => `<option value="${i}">${bn.name.replace(/^mixamorig:?/, "")}</option>`).join("");
+  $("poseBone").innerHTML = body.skeleton.bones.map((bn, i) =>
+    `<option value="${i}">${bn.name.replace(/^mixamorig:?/, "")}</option>`).join("");
+  bonePose.clear();
+  buildBoneRotationUI();
   buildAxisRanges();
   applyBodyView();
   if (S.cloth) { autoPlace(); applyFit(); }
@@ -287,6 +293,71 @@ function buildAxisRanges() {
   AXES.forEach(a => ui[`offset.${a}`].setRange(-h * 0.6, h * 0.6, h / 2000));
 }
 
+function buildBoneRotationUI() {
+  const container = $("boneRotation");
+  container.innerHTML = "";
+  AXES.forEach(axis => {
+    const row = document.createElement("div");
+    row.className = "axis";
+    row.innerHTML = `<b class="${axis}">${axis.toUpperCase()}</b>` +
+      `<input type="range" min="-180" max="180" step="1" value="0">` +
+      `<input type="number" min="-180" max="180" step="1" value="0">`;
+    container.appendChild(row);
+    const [range, num] = row.querySelectorAll("input");
+    const set = (value, source) => {
+      const v = Math.max(-180, Math.min(180, Number(value)));
+      if (!Number.isFinite(v)) return;
+      if (source !== range) range.value = v;
+      if (source !== num) num.value = v;
+      const bone = selectedPoseBone();
+      if (!bone) return;
+      const values = bonePose.get(bone) || [0, 0, 0];
+      values[AXES.indexOf(axis)] = v;
+      bonePose.set(bone, values);
+      stopPreviewAndApplyPose();
+    };
+    range.addEventListener("input", () => set(range.value, range));
+    num.addEventListener("change", () => set(num.value, num));
+    boneUI[axis] = { range, num };
+  });
+}
+
+function selectedPoseBone() {
+  return S.base?.skeleton.bones[+$("poseBone").value] || null;
+}
+
+function showBonePose() {
+  const values = bonePose.get(selectedPoseBone()) || [0, 0, 0];
+  AXES.forEach((axis, i) => {
+    boneUI[axis].range.value = values[i];
+    boneUI[axis].num.value = values[i];
+  });
+}
+
+function applyManualPose() {
+  if (!S.base) return;
+  for (const [bone, [p, q, s]] of S.base.rest) {
+    bone.position.copy(p);
+    bone.quaternion.copy(q);
+    bone.scale.copy(s);
+    const degrees = bonePose.get(bone);
+    if (degrees) {
+      bone.quaternion.multiply(new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(degrees[0] * DEG, degrees[1] * DEG, degrees[2] * DEG, "XYZ")));
+    }
+  }
+  S.base.root.updateMatrixWorld(true);
+}
+
+function stopPreviewAndApplyPose() {
+  if (!S.base) return;
+  S.base.mixer.stopAllAction();
+  S.action = null;
+  $("anim").value = "";
+  $("bend").value = 0;
+  applyManualPose();
+}
+
 function resetFit(apply = true) {
   Object.assign(fit, { offset: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], uniform: 1, inflate: 0 });
   showFit();
@@ -346,6 +417,8 @@ function restPose() {
   S.base.mixer.stopAllAction();
   S.action = null;
   for (const [bone, [p, q, s]] of S.base.rest) { bone.position.copy(p); bone.quaternion.copy(q); bone.scale.copy(s); }
+  bonePose.clear();
+  showBonePose();
   S.base.root.updateMatrixWorld(true);
 }
 
@@ -382,8 +455,13 @@ async function computeWeights() {
   status("weighting…");
   await new Promise(r => setTimeout(r, 20));
   try {
+    // Weight against the pose the fitter is currently showing. Do not call
+    // restPose() here: that would silently discard the arm pose the user set
+    // up to fit a shirt or sweater around raised/bent arms.
+    S.base.mixer.stopAllAction();
+    S.action = null;
     $("anim").value = ""; $("bend").value = 0;
-    restPose();
+    applyManualPose();
     applyFit();
     S.cloth.root.updateMatrixWorld(true);
     const k = Math.max(1, Math.min(12, +$("k").value || 4));
@@ -565,6 +643,12 @@ $("loadFit").addEventListener("click", () => maybeLoadSavedFit(true));
 $("weigh").addEventListener("click", computeWeights);
 $("backToFit").addEventListener("click", () => { restPose(); $("anim").value = ""; $("bend").value = 0; dropResult(); applyBodyView(); });
 $("showBone").addEventListener("change", showBoneWeights);
+$("poseBone").addEventListener("change", showBonePose);
+$("resetPose").addEventListener("click", () => {
+  bonePose.clear();
+  stopPreviewAndApplyPose();
+  showBonePose();
+});
 $("save").addEventListener("click", save);
 $("anim").addEventListener("change", e => {
   if (!S.base) return;

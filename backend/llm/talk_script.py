@@ -633,7 +633,11 @@ def _prompt(req):
                      + (f" ({topic['subject']})" if topic.get("subject") and not str(topic["subject"]).startswith("what ") else "")
                      + f". {af} raised it, so {af} follows it up: the next lines are about THAT -- what's going on, "
                      f"what {af} means by it, how {bf} takes it. Other subjects come up only once it's been dealt with "
-                     f"or dropped, and never as a sudden change of subject.")
+                      f"or dropped, and never as a sudden change of subject.")
+        if "?" in str(req.get("opener")):
+            parts.append("The next line must answer the question in that opener directly and explicitly before "
+                         "adding any related detail. Do not answer a different question or merely mention a related "
+                         "activity; say yes/no/what happened and then elaborate.")
     elif topic.get("subject") or topic.get("label"):
         parts.append(f"What it's about: {topic.get('subject') or topic.get('label')}"
                      + (f" ({topic['label']})" if topic.get("label") and topic.get("subject") else "") + ".")

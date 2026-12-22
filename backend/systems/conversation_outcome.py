@@ -184,6 +184,11 @@ def on_message(world, conv, speaker_id, utterance, speech_act, tick):
         return
     conv["outcome"] = {"verdict": verdict, "at_tick": at_tick, "by": speaker_id, "line": utterance, "tick": tick}
     conv["resolved_tick"] = tick
+    conv["resolution"] = {
+        "status": {"yes": "accepted", "no": "refused", "later": "postponed"}.get(verdict, verdict),
+        "verdict": verdict, "answer": utterance, "answered_by": speaker_id,
+        "at_tick": at_tick, "purpose": purpose.get("line"),
+    }
     _apply(world, conv)
 
 
@@ -291,8 +296,6 @@ def _clock_text(world, at_tick):
 
 def _apply(world, conv):
     purpose, outcome = conv.get("purpose") or {}, conv.get("outcome") or {}
-    if not purpose.get("about_play"):
-        return
     from brain.memory import store_memory
     chars = world.get("characters") or {}
     asker, other = chars.get(purpose.get("by")), chars.get(purpose.get("to"))
@@ -300,6 +303,38 @@ def _apply(world, conv):
         return
     tick = world.get("tick", 0)
     verdict = outcome.get("verdict")
+    subject = purpose.get("line") or conv.get("topic") or "the thing they discussed"
+    plan_request = purpose.get("about_play") or re.search(
+        r"\b(?:meet|play|hang out|come over|go|visit|watch|see you|talk|help|do|bring|get|call|"
+        r"tomorrow|tonight|later|after)\b", subject, re.I)
+    if verdict == "later" and outcome.get("at_tick") and plan_request:
+        # Every postponed request gets durable, inspectable state, not only
+        # the special case of children arranging play.
+        plan = {
+            "conversation_id": conv.get("id"), "at_tick": outcome["at_tick"],
+            "agreed_tick": tick, "subject": subject[:240],
+            "status": "scheduled", "source": "conversation",
+        }
+        conv["conversation_plans"] = []
+        for a, b in ((asker, other), (other, asker)):
+            item = dict(plan, **{"with": b["id"]})
+            conv["conversation_plans"].append(item)
+            plans = [p for p in a.get("_conversation_plans") or []
+                     if p.get("conversation_id") != conv.get("id")]
+            plans.append(item)
+            a["_conversation_plans"] = plans[-20:]
+            intents = [i for i in a.get("active_intentions") or []
+                       if i.get("type") != "conversation_plan" or
+                       i.get("conversation_id") != conv.get("id")]
+            intents.append({
+                "type": "conversation_plan", "target_id": b["id"],
+                "conversation_id": conv.get("id"), "priority": 45,
+                "due_tick": outcome["at_tick"], "reason": subject[:160],
+                "source": "conversation",
+            })
+            a["active_intentions"] = intents
+    if not purpose.get("about_play"):
+        return
     if verdict == "no":
         asker["active_intentions"] = [i for i in asker.get("active_intentions") or []
                                       if not (i.get("type") == "play_with_friend" and i.get("target_id") == other["id"])]

@@ -452,11 +452,21 @@ def build_available_actions(c, world):
 
     from systems.body import get_odor_label, get_breath_label
     for person in perception.get("visible_people", []):
+        other = world.get("characters", {}).get(person.get("id"))
+        from systems.child_adult_contact import allowed as _contact_allowed
+        if other and not _contact_allowed(c, other, world):
+            continue
         entry = {
             "id":       person["id"],
             "name":     person.get("name"),
             "distance": person.get("distance"),
         }
+        other = world.get("characters", {}).get(person.get("id"))
+        if other:
+            from systems.conversation_interest import protected_busy_reason
+            busy_reason = protected_busy_reason(other, world)
+            if busy_reason:
+                entry["availability"] = f"occupied with {busy_reason}; wait until they are done"
         # Surface odor/breath cues for characters within close range
         dist = person.get("distance", 999)
         other_body = person.get("body", {})
@@ -1230,6 +1240,9 @@ def build_available_actions(c, world):
         other = chars.get(other_id)
         if not other:
             continue
+        from systems.child_adult_contact import allowed as _contact_allowed
+        if not _contact_allowed(c, other, world):
+            continue
         # Confirmed live bug (player report, screenshot): a 50-year-old
         # texted a 6-year-old neighbor's kid content that read like a
         # spousal argument about "our family"/"the kids" -- known_contacts
@@ -1940,7 +1953,12 @@ def _sec_make_believe(c, world):
 def _sec_agreements(c, world):
     # what they agreed to do, what others agreed to do for them, and rules agreed on (systems/agreements.py)
     from systems.agreements import prompt_lines
-    return "\n".join(prompt_lines(c, world)) or None
+    lines = list(prompt_lines(c, world))
+    for p in (c.get("_conversation_plans") or [])[-5:]:
+        other = (world.get("characters") or {}).get(p.get("with")) or {}
+        lines.append(f"Scheduled from a conversation: {p.get('subject')} with "
+                     f"{other.get('name') or 'them'} at tick {p.get('at_tick')}.")
+    return "\n".join(lines) or None
 
 
 def _sec_walkout(c, world):

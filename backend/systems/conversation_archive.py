@@ -87,6 +87,13 @@ def archive(world, conv):
         "medium": conv.get("medium", "in_person"),
         "started_tick": conv.get("started_at"), "ended_tick": conv.get("last_update"),
         "end_reason": conv.get("end_reason"),
+        "purpose": dict(conv.get("purpose") or {}) if conv.get("purpose") else None,
+        "outcome": dict(conv.get("outcome") or {}) if conv.get("outcome") else None,
+        "resolution": dict(conv.get("resolution") or {
+            "status": conv.get("end_reason") or "unfinished",
+            "verdict": None,
+        }),
+        "conversation_plans": list(conv.get("conversation_plans") or []),
         "topic": conv.get("topic"), "subject": conv.get("subject"),
         "lines": lines, "tags": None, "tag_tries": 0,
         "target_id": conv.get("target_id"), "location_id": conv.get("location_id"),

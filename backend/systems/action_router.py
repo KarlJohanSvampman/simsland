@@ -101,6 +101,14 @@ def apply_speech(c, world, speech):
     # activity, couldn't cleanly -- name anyone.
     from cpl import participants as _parts            # who it is for, and whether it can reach them (cpl/participants.py)
     target_id = _parts.addressee(c, target_id, utterance, world)
+    if target_id:
+        other = (world.get("characters") or {}).get(target_id)
+        from systems.child_adult_contact import reject as _reject_child_contact
+        blocked = _reject_child_contact(c, other, world, speech.get("medium", "in_person"))
+        if blocked:
+            from brain.cognition_scheduler import wake_character
+            wake_character(c, world, "cant_talk", {"line": blocked})
+            return
 
     # What they're going for with this person (systems/conversation_acts.py): the line carries the act -- and the
     # speech act the tone / relationship analysis reacts to (praise -> compliment, rage -> insult, ...)
@@ -236,6 +244,22 @@ def apply_speech(c, world, speech):
     # activity path. See the LLM-conversations plan for the full trace.
     # =====================================================
     listener = world.get("characters", {}).get(target_id) if target_id else None
+    medium = speech.get("medium", "in_person")
+
+    # Text is asynchronous and must not interrupt a live face-to-face talk or
+    # call. It still arrives in the inbox and can be answered afterwards.
+    if listener and medium in ("text", "email"):
+        from systems.voice_channels import on_call, talking_in_person
+        if on_call(world, listener) or talking_in_person(world, listener):
+            from systems.inbox import record
+            record(world, c, medium, "out", target_id, utterance, note="sent while they were occupied")
+            record(world, listener, medium, "in", c["id"], utterance,
+                   note="deferred until current conversation ends")
+            listener.setdefault("_deferred_messages", []).append({
+                "from": c["id"], "medium": medium, "text": utterance,
+                "sent_tick": tick, "available_after": tick,
+            })
+            return
 
     # Said aloud to someone who can't hear it (too far away / through walls -- the same test perception uses): it is
     # still said (the bubble shows, people nearby hear it), but it doesn't reach them -- no line in a conversation, no
@@ -322,12 +346,12 @@ def apply_speech(c, world, speech):
             if _script_this and medium != "call":         # told what was said: their first answer answers it
                 from systems.conversation_interest import check_and_answer
                 accepted, engagement, _said_back = check_and_answer(
-                    listener, world, topic_for_interest, c["id"], said=utterance)
+                    listener, world, topic_for_interest, c["id"], said=utterance, medium=medium)
                 excuse = None if accepted else _said_back
                 _first_answer = _said_back if accepted else None
             else:
                 accepted, engagement, excuse = check_conversation_interest(
-                    listener, world, topic_for_interest, c["id"])
+                    listener, world, topic_for_interest, c["id"], medium=medium)
             if not accepted and _script_this and medium in ("text", "email"):
                 _no_script = True        # a text left unanswered: it arrives, nothing is written, nobody is told why
                 from systems.talk_scripts import alert as _alert
@@ -5655,6 +5679,13 @@ def _route_phone_call(c, world, action):
     if not phone:
         return
     target_id = action.get("target_id") or action.get("target")
+    other = (world.get("characters") or {}).get(target_id) if target_id else None
+    from systems.child_adult_contact import reject as _reject_child_contact
+    blocked = _reject_child_contact(c, other, world, "call")
+    if blocked:
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": blocked})
+        return
     if not _have_number(c, world, target_id):
         return
     from systems import talk_scripts as _talk_live
@@ -5803,6 +5834,13 @@ def _route_phone_send_text(c, world, action):
     elif not _require_phone_or_computer(c, world, action):
         return
     target_id = action.get("target_id") or action.get("target")
+    other = (world.get("characters") or {}).get(target_id) if target_id else None
+    from systems.child_adult_contact import reject as _reject_child_contact
+    blocked = _reject_child_contact(c, other, world, "text")
+    if blocked:
+        from brain.cognition_scheduler import wake_character
+        wake_character(c, world, "cant_talk", {"line": blocked})
+        return
     message   = action.get("message", "")
     if not _have_number(c, world, target_id):
         return

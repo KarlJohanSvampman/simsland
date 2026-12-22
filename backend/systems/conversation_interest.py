@@ -41,6 +41,33 @@ def _busy_description(c):
     return (act.get("interaction") or act_type).replace("_", " ")
 
 
+def protected_busy_reason(listener, world):
+    """Return a real interruption boundary, or None.
+
+    Chores and leisure are pauseable when somebody approaches in person.
+    A live conversation, phone call, or work meeting is not.
+    """
+    tick = world.get("tick", 0)
+    if tick < (listener.get("_work_busy_until_tick") or 0):
+        return "a work meeting"
+    act = listener.get("activity") or {}
+    if act.get("type") in {"work_phone_call", "video_call", "web_meeting", "work_meeting"}:
+        return (act.get("interaction") or act.get("type")).replace("_", " ")
+    try:
+        from systems.voice_channels import on_call, talking_in_person
+        if on_call(world, listener):
+            return "a phone call"
+        live = talking_in_person(world, listener)
+        if live:
+            chars = world.get("characters") or {}
+            other_id = next((p for p in live.get("participants") or [] if p != listener.get("id")), None)
+            other = chars.get(other_id) or {}
+            return f"a conversation with {other.get('name') or 'someone'}"
+    except Exception:                                     # noqa: BLE001
+        pass
+    return None
+
+
 def _relationship_line(listener, other_id):
     rel = (listener.get("relationships") or {}).get(other_id) or {}
     if not rel:
@@ -80,20 +107,20 @@ def _on_your_mind(listener, initiator, world):
     return "".join(bits)
 
 
-def check_conversation_interest(listener, world, topic, initiator_id):
-    accepted, engagement, text = check_and_answer(listener, world, topic, initiator_id)
+def check_conversation_interest(listener, world, topic, initiator_id, medium="in_person"):
+    accepted, engagement, text = check_and_answer(listener, world, topic, initiator_id, medium=medium)
     return accepted, engagement, (None if accepted else text)
 
 
-def check_and_answer(listener, world, topic, initiator_id, said=None):
+def check_and_answer(listener, world, topic, initiator_id, said=None, medium="in_person"):
     """check_conversation_interest(), told what was actually said, and giving the listener's first answer either way:
     (accepted, engagement, what they say back) -- their reply when they'll talk, the excuse when they won't. Used for
     a conversation written as a whole (systems/talk_scripts.py): live 2026-11-28 the first answer was a stock "Yeah?
     Make it quick" right after a whole request, as if the request had never been made."""
-    return _check(listener, world, topic, initiator_id, said)
+    return _check(listener, world, topic, initiator_id, said, medium)
 
 
-def _check(listener, world, topic, initiator_id, said=None):
+def _check(listener, world, topic, initiator_id, said=None, medium="in_person"):
     """Returns (accepted: bool, engagement: str, excuse: str|None).
     `engagement` is the choice: "engage_fully"/"engage_briefly" when accepted (feeds planned_length_ticks()),
     "decline_busy"/"decline_uninterested" when not; `excuse` is the listener's own reason, said instead, when declining.
@@ -104,6 +131,9 @@ def _check(listener, world, topic, initiator_id, said=None):
     (it used to carry the last answers along -- a run of "decline_uninterested" fed the next one), no reply cache, and
     no answer from the model is a brief yes, never a dice roll."""
     busy = _busy_description(listener)
+    protected = protected_busy_reason(listener, world)
+    if medium == "in_person" and protected:
+        return False, "decline_busy", f"I'm in the middle of {protected} -- catch me when I'm done."
     initiator = (world.get("characters") or {}).get(initiator_id) or {}
     who = (initiator.get("name") or "Someone")
     try:                                                  # they were looking for this very person: glad, not busy
@@ -135,6 +165,10 @@ def _check(listener, world, topic, initiator_id, said=None):
     choice, reason = _ask(listener, world, prompt)
     if choice is None:
         return True, DEFAULT_ENGAGEMENT, None
+    if choice == "decline_busy" and medium == "in_person":
+        # Ordinary activities are interruptible. The model may still refuse
+        # deliberately via decline_uninterested.
+        return True, "engage_briefly", reason or f"Hang on -- I was {busy}, but go on."
     if choice == "decline_busy":
         return False, choice, reason or f"Sorry, I'm right in the middle of {busy} -- can we talk later?"
     if choice == "decline_uninterested":
