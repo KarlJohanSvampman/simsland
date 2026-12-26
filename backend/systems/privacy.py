@@ -43,6 +43,7 @@ SWEEP_EVERY = 2
 MAX_LOCK_S = 2 * 3600
 PASS_S = 10 * 60
 DONE_IN_THERE_S = 10          # nothing left to do in the bathroom for this long: out they go
+JUST_CAME_IN_S = 90           # ... but someone who hasn't done anything in there yet gets time to
 
 LOCKABLE_KINDS = ("bathroom", "restroom", "washroom", "toilet", "bedroom")
 BATHROOM_KINDS = ("bathroom", "restroom", "washroom", "toilet")
@@ -395,20 +396,45 @@ def _leave_when_done(world, occupied):
     tick = world.get("tick", 0)
     inside = {o["id"] for people in occupied.values() for o in people}
     since = world.setdefault("_bathroom_done", {})
-    for cid in [k for k in since if k not in inside]:
-        since.pop(cid, None)
+    used = world.setdefault("_bathroom_used", {})         # who has done something in there this time
+    for d in (since, used):
+        for cid in [k for k in d if k not in inside]:
+            d.pop(cid, None)
     for room_key, people in occupied.items():
         for o in people:
             if not _done_in_there(o, world):
                 since.pop(o["id"], None)
+                if (o.get("activity") or {}).get("phase") in ("using", "finishing"):
+                    used[o["id"]] = tick
                 continue
-            if tick - since.setdefault(o["id"], tick) < DONE_IN_THERE_S:
+            idle = tick - since.setdefault(o["id"], tick)
+            if idle < DONE_IN_THERE_S:
+                continue
+            if idle < JUST_CAME_IN_S and _go_now(o, world, room_key):
+                since.pop(o["id"], None)
+                continue
+            if o["id"] not in used and idle < JUST_CAME_IN_S:
                 continue
             since[o["id"]] = tick                         # no way out this time: tried again in a while
             try:
                 _walk_out(o, world, room_key)
             except Exception as exc:                      # noqa: BLE001
                 print(f"[privacy] leaving {room_key}: {exc!r}")
+
+
+def _go_now(o, world, room_key):
+    """In the bathroom and bursting: they use the toilet, rather than stand there or be walked out. Live 2026-12-26:
+    Pamela (bladder 100) walked in when Daniel left the shower and was sent out again 12 seconds later."""
+    if not _needs_to_go(o) or others_in_room(world, o, room_key):
+        return False
+    body = o.get("body") or {}
+    kind = "use_toilet_bowels" if (body.get("bowels") or 0) > (body.get("bladder") or 0) else "use_toilet"
+    from systems.activities import start_activity
+    try:
+        return bool(start_activity(o, world, kind))
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[privacy] toilet: {exc!r}")
+        return False
 
 
 def _walk_out(o, world, room_key):

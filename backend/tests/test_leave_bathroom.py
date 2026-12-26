@@ -42,6 +42,9 @@ def test_someone_out_on_a_trip_does_not_hold_the_bathroom():
 
 def test_done_in_there_and_out():
     w, a, b, bath = _setup()
+    a["activity"] = {"type": "take_shower", "phase": "using"}
+    PV.sweep(w)
+    a["activity"] = None
     PV.sweep(w)
     assert not a.get("is_moving")                               # not the instant they finish
     w["tick"] += PV.DONE_IN_THERE_S + 1
@@ -58,3 +61,26 @@ def test_still_busy_in_there_stays():
         w["tick"] += 120
         PV.sweep(w)
         assert not a.get("is_moving") and a["activity"]["type"] == busy, busy
+
+
+def test_just_came_in_gets_time():
+    w, a, b, bath = _setup()
+    PV.sweep(w)
+    w["tick"] += PV.DONE_IN_THERE_S + 5
+    PV.sweep(w)
+    assert not a.get("is_moving")
+    w["tick"] += PV.JUST_CAME_IN_S
+    PV.sweep(w)
+    assert a.get("is_moving")
+
+
+def test_bursting_uses_the_toilet_instead_of_leaving():
+    w, a, b, bath = _setup()
+    a.setdefault("body", {}).update(bladder=100, bowels=10)
+    PV.sweep(w)
+    w["tick"] += PV.DONE_IN_THERE_S + 1
+    PV.sweep(w)
+    act = a.get("activity") or {}
+    toilet = next((p for p in w["props"] if p["id"] == act.get("target_id")), None)
+    assert act.get("type") == "use_toilet", act
+    assert toilet and PV.prop_room(w, toilet) == bath
