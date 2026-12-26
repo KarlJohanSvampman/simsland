@@ -108,8 +108,9 @@ def _arrived(c, world, ref):
         if (p.get("_looking_for") or {}).get("id") == c.get("id"):
             p.pop("_looking_for", None)
         # the one who came (they wanted something -- they were looking, or called back) speaks first, if free to
+        # -- but not when they have only just talked: waiting for someone standing there restarted it again and again
         if talk_scripts.enabled(world) and not talk_scripts.active_between(world, p["id"], c["id"]) \
-                and not p.get("activity"):
+                and not talk_scripts.just_finished(world, p["id"], c["id"]) and not p.get("activity"):
             if talk_scripts.initiate(world, p, c, medium="in_person"):
                 return True
     except Exception as exc:                              # noqa: BLE001
