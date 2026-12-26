@@ -141,11 +141,12 @@ def _know(c, text):
 
 def on_tagged(world, tags_requests, pid, conversation_id=None):
     """social/discourse.py: the requests the tagger found in a finished conversation."""
+    from social.contracts import is_nothing
     chars = world.get("characters") or {}
     out = []
     for r in tags_requests or []:
         asker, asked = chars.get(pid(r.get("asked_by"))), chars.get(pid(r.get("asked")))
-        if not asker or not asked or asker is asked or not r.get("what"):
+        if not asker or not asked or asker is asked or is_nothing(r.get("what")):
             continue
         out.append(handle(world, asker, asked, r["what"], r.get("answer") or "unclear", r.get("answer_said"),
                           conversation_id))

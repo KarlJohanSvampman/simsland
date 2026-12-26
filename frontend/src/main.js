@@ -8625,11 +8625,8 @@ window.getSelectedCharacterName = () => {
   return _worldState.characters?.[selectedCharacterId]?.name || selectedCharacterId;
 };
 
-document.querySelectorAll(".modal-overlay").forEach(overlay => {
-  overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) overlay.classList.remove("open");
-  });
-});
+// A modal closes only with its X: a click on the backdrop (or a drag that started inside the box and was let go
+// outside it, which the browser reports as a click on the backdrop) leaves it open.
 
 // Debug overlay settings trigger -- addEventListener, not an inline
 // onclick, to avoid the same module-scope pitfall openModal itself had.

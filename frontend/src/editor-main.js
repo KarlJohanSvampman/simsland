@@ -935,12 +935,7 @@ function openModal(id) {
   document.getElementById(id).classList.add("open");
 }
 
-// Close modal when clicking overlay background
-document.querySelectorAll(".modal-overlay").forEach(overlay => {
-  overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) overlay.classList.remove("open");
-  });
-});
+// A modal closes with its X (or once something in it is picked), not by a click on the backdrop.
 
 function buildModalList(listEl, items, onSelect) {
   listEl.innerHTML = "";

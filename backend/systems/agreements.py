@@ -255,7 +255,11 @@ def sync(world):
     chars = world.get("characters") or {}
     want = {}                                             # (char id, contract id, term id) -> entry
     kmap = {}
+    from social.contracts import is_nothing, terminate
     for k in _in_force(world):
+        if k.get("terms") and all(is_nothing(t.get("obligation") or t.get("commitment")) for t in k["terms"]):
+            terminate(world, k)                           # an agreement about nothing isn't one
+            continue
         kmap[k.get("id")] = k
         parties = [p for p in k.get("parties") or [] if p in chars]
         for t in k.get("terms") or []:
@@ -265,6 +269,8 @@ def sync(world):
             if who not in chars:
                 continue
             ob = t.get("obligation") or t.get("commitment") or ""
+            if is_nothing(ob):                            # "nothing": made before these were turned away
+                continue
             kind, cadence, acts = classify(ob)
             when = parse_time(ob, t) if kind != "rule" else None
             for p in parties:
