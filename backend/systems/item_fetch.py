@@ -36,6 +36,8 @@ NEEDS = {
 }
 REACH = 1.6
 FETCH_GIVE_UP_S = 5 * 60
+FETCH_STALE_S = 30 * 60       # a fetch (and what it was for) not got to by now is dropped: they'd decide on it again
+SWEEP_S = 10
 
 
 def _mine_or_ours(c, item):
@@ -81,6 +83,83 @@ def _tname(world, tid):
             or str(tid).replace("_", " ")).lower()
 
 
+# ── one fetch at a time, carried through ─────────────────────────────────────────────────────────────────────────────
+# Live 2026-12-26: nothing ever took the queue further. They fetched the toothbrush and the "begin_activity" after it
+# waited until they next decided to brush their teeth -- which queued the whole thing once more. Rachel had 80 of them,
+# every one of the nine had some, and planned tasks add to the stress of waiting (systems/backlog.py).
+
+def is_fetch_task(t):
+    p = t.get("params") or {}
+    return t.get("type") in ("begin_activity", "return_item") or (t.get("type") == "retrieve_item" and bool(p.get("for")))
+
+
+def _what_for(t):
+    p = t.get("params") or {}
+    return p.get("activity") if t.get("type") == "begin_activity" else p.get("for")
+
+
+def tidy_queue(c, world):
+    """Drop the fetches that are over: finished, given up, cut short by something else, waiting on one that failed, or
+    left for too long (and those from before tasks were dated). Other tasks in the queue aren't touched."""
+    q = c.get("activity_queue") or []
+    if not any(is_fetch_task(t) for t in q):
+        return 0
+    tick = world.get("tick", 0)
+    running = (c.get("activity") or {}).get("_queue_task_id")
+    for t in q:
+        if not is_fetch_task(t) or t["status"] not in ("pending", "active"):
+            continue
+        if t.get("tick") is None or tick - t["tick"] > FETCH_STALE_S:
+            t["status"] = "failed"
+        elif t["status"] == "active" and t["id"] != running:
+            t["status"] = "failed"                        # something else came up in the middle of it
+    status = {t["id"]: t["status"] for t in q}
+    for t in q:                                           # in order: a task comes after what it depends on
+        if is_fetch_task(t) and t["status"] == "pending" \
+                and any(status.get(d, "failed") in ("failed", "skipped") for d in t.get("depends_on") or []):
+            t["status"] = status[t["id"]] = "failed"
+    needed = {d for t in q if t["status"] in ("pending", "active") for d in t.get("depends_on") or []}
+    keep = [t for t in q if not is_fetch_task(t) or t["status"] in ("pending", "active") or t["id"] in needed]
+    c["activity_queue"] = keep
+    return len(q) - len(keep)
+
+
+def _drop_fetch_for(c, activity):
+    c["activity_queue"] = [t for t in c.get("activity_queue") or [] if not (is_fetch_task(t) and _what_for(t) == activity)]
+
+
+def _fetching_now(c, activity):
+    running = (c.get("activity") or {}).get("_queue_task_id")
+    return bool(running) and any(t["id"] == running and _what_for(t) == activity for t in c.get("activity_queue") or [])
+
+
+def carry_on(c, world):
+    """The next step of a fetch: the next thing, the activity it was for, or putting one back."""
+    if c.get("activity"):
+        return False
+    tidy_queue(c, world)
+    if not any(is_fetch_task(t) for t in c.get("activity_queue") or []):
+        return False
+    from systems.activity_queue import process_activity_queue
+    return process_activity_queue(c, world, only=is_fetch_task)
+
+
+def sweep(world, entry=None):
+    from systems.idle_filler import _talking
+    for c in (world.get("characters") or {}).values():
+        if not c.get("activity_queue"):
+            continue
+        tidy_queue(c, world)
+        if c.get("activity") or c.get("alive") is False or c.get("off_grid") or c.get("travel_state") \
+                or c.get("is_moving") or not c.get("building_id"):
+            continue
+        if any(is_fetch_task(t) for t in c["activity_queue"]) and not _talking(c, world):
+            try:
+                carry_on(c, world)
+            except Exception as exc:                      # noqa: BLE001
+                print(f"[item_fetch] {c.get('id')}: {exc!r}")
+
+
 def prepare(c, world, activity, resume_action=None):
     """resume_action: an action to route once the things are in hand (an "interact" with the sink), instead of
     start_activity(activity)."""
@@ -90,6 +169,10 @@ def prepare(c, world, activity, resume_action=None):
     needs = NEEDS.get(activity)
     if not needs or c.get("is_workplace_npc"):
         return "ok"
+    tidy_queue(c, world)
+    if _fetching_now(c, activity):
+        return "fetching"                                  # already on their way to get it
+    _drop_fetch_for(c, activity)                           # decided on it anew: that replaces an unfinished one
     fetch, missing = [], []
     found_now = [t for g in needs for t in g if _on_them(c, [t]) or _find_at_home(c, world, [t])[0] is not None]
     if found_now:
@@ -124,9 +207,11 @@ def prepare(c, world, activity, resume_action=None):
     for it, src in fetch:
         last = queue_task(c, "retrieve_item", {"item_id": it["id"], "template_id": it.get("template_id"),
                                                "container_id": src.get("container_id"), "placed": bool(src.get("placed")),
-                                               "for": activity}, depends_on=[last] if last else None)
-    queue_task(c, "begin_activity", {"activity": activity, "action": resume_action}, depends_on=[last])
-    process_activity_queue(c, world)
+                                               "for": activity}, depends_on=[last] if last else None,
+                          tick=world.get("tick", 0))
+    queue_task(c, "begin_activity", {"activity": activity, "action": resume_action}, depends_on=[last],
+               tick=world.get("tick", 0))
+    process_activity_queue(c, world, only=lambda t: is_fetch_task(t) and _what_for(t) == activity)
     return "fetching"
 
 
@@ -153,8 +238,9 @@ def _target_point(world, act):
 def _done(c, world, task_type, ok, why):
     from systems.activity_queue import mark_queue_task_done
     from systems.occupancy import interrupt_activity
-    mark_queue_task_done(c, task_type, success=ok)
+    mark_queue_task_done(c, task_type, success=ok, task_id=(c.get("activity") or {}).get("_queue_task_id"))
     interrupt_activity(c, world, reason=why, outcome="completed" if ok else "interrupted")
+    carry_on(c, world)                                    # and on to what it was for
     return False
 
 
@@ -265,9 +351,13 @@ def on_activity_finished(data, world, rng=random):
     queued = False
     for it in used:
         src = (it.get("_fetched") or {}).get("from") or {}
+        if any(t.get("type") == "return_item" and t.get("status") in ("pending", "active")
+               and (t.get("params") or {}).get("item_id") == it["id"] for t in c.get("activity_queue") or []):
+            continue                                       # putting it back already
         if (src.get("container_id") or src.get("kept_here")) and rng.random() >= leave_chance(c):
             queue_task(c, "return_item", {"item_id": it["id"], "container_id": src.get("container_id"),
-                                          "spot": None if src.get("container_id") else src})
+                                          "spot": None if src.get("container_id") else src},
+                       tick=world.get("tick", 0))
             queued = True
             continue
         # left out where they are: on the table beside them, else the floor
@@ -287,9 +377,11 @@ def on_activity_finished(data, world, rng=random):
         except Exception:                                 # noqa: BLE001
             pass
     if queued and not c.get("activity"):
-        process_activity_queue(c, world)
+        process_activity_queue(c, world, only=is_fetch_task)
 
 
+from core import scheduler as _scheduler            # noqa: E402
+_scheduler.register_recurring("item_fetch", sweep, SWEEP_S, 6)
 from core.event_bus import subscribe as _subscribe   # noqa: E402
 _subscribe("activity_finished", on_activity_finished)
 
