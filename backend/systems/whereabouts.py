@@ -37,6 +37,9 @@ def find_regular_contacts_of(target_id, world):
     ]
 
 
+NOT_SEEKING = {"avoid_person"}        # about someone, but not wanting to find them
+
+
 def _pending_target(c, world):
     """First intention/conversation-goal target_id c is actively
     seeking. active_intentions already carries target_id for social
@@ -45,7 +48,7 @@ def _pending_target(c, world):
     whichever character that story's best_audience names first."""
     for intention in c.get("active_intentions", []):
         tid = intention.get("target_id")
-        if tid and tid in world.get("characters", {}):
+        if tid and intention.get("type") not in NOT_SEEKING and tid in world.get("characters", {}):
             return tid
     return None
 
@@ -96,7 +99,9 @@ def check_ask_whereabouts(c, world):
 
     # Last seen here at home, and they haven't been out since: search the house first, before asking anyone
     # (systems/house_search.py).
-    from systems.house_search import should_search, start as _search, HEARD_VALID_S
+    from systems.house_search import should_search, start as _search, found_lately, HEARD_VALID_S
+    if found_lately(c, world, target_id):
+        return False                                       # found them a moment ago: nothing to ask
     if should_search(c, world, target_id):
         return _search(c, world, target_id, "looking for them")
     seen = (c.get("last_seen") or {}).get(target_id) or {}

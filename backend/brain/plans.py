@@ -26,7 +26,7 @@ LATER_PRIORITY = 35          # the plans after it
 # (pattern, intention type) for plans that are about a person -- only used when the step names one.
 _PERSON_PLANS = (
     (r"\bplay(?:ing)?\b", "play_with_friend"),
-    (r"\b(?:call|phone|ring)\b", "call_person"),
+    (r"\b(?:call(?! out\b)|phone|ring)\b", "call_person"),
     (r"\b(?:hang out|spend time)\b", "hangout"),
     (r"\b(?:talk|chat|speak|visit|see|ask|tell|go (?:over )?to|check on|catch up)\b", "visit_person"),
 )

@@ -790,6 +790,11 @@ def _send_offgrid_immediate(c, world, reason, duration_minutes):
         take_phone_along(c, world)
     except Exception as exc:                              # noqa: BLE001
         print(f"[offgrid] phone: {exc!r}")
+    try:                                                  # what they were using is free (a tap, a chair, the toilet)
+        from systems.occupancy import release_anchor
+        release_anchor(c, world)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[offgrid] release: {exc!r}")
     c["activity"]      = None
     c["off_grid"]      = True
     c["off_grid_reason"] = reason

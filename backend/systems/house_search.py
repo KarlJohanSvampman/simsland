@@ -39,6 +39,7 @@ YELL_EVERY_S = 20
 SEARCH_MAX_S = 10 * 60
 ROOM_LINGER_S = 4             # a look round each room on arrival
 HEARD_VALID_S = 15 * 60       # an answer to a call tells them where for this long
+FOUND_VALID_S = 15 * 60       # found (seen, or they called back): no new search for them for this long
 WAIT_FOR_CALLER_S = 90        # whoever answered stays put this long for the caller to come
 
 YELLS = ["{n}?", "{n}! Where are you?", "{n}, are you home?", "Hello? {n}?", "{n}!"]
@@ -86,7 +87,16 @@ def note_left(c, world, building_id):
         c.setdefault("_left_building", {})[building_id] = world.get("tick", 0)
 
 
+def found_lately(c, world, tid):
+    """They looked for tid and found them a short while ago. Live (2026-12-26): Daniel found Pamela, set off to the
+    kitchen, and called for her again the moment she was out of sight -- every thirty seconds, for an hour (seeing her
+    replaced the "heard" sighting that would have stopped it)."""
+    return world.get("tick", 0) - (c.get("_found_at") or {}).get(tid, -10 ** 9) < FOUND_VALID_S
+
+
 def should_search(c, world, tid):
+    if found_lately(c, world, tid):
+        return False
     if not tid or tid == c.get("id") or c.get("_house_search") or c.get("off_grid") or _visible(c, tid):
         return False
     t = (world.get("characters") or {}).get(tid) or {}
@@ -250,6 +260,15 @@ def _carries(world, c, o):
 
 def _found(c, world, o, heard=False):
     c.pop("_house_search", None)
+    c.setdefault("_found_at", {})[o["id"]] = world.get("tick", 0)
+    for i in [i for i in c.get("active_intentions") or [] if i.get("type") == "call_person"
+              and i.get("target_id") == o["id"]]:
+        c["active_intentions"].remove(i)                   # meant to call them: here they are
+        try:
+            from brain.intention_history import mark
+            mark(c, world, "call_person", "done", f"found {o.get('name', 'them')}")
+        except Exception:                                  # noqa: BLE001
+            pass
     if not heard:
         _say(c, world, random.choice(["There you are.", f"Oh -- there you are, {o.get('first_name') or ''}.".replace(" ,", ",")]),
              volume="normal", target=o["id"])

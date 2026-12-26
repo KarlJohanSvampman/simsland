@@ -42,6 +42,7 @@ OWNER = "privacy"
 SWEEP_EVERY = 2
 MAX_LOCK_S = 2 * 3600
 PASS_S = 10 * 60
+DONE_IN_THERE_S = 10          # nothing left to do in the bathroom for this long: out they go
 
 LOCKABLE_KINDS = ("bathroom", "restroom", "washroom", "toilet", "bedroom")
 BATHROOM_KINDS = ("bathroom", "restroom", "washroom", "toilet")
@@ -136,9 +137,15 @@ def dnd_label(o, world=None):
     return f"DO NOT DISTURB ({DND_WHY[why]})" if why else None
 
 
+def _present(o):
+    """Really there. Someone who has left on a trip keeps the room they were last in: live (2026-12-26) Rachel, out
+    shopping, still held the bathroom, answered "Occupied!" to every knock, and Pamela couldn't go for an hour."""
+    return bool(o.get("alive", True)) and not o.get("off_grid")
+
+
 def others_in_room(world, c, room_key):
     return [o for o in (world.get("characters") or {}).values()
-            if o.get("id") != c.get("id") and o.get("alive", True) and o.get("room_id") == room_key]
+            if o.get("id") != c.get("id") and _present(o) and o.get("room_id") == room_key]
 
 
 PRIVATE_FIXTURE_USES = set(PRIVACY) | {"toilet", "bath", "use_shower"}
@@ -333,7 +340,7 @@ def sweep(world, entry=None):
     occupied = {}
     for o in chars.values():
         rk = o.get("room_id")
-        if rk and o.get("alive", True) and room_kind(rk) in BATHROOM_KINDS:
+        if rk and _present(o) and room_kind(rk) in BATHROOM_KINDS:
             occupied.setdefault(rk, []).append(o)
     for room_key, lk in list((world.get("room_locks") or {}).items()):
         c = chars.get(lk.get("by"))
@@ -344,7 +351,7 @@ def sweep(world, entry=None):
             elif c not in left:
                 lk["by"] = left[0]["id"]                  # still someone inside: still locked
             continue
-        if (not c or c.get("alive") is False or c.get("room_id") != room_key or not privacy_of(_activity_kind(c))
+        if (not c or not _present(c) or c.get("room_id") != room_key or not privacy_of(_activity_kind(c))
                 or tick - (lk.get("since") or tick) > MAX_LOCK_S):
             unlock(world, room_key)
     for room_key, people in occupied.items():             # a bathroom with anyone in it is locked
@@ -357,14 +364,77 @@ def sweep(world, entry=None):
             passes.pop(cid, None)
         if not passes or not lock_of(world, room_key):
             world["room_passes"].pop(room_key, None)
+    _leave_when_done(world, occupied)
     _sync_doors(world)
     for c in chars.values():
         kind = _activity_kind(c)
-        if not kind or not privacy_of(kind) or c.get("alive") is False:
+        if not kind or not privacy_of(kind) or not _present(c):
             continue
         room_key = c.get("room_id")
         if room_key and lockable_by(c, room_key, world) and not lock_of(world, room_key):
             lock(c, world, why=kind)
+
+
+def _done_in_there(o, world):
+    """Nothing keeping them in the bathroom: no activity (or only standing about, killing time), not walking, not in
+    the middle of a conversation."""
+    act = o.get("activity") or {}
+    if act and not (act.get("filler") or act.get("type") in ("wait", "idle", "browse_phone", "lean_against_wall")):
+        return False
+    if o.get("is_moving") or o.get("is_workplace_npc") or o.get("in_vehicle"):
+        return False
+    if o.get("posture") not in (None, "", "standing", "leaning_wall") and not isinstance(o.get("posture"), dict):
+        return False                                      # lying, collapsed, sitting: not simply standing about
+    from systems.idle_filler import _talking
+    return not _talking(o, world)
+
+
+def _leave_when_done(world, occupied):
+    """Finished in the bathroom: out they walk, to the nearest other room, so the next one can go (the user,
+    2026-12-26: "make them leave the bathroom when done"). They used to stand there till the AI's next decision."""
+    tick = world.get("tick", 0)
+    inside = {o["id"] for people in occupied.values() for o in people}
+    since = world.setdefault("_bathroom_done", {})
+    for cid in [k for k in since if k not in inside]:
+        since.pop(cid, None)
+    for room_key, people in occupied.items():
+        for o in people:
+            if not _done_in_there(o, world):
+                since.pop(o["id"], None)
+                continue
+            if tick - since.setdefault(o["id"], tick) < DONE_IN_THERE_S:
+                continue
+            since[o["id"]] = tick                         # no way out this time: tried again in a while
+            try:
+                _walk_out(o, world, room_key)
+            except Exception as exc:                      # noqa: BLE001
+                print(f"[privacy] leaving {room_key}: {exc!r}")
+
+
+def _walk_out(o, world, room_key):
+    from systems.house_search import _rooms_in_order
+    from systems.room_targets import room_destination
+    from systems.navigation import plan_character_route
+    from systems.movement import start_moving
+    for rk in _rooms_in_order(o, world, building_of(room_key), None):
+        if room_kind(rk) in BATHROOM_KINDS or locked_against(o, world, rk):
+            continue
+        dest = room_destination(world, f"room:{rk}")
+        if not dest:
+            continue
+        if o.get("posture") == "leaning_wall":
+            from systems.posture import set_posture
+            set_posture(o, world, "standing")
+            o["leaning_wall_id"] = None
+        o["activity"] = None
+        o["move_target"] = {"x": dest[0], "y": dest[1], "target_id": f"room:{rk}", "target_type": "room"}
+        if plan_character_route(world, o, dest[0], dest[1]):
+            o["animation_state"] = "walk"
+            start_moving(o, world)
+            _log(o, world, f"done in the {room_kind(room_key).replace('_', ' ')}: left it")
+            return True
+        o["move_target"] = None
+    return False
 
 
 def on_room_changed(data, world):

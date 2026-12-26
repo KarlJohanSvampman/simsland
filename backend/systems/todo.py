@@ -31,6 +31,13 @@ CLOSING_LEAD = 2 * 60 * 60     # a daily expectation still unmet this close to t
 DAY_ENDS_EARLY = 90 * 60       # ...where the day, for doing things with people, ends at 22:30, not midnight
 
 
+def opens_later(i, lead=60 * 60):
+    """Its time hasn't come: the window opens more than `lead` from now (dinner, at four in the afternoon)."""
+    from brain import intentions as _ints
+    start = i.get("window_start_tick")
+    return bool(start is not None and _ints._CURRENT_TICK and start - _ints._CURRENT_TICK > lead)
+
+
 def tier(i):
     # make_dinner for tomorrow evening, pending all day today: nothing to do about it yet (2026-11-08: two parents'
     # whole day was "pressing", so nothing they wanted for themselves ever ran)
