@@ -2033,7 +2033,9 @@ def _sec_bedroom(c, world):
 
 
 def _sec_intentions(c, world):
-    intentions = build_intentions(c)
+    from systems.todo import opens_later          # dinner at four in the afternoon isn't what they're focused on
+    later = {i.get("type") for i in c.get("active_intentions") or [] if opens_later(i)}
+    intentions = [i for i in build_intentions(c) or [] if i.get("type") not in later]
     if not intentions:
         return None
 
@@ -2050,8 +2052,8 @@ def _sec_intentions(c, world):
     # when the selector found nothing eligible to interrupt the current
     # activity (e.g. mid-shower) -- same behavior as before this existed.
     selection = c.get("selected_situation")
-    if selection and selection.get("situations"):
-        situations = selection["situations"]
+    situations = [s for s in (selection or {}).get("situations") or [] if s.get("type") not in later]
+    if situations:
 
         def _describe(i):
             text = i.get("type", "something")
@@ -2117,6 +2119,14 @@ def _todo_line(i, world):
     text = str(i.get("reason") or i.get("type", "something")).strip().rstrip(".")
     if str(i.get("type", "")).startswith("expectation:") and not i.get("reason"):
         text = str(i["type"]).split(":", 1)[1].replace("_", " ")
+    from systems.todo import opens_later
+    if opens_later(i):                        # live 2026-12-26: off to the kitchen "to start dinner" again and again, two
+        left = i["window_start_tick"] - world.get("tick", 0)                                  # hours before it was time
+        now_min = (world.get("calendar") or {}).get("minute_of_day")
+        if now_min is None or left >= 86400:
+            return text[:110] + " (not yet -- later)"
+        at = int(now_min + left // 60) % 1440
+        return text[:110] + f" (not yet -- at about {at // 60:02d}:{at % 60:02d})"
     return text[:110]
 
 
