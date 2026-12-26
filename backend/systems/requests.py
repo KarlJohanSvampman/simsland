@@ -28,6 +28,7 @@ into an agreement, so nothing came of it.
 """
 
 import random
+import re
 
 LOG_KEPT = 20
 DUE_S = 3600                  # a request is for now: not done within the hour, it's not done
@@ -114,7 +115,7 @@ def handle(world, asker, asked, what, answer="unclear", said=None, conversation_
         if choice == "false_comply":
             try:
                 from systems.excuses import _record_lie
-                _record_lie(asked, "request", f"said they would {what}", f"had no intention to {what}", asker["id"], world)
+                _record_lie(asked, "request", f"said yes when asked: {what}", f"doesn't mean to do it: {what}", asker["id"], world)
             except Exception as exc:                      # noqa: BLE001
                 print(f"[requests] lie: {exc!r}")
             _know(asked, f"{_first(asker)} asked you to {what}. You said you would -- but you've no intention of doing it.")
@@ -148,7 +149,8 @@ def on_tagged(world, tags_requests, pid, conversation_id=None):
         asker, asked = chars.get(pid(r.get("asked_by"))), chars.get(pid(r.get("asked")))
         if not asker or not asked or asker is asked or is_nothing(r.get("what")):
             continue
-        out.append(handle(world, asker, asked, r["what"], r.get("answer") or "unclear", r.get("answer_said"),
+        what = re.sub(r"^to\s+", "", str(r["what"]).strip(), flags=re.I) or r["what"]        # "to listen to her"
+        out.append(handle(world, asker, asked, what, r.get("answer") or "unclear", r.get("answer_said"),
                           conversation_id))
     return out
 

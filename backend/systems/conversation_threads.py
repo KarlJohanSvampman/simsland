@@ -225,7 +225,7 @@ def refresh(world):
                 if m:
                     news = str(m.get("text") or m.get("content") or "")
                     t["news"] = news[:140]
-                    t["news_good"] = float(m.get("emotional_impact") or 0) >= 0
+                    t["news_good"] = float(m.get("emotional_impact") or 0) > 0     # neutral isn't good news
                     update(world, t, state="developing", note=news[:80])
                     keep.append(t)
                     continue

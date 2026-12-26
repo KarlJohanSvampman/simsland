@@ -209,8 +209,8 @@ def ack_line(world, a, b, medium, engagement=None):
     elif engagement == "engage_briefly":                  # will talk, but not for long
         options = ([f"Hi {name} -- I can't talk long.", "Hello? I've only got a minute.", f"{name}, hi -- quickly, what's up?",
                     "Hey -- can it be quick?", f"Hi. {busy} -- what is it?"] if medium == "call" else
-                   ["Yeah? Make it quick -- " + busy.lower() + ".", f"{name}, I've only got a minute -- what is it?",
-                    "Mm? Go on.", f"Hang on -- {busy.lower()}. What is it?", "Quickly, what's up?", f"Yes? {busy}.",
+                   [f"Yeah? Make it quick -- {busy}.", f"{name}, I've only got a minute -- what is it?",
+                    "Mm? Go on.", f"Hang on -- {busy}. What is it?", "Quickly, what's up?", f"Yes? {busy}.",
                     "Can it wait a sec? ...Okay, go on.", f"Mm-hm? {busy}, but go on.", "What is it? I'm a bit busy.",
                     f"Oh -- {name}. Make it quick?"])
     elif medium == "call":

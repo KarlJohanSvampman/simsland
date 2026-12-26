@@ -126,7 +126,9 @@ def assign_conversation_goal(c, world, conv, other_id):
             from systems.politics import choose_political_topic
             topic = choose_political_topic(c, other, world)
             goal["topic"] = topic
-            conv["topic"] = topic
+            from systems.talk_scripts import enabled
+            if not enabled(world):                 # written as a whole: it's about what was said, not a debate one of
+                conv["topic"] = topic              # them was itching for (a talk about gardening was filed as "police")
     else:
         goal = {"type": "topic_interest", "label": "genuinely interested in the subject"}
     goals[other_id] = goal

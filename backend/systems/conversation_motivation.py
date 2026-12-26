@@ -331,7 +331,7 @@ def refresh(c, world):
             continue          # live: "something good happened -- I couldn't manage it (drink_water was interrupted)"
         text = _clause(m.get("text"))
         topic = (m.get("topics") or [None])[0]
-        if tags & GOOD_NEWS_TAGS and _n(m.get("emotional_impact")) >= 0:
+        if tags & GOOD_NEWS_TAGS and "conversation" not in tags and _n(m.get("emotional_impact")) >= 0:
             who = _confidant(c, world)
             if who:
                 raise_intention(c, world, "share_excitement", who, 0.5, "something good happened", topic=topic, subject=text)
