@@ -29,6 +29,7 @@ agreed to it".
 """
 
 import copy
+import re
 import uuid
 
 from social.core import chars, emit, now, name
@@ -36,6 +37,17 @@ from social.core import chars, emit, now, name
 STATES = ("proposed", "negotiated", "accepted", "active", "violated", "disputed", "renegotiating", "fulfilled",
           "expired", "terminated")
 IN_FORCE = ("accepted", "active", "violated", "disputed", "renegotiating")
+
+
+_NOTHING = re.compile(r"(nothing|none|nil|null|no|n/?a|not applicable|unclear|unknown|unspecified|"
+                      r"no (specific )?(requests?|agreements?|obligations?)|nothing (specific|in particular|really|else|much|"
+                      r"at all|to do|was asked|asked|agreed|requested))?", re.I)
+
+
+def is_nothing(text):
+    """The model's way of saying there was no request or agreement ("nothing", "none", "N/A"), not something to do.
+    Live 2026-12-26: "Rebecca asked: nothing" was an agreement in force between Rebecca and Patrick."""
+    return bool(_NOTHING.fullmatch(str(text or "").strip(" .!?-_\"'()[]")))
 
 
 def get(world, kid):

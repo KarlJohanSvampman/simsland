@@ -283,14 +283,14 @@ def after(world, entry, tags):
         terms = []
         for t in ag["terms"]:
             who = pid(t.get("responsible"))
-            if who and t.get("obligation"):
+            if who and not K.is_nothing(t.get("obligation")):
                 terms.append({"responsible_party": who, "obligation": t["obligation"], "frequency": t.get("frequency"),
                               "asked_by": pid(t.get("asked_by")) if t.get("asked_by") else None,
                               "importance": t.get("importance")})
         if terms:
             k = K.renegotiate(world, ag["renegotiates"], terms, conversation_id=entry["id"], by=entry.get("initiator")) \
                 if ag.get("renegotiates") and K.get(world, ag["renegotiates"]) else \
-                K.create(world, ps, terms, title=ag.get("title"), created_by=entry.get("initiator"),
+                K.create(world, ps, terms, title=None if K.is_nothing(ag.get("title")) else ag["title"], created_by=entry.get("initiator"),
                          conversation_id=entry["id"], confrontation_id=(conf or {}).get("id"),
                          issue_id=(conf or {}).get("issue_id") or next((i["id"] for i in issue_by_ref.values()), None))
             if k:
