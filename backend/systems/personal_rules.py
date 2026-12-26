@@ -24,8 +24,14 @@ ASK_TIMEOUT_TICKS = 600
 REJECTED_SHOWN = 10
 
 
+def all_notes(c):
+    """The director's notes on their lines, and on what is in their mind (systems/mind_review.py)."""
+    from systems.mind_review import notes
+    return list(c.get("dialogue_feedback") or []) + notes(c)
+
+
 def _notes_waiting(c):
-    return [n for n in c.get("dialogue_feedback") or []
+    return [n for n in all_notes(c)
             if not n.get("used") and (n.get("verdict") == "dislike" or n.get("comment") or n.get("suggestion"))]
 
 
@@ -126,7 +132,7 @@ def service(c, world):
         c["_rules_due"] = "notes"
         c["_rules_last"] = {"tick": tick, "outcome": "the model didn't answer -- will try again"}
         return
-    by_id = {n["id"]: n for n in c.get("dialogue_feedback") or []}
+    by_id = {n["id"]: n for n in (c.get("dialogue_feedback") or []) + (c.get("mind_reviews") or [])}
     for nid in ask["note_ids"]:
         if nid in by_id:
             by_id[nid]["used"] = True

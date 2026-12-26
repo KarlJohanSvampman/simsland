@@ -45,8 +45,8 @@ def _save(sim_id, world, cid):
 
 
 def _view(c, world):
-    from systems.personal_rules import rules, _notes_waiting, MIN_NOTES
-    notes = {n["id"]: n for n in c.get("dialogue_feedback") or []}
+    from systems.personal_rules import rules, all_notes, _notes_waiting, MIN_NOTES
+    notes = {n["id"]: n for n in all_notes(c)}
 
     def row(r):
         return dict(r, notes=[{"utterance": notes[i].get("utterance"), "verdict": notes[i].get("verdict"),

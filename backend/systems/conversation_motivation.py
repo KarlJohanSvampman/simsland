@@ -129,6 +129,9 @@ def raise_intention(c, world, intention, target_id=None, strength=0.5, reason=""
         return None
     strength = max(0.0, min(1.0, float(strength)))
     now = _tick(world)
+    from systems.mind_review import blocks_topic, raised_from
+    if blocks_topic(c, intention, target_id, subject, now):
+        return None                                       # the director didn't want it (systems/mind_review.py)
     lst = intentions_of(c)
     for i in lst:
         if i["intention"] == intention and i.get("target_id") == target_id:
@@ -145,7 +148,8 @@ def raise_intention(c, world, intention, target_id=None, strength=0.5, reason=""
     if len(lst) >= MAX_INTENTIONS and strength <= min(x["strength"] for x in lst):
         return None
     item = {"intention": intention, "target_id": target_id, "strength": round(strength, 4), "reason": reason,
-            "topic": topic, "subject": subject, "since_tick": now, "renewed_tick": now, "_decayed_tick": now}
+            "topic": topic, "subject": subject, "since_tick": now, "renewed_tick": now, "_decayed_tick": now,
+            "_from": raised_from()}
     lst.append(item)
     _rank(c)
     return item if item in intentions_of(c) else None
@@ -410,15 +414,20 @@ _NEEDS_CLOSENESS = {"seek_reassurance": 1, "confide": 2, "gossip": 1, "get_atten
                     "seek_companionship": 0}
 
 
-def _draw(cands, rng):
+def _draw(cands, rng, c=None):
+    """c: whose -- the director's rankings of what they talk about count (systems/mind_review.py)."""
     if not cands:
         return None
-    total = sum(max(0.0, i.get("strength") or 0) for i in cands)
+    from systems.mind_review import topic_weight
+
+    def weight(i):
+        return max(0.0, i.get("strength") or 0) * (topic_weight(c, i["intention"]) if c else 1)
+    total = sum(weight(i) for i in cands)
     if total <= 0:
         return cands[0]
     x = rng.random() * total
     for i in cands:
-        x -= max(0.0, i.get("strength") or 0)
+        x -= weight(i)
         if x <= 0:
             return i
     return cands[-1]
@@ -433,12 +442,12 @@ def for_partner(c, other, world):
     # most of the time but they still sometimes just catch up. Stable for ten minutes (one conversation asks it
     # several times: the act, the script writer's brief, the end).
     rng = random.Random(f"{c.get('id')}:{oid}:{_tick(world) // 600}:want")
-    best = _draw([i for i in intentions_of(c) if i.get("target_id") == oid], rng)
+    best = _draw([i for i in intentions_of(c) if i.get("target_id") == oid], rng, c)
     if best is None:
         from systems.conversation_topics import closeness_level
         level = closeness_level(c, other or {})
         best = _draw([i for i in intentions_of(c) if i.get("target_id") is None
-                      and level >= _NEEDS_CLOSENESS.get(i["intention"], 1)], rng)
+                      and level >= _NEEDS_CLOSENESS.get(i["intention"], 1)], rng, c)
     if best is not None:
         return dict(best)
     known = oid in (c.get("relationships") or {}) or (c.get("household_id") and c.get("household_id") == (other or {}).get("household_id"))

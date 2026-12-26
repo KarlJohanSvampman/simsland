@@ -37,6 +37,13 @@ const STYLE = `
 .persona .bar button:disabled { opacity: .45; cursor: default; }
 .persona .bar .msg { opacity: .7; }
 .persona .log td { font-size: 11px; }
+.persona textarea { width: 100%; box-sizing: border-box; font: inherit; line-height: 1.5; color: inherit; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.2); border-radius: 6px; padding: 7px 8px; }
+.persona .btns { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; align-items: center; }
+.persona .btns button { background: rgba(255,255,255,.08); color: inherit; border: 1px solid rgba(255,255,255,.14); border-radius: 6px; padding: 4px 9px; cursor: pointer; font: inherit; }
+.persona .btns button:disabled { opacity: .45; cursor: default; }
+.persona .means { margin: 6px 0 0; font-size: 11px; opacity: .85; }
+.persona .means div { margin-bottom: 4px; }
+.persona .means input { width: 100%; box-sizing: border-box; background: rgba(0,0,0,.3); color: inherit; border: 1px solid rgba(255,255,255,.2); border-radius: 6px; padding: 4px 6px; font: inherit; }
 `;
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
@@ -51,10 +58,33 @@ function ensureCss() {
   document.head.appendChild(st);
 }
 
+const TRAIT_KEYS = (key) => key === "traits" || key === "personality_traits" || key.startsWith("mood:");
+
 function chipEditor(key, tags, placeholder) {
+  const info = TRAIT_KEYS(key) ? state.data?.trait_info || {} : {};
   const chips = (tags || []).map((t, i) =>
-    `<span class="chip">${esc(t)}<button data-del="${esc(key)}" data-i="${i}" title="Remove">×</button></span>`).join("");
-  return `<div class="chips">${chips}<input class="add" data-add="${esc(key)}" placeholder="${esc(placeholder)}"></div>`;
+    `<span class="chip" title="${esc(state.data?.trait_notes?.[t] || info[t]?.description || "")}">${esc(t)}<button data-del="${esc(key)}" data-i="${i}" title="Remove">×</button></span>`).join("");
+  return `<div class="chips">${chips}<input class="add" data-add="${esc(key)}" ${TRAIT_KEYS(key) ? 'list="personaTraits"' : ""} placeholder="${esc(placeholder)}"></div>`;
+}
+
+// What each trait means: what the simulation knows, or -- for one of your own making -- a line you write.
+function meanings(d) {
+  const info = d.trait_info || {};
+  return `<details class="means" ${state.meansOpen ? "open" : ""} data-means><summary>What these mean</summary>${[...new Set([...d.traits, ...(d.personality_traits || [])])].map((t) =>
+    info[t]?.description ? `<div><b>${esc(info[t].name)}</b>: ${esc(info[t].description)}</div>`
+      : `<div><b>${esc(t)}</b><input data-note="${esc(t)}" value="${esc(d.trait_notes?.[t])}" placeholder="describe it: &quot;Comes alive after midnight.&quot;" aria-label="What ${esc(t)} means"></div>`).join("")}</details>`;
+}
+
+function summaryHtml(d) {
+  const s = d.summary || {};
+  const changed = [...(s.added || []).map((t) => `+${t}`), ...(s.removed || []).map((t) => `−${t}`)];
+  return `<h4>Who they are</h4>
+    <p class="hint">${s.saved ? "This is part of what they are told about themselves." : "Put together from their traits. Save it and it becomes part of what they are told about themselves."}
+      ${changed.length ? `<br>Their traits have changed since it was written: ${esc(changed.join(", "))}.` : ""}</p>
+    <textarea data-summary rows="9" aria-label="Who they are">${esc(state.summary)}</textarea>
+    <div class="btns"><button data-compile>Rebuild from traits</button><button data-prose ${state.writing ? "disabled" : ""}>${state.writing ? "Writing…" : "Write it as prose (AI)"}</button>
+      ${s.saved ? "" : `<button data-use>${state.useSummary ? "Will be saved ✓" : "Use this"}</button>`}
+      <span class="neg" role="alert">${esc(state.proseError || "")}</span></div>`;
 }
 
 function get(key) {
@@ -86,10 +116,15 @@ function render() {
         ${esc(p.name)} -- ${esc(p.label)} ${esc(p.model)}</option>`).join("")}
     </select>` : ""}
 
+    ${summaryHtml(d)}
+
+    <datalist id="personaTraits">${Object.entries(d.trait_info || {}).map(([id, t]) => `<option value="${esc(id)}">${esc(t.name)}</option>`).join("")}</datalist>
     <h4>Personality traits</h4>
+    <p class="hint">Pick one from the list, or write your own and say what it means below.</p>
     ${chipEditor("traits", d.traits, "add a trait…")}
-    ${(d.personality_traits || []).length ? `<p class="hint" style="margin-top:6px">Picked up later (changed by the simulation):</p>
-      <div class="chips">${d.personality_traits.map((t) => `<span class="chip fixed">${esc(t)}</span>`).join("")}</div>` : ""}
+    <p class="hint" style="margin-top:6px">Picked up later from people around them (the simulation adds to these):</p>
+    ${chipEditor("personality_traits", d.personality_traits, "add a trait…")}
+    ${meanings(d)}
 
     <h4>Speech quirks</h4>
     <p class="hint">How they talk -- "says 'like' a lot", "never swears", "trails off mid-sentence".</p>
@@ -116,9 +151,10 @@ function render() {
 
 async function save() {
   const d = state.data;
-  const body = { traits: d.traits, speech_quirks: d.speech_quirks, insecurities: d.insecurities,
+  const body = { traits: d.traits, personality_traits: d.personality_traits, trait_notes: d.trait_notes, speech_quirks: d.speech_quirks, insecurities: d.insecurities,
                  confidence_sources: d.confidence_sources, mood_traits: d.mood_traits,
                  llm_profile: d.llm_profile || "" };
+  if (state.useSummary || d.summary?.saved) body.summary = state.summary;
   const msg = state.el.querySelector(".msg");
   if (msg) msg.textContent = "saving…";
   try {
@@ -126,12 +162,40 @@ async function save() {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const out = await r.json();
     if (!out.ok) throw new Error(out.error || r.statusText);
-    state.data = out;
+    take(out);
     state.dirty = false;
     render();
   } catch (err) {
     if (msg) msg.textContent = `couldn't save: ${err.message}`;
   }
+}
+
+// The answer from the server, and the summary to show: the saved one, else the one compiled from their traits.
+function take(out) {
+  state.data = out;
+  state.summary = out.summary?.text || out.summary?.compiled || "";
+  state.useSummary = false;
+}
+
+function setDirty() {
+  state.dirty = true;
+  const b = state.el.querySelector("[data-save]"), m = state.el.querySelector(".bar .msg");
+  if (b) b.disabled = false;
+  if (m) m.textContent = "unsaved changes";
+}
+
+async function prose() {
+  const id = state.charId;
+  state.writing = true; state.proseError = ""; render();
+  let out;
+  try {
+    const r = await fetch(`/api/characters/${encodeURIComponent(id)}/persona/prose`, { method: "POST" });
+    out = await r.json();
+  } catch (err) { out = { ok: false, error: err.message }; }
+  if (state.charId !== id) return;
+  state.writing = false;
+  if (out.ok) { state.summary = out.text; state.useSummary = true; state.dirty = true; } else state.proseError = out.error || "It couldn't be written.";
+  render();
 }
 
 function wire(el) {
@@ -146,6 +210,19 @@ function wire(el) {
       return;
     }
     if (e.target.closest("[data-save]")) save();
+    if (e.target.closest("[data-prose]")) prose();
+    if (e.target.closest("[data-compile]")) {
+      state.summary = state.data.summary?.compiled || "";
+      if (state.data.summary?.saved) state.dirty = true;
+      render();
+    }
+    if (e.target.closest("[data-use]")) { state.useSummary = true; state.dirty = true; render(); }
+  });
+  el.addEventListener("toggle", (e) => { if (e.target.matches?.("[data-means]")) state.meansOpen = e.target.open; }, true);
+  el.addEventListener("input", (e) => {
+    const t = e.target;
+    if ("summary" in t.dataset) { state.summary = t.value; state.useSummary = true; setDirty(); const u = el.querySelector("[data-use]"); if (u) u.textContent = "Will be saved ✓"; }
+    if (t.dataset.note) { (state.data.trait_notes ||= {})[t.dataset.note] = t.value; setDirty(); }
   });
   el.addEventListener("change", (e) => {
     const sel = e.target.closest("select[data-llm]");
@@ -157,8 +234,13 @@ function wire(el) {
   el.addEventListener("keydown", (e) => {
     const inp = e.target.closest("input[data-add]");
     if (!inp || e.key !== "Enter") return;
-    const v = inp.value.trim();
+    let v = inp.value.trim();
     if (!v) return;
+    if (TRAIT_KEYS(inp.dataset.add)) {                   // "Low Self-Control" -> the trait it names
+      const plain = (x) => String(x).toLowerCase().replace(/[^a-z0-9]+/g, "");
+    const known = Object.entries(state.data.trait_info || {}).find(([id, t]) => [plain(id), plain(t.name)].includes(plain(v)));
+      if (known) v = known[0]; else state.meansOpen = true;
+    }
     const list = get(inp.dataset.add);
     if (!list.includes(v)) list.push(v);
     state.dirty = true;
@@ -175,7 +257,7 @@ export async function showPersona(el, charId, force = false) {
   wire(el);
   state.el = el;
   if (!charId) { el.innerHTML = '<p class="hint">Select a character.</p>'; return; }
-  if (!force && state.charId === charId && state.data) { render(); return; }
+  if (!force && state.charId === charId && state.data) { if (!el.firstChild) render(); return; }   // left as it is: a redraw takes the cursor out of what is being typed
   if (state.dirty && state.charId && state.charId !== charId &&
       !confirm("Leave this character's persona without saving?")) return;
   state = { charId, data: null, dirty: false, el };
@@ -186,7 +268,7 @@ export async function showPersona(el, charId, force = false) {
     if (state.charId !== charId) return;                 // another character was selected meanwhile
     if (!out.ok) throw new Error(out.error || r.statusText);
     out.mood_traits ||= {};
-    state.data = out;
+    take(out);
     render();
   } catch (err) {
     el.innerHTML = `<p class="hint">Couldn't load the persona: ${esc(err.message)}</p>`;

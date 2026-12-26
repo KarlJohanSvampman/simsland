@@ -292,6 +292,8 @@ def score_situation(intention, situation_id, c, world, tick):
     rs = relationship_significance(intention, c, world)
     ta = trait_affinity(intention, c.get("traits", []))
     cd = _history.cooldown_penalty(c, situation_id, intention.get("type", ""), tick)
+    from systems.mind_review import NOT_BLOCKED, bias
+    dr = 0 if intention.get("category") in NOT_BLOCKED else bias(c, "intention", intention.get("type"))   # the director's rankings
 
     score = (
         category_base
@@ -302,12 +304,13 @@ def score_situation(intention, situation_id, c, world, tick):
         + ev * WEIGHTS["event_significance"]
         + rs * WEIGHTS["relationship_significance"]
         + ta
+        + dr
         - cd
     )
 
     breakdown = {
         "urgency": u, "relevance": rl, "persistence": p, "novelty": n,
         "event_significance": ev, "relationship_significance": rs,
-        "trait_affinity": ta, "cooldown_penalty": cd, "score": score,
+        "trait_affinity": ta, "cooldown_penalty": cd, "director": dr, "score": score,
     }
     return score, breakdown

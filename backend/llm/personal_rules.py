@@ -10,8 +10,8 @@ from llm.llm_client import call_llm_safe
 from llm.llm_gate import run_llm_call, PRIORITY_BACKGROUND
 
 SYSTEM = (
-    "You help keep a simulated person in character. A director has left notes on things this person said: lines they "
-    "liked or disliked, why, and sometimes a line that would have fit better. Turn what the notes have in common into "
+    "You help keep a simulated person in character. A director has left notes on things this person said, wanted or "
+    "remembered: what they liked or disliked, why, and sometimes what would have fit better. Turn what the notes have in common into "
     "short personal rules this person keeps from now on, written in the first person as the person themselves "
     "(\"I ...\"), each under 20 words, concrete about how they talk or behave -- not about the director or the notes. "
     "Don't repeat a rule they already have, and never propose one that was turned down. At most 3 rules; fewer is "
@@ -31,7 +31,7 @@ def build_prompt(name, age, traits, quirks, approved, rejected, notes):
         lines.append("Rules that were turned down (don't propose these again):\n" + "\n".join(f"- {r}" for r in rejected))
     lines.append("The director's notes:")
     for i, n in enumerate(notes, 1):
-        bits = [f'{i}. They said: "{n["utterance"]}"']
+        bits = [f'{i}. {n.get("lead") or "They said"}: "{n["utterance"]}"']
         if n.get("verdict"):
             bits.append(f"-- {n['verdict']}d")
         if n.get("comment"):
