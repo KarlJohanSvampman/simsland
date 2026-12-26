@@ -731,6 +731,8 @@ def _step(world, entry):
         Q.drop_conversation(world, entry["conv_id"])
         end_talk_activity(world, entry)
         _scripts(world).pop(entry["conv_id"], None)
+        # ended from outside the script: they have still just talked, so the cooldown applies (as in _finish)
+        world.setdefault("_talk_recent", {})["|".join(sorted(entry["participants"]))] = world.get("tick", 0)
         return
     if entry.get("read_due") is not None and tick >= entry["read_due"]:
         reader = chars.get((Q.find(world, entry["conv_id"], entry["next_seq"]) or {}).get("speaker"))

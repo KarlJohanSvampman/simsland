@@ -464,7 +464,7 @@ def build_available_actions(c, world):
         other = world.get("characters", {}).get(person.get("id"))
         if other:
             from systems.conversation_interest import protected_busy_reason
-            busy_reason = protected_busy_reason(other, world)
+            busy_reason = protected_busy_reason(other, world, besides=c.get("id"))
             if busy_reason:
                 entry["availability"] = f"occupied with {busy_reason}; wait until they are done"
         # Surface odor/breath cues for characters within close range
