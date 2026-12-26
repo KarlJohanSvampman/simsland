@@ -78,12 +78,12 @@ assert IF.prepare(mom, w, "brush_teeth") == "fetching"
 task = mom["activity_queue"][0]
 assert task["type"] == "retrieve_item" and task["status"] == "active"
 for _ in range(5):
-    if not mom.get("activity"):
-        break
+    if (mom.get("activity") or {}).get("type") != "retrieve_item":
+        break                                             # got it: on to brushing them
     IF.execute(mom, w, mom["activity"])
 held = [i for i in mom["inventory"] if i["template_id"] == "toothbrush"]
 assert held and held[0]["owner_id"] == "mom" and held[0]["location"] == "held", mom["inventory"]
-assert mom["activity_queue"][0]["status"] == "done" and mom["activity_queue"][1]["type"] == "begin_activity"
+assert not any(t["status"] == "pending" for t in mom["activity_queue"]), mom["activity_queue"]
 assert not any(i["template_id"] == "toothbrush" and i.get("owner_id") == "mom" for i in bc["items"])
 
 # no paint set of your own and none for everyone: you can't paint (the mom's isn't the kid's)

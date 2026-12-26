@@ -38,7 +38,7 @@ def ensure_queue(c):
 # ADD TASK
 # =========================================================
 
-def queue_task(c, task_type, params=None, depends_on=None):
+def queue_task(c, task_type, params=None, depends_on=None, tick=None):
     """Append a task and return its id."""
     ensure_queue(c)
     task = {
@@ -48,6 +48,8 @@ def queue_task(c, task_type, params=None, depends_on=None):
         "depends_on": depends_on or [],
         "status":     "pending",
     }
+    if tick is not None:
+        task["tick"] = tick
     c["activity_queue"].append(task)
     return task["id"]
 
@@ -65,8 +67,9 @@ def _deps_satisfied(task, queue):
 # PROCESS QUEUE  (call when character has no active activity)
 # =========================================================
 
-def process_activity_queue(c, world):
+def process_activity_queue(c, world, only=None):
     """
+    only: a test on a task -- just the ones it passes are started (systems/item_fetch.py carries on with its own).
     Dispatch the next ready task from the queue.
     Returns True if a task was started, False otherwise.
     When queue is empty, checks for a suspended session to resume.
@@ -79,7 +82,7 @@ def process_activity_queue(c, world):
         return False
 
     for task in queue:
-        if task["status"] != "pending":
+        if task["status"] != "pending" or (only and not only(task)):
             continue
         if not _deps_satisfied(task, queue):
             continue
@@ -90,6 +93,9 @@ def process_activity_queue(c, world):
         if not started:
             task["status"] = "skipped"
             continue
+        act = c.get("activity")
+        if task["status"] == "active" and act and act.get("type") == task["type"]:
+            act["_queue_task_id"] = task["id"]           # which task this activity is: marked by it when it ends
 
         return True
 
@@ -104,8 +110,9 @@ def process_activity_queue(c, world):
 # MARK TASK DONE  (call from complete_activity / finish_activity)
 # =========================================================
 
-def mark_queue_task_done(c, task_type=None, success=True):
+def mark_queue_task_done(c, task_type=None, success=True, task_id=None):
     """
+    task_id: exactly this task (the first active one of a type may be one that was dropped long ago).
     Mark the currently-active queue task as done or failed.
     Optionally filter by task_type to avoid mis-matching.
     Returns the completed task dict or None.
@@ -113,6 +120,8 @@ def mark_queue_task_done(c, task_type=None, success=True):
     ensure_queue(c)
     for task in c["activity_queue"]:
         if task["status"] == "active":
+            if task_id is not None and task["id"] != task_id:
+                continue
             if task_type is None or task["type"] == task_type:
                 task["status"] = "done" if success else "failed"
                 return task
