@@ -42,3 +42,26 @@ def test_no_opener_unchanged(monkeypatch):
     a, b = {"id": "p", "name": "Patrick Moore"}, {"id": "m", "name": "Margaret Moore"}
     p = T._prompt(T.build_request({}, a, b, "in_person"))
     assert "What it's about: the French book" in p and "What Patrick is going for: flirt" in p
+
+
+def test_a_label_that_is_not_about_the_opener_is_left_out(monkeypatch):
+    """Live 2026-12-26: a talk opened about gardening was handed to the writer as "Baked Fish and Vegetables"."""
+    _stub(monkeypatch)
+    a, b = {"id": "r", "name": "Rebecca Carter"}, {"id": "p", "name": "Patrick Moore"}
+    p = T._prompt(T.build_request({}, a, b, "in_person", ack="Hm?", opener_topic="Baked Fish and Vegetables (plate)",
+                                  opener="Patrick, I'm impressed by your efforts with the garden."))
+    assert "Baked Fish" not in p and "What it's about: what Rebecca opened with" in p
+    ra, da = "Rachel Martinez", "Daniel Martinez"
+    for label, opener, fits in (
+            ("Rachel's tardiness to work", "Hey Rachel, I think we can make it work.", False),
+            ("a novel they couldn't put down", "Hey Mom, can we talk about something that's been on my mind lately?", False),
+            ("community garden project meeting", "Hey Daniel, I was thinking about the community garden project", True),
+            ("Household Chores", "Whose turn is it to do the chores?", True), (None, "Hi.", False)):
+        assert T._topic_fits(label, opener, (ra, da)) is fits, (label, opener)
+
+
+def test_a_script_does_not_stop_on_a_question():
+    L = lambda *t: [{"speaker": "a", "line": x} for x in t]
+    assert [x["line"] for x in T._drop_hanging(L("Hi.", "Hey.", "Pizza?"))] == ["Hi.", "Hey."]
+    assert len(T._drop_hanging(L("Hi.", "Pizza?"))) == 2                      # too short to cut
+    assert len(T._drop_hanging(L("Hi.", "Pizza?", "Sure."))) == 3

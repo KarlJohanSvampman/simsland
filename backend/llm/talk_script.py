@@ -453,6 +453,20 @@ def _make_believe(a, b):
         return []
 
 
+_COMMON = {"about", "with", "that", "this", "what", "they", "them", "their", "your", "you", "from", "have", "been", "were",
+           "something", "really", "just", "talk", "want", "wanted", "still", "need", "going", "doing", "both", "plate",
+           "checking", "news", "today", "work", "make", "time", "like", "good", "agreed", "said", "told", "think", "thinking", "know"}
+
+
+def _topic_fits(topic, opener, names=()):
+    """Is this label about what was actually said? The label comes from what the opener's speaker had on their mind (or
+    a debate they were itching for), not from the line. Live 2026-12-26: "I'm impressed by your gardening" was handed to
+    the writer as being about "Baked Fish and Vegetables (plate)", and the talk turned to cooking."""
+    skip = _COMMON | {w for n in names for w in str(n or "").lower().split()}      # their own names say nothing
+    words = lambda s: {w[:5] for w in re.findall(r"[a-z]{4,}", str(s or "").lower()) if w not in skip}
+    return bool(words(topic) & words(opener))
+
+
 def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, place=None, opener_act=None,
                   opener_topic=None):
     """Plain data (JSON-safe) for write(): it runs on a worker and must not touch the world.
@@ -477,7 +491,8 @@ def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, p
     if opener:
         # the opener is what's on their mind; their other agenda waits until it's dealt with
         a_lines = [x for x in a_lines if not x.startswith("On their mind:")]
-        plans["topic"] = dict(plans.get("topic") or {}, subject=opener_topic or f"what {_first(a)} opened with",
+        label = opener_topic if _topic_fits(opener_topic, opener, (a.get("name"), b.get("name"))) else None
+        plans["topic"] = dict(plans.get("topic") or {}, subject=label or f"what {_first(a)} opened with",
                               opener=True)
         if plans.get("a_plan"):
             plans["a_plan"] = dict(plans["a_plan"], later=True)
@@ -673,6 +688,10 @@ def _prompt(req):
         "and what they are to each other; they talk about the actual thing, answer what was said, and the conversation "
         "goes somewhere -- no one restates or confirms the same point twice. If they agree on something concrete "
         "(who does what, when), say it plainly once.",
+        "Every line must make sense as a reply to the line just before it: nobody answers something that wasn't said, "
+        "and nobody knows what they haven't been told.",
+        f"Within {hi} lines it has to come to an end: the last line closes it (a decision, a goodbye, someone getting "
+        "back to what they were doing). Never stop on a question or in the middle of a subject.",
         "",
         "Reply with one line per turn in exactly this form, and nothing else. In the brackets: what the line does (one "
         f"of: {', '.join(ACTS)}), a |, and the move it makes (one of: {', '.join(req.get('moves_list') or MOVES)}) -- "
@@ -762,6 +781,16 @@ def _same(a, b):
     return norm(a) == norm(b)
 
 
+def _drop_hanging(lines):
+    """A script that stops on a question leaves it unanswered for good (live 2026-12-26: a third of finished talks):
+    the question goes, as long as a conversation is left."""
+    while len(lines) > 2 and str(lines[-1].get("line") or "").rstrip(" \"'*").endswith("?"):
+        last = lines.pop()
+        if last.get("misconception") is not None:
+            lines[-1].setdefault("misconception", last["misconception"])
+    return lines
+
+
 def write(req):
     """Blocking; runs on a bg_llm worker. [{"speaker": "a"|"b", "line", "act"}] -- None when the model gave nothing usable.
     A one-line answer (live: the model often stopped after one) is only taken on the last try."""
@@ -769,7 +798,7 @@ def write(req):
     text = run_llm_call(_generate(req), priority=PRIORITY_BACKGROUND)
     if not text or gate_failed(text):
         return None
-    lines = parse(req, text)
+    lines = _drop_hanging(parse(req, text))
     if len(lines) < 2 and req.get("attempt", 0) < 2:
         return None
     return lines if len(lines) >= MIN_LINES else None
