@@ -41,11 +41,12 @@ def _busy_description(c):
     return (act.get("interaction") or act_type).replace("_", " ")
 
 
-def protected_busy_reason(listener, world):
+def protected_busy_reason(listener, world, besides=None):
     """Return a real interruption boundary, or None.
 
     Chores and leisure are pauseable when somebody approaches in person.
     A live conversation, phone call, or work meeting is not.
+    `besides`: who is asking -- a conversation or call with them doesn't make the listener busy to them.
     """
     tick = world.get("tick", 0)
     if tick < (listener.get("_work_busy_until_tick") or 0):
@@ -55,9 +56,9 @@ def protected_busy_reason(listener, world):
         return (act.get("interaction") or act.get("type")).replace("_", " ")
     try:
         from systems.voice_channels import on_call, talking_in_person
-        if on_call(world, listener):
+        if on_call(world, listener, besides=besides):
             return "a phone call"
-        live = talking_in_person(world, listener)
+        live = talking_in_person(world, listener, besides=besides)
         if live:
             chars = world.get("characters") or {}
             other_id = next((p for p in live.get("participants") or [] if p != listener.get("id")), None)
@@ -131,7 +132,7 @@ def _check(listener, world, topic, initiator_id, said=None, medium="in_person"):
     (it used to carry the last answers along -- a run of "decline_uninterested" fed the next one), no reply cache, and
     no answer from the model is a brief yes, never a dice roll."""
     busy = _busy_description(listener)
-    protected = protected_busy_reason(listener, world)
+    protected = protected_busy_reason(listener, world, besides=initiator_id)
     if medium == "in_person" and protected:
         return False, "decline_busy", f"I'm in the middle of {protected} -- catch me when I'm done."
     initiator = (world.get("characters") or {}).get(initiator_id) or {}

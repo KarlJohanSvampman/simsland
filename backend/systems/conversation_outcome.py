@@ -152,6 +152,8 @@ def on_message(world, conv, speaker_id, utterance, speech_act, tick):
     if conv.get("outcome"):
         if purpose and speaker_id == purpose.get("by"):
             if not expects_reply(utterance, speech_act, kind):
+                if conv.get("scripted"):           # systems/talk_scripts.py says the remaining lines and ends it
+                    return
                 end(world, conv, "resolved")       # the closing line after the answer: that's the conversation done
                 return
             # "Great! What game?" -- not a closing line but the next question. Ending here left it hanging: the answer to
