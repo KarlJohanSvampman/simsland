@@ -175,7 +175,10 @@ def check_goal_trending(conv, listener, topic):
     streak = streak_map.get(listener["id"], 0) + 1
     streak_map[listener["id"]] = streak
 
-    if goal["type"] == "not_interested" and streak >= DISENGAGE_STREAK:
+    # A scripted conversation (systems/talk_scripts.py) says its remaining lines and ends itself: switching it off here
+    # dropped them after 5-6 lines (live 2026-12-26: most of the 715 in the archive with no end reason).
+    if goal["type"] == "not_interested" and streak >= DISENGAGE_STREAK and not conv.get("scripted"):
         conv["active"] = False
+        conv["end_reason"] = "lost_interest"
 
     return streak
