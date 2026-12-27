@@ -101,6 +101,8 @@ UNFEELING = {"cruel", "selfish", "inconsiderate", "apathetic", "ruthless", "egot
 UPSET = {"sad", "anxious", "angry", "furious", "annoyed", "irritable", "fearful", "lonely", "agony", "melancholy"}
 GOOD_MOOD = {"cheerful", "content", "calm", "excited", "euphoric", "ecstatic", "warm", "playful", "focused"}
 
+PUT_TO_THEM = {"criticism", "discipline", "debate", "request", "negotiate"}
+
 ACT_TTL_S = 15 * 60          # how long a pick stays the act for that person (then it's worked out again)
 MIN_UNPROMPTED = 3.0         # an act strong enough to bring up with someone nearby, unprompted
 
@@ -412,6 +414,21 @@ def score(c, other, world, replying_to=None, s=None):
     if s["their_upset"] and s["empathy"] >= 0 and s["hostility"] < 0.5:
         put("comfort", 2.0 + 2.0 * s["empathy"] + 1.0 * max(0.0, s["warmth"]),
             f"how they're feeling -- they seem {s['their_emotion']}", "they need someone")
+
+    # sad, furious, irritable...: quicker to blame, and defensive when something is put to them (systems/states.py)
+    from systems.states import edge
+    e = edge(c)
+    if e:
+        def lean(act, by, topic, why):
+            sc, tp, wy = out.get(act, (0.0, None, ""))
+            out[act] = (round(max(0.0, sc + by * e), 2), tp or topic, wy or why)
+        for act, by in (("criticism", 1.2), ("praise", -1.0), ("smalltalk", -0.6), ("compromise", -1.0)):
+            if act in out:
+                lean(act, by, None, "")
+        if replying_to in PUT_TO_THEM:
+            lean("debate", 2.0, "why it's always you who gets the blame", "it feels like blame")
+            lean("criticism", 1.0, "how little they see of what you do", "it feels like blame")
+            lean("compromise", -1.0, None, "")
 
     # Why they want to talk to this person now (systems/conversation_motivation.py): the acts that serve it count more
     want = s.get("intention") or {}

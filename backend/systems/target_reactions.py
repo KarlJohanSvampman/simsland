@@ -77,7 +77,8 @@ def compute_reaction_weights(target, provocation_type):
     base = REACTION_WEIGHTS.get(provocation_type)
     if not base:
         return None
-    traits = set(target.get("traits", []) + target.get("personality_traits", []))
+    from systems.states import now
+    traits = now(target)
     weights = dict(base)
     for trait in traits:
         biases = _TRAIT_REACTION_BIAS.get(trait)

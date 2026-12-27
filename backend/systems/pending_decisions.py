@@ -39,7 +39,8 @@ RASH = {"impulsive", "reckless", "materialistic", "low_self_control", "impatient
 
 
 def _traits(c):
-    return {str(t).lower() for t in list(c.get("traits") or []) + list(c.get("personality_traits") or [])}
+    from systems.states import now
+    return now(c)
 
 
 def advisor(world, c):

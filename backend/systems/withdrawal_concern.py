@@ -155,5 +155,7 @@ def _apply_successful_push(subject, stage, world):
         subject["_withdrawal_pushed_out_tick"] = world.get("tick", 0)
     elif stage == "push_therapy":
         subject.setdefault("mental_health_treatment", {}).setdefault("depression", {})["in_therapy"] = True
+        from systems.self_pity import book_therapist
+        book_therapist(subject, world)                    # and they really go (an off-grid appointment)
     elif stage == "push_medication":
         subject.setdefault("mental_health_treatment", {}).setdefault("depression", {})["on_medication"] = True

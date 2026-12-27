@@ -103,7 +103,8 @@ def _focus_cost(severity):
 
 def propensity(c):
     """How readily this character worries: ~0.6 (very steady) to ~1.8 (very anxious)."""
-    traits = set(c.get("traits") or [])
+    from systems.states import now
+    traits = now(c)
     p = 1.0 + sum(v for t, v in ANXIOUS_TRAITS.items() if t in traits) + sum(v for t, v in STEADY_TRAITS.items() if t in traits)
     stress = c.get("stress")
     if isinstance(stress, (int, float)):

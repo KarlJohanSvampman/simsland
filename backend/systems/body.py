@@ -291,7 +291,7 @@ def update_body_needs(c, dt=1.0, world=None, asleep=None, stimulant=None, check_
     check_health=False skips the health-threshold events (forward probes must not emit)."""
     ensure_body(c)
     b  = c["body"]
-    tr = c.get("traits", [])
+    tr = [*(c.get("traits") or []), *(c.get("dynamic_traits") or [])]
     is_asleep = asleep if asleep is not None else (c.get("activity") or {}).get("type") == "sleep"
 
     # ── HOURS AWAKE  (real-seconds based, not tick-rate dependent) ───────────

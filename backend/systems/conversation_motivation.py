@@ -225,6 +225,11 @@ def _clause(text, n=80):
     return (t[:n].rsplit(" ", 1)[0] + "...") if len(t) > n else t
 
 
+def _edge(c):
+    from systems.states import edge
+    return edge(c)
+
+
 # ── raising them from life ───────────────────────────────────────────────────────────────────────────────────────────
 
 def refresh(c, world):
@@ -256,7 +261,7 @@ def refresh(c, world):
     repair = set((c.get("wants_to_repair") or {}).keys())
     for i in intentions_of(c):
         if i["intention"] in TENSION:
-            w = total.get(i.get("target_id"), 0.0)
+            w = total.get(i.get("target_id"), 0.0) * (1 + _edge(c))
             cap = tension_strength(w) if w >= GRIEVANCE_MIN else 0.0
             if i.get("target_id") in repair:
                 cap = max(cap, REPAIR_STRENGTH)
@@ -264,7 +269,13 @@ def refresh(c, world):
                 i["strength"] = round(cap, 4)
     c["social_intentions"] = [i for i in intentions_of(c) if i["strength"] >= MIN_STRENGTH]
     _rank(c)
+    # sad, irritable...: smaller things are enough (systems/states.py), and the sorry for themselves want it noticed
+    e = _edge(c)
+    from systems.self_pity import HIGH, level
+    if level(c) >= HIGH:
+        raise_intention(c, world, "get_attention", None, 0.25 + 0.15 * e, "nobody seems to notice how hard you have it")
     for oid, w in sorted(total.items(), key=lambda kv: -kv[1])[:TENSION_MAX_PEOPLE]:
+        w *= 1 + e
         if w < GRIEVANCE_MIN:
             continue
         raise_intention(c, world, "resolve_tension", oid, tension_strength(w),

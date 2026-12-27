@@ -340,6 +340,14 @@ def add_intention(
         0
     )
 
+    # what state they're in makes some things matter less or more: chores, fun, company (systems/states.py)
+    if "_leaned" not in intention:
+        from systems.states import priority as state_priority
+        off = state_priority(c, intention)
+        if off:
+            intention["_leaned"] = off
+            intention["priority"] = max(5, intention["priority"] + off)
+
     # Per the user's explicit ask: every intention gets a unique priority the
     # first time it's created, so the whole list is strictly ordered from the
     # start rather than several tying and falling back to insertion order.

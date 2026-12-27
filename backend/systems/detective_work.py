@@ -216,7 +216,7 @@ def _infer_goal(c):
 
 def _adoption_chance(listener, story):
     base = 0.15 + story.get("importance", 0.5) * 0.3
-    traits = set(listener.get("traits", []) + listener.get("personality_traits", []))
+    traits = set(listener.get("traits", []) + listener.get("personality_traits", []) + (listener.get("dynamic_traits") or []))
     if traits & {"curious", "gossipy", "nosy"}:
         base += 0.2
     if traits & {"apathetic", "incurious"}:

@@ -259,7 +259,8 @@ def intelligibility(c, world=None):
     v = c.get("voice") or {}
     s = 0.75 + STYLE_CLARITY.get(c.get("speech_style") or "", 0.0)
     s -= {"Basic Child": 0.15, "Academic Level": 0.05}.get(v.get("vocabulary"), 0.0)
-    traits = {str(t).lower() for t in (c.get("traits") or [])}
+    from systems.states import now
+    traits = now(c)
     if traits & {"shy", "anxious", "nervous"}:
         s -= 0.05                                          # mumbles
     if traits & {"confident", "charismatic", "articulate"}:

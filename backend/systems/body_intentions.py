@@ -31,7 +31,7 @@ _MANAGED_INTENTION_TYPES = {
 
 def generate_body_intentions(c, world=None):
     b = c.get("body", {})
-    tr = c.get("traits", [])
+    tr = [*(c.get("traits") or []), *(c.get("dynamic_traits") or [])]
 
     # Confirmed live bug (player-visible: every body-need intention's
     # "Created At" always reads "0s ago", no matter how long the need has

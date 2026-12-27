@@ -47,7 +47,8 @@ DIFFICULTY_CEIL = 0.95
 
 
 def _traits(c):
-    return set(c.get("traits", []) + c.get("personality_traits", []))
+    from systems.states import now
+    return now(c)
 
 
 def _rel(c, other):

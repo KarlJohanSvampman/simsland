@@ -36,7 +36,7 @@ SHARP_EYES = {"observant", "perceptive", "keen_eyesight"}
 
 
 def _traits(c):
-    return {str(t).lower() for t in list(c.get("traits") or []) + list(c.get("physical_traits") or [])
+    return {str(t).lower() for t in list(c.get("traits") or []) + list(c.get("dynamic_traits") or []) + list(c.get("physical_traits") or [])
             + list(c.get("personality_traits") or [])}
 
 

@@ -96,7 +96,6 @@ function get(key) {
 function render() {
   const d = state.data, el = state.el;
   if (!el || !d) return;
-  const moods = d.moods || [];
   const logRows = (d.trait_log || []).slice().reverse().map((e) => `
     <tr><td style="white-space:nowrap">${esc(e.when || (window._simDateTimeAt ? window._simDateTimeAt(e.tick) : ""))}</td>
         <td>${(e.added || []).map((t) => `<span class="pos">+${esc(t)}</span>`).join(" ")}
@@ -144,16 +143,40 @@ function render() {
       return `<button data-inspire="${esc(id)}" aria-pressed="${on}" ${on ? 'style="background:#1f6feb;color:#fff"' : ""} ${!on && d.inspiration.sources.length >= d.inspiration.most ? "disabled" : ""}>${esc(t)}</button>`;
     }).join("")}</div>
 
-    <h4>Traits that show in a mood</h4>
-    <p class="hint">Shown to the model only while they are in that mood${d.current_mood ? ` (now: ${esc(d.current_mood)})` : ""}.</p>
-    ${moods.map((m) => `
-      <div class="moodrow ${m.id === d.current_mood ? "now" : ""}" title="${esc(m.description || "")}">
-        <div class="name"><span class="${m.polarity === "positive" ? "pos" : m.polarity === "negative" ? "neg" : ""}">●</span> ${esc(m.name)}${m.id === d.current_mood ? " (now)" : ""}</div>
-        ${chipEditor("mood:" + m.id, (d.mood_traits || {})[m.id], "add a trait…")}</div>`).join("")}
+    <h4>Self-pity</h4>
+    ${selfPity(d.self_pity)}
+
+    <h4>States</h4>
+    <p class="hint">What they're in now follows from what's going on in their life. While a state lasts, it lends them the traits listed; add your own per state for this sim.</p>
+    ${(d.states || []).filter((s) => s.in).map((s) => stateRow(s, d)).join("") || '<p class="hint">In no particular state right now.</p>'}
+    <details ${state.statesOpen ? "open" : ""} data-states><summary>All other states</summary>${(d.states || []).filter((s) => !s.in).map((s) => stateRow(s, d)).join("")}</details>
 
     <h4>Trait changes</h4>
     ${logRows ? `<table class="log">${logRows}</table>` : '<p class="hint">No changes recorded yet.</p>'}
   </div>`;
+}
+
+function stateRow(s, d) {
+  const tone = s.polarity === "positive" ? "pos" : s.polarity === "negative" ? "neg" : "";
+  const made = s.made_of.map((m) => `${esc(m.what)} ${m.points > 0 ? "+" : ""}${esc(m.points)}`).join(", ");
+  return `<div class="moodrow ${s.in ? "now" : ""}">
+    <div class="name"><span class="${tone}">●</span> ${esc(s.name)}${s.in ? " (now)" : ""}</div>
+    <p class="hint">${esc(s.description)} ${s.in ? `At ${esc(s.score)}, ends below ${esc(s.leave)}` : `At ${esc(s.score)}, starts at ${esc(s.enter)}`}${made ? `: ${made}` : ""}.</p>
+    ${s.traits.length ? `<p class="hint">Lends them: ${esc(s.traits.map((t) => t.replaceAll("_", " ")).join(", "))}</p>` : ""}
+    ${chipEditor("mood:" + s.id, (d.mood_traits || {})[s.id], "add a trait…")}</div>`;
+}
+
+function selfPity(p) {
+  if (!p) return "";
+  const nice = (l) => l.map((t) => esc(t.replaceAll("_", " "))).join(", ");
+  const color = p.level >= p.deep ? "#d9534f" : p.level >= p.high ? "#e08e0b" : p.level >= p.low ? "#c9b037" : "#3fa45b";
+  const how = p.prone >= 1.3 ? "Prone to it" : p.prone <= 0.8 ? "Not prone to it" : "About average";
+  const why = [p.more.length ? `more: ${nice(p.more)}` : "", p.less.length ? `less: ${nice(p.less)}` : ""].filter(Boolean).join("; ");
+  return `<div role="meter" aria-label="Self-pity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(p.level)}" style="background:#2a2f3a;border-radius:6px;height:10px"><div style="width:${Number(p.level)}%;background:${color};height:10px;border-radius:6px"></div></div>
+    <p class="hint">${esc(p.level)} of 100. ${how} (×${esc(p.prone)}${why ? `; ${why}` : ""}). It follows from their traits: change those to change this.</p>
+    ${p.shows ? `<p class="hint">What others see: ${esc(p.shows)}.</p>` : ""}
+    ${p.therapist !== null ? `<p class="hint">Seeing a therapist in ${esc(p.therapist)} days.</p>` : ""}
+    ${p.log.length ? `<table class="log">${p.log.map((e) => `<tr><td>${e.by > 0 ? "+" : ""}${esc(e.by)}</td><td>${esc(e.why)}</td><td>${esc(e.hours_ago)} h ago</td></tr>`).join("")}</table>` : '<p class="hint">Nothing has moved it yet.</p>'}`;
 }
 
 async function save() {
@@ -232,7 +255,7 @@ function wire(el) {
     }
     if (e.target.closest("[data-use]")) { state.useSummary = true; state.dirty = true; render(); }
   });
-  el.addEventListener("toggle", (e) => { if (e.target.matches?.("[data-means]")) state.meansOpen = e.target.open; }, true);
+  el.addEventListener("toggle", (e) => { if (e.target.matches?.("[data-means]")) state.meansOpen = e.target.open; if (e.target.matches?.("[data-states]")) state.statesOpen = e.target.open; }, true);
   el.addEventListener("input", (e) => {
     const t = e.target;
     if ("summary" in t.dataset) { state.summary = t.value; state.useSummary = true; setDirty(); const u = el.querySelector("[data-use]"); if (u) u.textContent = "Will be saved ✓"; }

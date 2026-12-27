@@ -138,7 +138,7 @@ def ensure_reciprocal_view(other_id, c, world):
         return rel
 
     base_rep = random.uniform(-15, 15)
-    if "moody" in other.get("traits", []) or "cynical" in other.get("traits", []):
+    if "moody" in (other.get("dynamic_traits") or []) or "cynical" in other.get("traits", []):
         base_rep -= 5
     rel["workplace_reputation"] = round(base_rep, 1)
     rel["workplace_dependency"] = round(random.uniform(5, 35), 1)

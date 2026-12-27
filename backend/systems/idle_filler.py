@@ -107,6 +107,9 @@ def pass_time(c, world, rng=random):
     pc = home_computer(c, world, free_for=c.get("id"))
     if pc and pc.get("building_id") == c.get("building_id"):
         options.append(("computer", 1.0))     # same chance as TV / scrolling
+    from systems.states import lean
+    screen = lean(c, "screen", world)                     # can't be bothered: the telly or the phone (systems/states.py)
+    options = [(o, w * screen) for o, w in options]
     options.append(("sit", 0.4))
     pick = rng.choices([o for o, _ in options], weights=[w for _, w in options])[0]
     if pick == "tv":
