@@ -84,7 +84,7 @@ def from_moves(world, conv, a, b, said):
         if hard >= 2:
             modify_relationship(other, me_id, "resentment", min(6.0, 1.5 * hard))
             modify_relationship(other, me_id, "friendship", -min(3.0, 0.75 * hard))
-            other["emotional_temperature"] = min(100, float(other.get("emotional_temperature") or 50) + 3 * hard)
+            _stress(other, hard)
             _note(out, oid, f"was left bristling at {_first(me)}")
         if moves[me_id].count("withdraw") and not ((conv.get("plan") or {}).get(_side(conv, oid)) or {}).get("default"):
             modify_relationship(other, me_id, "friendship", -0.5)

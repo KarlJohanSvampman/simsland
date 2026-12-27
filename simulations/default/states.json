@@ -6,11 +6,11 @@
    "description": "Boiling over at someone.",
    "polarity": "negative",
    "from": {
-    "heat": 60,
-    "grievance": 40
+    "anger": 60,
+    "provoked": 65
    },
-   "enter": 75,
-   "leave": 65,
+   "enter": 55,
+   "leave": 25,
    "dynamic_traits": [
     "aggressive",
     "impulsive",
@@ -36,8 +36,6 @@
     "withdrawn"
    ],
    "strength": 0.7,
-   "emotion": "sad",
-   "heat_floor": 20,
    "need_modifiers": {
     "fun": -0.3
    },
@@ -65,8 +63,6 @@
     "defensive"
    ],
    "strength": 1.0,
-   "emotion": "sad",
-   "heat_floor": 15,
    "need_modifiers": {
     "social": -0.2,
     "fun": -0.25
@@ -89,9 +85,7 @@
     "nervous",
     "easily_embarrassed"
    ],
-   "strength": 1.0,
-   "emotion": "awkward",
-   "heat_floor": 40
+   "strength": 1.0
   },
   "sad": {
    "name": "Sad",
@@ -114,8 +108,6 @@
     "defensive"
    ],
    "strength": 0.5,
-   "emotion": "sad",
-   "heat_floor": 30,
    "need_modifiers": {
     "social": -0.1,
     "fun": -0.15
@@ -137,7 +129,6 @@
     "indecisive"
    ],
    "strength": 1.0,
-   "heat_floor": 45,
    "need_modifiers": {
     "social": -0.1
    }
@@ -149,17 +140,17 @@
    "from": {
     "stress": 60,
     "tired": 35,
-    "heat": 20
+    "provoked": 30,
+    "anger": 25
    },
    "enter": 68,
-   "leave": 55,
+   "leave": 52,
    "dynamic_traits": [
     "short_tempered",
     "impatient",
     "moody"
    ],
    "strength": 1.0,
-   "heat_floor": 45,
    "need_modifiers": {
     "social": -0.1
    }
@@ -176,8 +167,7 @@
    "dynamic_traits": [
     "clingy"
    ],
-   "strength": 1.0,
-   "heat_floor": 30
+   "strength": 1.0
   },
   "romantic": {
    "name": "Romantic",
@@ -211,7 +201,6 @@
     "generous"
    ],
    "strength": 1.0,
-   "emotion": "cheerful",
    "need_modifiers": {
     "social": 0.1,
     "fun": 0.1
@@ -231,8 +220,7 @@
     "impulsive",
     "adventurous"
    ],
-   "strength": 1.0,
-   "heat_floor": 35
+   "strength": 1.0
   },
   "playful": {
    "name": "Playful",
@@ -290,7 +278,9 @@
    "polarity": "positive",
    "from": {
     "calm": 80,
-    "self_pity": -40
+    "self_pity": -40,
+    "provoked": -30,
+    "tired": -20
    },
    "enter": 56,
    "leave": 45,

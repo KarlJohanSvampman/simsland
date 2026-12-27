@@ -14,6 +14,7 @@ the other person's first answer). The writer continues from there to a natural e
 back, line by line, through each person's speech queue (systems/speech_queue.py).
 """
 
+from systems.states import mind
 import re
 
 from llm.llm_client import call_llm_safe
@@ -111,14 +112,9 @@ def _needs(c):
 
 
 def _mood(c, world):
-    feel = c.get("emotion") or "calm"
-    temp = _n(c.get("emotional_temperature"))
-    why = ""
-    try:
-        from brain.emotion import explain
-        why = explain(c, world) if temp >= 50 else ""
-    except Exception:                                     # noqa: BLE001
-        pass
+    from systems.states import why as state_why
+    feel = mind(c)
+    why = state_why(c)
     stress = _n(c.get("stress"))
     out = feel + (f" -- {why}" if why else "")
     if stress >= 60:
@@ -126,8 +122,7 @@ def _mood(c, world):
     return out
 
 
-GOOD_FEELINGS = {"happy", "content", "cheerful", "excited", "playful", "joyful", "amused", "relaxed", "grateful",
-                 "proud", "loving", "elated", "hopeful", "calm"}
+GOOD_FEELINGS = {"content", "cheerful", "playful", "romantic", "energized", "neutral"}
 FUNNY = {"funny", "witty", "humorous", "playful", "charismatic", "cheerful", "goofy", "silly", "extroverted", "outgoing",
          "class_clown", "sarcastic", "cynical", "dry_humor"}
 
@@ -138,7 +133,7 @@ def _humour(c, rng=None):
     import random as _random
     rng = rng or _random
     mood = c.get("mood") or {}
-    feel = str(c.get("emotion") or "").lower()
+    feel = mind(c)
     good = mood.get("polarity") == "positive" or feel in GOOD_FEELINGS
     if not good or _n(c.get("stress")) >= 50 or mood.get("polarity") == "negative":
         return ""

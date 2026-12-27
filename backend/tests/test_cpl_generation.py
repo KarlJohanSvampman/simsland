@@ -66,7 +66,7 @@ _, blk = ask(w, "L2", "Are you home? You were supposed to pick up the kids!")
 check("the spec's warning case -- 'you were supposed to pick up the kids' -- is B, not A",
       G.choose_mode(w, w["characters"]["ana"], blk) == "B")
 w = world()
-w["characters"]["ana"]["emotion"] = {"primary": "angry"}
+w["characters"]["ana"]["mood"] = {"id": "furious"}
 _, blk = ask(w, "L3", "What are you doing?")
 check("she's angry: B", G.choose_mode(w, w["characters"]["ana"], blk) == "B")
 w = world()

@@ -308,7 +308,6 @@ OUTPUT FORMAT  (strict JSON, no other text)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 {
   "thought":    "internal monologue — what you are thinking right now",
-  "emotion":    "one word emotion label",
   "intention":  { "type": "...", "reason": "...", "priority": 0 },
   "goal":       "short-term goal this tick",
   "action": {
@@ -820,10 +819,6 @@ def fallback_response(why=None):
         "thought":
             "I should wait and observe.",
 
-        # emotion deliberately absent — brain/emotion.py owns this now,
-        # see plan's "drop the field" decision. process_decision() only
-        # overwrites c["emotion"] when the key is present.
-
         "goal":
             "idle",
 
@@ -1213,8 +1208,6 @@ def _to_legacy_decision(envelope, char_id=None):
         "speech": None,
         "intention": None,
         "reflection": None,
-        # emotion deliberately dropped — brain/emotion.py::update_emotion()
-        # already runs every tick and owns this now, see plan.
     }
 
     action_in = envelope.get("action") or {}

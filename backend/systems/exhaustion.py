@@ -113,11 +113,6 @@ def _apply_strain(c, world, s):
     c["stress"] = min(100, (c.get("stress") or 0) + 1.5 * s)
     from systems.impulse import add_anger_pressure
     add_anger_pressure(c, 0.004 * s, "exhaustion", world)
-    if c.get("emotion") in (None, "neutral", "calm", "content", "happy"):
-        if s >= 0.7:
-            c["emotion"] = "angry"
-        elif s >= 0.4:
-            c["emotion"] = "annoyed"
     c["_strained_at"] = world.get("tick", 0)
 
 

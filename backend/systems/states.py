@@ -8,7 +8,11 @@ long as they last, which make some activities likelier -- and states should repl
     simulations/<sim>/states.json   the states: what adds up to each, when it starts and ends, the traits it lends
     c["states"]          {id: {"since": tick, "score": n}}    every state they're in now
     c["dynamic_traits"]  the traits those lend them (never saved among who they are)
-    c["mood"]            the one that shows, in the old moods' shape: everything that read moods reads this
+    c["mood"]            the one that shows: their state of mind, {id, name, polarity, why}. mind(c) is its id
+
+On 2026-12-27 the user had the "feeling" word (c["emotion"]) and the worked-up temperature behind it removed: "this is
+why we have a stress meter already ... show only state of mind". What used to heat someone up adds stress (strain), and
+Furious comes from anger pressure (systems/impulse.py) and what they were just provoked by.
 
 Unlike the old moods, which ran on a timer, a state lasts exactly as long as what causes it -- it starts at `enter`
 points and ends below `leave`, so it doesn't flicker. RETIRED traits are states now: taken out of the personality of
@@ -19,6 +23,7 @@ anyone who has one (the trait log says so).
 """
 
 import json
+import math
 import os
 
 from core import scheduler as _scheduler
@@ -29,7 +34,9 @@ SWEEP_S = 60
 DAY = 86400
 RETIRED = {"self_destructive", "apathetic", "defeatist", "moody", "nervous"}
 WHY_RETIRED = "this comes and goes with how they feel now (a state), so it isn't part of who they are"
-GOOD_FADES_S, SHAME_FADES_S, LOSS_FADES_S = 3 * 3600, 2 * 3600, 14 * DAY
+GOOD_FADES_S, SHAME_FADES_S, LOSS_FADES_S, PROVOKED_FADES_S = 3 * 3600, 2 * 3600, 14 * DAY, 2 * 3600
+SLOW_STRESS_TAU_S = 6 * 3600
+GONE = ("emotion", "emotional_temperature", "emotion_causes", "_emotion_seen_ts", "_emotion_relax_ts", "_mood_cooldown_until_ts", "_mood_cooldown_until")
 SHAME = {"embarrassed", "humiliation", "ridiculed"}
 LOSS = {"death", "bereavement", "funeral"}
 ADULT_ONLY = {"self_destructive"}                  # the young get "withdrawn" alone from the same state
@@ -98,6 +105,35 @@ def _partner_near(c, world):
     return float(bool(pid and c.get("room_id") and p.get("room_id") == c["room_id"] and not p.get("off_grid") and not c.get("off_grid")))
 
 
+def _provoked(c, world):
+    """(how much, the grievance): the worst thing done to them just now, fading over PROVOKED_FADES_S."""
+    now_, best, what = world.get("tick", 0), 0.0, None
+    for g in c.get("grievances") or []:
+        if g.get("resolved"):
+            continue
+        left = 1 - (now_ - (g.get("tick") or 0)) / PROVOKED_FADES_S
+        v = min(1.0, left) * min(1.0, _n(g.get("severity") or g.get("weight")) / 10)
+        if v > best:
+            best, what = v, g
+    return best, what
+
+
+def _slow_stress(c, world):
+    """A slow average of stress. Live (2026-12-09), "everyone is depressed": any spike of stress locked them in."""
+    now_, s = world.get("tick", 0), _n(c.get("stress"))
+    prev, at = c.get("_stress_slow"), c.get("_stress_slow_ts")
+    if prev is None or at is None or now_ < at or now_ - at > 30 * DAY:
+        c["_stress_slow"] = s
+    else:
+        c["_stress_slow"] = round(prev + (s - prev) * (1 - math.exp(-(now_ - at) / SLOW_STRESS_TAU_S)), 3)
+    c["_stress_slow_ts"] = now_
+
+
+def strain(c, by):
+    """Something got to them (or eased things): stress, 0-100."""
+    c["stress"] = max(0.0, min(100.0, _n(c.get("stress")) + by))
+
+
 def _tired(c, world):
     b = c.get("body") or {}
     return max(_n(b.get("fatigue")), _n(b.get("sleep_debt"))) / 100
@@ -107,8 +143,8 @@ FACTORS = {
     "self_pity": lambda c, w: _n((c.get("self_pity") or {}).get("level")) / 100,
     "stress": lambda c, w: _n(c.get("_stress_slow", c.get("stress"))) / 100,      # a slow average: not one bad moment
     "calm": lambda c, w: 1 - _n(c.get("stress")) / 100,
-    "heat": lambda c, w: _n(c.get("emotional_temperature")) / 100,
-    "grievance": lambda c, w: max([_n(g.get("weight")) for g in c.get("grievances") or [] if not g.get("resolved")] or [0]) / 15,
+    "anger": lambda c, w: _n((c.get("impulse_state") or {}).get("anger_pressure")),       # boils over at 0.75
+    "provoked": lambda c, w: _provoked(c, w)[0],
     "worries": lambda c, w: sum(x.get("status") == "active" for x in (c.get("worry_cases") or {}).values()) / 3,
     "illness": lambda c, w: float("depression" in (c.get("mental_health") or [])),
     "unmet_needs": _worst_needs,
@@ -151,6 +187,9 @@ def _lent(c, sid, spec):
 def update(c, world):
     """Work out which states they're in now."""
     d, tick, seen = data(world), world.get("tick", 0), {}
+    for k in GONE:                                        # from an older save
+        c.pop(k, None)
+    _slow_stress(c, world)
     was, now = c.get("states") if isinstance(c.get("states"), dict) else {}, {}
     age = c.get("age") if isinstance(c.get("age"), (int, float)) else 30
     for sid, spec in (d.get("states") or {}).items():
@@ -177,18 +216,42 @@ def update(c, world):
 def _show(c, world, sid, specs):
     mood = c.get("mood") if isinstance(c.get("mood"), dict) else None
     if sid is None:
-        if mood and mood.get("state"):
-            c["mood"] = None
+        c["mood"] = None
         return
-    if mood and mood.get("state") and mood.get("id") == sid:
-        return
-    from brain import emotion as E
-    spec, floor = specs[sid], specs[sid].get("heat_floor", 0)
-    c["mood"] = {"id": sid, "state": True, "name": spec.get("name", sid), "polarity": spec.get("polarity", "neutral"),
-                 "emotion": spec.get("emotion"), "behavior_flags": [sid], "need_modifiers": spec.get("need_modifiers") or {},
-                 "emotional_temperature_range": [floor, 100], "started_ts": E._now_ts(c, world)}
-    c.pop("_mood_cooldown_until_ts", None)
-    E._apply_mood_need_modifiers(c)
+    if not mood or mood.get("id") != sid:
+        spec = specs[sid]
+        c["mood"] = {"id": sid, "name": spec.get("name", sid), "polarity": spec.get("polarity", "neutral"), "since": world.get("tick", 0)}
+        for need, delta in (spec.get("need_modifiers") or {}).items():
+            nd = (c.get("lt_needs") or {}).get({"social": "socialize", "fun": "play"}.get(need, need))
+            if nd is not None:
+                nd["frustration"] = max(0.0, min(1.0, _n(nd.get("frustration")) - delta))
+    c["mood"]["why"] = _why(c, world, sid)
+
+
+def _why(c, world, sid):
+    """In a few words, for the ones worth explaining: "Rebecca: a broken promise"."""
+    if sid in ("furious", "irritable"):
+        g = _provoked(c, world)[1]
+        if g:
+            from systems.fights import ISSUE_PHRASES
+            who = str(((world.get("characters") or {}).get(g.get("caused_by")) or {}).get("name") or "someone").split(" ")[0]
+            return f"{who}: {ISSUE_PHRASES.get(g.get('event_type')) or str(g.get('event_type')).replace('_', ' ')}"
+        return "worn out and stressed" if sid == "irritable" and _tired(c, world) >= 0.6 else ""
+    if sid in ("sad", "depressed"):
+        from systems.self_pity import _about
+        return _about(c)
+    return ""
+
+
+def mind(c):
+    """Their state of mind: a state's id, or "neutral"."""
+    m = (c or {}).get("mood")
+    return str(m.get("id") or "neutral") if isinstance(m, dict) else "neutral"
+
+
+def why(c):
+    m = (c or {}).get("mood")
+    return str(m.get("why") or "") if isinstance(m, dict) else ""
 
 
 def now(c):

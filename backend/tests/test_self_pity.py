@@ -39,7 +39,7 @@ def wc():
     MR.use_world(w)
     for c in w["characters"].values():
         c.update(age=40, age_group="adult", active_intentions=[], social_intentions=[], memories=[], traits=[], personality_traits=[],
-                 activity=None, stress=0, mood=None, emotion="calm", grievances=[], mental_health=[], appointments=[], lt_needs={},
+                 activity=None, stress=0, mood=None, grievances=[], mental_health=[], appointments=[], lt_needs={},
                  employed=False, relationships={}, schedule={"week": {}})
         for k in ("off_grid", "travel_state", "conversation", "self_pity"):
             c.pop(k, None)

@@ -19,9 +19,10 @@ gets a bigger reward when they do. Feeds:
   - systems/lt_needs.py's existing "socialize" long-term need
   - c["popularity"] (accumulates from validation, decays on its own --
     see tick_popularity_decay())
-  - c["self_confidence"] / c["emotional_temperature"] (mood)
+  - c["self_confidence"] / c["stress"]
 """
 
+from systems.states import strain
 import random
 import uuid
 
@@ -212,10 +213,7 @@ def receive_validation(c, world, points=BASE_VALIDATION_POINTS, source="social")
     # more instance, unless it's a record.
     mood_scale = 1.0 if is_record else max(0.15, taper)
     c["self_confidence"] = round(min(1.0, c.get("self_confidence", 0.6) + 0.01 * mood_scale), 4)
-    # Being appreciated settles them (brain/emotion.py). It used to ADD 3 degrees of heat -- temperature is what reads as
-    # angry/furious when high -- so 26 likes and comments a day had everyone "furious" (live 2026-11-27).
-    from brain.emotion import nudge
-    nudge(c, -2 * mood_scale, f"appreciated ({source.replace('_', ' ')})", world)
+    strain(c, -1 * mood_scale)                        # being appreciated settles them
 
     try:
         from systems.lt_needs import satisfy_lt_need

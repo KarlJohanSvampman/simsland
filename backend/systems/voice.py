@@ -31,6 +31,7 @@ Rolled lazily the first time a prompt needs it, so a running sim gets voices wit
 the character id, so it comes out the same if it ever has to be rolled again, and leans on the character's traits.
 """
 
+from systems.states import mind
 import random
 
 AXES = {
@@ -291,8 +292,7 @@ DEFIANT = {"rebellious", "stubborn", "proud", "impatient", "hot_tempered", "shor
 
 
 def _upset(c):
-    t = float(c.get("emotional_temperature") or 0)
-    if t >= 60 or float(c.get("stress") or 0) >= 70:
+    if mind(c) in ("furious", "irritable", "anxious") or float(c.get("stress") or 0) >= 70:
         return "upset"
     try:
         from systems.attention import profile
@@ -323,7 +323,7 @@ def authority_effect(speaker, listener, world):
         a += 0.25
     traits = {str(t).lower() for t in (listener.get("traits") or [])}
     resist = 0.15 * len(traits & DEFIANT) + (0.15 if 13 <= _age(listener) < 18 else 0.0)
-    resist += 0.1 if state == "upset" and float(listener.get("emotional_temperature") or 0) >= 80 else 0.0
+    resist += 0.1 if state == "upset" and mind(listener) == "furious" else 0.0
     net = a - resist
     sf, lf = _first_name(speaker), _first_name(listener)
     if net >= 0.6:

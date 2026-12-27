@@ -15,6 +15,7 @@ lives).
 Each source_fn(c, world, target_id=None) -> str | None. target_id is None
 for room/self/activity (no target needed); set for character/prop/item.
 """
+from systems.states import mind
 
 
 def _describe_room(c, world, target_id=None):
@@ -146,7 +147,7 @@ def _describe_self_body(c, world, target_id=None):
 
 
 def _describe_self_feelings(c, world, target_id=None):
-    emotion = c.get("emotion", "neutral")
+    emotion = mind(c)
     stress = c.get("stress", 0)
     bits = [f"Right now you feel {emotion}."]
     if stress > 60:

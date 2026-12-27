@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pytest                                                  # noqa: E402
 
 from test_self_pity import DEFS, SP, ST, T, wc                 # noqa: E402,F401
-from brain import emotion as EM, intentions as BI              # noqa: E402
+from brain import intentions as BI              # noqa: E402
 from brain.memory import store_memory                          # noqa: E402
 from systems import coping, personality_profile as PP          # noqa: E402
 
@@ -37,8 +37,7 @@ def test_sad_starts_high_ends_lower_and_takes_its_traits_with_it(wc):
     assert "sad" in _in(c, w, level=70) and "self_destructive" in c["dynamic_traits"]
     assert "sad" in _in(c, w, level=55)                         # no flicker: it takes less to stay than to start
     assert c["mood"]["id"] == "sad"
-    EM.update_emotion(c, w)
-    assert c["emotion"] == "sad" and c["mood"]["id"] == "sad"
+    assert ST.mind(c) == "sad"
     assert "sad" not in _in(c, w, level=30) and "self_destructive" not in c["dynamic_traits"]
     assert c["traits"] == [] and (c["mood"] or {}).get("id") != "sad"
 
@@ -69,21 +68,55 @@ def test_self_destructive_makes_drink_likelier_for_adults_not_the_young(wc):
     assert "sad" in c["states"] and "self_destructive" not in c["dynamic_traits"] and ST.lean(c, "substances") == 1
 
 
-def test_anger_can_build_out_of_contentment(wc):
+def test_furious_comes_from_what_was_just_done_to_them_and_passes(wc):
+    from systems.grievances import add_grievance
     w, c, _ = wc
     _in(c, w)
-    assert c["mood"]["id"] in ("energized", "focused", "content")
-    c["grievances"] = [{"caused_by": "robert", "weight": 20, "event_type": "insult"}]
-    c["emotional_temperature"] = EM._clamp_to_mood(c, 85)
-    assert c["emotional_temperature"] == 85 and "furious" in _in(c, w)
+    assert ST.mind(c) in ("energized", "focused", "content")
+    add_grievance(c, "robert", "betrayed", w, severity=12)
+    assert 0 < c["stress"] <= 6                                 # it costs them, in stress
+    assert "furious" in _in(c, w) and ST.mind(c) == "furious" and ST.why(c) == "Robert: a betrayal"
     assert not any(ST.data()["states"][s]["polarity"] == "positive" for s in c["states"])
-    c["emotional_temperature"] = 30
-    assert "furious" not in _in(c, w)                           # and it passes
+    w["tick"] += 3 * 3600
+    assert "furious" not in _in(c, w)                           # the grievance is still there; the fury isn't
+    assert c["grievances"]
+
+
+def test_a_small_thing_does_not_and_pent_up_anger_does(wc):
+    w, c, _ = wc
+    c["grievances"] = [{"caused_by": "robert", "weight": 3, "severity": 3, "event_type": "left_mess", "tick": T}]
+    assert "furious" not in _in(c, w)
+    c["impulse_state"] = {"anger_pressure": 0.7}
+    assert "furious" in _in(c, w)
+
+
+def test_there_is_one_state_of_mind_and_no_heat(wc):
+    from brain.context_builder import build_scene_description
+    from brain.perception import perceived_emotion
+    w, c, r = wc
+    c.update(emotion="annoyed", emotional_temperature=88, emotion_causes=[{"why": "x"}])      # an older save
+    c["stress"], c["body"] = 70, {"fatigue": 90, "sleep_debt": 60}
+    w["definitions"]["mood_templates"] = {}
+    _in(c, w)
+    assert not {"emotion", "emotional_temperature", "emotion_causes"} & set(c)
+    assert ST.mind(c) in ("irritable", "anxious") and ST.mind({}) == "neutral"
+    assert perceived_emotion(r, {"id": "x", "mood": {"id": "irritable"}}) in ("irritated", "impatient", "tense")
+    import importlib.util
+    assert importlib.util.find_spec("brain.emotion") is None
+
+
+def test_kind_and_nasty_texts_move_stress(wc):
+    from systems.sms_emotion import apply_sms_emotion
+    w, c, r = wc
+    c["stress"] = 20
+    apply_sms_emotion(c, r, "you idiot")
+    assert c["stress"] == 23
+    apply_sms_emotion(c, r, "thanks, love you")
+    assert c["stress"] == 22
 
 
 def test_the_moods_that_never_happened(wc):
     w, c, r = wc
-    c["emotional_temperature"] = 30
     store_memory(c, "I got the promotion!", importance=0.8, tags=["promotion"], tick=T)
     assert "cheerful" in _in(c, w)
     w["tick"] = T + 4 * 3600

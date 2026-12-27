@@ -13,7 +13,7 @@ Each character has c["lt_needs"]:
 - "last_satisfied_tick" is updated when a satisfying activity completes.
 - "week_count" resets each game week; tracks how many times satisfied this week.
 - "frustration" (0-1) accumulates as the need goes unmet. At high frustration it
-  raises emotional_temperature baseline and stress.
+  raises stress.
 
 Called from sim_loop on a slow cadence (e.g., every 30 sim-minutes).
 """
@@ -201,27 +201,16 @@ def update_lt_needs(c, world):
 
         total_frustration += nd["frustration"] * (pts / 100)
 
-    # Push frustration into stress and emotional temperature
+    # Push frustration into stress
     _apply_lt_frustration(c, total_frustration)
 
 
-def _unmet_needs_phrase(c):
-    worst = sorted(((k, n.get("frustration", 0)) for k, n in (c.get("lt_needs") or {}).items()), key=lambda kv: -kv[1])
-    names = [k.replace("_", " ") for k, f in worst[:3] if f > 0.5]
-    return "unmet needs: " + ", ".join(names) if names else "unmet needs"
-
-
 def _apply_lt_frustration(c, total_frustration):
-    """total_frustration is 0-1 weighted average. Raise stress + emotional temp."""
+    """total_frustration is 0-1 weighted average. Raises stress."""
     if total_frustration < 0.1:
         return
     stress_bump = total_frustration * 20          # up to +20 stress
     c["stress"] = min(100, c.get("stress", 0) + stress_bump * 0.005)  # gentle drift
-
-    # Raise emotional temperature toward "irritable" baseline
-    from brain.emotion import apply_emotion_inertia
-    if total_frustration > 0.5:
-        apply_emotion_inertia(c, llm_emotion="annoyed", why=_unmet_needs_phrase(c))
 
 
 # ── SATISFY A NEED ────────────────────────────────────────────────────────────

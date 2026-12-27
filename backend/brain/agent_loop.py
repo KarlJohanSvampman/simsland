@@ -68,9 +68,6 @@ from brain.memory import (
     store_memory
 )
 
-from brain.emotion import (
-    update_emotion
-)
 
 from systems.habits import (
     decay_habits
@@ -219,11 +216,6 @@ def update_internal_state(
     from systems.body_lazy import tick_check as _body_tick_check
     _prof.mark("internal:_body_tick_check")
     _body_tick_check(c, world)
-    _prof.mark("internal:update_emotion")
-    update_emotion(
-        c,
-        world
-    )
     # Ensure lt_needs distributed (idempotent — no-op if already set)
     from systems.lt_needs import distribute_lt_needs
     _prof.mark("internal:distribute_lt_needs")
@@ -549,18 +541,6 @@ def process_decision(
     # wiring was never actually added. Same source value today; kept as
     # its own field since the two are conceptually separate.
     c["last_narration"] = c["last_thought"]
-
-    # =====================================
-    # EMOTION
-    # =====================================
-
-    emotion = decision.get(
-        "emotion"
-    )
-
-    if emotion:
-
-        c["emotion"] = emotion
 
     # =====================================
     # REFLECTION

@@ -1,3 +1,4 @@
+from systems.states import mind
 from systems.clothing import worn_summary, outfit_style_score, ALL_SLOTS
 from systems.personal_items import inventory_summary, phone_actions, wallet_cash
 from systems.action_registry import ACTION_TYPE_MIN_AGE, INTERACTION_MIN_AGE
@@ -1927,11 +1928,10 @@ def _sec_identity(c, world):
     if dev_profile:
         bits.append(dev_profile["description"])
 
-    feel = c.get('emotion', 'neutral')
+    feel = mind(c)
     why = ""
-    if float(c.get("emotional_temperature", 0) or 0) >= 65:       # worked up: about what (brain/emotion.py)
-        from brain.emotion import explain
-        why = explain(c, world)
+    from systems.states import why as state_why
+    why = state_why(c)
     bits.append(f"Right now you feel {feel}" + (f" -- {why}." if why else "."))
     if c.get("stress", 0) > 60:
         bits.append("You're under real stress.")

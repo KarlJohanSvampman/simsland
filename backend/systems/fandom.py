@@ -25,6 +25,7 @@ Their turn says, briefly, what they like -- and who they look up to and what tha
 model is asked to let it colour their thinking.
 """
 
+from systems.states import strain
 import random
 import re
 import zlib
@@ -378,7 +379,6 @@ def begin(c, world, act):
 
 def _others_hear(c, world, music):
     """Whoever's in the room hears it: their own taste decides how it lands."""
-    from brain.emotion import nudge
     first = str(c.get("name") or "someone").split(" ")[0]
     for o in (world.get("characters") or {}).values():
         if o is c or o.get("off_grid") or o.get("building_id") != c.get("building_id") or \
@@ -387,10 +387,9 @@ def _others_hear(c, world, music):
         f = ensure(o, world)
         g = music.get("genre")
         if g in f["music"]["genres"] or music.get("id") in f["music"]["artists"]:
-            nudge(o, 2, f"{first} put on {music['name']}", world)
             line = f"{first} put on {music['name']} -- you like this."
         elif g in f["music"]["dislikes"]:
-            nudge(o, -2, f"{first}'s {g.replace('_', ' ')} music", world)
+            strain(o, 0.5)
             line = f"{first} put on {music['name']} ({g.replace('_', ' ')}) -- you can't stand it."
         else:
             line = f"{first} put on some music ({music['name']})."
@@ -416,14 +415,11 @@ def on_finished(data, world):
     prog = c.pop("_last_program", None) if t != "listen_to_music" else None   # the activity's gone by now
     mus = c.pop("_last_music", None) if t == "listen_to_music" else None
     f = ensure(c, world)
-    from brain.emotion import nudge
     if prog and t != "listen_to_music":
         fav = prog.get("id") in f["tv"]["shows"] or prog.get("genre") in f["tv"]["genres"]
-        nudge(c, 3 if fav else 1, f"watched {prog.get('title')}", world)
         _count(c, f, "show", prog.get("id"), f["tv"]["shows"], prog.get("id") in SHOWS)
     if mus and t == "listen_to_music":
         fav = mus.get("id") in f["music"]["artists"] or mus.get("genre") in f["music"]["genres"]
-        nudge(c, 3 if fav else 1, f"listened to {mus.get('name')}", world)
         _count(c, f, "artist", mus.get("id"), f["music"]["artists"], mus.get("id") in ARTIST)
 
 

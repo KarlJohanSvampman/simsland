@@ -70,7 +70,7 @@ import llm.talk_script as LT
 
 def person(cid, name, **kw):
     c = {"id": cid, "name": name, "age": 34, "age_group": "adult", "x": 5, "y": 5, "relationships": {},
-         "traits": ["warm", "stubborn"], "emotion": "content", "emotional_temperature": 30, "stress": 20,
+         "traits": ["warm", "stubborn"], "mood": {"id": "content"}, "stress": 20,
          "hobbies": ["gardening", "cooking"], "activity": None, "memories": []}
     c.update(kw)
     return c

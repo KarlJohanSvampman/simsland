@@ -1,3 +1,4 @@
+from systems.states import mind
 import random
 
 from llm.cognition_jobs import (
@@ -166,7 +167,7 @@ def queue_job(c, world, kind, key_part, req, target_id=None):
 
 
 def _person(c):
-    return {"id": c.get("id"), "name": c.get("name"), "traits": list(c.get("traits") or []), "emotion": c.get("emotion"),
+    return {"id": c.get("id"), "name": c.get("name"), "traits": list(c.get("traits") or []), "emotion": mind(c),
             "values": c.get("values")}
 
 

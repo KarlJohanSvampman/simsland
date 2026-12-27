@@ -17,6 +17,7 @@ budget_alternatives / plan_alternatives), otherwise written from the sim's words
               remembers the result and how each voted, and one who lost on something they cared about is sore.
 """
 
+from systems.states import mind
 import random
 
 from core import scheduler as _scheduler
@@ -192,7 +193,7 @@ def _money(world, s):
 
 
 def _vote_req(world, s, c):
-    req = {"id": c["id"], "name": c.get("name"), "traits": list(c.get("traits") or []), "emotion": c.get("emotion"),
+    req = {"id": c["id"], "name": c.get("name"), "traits": list(c.get("traits") or []), "emotion": mind(c),
            "statement": s["statement"], "alternatives": [{"id": a["id"], "label": a["label"]}
                                                        for a in s["alternatives"]],
            "heard": list(s["heard"]), **_money(world, s)}

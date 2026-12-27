@@ -67,7 +67,7 @@ check("C: recover() by the sim time since the last time", moved == 2 and ant["re
 check("C: ... and relabels them -- no longer enemies", ant["relationships"]["r"]["state"] != "enemy", ant["relationships"]["r"]["state"])
 
 # D
-c = {"id": "a", "emotional_temperature": 40, "_conv_acts": {}}
+c = {"id": "a", "mood": {"id": "neutral"}, "_conv_acts": {}}
 w = {}
 sp = {"utterance": "We need to check on the kids, I'm getting really worried.", "speech_act": "insult",
       "intent": {"valence": "hurt", "target_description": "Rebecca"}}
@@ -75,7 +75,7 @@ check("D: a worried line marked 'hurt' is dropped, and the insult with it", R.ch
       and "intent" not in sp and sp["speech_act"] == "declare", sp)
 sp2 = {"utterance": "You're pathetic, you never listen.", "speech_act": "insult", "intent": {"valence": "hurt"}}
 check("D: a hostile line keeps it", not R.check_intent(c, sp2, w, "r") and sp2["speech_act"] == "insult")
-hot = dict(c, emotional_temperature=80)
+hot = dict(c, mood={"id": "furious"})
 sp3 = {"utterance": "I said no.", "speech_act": "insult", "intent": {"valence": "hurt"}}
 check("D: a heated speaker keeps it", not R.check_intent(hot, sp3, w, "r"))
 hot2 = dict(hot, _conv_acts={"r": {"act": "compromise"}})

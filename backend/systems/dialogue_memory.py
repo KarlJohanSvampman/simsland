@@ -16,6 +16,7 @@ these fade out first once the cap fills, rather than crowding out a
 character's genuinely notable memories with routine chatter.
 """
 
+from systems.states import mind
 import re
 
 _STOPWORDS = {
@@ -71,8 +72,8 @@ def remember_dialogue(speaker, listener, utterance, world, speech_act=None, conv
     from systems.memory_detail import compute_salience
 
     keywords = extract_keywords(utterance)
-    high_salience = compute_salience(conversation_type=conversation_type, emotion=speaker.get("emotion"),
-                                     other_emotion=listener.get("emotion") if listener else None)
+    high_salience = compute_salience(conversation_type=conversation_type, emotion=mind(speaker),
+                                     other_emotion=mind(listener) if listener else None)
     for who, other, said in ((speaker, listener, True), (listener, speaker, False)):
         if not who or not other:
             continue

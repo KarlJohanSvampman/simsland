@@ -424,16 +424,6 @@ const MOOD_COLORS = {
 };
 function moodColor(mood) { return MOOD_COLORS[mood] || 0x7986cb; }
 
-// Mirrors backend/brain/emotion.py::EMOTION_TEMP's key list -- the
-// canonical set of c["emotion"] labels. Small acceptable duplication for
-// a debug tool rather than adding a fetch just for this.
-const EMOTION_TEMP = {
-  ecstatic:95, euphoric:88, excited:78, cheerful:65, content:50, calm:35,
-  neutral:20, bored:25, melancholy:40, anxious:55, annoyed:60, sad:45,
-  angry:72, furious:88, fearful:70, smug:55, suspicious:50, awkward:45,
-  curious:35, warm:28,
-};
-
 // =====================================================================
 // CHARACTER CAPSULE MESH
 // =====================================================================
@@ -623,7 +613,7 @@ window.stageSelectedTemplate = async function() {
     currentSandboxId = data.sandbox_id;
 
     for (const serverChar of data.characters) {
-      const color = moodColor(serverChar.emotion);
+      const color = moodColor(serverChar.mood?.id);
       const mesh = makeCapsule(color);
       const sprite = makeNameSprite(serverChar.name, color);
       mesh.add(sprite);
@@ -1060,10 +1050,9 @@ async function patchChar(char, patch) {
   char.serverChar.sex = data.sex;
   char.serverChar.age = data.age;
   char.serverChar.health = data.health;
-  char.serverChar.emotion = data.emotion;
   char.serverChar.mood = data.mood;
 
-  const newColor = moodColor(data.emotion);
+  const newColor = moodColor(data.mood?.id);
   char.color = newColor;
   char.mesh.traverse(o => { if (o.isMesh) o.material.color.set(newColor); });
   if (char === selectedChar) {
@@ -1087,8 +1076,6 @@ async function patchSelectedChar(patch, refreshTabName) {
 window.setNameField  = v => patchSelectedChar({ name: v }, 'appearance');
 window.setSexField   = v => patchSelectedChar({ sex: v }, 'appearance');
 window.setAgeField   = v => patchSelectedChar({ age: v }, 'appearance');
-window.setEmotionField = v => patchSelectedChar({ emotion: v }, 'state');
-window.setEmotionalTemp = v => patchSelectedChar({ emotional_temperature: v });
 window.setHealthField = (k, v) => patchSelectedChar({ health: { [k]: v } }, 'state');
 
 // ── Appearance tab ──
@@ -1137,24 +1124,11 @@ async function renderStateTab() {
   const c = char.serverChar;
   const health = c.health || {};
   const mood = c.mood;
-  const temp = c.emotional_temperature ?? char._fullChar?.emotional_temperature ?? 20;
 
-  let html = '<div class="sectionHead">Emotion</div>';
-  html += '<select onchange="setEmotionField(this.value)" style="background:#1a1e24;border:1px solid #3a3f48;color:#ccc;padding:4px 8px;border-radius:4px;font-size:12px">';
-  for (const label of Object.keys(EMOTION_TEMP)) {
-    html += '<option' + (c.emotion===label?' selected':'') + '>' + label + '</option>';
-  }
-  html += '</select>';
-
-  html += '<div class="sectionHead">Emotional Temperature</div>';
-  html += '<div style="display:flex;align-items:center;gap:8px">' +
-    '<input type="range" min="0" max="100" value="' + temp + '" style="flex:1" ' +
-    'oninput="document.getElementById(\'etVal\').textContent=this.value" onchange="setEmotionalTemp(+this.value)">' +
-    '<span id="etVal" style="color:#ccd;width:28px">' + temp + '</span></div>';
-
-  html += '<div class="sectionHead">Mood</div>' +
+  let html = '';
+  html += '<div class="sectionHead">State of mind</div>' +
     '<div style="padding:4px 0 12px;color:#ccd">' +
-    (mood ? escHtml(mood.name || mood.id) + ' <span style="color:#556;font-size:11px">(data-driven, read-only)</span>' : '<span style="color:#445">none</span>') + '</div>';
+    (mood ? escHtml(mood.name || mood.id) + ' <span style="color:#556;font-size:11px">(data-driven, read-only)</span>' : '<span style="color:#445">Neutral</span>') + '</div>';
 
   html += '<div class="sectionHead">Health</div>';
   for (const k of HEALTH_FIELDS) {
@@ -1326,8 +1300,8 @@ window.triggerEscalation = async function() {
   if (!selectedChar) return;
   const char = selectedChar;
   try {
-    await patchChar(char, { emotion: 'furious', emotional_temperature: 90 });
-    addLog('event', char.id, char.serverChar.name + ' mood escalated to FURIOUS');
+    await patchChar(char, { mood: { id: 'furious', name: 'Furious', polarity: 'negative' } });
+    addLog('event', char.id, char.serverChar.name + ' is now FURIOUS');
     if (selectedChar === char) refreshTab('state');
   } catch (e) {
     addLog('system', char.id, 'escalate error: ' + e.message);

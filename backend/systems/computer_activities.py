@@ -267,11 +267,6 @@ def debate(c, world, action, rng=random):
     replies = rng.randint(0, 40 if heated else 8)
     if heated:
         c["stress"] = min(100, float(c.get("stress") or 0) + rng.uniform(3, 10))
-        try:
-            from brain.emotion import nudge
-            nudge(c, rng.uniform(6, 15), f"a heated argument on XTwat about {topic}", world)
-        except Exception:                                 # noqa: BLE001
-            pass
     else:
         c["stress"] = max(0, float(c.get("stress") or 0) - rng.uniform(0, 3))
     rec = {"platform": "XTwat", "topic": topic, "side": side, "heated": heated, "replies": replies,

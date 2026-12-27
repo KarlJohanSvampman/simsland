@@ -51,7 +51,7 @@ def report_assault_incident(world, offender, victim=None, topic=None, context=No
     systems/hostile_actions.py::resolve_hostile_action for the individual
     punch/kick/shove/... case). Unlike trigger_incident()'s dice-roll
     incidents (domestic_disturbance/injury, gated on unrelated conditions
-    like emotional_temperature), this always fires — a physical fight is
+    like anger_pressure), this always fires — a physical fight is
     not a "maybe."
 
     victim is optional (the conflict_pipeline call site only has one
@@ -157,7 +157,7 @@ def report_medical_emergency_incident(world, c):
 def trigger_incident(world, c):
     """Create incidents from character state or random world events."""
     if c is not None:
-        if c.get("emotional_temperature", 0) > 92 and random.random() < .02:
+        if float((c.get("impulse_state") or {}).get("anger_pressure") or 0) >= 0.9 and random.random() < .02:
             inc = {
                 "id":           f"inc_{uuid.uuid4().hex[:6]}",
                 "type":         "domestic_disturbance",
@@ -356,7 +356,7 @@ def resolve(world):
                     if c.get("x") is None or c.get("y") is None:       # workplace NPCs have no position
                         continue
                     if abs(c["x"] - loc["x"]) + abs(c["y"] - loc["y"]) < 4:
-                        c["emotional_temperature"] = max(0, c.get("emotional_temperature", 20) - 20)
+                        c["stress"] = max(0, (c.get("stress") or 0) - 5)
             elif r["type"] == "medical":
                 # The actual payoff of the health-severity spine reaching all
                 # the way to a physical consequence: an ambulance resolving

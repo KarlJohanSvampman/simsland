@@ -12,6 +12,7 @@ world alive across many requests, keyed by a sandbox_id.
 GET/POST endpoints are added incrementally across rounds.
 """
 
+from systems.states import mind
 import asyncio
 import time
 import uuid
@@ -117,7 +118,6 @@ def _trimmed_view(c: dict) -> dict:
         "hobbies": c.get("hobbies", []),
         "job": c.get("job"),
         "health": c.get("health"),
-        "emotion": c.get("emotion"),
         "mood": c.get("mood"),
         "x": c.get("x"),
         "y": c.get("y"),
@@ -270,7 +270,7 @@ def _partial_context(c, world, out, errors):
     )
     sections = [
         ("identity",          lambda: {"name": c.get("name"), "traits": c.get("traits")}),
-        ("internal_state",    lambda: {"emotion": c.get("emotion"), "energy": c.get("energy")}),
+        ("internal_state",    lambda: {"emotion": mind(c), "energy": c.get("energy")}),
         ("relationships",     lambda: build_relationship_context(c, world)),
         ("grievances",        lambda: build_grievance_context(c, world)),
         ("active_conflict",   lambda: build_conflict_context(c, world)),

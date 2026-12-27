@@ -146,9 +146,9 @@ function render() {
     <h4>Self-pity</h4>
     ${selfPity(d.self_pity)}
 
-    <h4>States</h4>
+    <h4>State of mind</h4>
     <p class="hint">What they're in now follows from what's going on in their life. While a state lasts, it lends them the traits listed; add your own per state for this sim.</p>
-    ${(d.states || []).filter((s) => s.in).map((s) => stateRow(s, d)).join("") || '<p class="hint">In no particular state right now.</p>'}
+    ${(d.states || []).filter((s) => s.in).map((s) => stateRow(s, d)).join("") || '<p class="hint">Neutral: in no particular state right now.</p>'}
     <details ${state.statesOpen ? "open" : ""} data-states><summary>All other states</summary>${(d.states || []).filter((s) => !s.in).map((s) => stateRow(s, d)).join("")}</details>
 
     <h4>Trait changes</h4>

@@ -14,6 +14,7 @@ systems/encounters.py -- having sex, played out from one model-written account (
             (systems/romances.py::record_occasion) and into each one's memory.
 """
 
+from systems.states import strain
 import random
 
 TICKS_PER_MINUTE = 60
@@ -371,7 +372,7 @@ def interrupt(world, sess, a, b, intruder):
             st["tension"] = round(min(1.0, float(st.get("tension") or 0) + 0.15), 3)
             st["unmet_days"] = int(st.get("unmet_days") or 0) + 1
             note_denied(c, world)
-            c["emotional_temperature"] = min(100, float(c.get("emotional_temperature", 40) or 40) + 10)
+            strain(c, 3)
     except Exception as exc:                              # noqa: BLE001
         print(f"[encounters] frustration: {exc!r}")
     for c in (a, b):
@@ -382,7 +383,7 @@ def interrupt(world, sess, a, b, intruder):
                             f"So embarrassing -- and we had to stop.", [intruder["id"], (b if c is a else a)["id"]])
     _tell(intruder, f"You walked in on {a.get('name')} and {b.get('name')} having sex. You back out at once.")
     _remember(world, intruder, f"I walked in on {a.get('name')} and {b.get('name')} having sex.", [a["id"], b["id"]], 0.7)
-    intruder["emotional_temperature"] = min(100, float(intruder.get("emotional_temperature", 40) or 40) + 12)
+    strain(intruder, 3)
     try:
         from brain.cognition_scheduler import wake_character
         wake_character(intruder, world, "heard_notable",

@@ -18,6 +18,7 @@ sit around the record in systems/romances.py:
                  affection and trust toward closeness.
 """
 
+from systems.states import mind
 import random
 
 DAY = 86400
@@ -252,11 +253,11 @@ def drive_factor(c, world):
     """systems/libido.py: how fast tension builds, from mood. 0.5-1.4."""
     stress = float(c.get("stress", 0) or 0) / 100.0
     fatigue = float((c.get("body") or {}).get("fatigue", 0) or 0) / 100.0
-    mood = str((c.get("mood") or {}).get("label") if isinstance(c.get("mood"), dict) else c.get("mood") or "").lower()
+    mood = mind(c)
     f = 1.0 - 0.35 * stress - 0.25 * max(0.0, fatigue - 0.4)
-    if any(x in mood for x in ("sad", "depress", "grief", "miserable", "down")):
+    if any(x in mood for x in ("sad", "depressed", "grieving")):
         f -= 0.2
-    if any(x in mood for x in ("happy", "content", "cheerful", "excited", "playful", "elated", "flirty")):
+    if any(x in mood for x in ("content", "cheerful", "playful", "romantic")):
         f += 0.2
     return round(_clamp(f, 0.5, 1.4), 3)
 
