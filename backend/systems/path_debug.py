@@ -35,7 +35,7 @@ MAX_PLANS = 10
 EPISODE_TICKS = 600             # 10 sim-minutes
 COOLDOWN_TICKS = 1800
 OWNER = "pathalarm"
-NOT_A_FAILURE = {"ok", "partial_stops_outside", "already_there"}
+NOT_A_FAILURE = {"ok", "partial_stops_outside", "already_there", "room_locked"}     # someone is in there: no mystery
 
 _probing = 0
 

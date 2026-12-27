@@ -2,7 +2,6 @@ import random
 
 from systems.housing import (
     get_vacant_homes,
-    assign_household_to_home,
     get_household_home
 )
 
@@ -178,14 +177,31 @@ def process_migration(world):
         _do_migrate(household, world)
 
 
+def _livable(world, building):
+    """Has somewhere to sleep and a toilet."""
+    uses = {a.get("interaction") for p in world.get("props") or [] if p.get("building_id") == building["id"] for a in p.get("anchors") or []}
+    return bool(uses & {"sleep", "lie_down"}) and "use_toilet" in uses
+
+
+BETTER_BY = 0.05
+
+
 def _do_migrate(household, world):
-    new_home = find_better_home(household, world)
-    if not new_home:
-        return
-    old = get_household_home(household, world)
-    if old:
-        old["vacant"]       = True
-        old["household_id"] = None
-    assign_household_to_home(household, new_home, world=world)
-    household["housing_stress"]    *= 0.5
-    household["_migration_emitted"] = False  # reset so threshold can re-fi
+    """They move: into a furnished building nobody owns, if it beats the home they have. Live (2026-12-28): this only
+    changed which house was on record, for any "vacant" one, however alike -- and nobody went anywhere. All three
+    families were on record one house off from where they lived: nobody counted as at home, people were uninvited
+    guests in their own kitchen, and a hungry nine-year-old was sent "home" to the neighbours."""
+    household["_migration_emitted"] = False               # reset so threshold can re-fire
+    from systems.household_manager import move_home
+    owned = {b for h in world.get("households", {}).values() for b in [h.get("home_id"), *(h.get("building_ids") or [])] if b}
+    free = {b["id"]: b for b in world.get("buildings") or []
+            if b.get("id") not in owned and not b.get("owner_household_id") and _livable(world, b)}
+    now = get_household_home(household, world)
+    here = score_home(household, now, world) if now else 0.0
+    best = max(((score_home(household, h, world), h["id"]) for h in get_vacant_homes(world) if h.get("id") in free), default=None)
+    if not best or best[0] < max(0.3, here + BETTER_BY):
+        return False
+    move_home(world, household, free[best[1]])
+    household["home_since_tick"] = world.get("tick", 0)
+    household["housing_stress"] = float(household.get("housing_stress") or 0) * 0.5
+    return True

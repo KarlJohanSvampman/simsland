@@ -803,9 +803,8 @@ let selectedCharacterId = null;
 let _wsRef = null;
 let _lastNotifiedSelectionId = undefined;   // distinct from null (no selection) and any real id
 // Per the user's explicit ask: nothing selected -> Inspector hidden
-// entirely, and a click while something IS selected always deselects
-// first (never jumps straight to a different selection) -- see the
-// pointerdown handler below and _applyInspectorVisibility().
+// entirely. It closes with its X, not by clicking elsewhere (2026-12-28).
+// See the pointerdown handler below and _applyInspectorVisibility().
 let _somethingSelected = false;
 // Ground-ring highlight that follows whichever character is currently
 // selected -- created lazily on first use, re-parented onto the newly
@@ -2918,6 +2917,16 @@ function _updateShelfItems(){
 
 // The user (2026-12-15): Ctrl-click an item on the map to see what it is -- and for a pile of things on one spot,
 // everything in it. Lists every placed item within half a tile of the one picked, with what's known about each.
+// A door: locked or not (backend/systems/privacy.py::_sync_doors keeps its object_type).
+function _doorLockHtml(itemId){
+  const it = ((_worldState && _worldState.placed_items) || {})[itemId];
+  if(!it || !["door", "door_locked"].includes(it.object_type)) return "";
+  const locked = it.object_type === "door_locked";
+  const whose = it.front_door_of ? `Front door${_houseNames[it.front_door_of] ? ` of ${_escapeHTML(_houseNames[it.front_door_of])}` : ""}`
+    : `Door to the ${_escapeHTML(String(it.door_of || "room").split(":").pop().replace(/_\d+$/, "").replace(/_/g, " "))}`;
+  return `<div style="margin:6px 0">${whose}: <b style="color:${locked ? "#f88" : "#8d8"}">${locked ? "🔒 locked" : "🔓 unlocked"}</b></div>`;
+}
+
 function _itemPileHtml(itemId){
   const all = (_worldState && _worldState.placed_items) || {};
   const me = all[itemId];
@@ -5009,19 +5018,8 @@ renderer.domElement.addEventListener(
 
   (event)=>{
 
-    // Per the user's explicit ask: a click while something is already
-    // selected ALWAYS deselects first, regardless of what it hit --
-    // never jumps straight from one selection to a different one. This
-    // is also the strongest possible fix for the recurring "still sort
-    // of selected" report: a genuine full clear runs before ANY new
-    // selection can ever be made.
-    if(_somethingSelected){
-      selectedCharacterId = null;
-      _syncOutlinerHighlight();
-      _clearInspector();
-      return;
-    }
-
+    // The inspector stays open until its X is clicked (the user, 2026-12-28): a click on nothing changes nothing, a click
+    // on another sim (or Ctrl-click on a thing) shows that one instead.
     mouse.x =
       (event.clientX /
       window.innerWidth) * 2 - 1;
@@ -5068,14 +5066,7 @@ renderer.domElement.addEventListener(
       }
     }
 
-    if(!hits.length){
-
-      selectedCharacterId = null;
-      _syncOutlinerHighlight();
-      _clearInspector();
-
-      return;
-    }
+    if(!hits.length) return;
 
     let obj = hits[0].object;
 
@@ -5094,12 +5085,7 @@ renderer.domElement.addEventListener(
     // sims[id].visible is set), but a ray can still land on one of its
     // child meshes first, which doesn't have that flag itself. Check
     // here too, now that obj is the resolved top-level character.
-    if(obj.userData?.ignoreRaycast){
-      selectedCharacterId = null;
-      _syncOutlinerHighlight();
-      _clearInspector();
-      return;
-    }
+    if(obj.userData?.ignoreRaycast) return;
 
     const d = obj.userData;
 
@@ -5165,7 +5151,7 @@ renderer.domElement.addEventListener(
           ${d.tileType ? `Type: ${d.tileType}<br>` : ""}
           ${resolvedCategory ? `Category: ${resolvedCategory}<br>` : ""}
           <span style="opacity:.6; font-size: 11px;">${d.id || ""}</span>
-          ${d.type === "placed_item" ? _itemPileHtml(d.id) : ""}
+          ${d.type === "placed_item" ? _doorLockHtml(d.id) + _itemPileHtml(d.id) : ""}
         `;
     }
   }
@@ -5357,6 +5343,12 @@ function _setNonStatusTabsVisible(visible){
     }
   }
 }
+
+document.getElementById("inspectorCloseBtn")?.addEventListener("click", () => {
+  selectedCharacterId = null;
+  _syncOutlinerHighlight();
+  _clearInspector();
+});
 
 function _clearInspector(){
   // Tell the server to stop force-tracking whoever was selected (see
@@ -10061,6 +10053,13 @@ function renderOutliner(data){
     count.textContent = `(${filteredMembers.length})`;
     header.appendChild(count);
     const home = (data.households.find(h => h.id === g.id) || {}).home_id;
+    const lock = (data.households.find(h => h.id === g.id) || {}).locked;
+    if(lock !== null && lock !== undefined){          // is their front door locked
+      const el = document.createElement("span");
+      el.textContent = lock ? " 🔒" : " 🔓";
+      el.title = lock ? "Front door locked" : "Front door unlocked";
+      header.appendChild(el);
+    }
     if(home){                                         // the house's ceiling see-through (off by default)
       const box = document.createElement("input");
       box.type = "checkbox";

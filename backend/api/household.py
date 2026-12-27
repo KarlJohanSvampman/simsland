@@ -13,6 +13,7 @@ from systems.household_manager import (
 )
 
 from core.commands import command
+from systems.house_locks import is_locked
 from core.entity_locks import NEW
 
 
@@ -218,7 +219,8 @@ def remove_member(sim_id: str, payload: dict):
 def list_households(sim_id: str):
     with read_world(sim_id) as world:
         households = [
-            {"id": hid, "name": h.get("name"), "member_count": len(h.get("members", [])), "home_id": h.get("home_id")}
+            {"id": hid, "name": h.get("name"), "member_count": len(h.get("members", [])), "home_id": h.get("home_id"),
+             "locked": is_locked(world, h["home_id"]) if h.get("home_id") else None}
             for hid, h in world.get("households", {}).items()
         ]
     return {"ok": True, "households": households}
