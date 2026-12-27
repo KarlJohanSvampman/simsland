@@ -6,7 +6,7 @@
    "description": "Boiling over at someone.",
    "polarity": "negative",
    "from": {
-    "anger": 60,
+    "anger": 80,
     "wronged": 65
    },
    "enter": 55,
