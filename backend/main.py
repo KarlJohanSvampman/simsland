@@ -64,6 +64,7 @@ from api.ws_debug import router as ws_debug_router
 from api.social import router as social_router
 from api.dialogue_feedback import router as dialogue_feedback_router
 from api.personal_rules import router as personal_rules_router
+from api.mind_review import router as mind_review_router
 from api.directors_cut import router as directors_cut_router
 from api.cpl import router as cpl_router
 from api.dependents import router as dependents_router
@@ -116,6 +117,7 @@ app.include_router(ws_debug_router)
 app.include_router(social_router)
 app.include_router(dialogue_feedback_router)
 app.include_router(personal_rules_router)
+app.include_router(mind_review_router)
 app.include_router(directors_cut_router)
 app.include_router(cpl_router)
 app.include_router(dependents_router, prefix="/api")

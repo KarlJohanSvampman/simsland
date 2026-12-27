@@ -51,8 +51,31 @@ def note_trait_change(c, world, added=(), removed=(), why="", field="traits"):
     c.setdefault("_traits_seen", {})[field] = list(c.get(field) or [])
 
 
+def keep_age_fitting(c, world):
+    """No sexual traits on anyone under 18, wherever they came from. Live 2026-12-27: the traits picked up from the
+    adults around them (systems/peer_influence.py) had made a 6- and a 9-year-old "sexually insecure"."""
+    from systems.character_summary import SEXUAL_TRAITS, is_minor
+    if not is_minor(c):
+        return
+    for f in TRAIT_LISTS:
+        bad = [t for t in c.get(f) or [] if t in SEXUAL_TRAITS]
+        if bad:
+            c[f] = [t for t in c[f] if t not in SEXUAL_TRAITS]
+            why = "not for someone under 18"
+            if any(e.get("why") == why and set(bad) <= set(e.get("removed") or []) for e in c.get("trait_log") or []):
+                c.setdefault("_traits_seen", {})[f] = list(c[f])          # said once
+            else:
+                note_trait_change(c, world, removed=bad, why=why, field=f)
+    mt = c.get("mood_traits")
+    if isinstance(mt, dict):
+        for m, v in mt.items():
+            if any(t in SEXUAL_TRAITS for t in v or []):
+                mt[m] = [t for t in v if t not in SEXUAL_TRAITS]
+
+
 def track(c, world):
     """Catch any change to the trait lists made without note_trait_change (called every tick per character)."""
+    keep_age_fitting(c, world)
     seen = c.get("_traits_seen")
     if not isinstance(seen, dict):                     # first look at this character: what they start with is no change
         c["_traits_seen"] = {f: list(c.get(f) or []) for f in TRAIT_LISTS}
@@ -136,8 +159,25 @@ def read(c, world):
         "moods": [{"id": m, "name": t.get("name", m), "polarity": t.get("polarity"), "description": t.get("description")}
                   for m, t in moods.items()],
         "trait_log": list(c.get("trait_log") or []),
+        "trait_notes": dict(c.get("trait_notes") or {}),
+        "trait_info": _trait_info(c, world),
+        "summary": _summary(c, world),
         **_llm_profile_fields(c),
     }
+
+
+def _trait_info(c, world):
+    """Every trait there is, to pick from: {id: {name, polarity, description}} (none of the sexual ones for the young)."""
+    from systems.character_summary import SEXUAL_TRAITS, is_minor
+    young = is_minor(c)
+    return {t: {"name": d.get("name", t), "polarity": d.get("polarity"), "description": d.get("description")}
+            for t, d in ((world.get("definitions") or {}).get("trait_templates") or {}).items()
+            if not (young and t in SEXUAL_TRAITS)}
+
+
+def _summary(c, world):
+    from systems.character_summary import read as read_summary
+    return read_summary(c, world)
 
 
 def _llm_profile_fields(c):
@@ -156,6 +196,20 @@ def update(c, world, payload, why="set by hand"):
     """Apply an edit from the persona editor. Only the fields present in `payload` change."""
     if "traits" in payload:
         set_traits(c, world, payload["traits"], why)
+    if "personality_traits" in payload:                  # picked up from others: the director can take them out too
+        old = list(c.get("personality_traits") or [])
+        new = _clean(payload["personality_traits"])
+        c["personality_traits"] = new
+        note_trait_change(c, world, [t for t in new if t not in old], [t for t in old if t not in new], why,
+                          field="personality_traits")
+    if "trait_notes" in payload:                         # what a trait of the director's own making means
+        have = set((c.get("traits") or []) + (c.get("personality_traits") or []))
+        c["trait_notes"] = {str(t): str(v).strip()[:300] for t, v in (payload["trait_notes"] or {}).items()
+                            if t in have and str(v or "").strip()}
+    keep_age_fitting(c, world)
+    if "summary" in payload:
+        from systems.character_summary import save as save_summary
+        save_summary(c, world, payload["summary"])
     for f in TAG_FIELDS:
         if f in payload:
             c[f] = _clean(payload[f])

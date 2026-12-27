@@ -1879,6 +1879,9 @@ def _sec_identity(c, world):
     if traits:
         # shown as words ("power gatekeeper"), not ids; systems/choice_tags.py ignores the underscores when matching TAGS
         bits.append(f"Your personality: {', '.join(str(t).replace('_', ' ') for t in traits)}.")
+    # who they are in words, once the director has saved a summary (systems/character_summary.py)
+    from systems.character_summary import prompt_lines as summary_lines
+    bits.extend(summary_lines(c))
     # what their current mood brings out, how they talk, what they're insecure about, what their confidence rests on
     # (systems/personality_profile.py -- set per character in the inspector's Persona tab)
     from systems.personality_profile import prompt_lines

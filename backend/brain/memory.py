@@ -253,6 +253,13 @@ def store_memory(
         **extra
     }
 
+    # The director threw out one like it (systems/mind_review.py): not kept. The caller still gets it, unstored.
+    from systems.mind_review import blocks_memory, raised_from
+    if not extra.get("_director") and blocks_memory(c, mem):
+        mem["filtered"] = True
+        return mem
+    mem.setdefault("_from", raised_from())
+
     # what conversation topics it touches (systems/conversation_topics.py: {recall} finds it by these)
     try:
         from systems.conversation_topics import tag_text

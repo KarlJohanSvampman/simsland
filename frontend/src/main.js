@@ -1,5 +1,6 @@
 import "./fetchShare.js";
 import { showPersona } from "./personaTab.js";
+import { showReview } from "./reviewTab.js";
 import * as THREE from "three";
 import { renderMovementTab, updateRouteOverlay } from "./movementLog.js";
 import { renderArgumentsTab, openArgumentModal, renderStandingTab, openStandingModal } from "./socialTabs.js";
@@ -5826,6 +5827,9 @@ function renderCharacterInspector(id){
   // update, so what is being typed stays
   const personaEl = document.getElementById("viewerPersonaTab");
   if(personaEl && !personaEl.classList.contains("hidden")) showPersona(personaEl, c.id);
+  // Review (src/reviewTab.js): what is in their mind, why, and your verdicts -- fetched when shown, not on every update
+  const reviewEl = document.getElementById("viewerReviewTab");
+  if(reviewEl && !reviewEl.classList.contains("hidden")) showReview(reviewEl, c.id);
   // Social (src/agreementsTab.js): fetched when shown, on another character, and at most every 10 s while open
   const socialEl = document.getElementById("viewerSocialTab");
   if(socialEl && !socialEl.classList.contains("hidden")) showSocial(socialEl, c.id, _socialCtx());
@@ -8553,6 +8557,7 @@ const VIEWER_TAB_PANELS = {
   purchases:     "viewerPurchasesTab",
   household:     "viewerHouseholdTab",
   persona:       "viewerPersonaTab",
+  review:        "viewerReviewTab",
 };
 
 document.getElementById("viewerTabs")?.addEventListener("click", (e) => {
@@ -8564,6 +8569,7 @@ document.getElementById("viewerTabs")?.addEventListener("click", (e) => {
     document.getElementById(panelId)?.classList.toggle("hidden", name !== tab);
   }
   if(tab === "persona") showPersona(document.getElementById("viewerPersonaTab"), selectedCharacterId);
+  if(tab === "review") showReview(document.getElementById("viewerReviewTab"), selectedCharacterId, true);
   if(tab === "social") showSocial(document.getElementById("viewerSocialTab"), selectedCharacterId, _socialCtx(), true);
   if(tab === "comms"){
     const cc = _worldState.characters?.[selectedCharacterId];

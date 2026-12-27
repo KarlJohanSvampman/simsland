@@ -262,6 +262,12 @@ def add_intention(
     until = (c.get("_intention_suppressed") or {}).get(intention.get("type"))
     if until is not None and _CURRENT_TICK < until:
         return
+    # The director didn't want it (systems/mind_review.py): it stays away for a while. Where it was raised is kept
+    # with it, for the "why" shown there.
+    from systems.mind_review import blocks_intention, raised_from
+    if blocks_intention(c, intention, _CURRENT_TICK):
+        return
+    intention.setdefault("_from", raised_from())
 
     intentions = c[
         "active_intentions"
