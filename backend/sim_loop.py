@@ -92,6 +92,7 @@ import systems.romances  # noqa: F401 -- romantic relationships: the couple's re
 import systems.household_budget  # noqa: F401 -- the monthly savings transfer, allowances
 import systems.formal_suggestions  # noqa: F401 -- household meetings and votes
 import systems.life_plans  # noqa: F401 -- long-term plans: funding, carrying out, ideas
+import systems.hobby_time  # noqa: F401 -- hobbies meet the weekly needs: someone free goes and does theirs
 import systems.leisure  # noqa: F401 -- lessons, groups and teams; anyone not yet planned this week (hourly)
 import systems.privacy  # noqa: F401 -- bathroom / bedroom doors locked from inside for private things (every 2 sim-seconds)
 import systems.talk_scripts  # noqa: F401 -- whole conversations written at once, said line by line (every 2 sim-seconds)

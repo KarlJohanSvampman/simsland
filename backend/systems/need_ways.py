@@ -16,11 +16,12 @@ Kept with the other blocks (systems/mind_review.py): {kind: "way", need, way, ci
 """
 
 WAYS = {
-    "creative": ("listen_to_music", "play_instrument", "dance"),
+    "creative": ("listen_to_music", "play_instrument", "dance", "sing_karaoke", "paint", "write", "make_drawing"),
     "exercise": ("jog", "sit_ups", "chin_ups", "lift_weights"),
     "play": ("mimic_adult", "play_alone", "jump_on_bed"),
 }
 NAMES = {"listen_to_music": "listening to music", "play_instrument": "playing an instrument", "dance": "dancing",
+         "sing_karaoke": "karaoke", "paint": "painting", "write": "writing", "make_drawing": "drawing",
          "jog": "jogging", "sit_ups": "sit-ups", "chin_ups": "chin-ups", "lift_weights": "lifting weights",
          "mimic_adult": "copying a grown-up", "play_alone": "playing alone", "jump_on_bed": "jumping on the bed"}
 
@@ -42,8 +43,12 @@ def need_of(itype, world, c=None):
     from systems.lt_needs import _LT_NEED_INTENTION_CONFIG
     itype = str(itype or "")
     for nid, cfg in _LT_NEED_INTENTION_CONFIG.items():
-        if cfg["type"] == itype and nid in WAYS:
-            return {"id": nid, "name": cfg["label"], "ways": [{"id": w, "label": NAMES[w]} for w in WAYS[nid]]}
+        if cfg["type"] == itype:
+            ways = [{"id": w, "label": NAMES[w]} for w in WAYS.get(nid) or ()]
+            if c is not None:                             # their hobbies first (systems/hobby_time.py)
+                from systems.hobby_time import hobbies_for, name_of
+                ways = [{"id": f"hobby:{h}", "label": f"{name_of(world, h)} (hobby)"} for h in hobbies_for(c, world, nid)] + ways
+            return {"id": nid, "name": cfg["label"], "ways": ways} if len(ways) > 1 else None
     data = _behaviour(world)
     plans = {p["id"]: p for p in data.get("plans") or []}
     for i in data.get("intentions") or []:
