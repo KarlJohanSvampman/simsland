@@ -104,6 +104,13 @@ TRAIT_MODE = {   # trait -> mode weight multipliers
 DRINKERS = {"addiction_prone", "self_destructive"}
 
 
+def _now(c):
+    from systems.states import now                      # self-destructive comes and goes with how they feel
+    return now(c)
+
+
+
+
 # ---------------------------------------------------------------------------
 # the tables
 # ---------------------------------------------------------------------------
@@ -308,7 +315,7 @@ def _hint(c, mode, case):
     label = case["subject"].get("label") or "what is on your mind"
     age = c.get("age") or 30
     traits = set(c.get("traits") or [])
-    drink = " Or a drink, if that is how you cope." if (age >= 21 and traits & DRINKERS and mode == "transcend") else ""
+    drink = " Or a drink, if that is how you cope." if (age >= 21 and _now(c) & DRINKERS and mode == "transcend") else ""
     return {
         "inform": f"Talk it over with someone or find out more about {label}.",
         "distract": "Do something that takes your mind off it -- music, a walk, some company, anything light.",

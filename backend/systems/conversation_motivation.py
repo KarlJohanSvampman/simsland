@@ -226,7 +226,7 @@ def _clause(text, n=80):
 
 
 def _edge(c):
-    from systems.self_pity import edge
+    from systems.states import edge
     return edge(c)
 
 
@@ -269,9 +269,10 @@ def refresh(c, world):
                 i["strength"] = round(cap, 4)
     c["social_intentions"] = [i for i in intentions_of(c) if i["strength"] >= MIN_STRENGTH]
     _rank(c)
-    # feeling sorry for themselves: smaller things are enough, and they want it noticed (systems/self_pity.py)
+    # sad, irritable...: smaller things are enough (systems/states.py), and the sorry for themselves want it noticed
     e = _edge(c)
-    if e:
+    from systems.self_pity import HIGH, level
+    if level(c) >= HIGH:
         raise_intention(c, world, "get_attention", None, 0.25 + 0.15 * e, "nobody seems to notice how hard you have it")
     for oid, w in sorted(total.items(), key=lambda kv: -kv[1])[:TENSION_MAX_PEOPLE]:
         w *= 1 + e

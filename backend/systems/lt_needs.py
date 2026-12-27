@@ -77,7 +77,7 @@ def distribute_lt_needs(c, budget=100, world=None):
         weights["solitude"]  = max(0, weights.get("solitude", 7) - 5)
     if "athletic" in traits or "disciplined" in traits:
         weights["exercise"] = weights.get("exercise", 15) + 12
-    if "lazy" in traits or "apathetic" in traits:
+    if "lazy" in traits:
         weights["exercise"] = max(0, weights.get("exercise", 15) - 8)
     if "creative" in traits:
         weights["creative"] = weights.get("creative", 10) + 12

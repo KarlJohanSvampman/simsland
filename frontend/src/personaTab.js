@@ -96,7 +96,6 @@ function get(key) {
 function render() {
   const d = state.data, el = state.el;
   if (!el || !d) return;
-  const moods = d.moods || [];
   const logRows = (d.trait_log || []).slice().reverse().map((e) => `
     <tr><td style="white-space:nowrap">${esc(e.when || (window._simDateTimeAt ? window._simDateTimeAt(e.tick) : ""))}</td>
         <td>${(e.added || []).map((t) => `<span class="pos">+${esc(t)}</span>`).join(" ")}
@@ -147,16 +146,24 @@ function render() {
     <h4>Self-pity</h4>
     ${selfPity(d.self_pity)}
 
-    <h4>Traits that show in a mood</h4>
-    <p class="hint">Shown to the model only while they are in that mood${d.current_mood ? ` (now: ${esc(d.current_mood)})` : ""}.</p>
-    ${moods.map((m) => `
-      <div class="moodrow ${m.id === d.current_mood ? "now" : ""}" title="${esc(m.description || "")}">
-        <div class="name"><span class="${m.polarity === "positive" ? "pos" : m.polarity === "negative" ? "neg" : ""}">●</span> ${esc(m.name)}${m.id === d.current_mood ? " (now)" : ""}</div>
-        ${chipEditor("mood:" + m.id, (d.mood_traits || {})[m.id], "add a trait…")}</div>`).join("")}
+    <h4>States</h4>
+    <p class="hint">What they're in now follows from what's going on in their life. While a state lasts, it lends them the traits listed; add your own per state for this sim.</p>
+    ${(d.states || []).filter((s) => s.in).map((s) => stateRow(s, d)).join("") || '<p class="hint">In no particular state right now.</p>'}
+    <details ${state.statesOpen ? "open" : ""} data-states><summary>All other states</summary>${(d.states || []).filter((s) => !s.in).map((s) => stateRow(s, d)).join("")}</details>
 
     <h4>Trait changes</h4>
     ${logRows ? `<table class="log">${logRows}</table>` : '<p class="hint">No changes recorded yet.</p>'}
   </div>`;
+}
+
+function stateRow(s, d) {
+  const tone = s.polarity === "positive" ? "pos" : s.polarity === "negative" ? "neg" : "";
+  const made = s.made_of.map((m) => `${esc(m.what)} ${m.points > 0 ? "+" : ""}${esc(m.points)}`).join(", ");
+  return `<div class="moodrow ${s.in ? "now" : ""}">
+    <div class="name"><span class="${tone}">●</span> ${esc(s.name)}${s.in ? " (now)" : ""}</div>
+    <p class="hint">${esc(s.description)} ${s.in ? `At ${esc(s.score)}, ends below ${esc(s.leave)}` : `At ${esc(s.score)}, starts at ${esc(s.enter)}`}${made ? `: ${made}` : ""}.</p>
+    ${s.traits.length ? `<p class="hint">Lends them: ${esc(s.traits.map((t) => t.replaceAll("_", " ")).join(", "))}</p>` : ""}
+    ${chipEditor("mood:" + s.id, (d.mood_traits || {})[s.id], "add a trait…")}</div>`;
 }
 
 function selfPity(p) {
@@ -248,7 +255,7 @@ function wire(el) {
     }
     if (e.target.closest("[data-use]")) { state.useSummary = true; state.dirty = true; render(); }
   });
-  el.addEventListener("toggle", (e) => { if (e.target.matches?.("[data-means]")) state.meansOpen = e.target.open; }, true);
+  el.addEventListener("toggle", (e) => { if (e.target.matches?.("[data-means]")) state.meansOpen = e.target.open; if (e.target.matches?.("[data-states]")) state.statesOpen = e.target.open; }, true);
   el.addEventListener("input", (e) => {
     const t = e.target;
     if ("summary" in t.dataset) { state.summary = t.value; state.useSummary = true; setDirty(); const u = el.querySelector("[data-use]"); if (u) u.textContent = "Will be saved ✓"; }

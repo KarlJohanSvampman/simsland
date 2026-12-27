@@ -12,14 +12,13 @@ depressed. The more of it, the likelier they are to look for help, and the likel
            kind of thing again within SAME_S.
   down     good memories, kind words, a real talk about it (talked), a therapist (on_returned); half of it every
            HALF_LIFE_H hours, slower for the prone.
-  what it does (LOW 35 / HIGH 55 / DEEP 75):
-           systems/coping.py          distress and susceptibility: drink, smoking, drugs (its own age limits hold)
-           brain/intentions.py        chores matter less (slack)
-           conversation_acts.py       blames sooner, defends instead of meeting halfway (edge)
-           conversation_motivation.py smaller grievances are enough to bring up; wants someone to notice
-           brain/emotion.py           the "sad" mood (nothing ever set it off before)
+  what it does
+           systems/states.py          most of what makes someone sad, and part of what makes them depressed: those states
+                                      lend them traits (self-destructive, apathetic, defensive...) for as long as they
+                                      last, which is what makes drink likelier, chores slip and quarrels start
+           systems/coping.py          distress
            systems/demeanour.py       what others see
-           depression, after DEEP_DAYS days above DEEP
+           the illness depression, after DEEP_DAYS days above DEEP
   help     wanting it is one wish that can go two ways: a therapist (a booked appointment, an off-grid trip), or asking
            someone to hear them out ("seek_counsel"). Someone who notices may offer ("offer_counsel").
 
@@ -53,8 +52,8 @@ NOTICE_PER_SWEEP = 0.08         # at MAX, someone of ordinary empathy in the sam
 OFFER_EVERY_S = DAY
 OFFER_AGE = 13
 
-MORE = {"pessimistic": .4, "cynical": .25, "dramatic": .4, "defeatist": .5, "low_self_esteem": .4, "envious": .2, "entitled": .3,
-        "moody": .2, "self_destructive": .3, "sensitive": .25, "melancholic": .4, "passive": .15, "validation_seeking": .2,
+MORE = {"pessimistic": .4, "cynical": .25, "dramatic": .4, "low_self_esteem": .4, "envious": .2, "entitled": .3,
+        "sensitive": .25, "melancholic": .4, "passive": .15, "validation_seeking": .2,
         "distrustful": .1}
 LESS = {"optimistic": .4, "naive": .2, "self_ironic": .4, "resilient": .4, "cheerful": .3, "humble": .15, "playful": .15,
         "calm": .2, "confident": .2, "forgiving": .15, "determined": .15}
@@ -154,7 +153,6 @@ def live(c, world):
         st["level"] = round(min(MAX, st["level"] + STRESS_PER_H * hours * prone(c)), 2)
     _from_memories(c, world, since)
     _from_grievances(c, world, since)
-    c["_negative_life_event"] = st["level"] >= HIGH       # the "sad" mood's trigger (brain/emotion.py)
     if st["level"] < DEEP:
         st["deep_since"] = None
     elif st.get("deep_since") is None:
@@ -181,31 +179,6 @@ def distress(c):
     """For systems/coping.py: nothing below LOW, then the level itself."""
     lv = level(c)
     return lv / MAX if lv >= LOW else 0.0
-
-
-def susceptible(c):
-    lv = level(c)
-    return 0.3 if lv >= DEEP else 0.15 if lv >= HIGH else 0.0
-
-
-def edge(c):
-    """0 / 0.5 / 1: how much more they blame and defend."""
-    lv = level(c)
-    return 1.0 if lv >= DEEP else 0.5 if lv >= HIGH else 0.0
-
-
-SLACK_CATEGORIES = {"chore", "chores", "household", "maintenance", "domestic"}
-_NOT_SLACK = ("child", "baby", "kid", "feed", "pet", "medic", "fire", "emergency")
-
-
-def slack(c, intention):
-    """Points off a chore: "why should I". Never off children, pets, medicine or danger."""
-    e = edge(c)
-    if not e or intention.get("category") not in SLACK_CATEGORIES or intention.get("child_id"):
-        return 0
-    if any(w in str(intention.get("type", "")).lower() for w in _NOT_SLACK):
-        return 0
-    return int(20 * e)
 
 
 def _maybe_depression(c, world, rng):

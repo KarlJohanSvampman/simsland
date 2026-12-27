@@ -12,9 +12,8 @@ which hardly ever ran -- every push (a like, a comment, a passive health trait) 
 at 100, "furious", about nothing. Every push now goes through nudge() / apply_emotion_inertia(why=...), which records
 why; causes() / explain() say what someone is worked up about (the inspector, their own prompt).
 
-Moods are data-driven: they come from definitions["mood_templates"].
-They persist for duration_ticks and can stack (only one active at a time;
-the most negative one wins when multiple are triggered).
+c["mood"] is the state that shows (systems/states.py: sad, depressed, cheerful...), which replaced the timed moods of
+definitions["mood_templates"] on 2026-12-27.
 """
 
 # ── baseline emotion labels from temperature ──────────────────────────────────
@@ -57,11 +56,13 @@ _TEMP_TO_LABEL = [
 
 def _temp_to_emotion(temp, active_mood=None):
     """Derive an emotion label from temperature, modulated by active mood."""
+    if active_mood and active_mood.get("emotion"):             # sad, cheerful...: the state says how it reads
+        return active_mood["emotion"] if temp < 72 else "angry" if temp < 88 else "furious"
     if active_mood:
         flags = active_mood.get("behavior_flags", [])
         if "depressed" in flags:
             return "sad"
-        if "grieving" in flags or "sad" in flags:
+        if "grieving" in flags:
             return "sad"
         if "furious" in flags and temp > 70:
             return "furious"
@@ -187,16 +188,9 @@ def _now_ts(c, world):
     return c.get("_emotion_seen_ts", 0.0)
 
 
-# Live (2026-12-09): "everyone is depressed". The Depressed mood needs stress > 60 and 3+ long-term needs unmet -- and
-# nearly everyone has 4-6 unmet (exercise, creativity, nature, learning, romance), so ANY spike over 60 (a row, a bad
-# night) locked them in for a full day; Anthony and Rebecca were Depressed at stress 11 and 5. Now a long mood
-# (a day or more) is triggered by stress that has stayed high (a slow average over ~6 h, not a moment), and any
-# negative mood lifts once what brought it on has passed (after MOOD_MIN_S).
+# Live (2026-12-09): "everyone is depressed" -- any spike of stress locked them in. States (systems/states.py) read this
+# slow average instead of the moment's stress.
 SLOW_STRESS_TAU_S = 6 * 3600
-LONG_MOOD_TICKS = 12 * 3600
-MOOD_MIN_S = 3 * 3600
-LIFT_MARGIN = 10                     # stress must fall this far below the trigger before a mood lifts
-AFTER_LIFT_COOLDOWN_S = 3600
 
 
 def _slow_stress(c, world):
@@ -214,43 +208,18 @@ def _slow_stress(c, world):
     return c["_stress_slow"]
 
 
-def _stress_for(tmpl, c):
-    long_mood = (tmpl.get("duration_ticks") or 0) >= LONG_MOOD_TICKS
-    return float(c.get("_stress_slow", c.get("stress", 0)) if long_mood else c.get("stress", 0) or 0)
-
-
-def _mood_passed(c, world, mood):
-    """Has what brought this (negative) mood on passed? Its template's triggers no longer hold, with a margin on
-    stress."""
-    if mood.get("polarity") != "negative":
-        return False
-    tmpl = ((world or {}).get("definitions", {}).get("mood_templates") or {}).get(mood.get("id")) or {}
-    triggers = dict(tmpl.get("triggers") or {})
-    if not triggers:
-        return False
-    if "stress_above" in triggers:
-        triggers["stress_above"] = triggers["stress_above"] - LIFT_MARGIN
-    return not _check_triggers(triggers, _stress_for(tmpl, c), float(c.get("emotional_temperature", 20)),
-                               c.get("body", {}), c.get("lt_needs", {}), c)
-
-
 def update_emotion(c, world=None):
     relax(c, world)
     if world is not None:
         _slow_stress(c, world)
     temp        = float(c.get("emotional_temperature", 20))
     active_mood = c.get("mood")
-    if active_mood and world is not None:
-        now = _now_ts(c, world)
-        started = active_mood.get("started_ts", now - MOOD_MIN_S)
-        if now - started >= MOOD_MIN_S and _mood_passed(c, world, active_mood):
-            c["mood"] = active_mood = None                  # it has lifted
-            c["_mood_cooldown_until_ts"] = now + AFTER_LIFT_COOLDOWN_S
     c["emotion"] = _temp_to_emotion(temp, active_mood)
 
-    # A mood lasts until its expiry time (sim seconds) -- a lazy value, not a per-tick countdown, so it ends at the same
+    # A state (systems/states.py) lasts as long as what causes it. What is left here is for a mood from an older save, or
+    # one set by hand: it lasts until its expiry time (sim seconds) -- a lazy value, not a per-tick countdown, so it ends at the same
     # moment however often this runs. A mood from an older save (remaining_ticks only) is given its expiry now.
-    if active_mood:
+    if active_mood and not active_mood.get("state"):
         now = _now_ts(c, world)
         if "expires_ts" not in active_mood:
             active_mood["expires_ts"] = now + (active_mood.get("remaining_ticks", 0) - 1) * TICK_RATE_SECONDS
@@ -259,118 +228,6 @@ def update_emotion(c, world=None):
         elif world is not None:
             from brain import agent_wake
             agent_wake.wake_at(c, world, active_mood["expires_ts"], "mood_ends")
-
-    # Check if a new mood should be triggered
-    if world and not c.get("mood"):
-        _maybe_trigger_mood(c, world)
-
-
-# ── mood triggering ───────────────────────────────────────────────────────────
-
-def _maybe_trigger_mood(c, world):
-    """
-    Scan mood_templates for any whose trigger conditions are met.
-    Activate the most impactful one (highest priority = most negative polarity).
-    """
-    templates = world.get("definitions", {}).get("mood_templates", {})
-    if not templates:
-        return
-    # Avoid immediately re-triggering a mood that just expired.
-    if "_mood_cooldown_until" in c and "_mood_cooldown_until_ts" not in c:     # an older save: in ticks
-        c["_mood_cooldown_until_ts"] = _now_ts(c, world) + ((c.pop("_mood_cooldown_until") or 0)
-                                                             - (world.get("tick", 0) or 0)) * TICK_RATE_SECONDS
-    if _now_ts(c, world) < (c.get("_mood_cooldown_until_ts") or float("-inf")):
-        from brain import agent_wake          # a new mood can come once the cooldown is over
-        agent_wake.wake_at(c, world, c["_mood_cooldown_until_ts"], "mood_cooldown")
-        return
-
-    body       = c.get("body", {})
-    stress     = float(c.get("stress", 0))
-    temp       = float(c.get("emotional_temperature", 20))
-    lt_needs   = c.get("lt_needs", {})
-
-    candidates = []
-    for mood_id, tmpl in templates.items():
-        triggers = tmpl.get("triggers", {})
-        if not _check_triggers(triggers, _stress_for(tmpl, c), temp, body, lt_needs, c):
-            continue
-        candidates.append((mood_id, tmpl))
-
-    if not candidates:
-        return
-
-    # Prefer negative moods over neutral, negative over positive, then by duration
-    polarity_rank = {"negative": 0, "neutral": 1, "positive": 2}
-    candidates.sort(key=lambda x: (
-        polarity_rank.get(x[1].get("polarity", "neutral"), 1),
-        -x[1].get("duration_ticks", 3600)
-    ))
-
-    chosen_id, chosen = candidates[0]
-    c["mood"] = {
-        "id":                         chosen_id,
-        "name":                       chosen.get("name", chosen_id),
-        "behavior_flags":             chosen.get("behavior_flags", []),
-        "need_modifiers":             chosen.get("need_modifiers", {}),
-        "emotional_temperature_range":chosen.get("emotional_temperature_range", [0, 100]),
-        "polarity":                   chosen.get("polarity", "neutral"),
-        "expires_ts":                 _now_ts(c, world) + chosen.get("duration_ticks", 3600) * TICK_RATE_SECONDS,
-        "started_ts":                 _now_ts(c, world),
-    }
-
-    # what it is about (emotion_causes): the heaviest grievance for an angry mood, else the mood itself
-    about = chosen.get("name", chosen_id)
-    if chosen.get("triggers", {}).get("grievance_active"):
-        g = max(c.get("grievances") or [{}], key=lambda g: g.get("weight", 0) or 0)
-        who = ((world.get("characters") or {}).get(g.get("caused_by")) or {}).get("name", "someone")
-        about = f"{who.split(' ')[0]}: {str(g.get('event_type') or 'what they did').replace('_', ' ')}"
-    _note_cause(c, max(0.0, c["mood"]["emotional_temperature_range"][0] - temp), about, world)
-
-    # Apply need modifiers immediately
-    _apply_mood_need_modifiers(c)
-    # Cooldown before another mood can trigger.
-    c["_mood_cooldown_until_ts"] = _now_ts(c, world) + chosen.get("duration_ticks", 3600) * TICK_RATE_SECONDS
-
-
-def _check_triggers(triggers, stress, temp, body, lt_needs, c):
-    for key, value in triggers.items():
-        if key == "stress_above"          and stress <= value:          return False
-        if key == "stress_below"          and stress >= value:          return False
-        if key == "sleep_debt_above"      and body.get("sleep_debt", 0) <= value: return False
-        if key == "sleep_debt_below"      and body.get("sleep_debt", 0) >= value: return False
-        if key == "fatigue_below"         and body.get("fatigue", 0) >= value:    return False
-        if key == "emotional_temperature_above" and temp <= value:      return False
-        # fun_need_low = play lt_need frustration > 0.65 (unsatisfied)
-        if key == "fun_need_low":
-            if lt_needs.get("play", {}).get("frustration", 0) <= 0.65: return False
-        # fun_need_high = play lt_need frustration < 0.4 (well satisfied)
-        if key == "fun_need_high":
-            if lt_needs.get("play", {}).get("frustration", 1) >= 0.4:  return False
-        # social_need_low = socialize lt_need frustration > 0.65
-        if key == "social_need_low":
-            if lt_needs.get("socialize", {}).get("frustration", 0) <= 0.65: return False
-        if key == "lt_need_romance_high":
-            nd = lt_needs.get("romance", {})
-            if nd.get("frustration", 0) < 0.4:                         return False
-        if key == "lt_need_socialize_high":
-            nd = lt_needs.get("socialize", {})
-            if nd.get("frustration", 0) < 0.4:                         return False
-        if key == "lt_need_adventure_high":
-            nd = lt_needs.get("adventure", {})
-            if nd.get("frustration", 0) < 0.35:                        return False
-        if key == "multiple_lt_needs_unmet":
-            unmet = sum(1 for nd in lt_needs.values() if nd.get("frustration", 0) > 0.5)
-            if unmet < 3:                                               return False
-        if key == "recent_positive_event" and not c.get("_recent_positive_event"): return False
-        if key == "negative_life_event"   and not c.get("_negative_life_event"):   return False
-        if key == "major_loss"            and not c.get("_major_loss"):             return False
-        if key == "social_failure"        and not c.get("_social_failure"):         return False
-        if key == "grievance_active":
-            if not c.get("grievances"):                                 return False
-            # A single minor grievance shouldn't keep someone furious forever:
-            # only a genuinely heavy one (or several compounding) qualifies.
-            if not any((g.get("weight", 0) or 0) >= 10 for g in c.get("grievances", [])): return False
-    return True
 
 
 def _apply_mood_need_modifiers(c):

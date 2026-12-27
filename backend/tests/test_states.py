@@ -1,0 +1,138 @@
+"""States and the traits they lend (systems/states.py). Run: python -m pytest -q tests/test_states.py"""
+import os
+import sys
+
+os.environ["COGNITION_MODE"] = "local"
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import pytest                                                  # noqa: E402
+
+from test_self_pity import DEFS, SP, ST, T, wc                 # noqa: E402,F401
+from brain import emotion as EM, intentions as BI              # noqa: E402
+from brain.memory import store_memory                          # noqa: E402
+from systems import coping, personality_profile as PP          # noqa: E402
+
+
+def _in(c, w, **pity):
+    if "level" in pity:
+        SP.of(c)["level"] = pity["level"]
+    ST.update(c, w)
+    return set(c["states"])
+
+
+def test_every_state_is_made_of_things_that_exist():
+    d = ST.data()
+    traits = set(d["trait_effects"]) | set(d["trait_means"]) | set(DEFS["trait_templates"])
+    for sid, s in d["states"].items():
+        assert set(s["from"]) <= set(ST.FACTORS), sid
+        assert s["leave"] < s["enter"] <= sum(p for p in s["from"].values() if p > 0), sid
+        assert set(s["dynamic_traits"]) <= traits and all(t in d["trait_means"] for t in s["dynamic_traits"]), sid
+    assert not ST.RETIRED & set(DEFS["trait_templates"])
+
+
+def test_sad_starts_high_ends_lower_and_takes_its_traits_with_it(wc):
+    w, c, _ = wc
+    assert "sad" not in _in(c, w, level=55)
+    assert "sad" in _in(c, w, level=70) and "self_destructive" in c["dynamic_traits"]
+    assert "sad" in _in(c, w, level=55)                         # no flicker: it takes less to stay than to start
+    assert c["mood"]["id"] == "sad"
+    EM.update_emotion(c, w)
+    assert c["emotion"] == "sad" and c["mood"]["id"] == "sad"
+    assert "sad" not in _in(c, w, level=30) and "self_destructive" not in c["dynamic_traits"]
+    assert c["traits"] == [] and (c["mood"] or {}).get("id") != "sad"
+
+
+def test_depressed_is_a_stronger_sad_made_of_more(wc):
+    w, c, _ = wc
+    _in(c, w, level=80)
+    sad = {k: ST.lean(c, k) for k in ("substances", "chores", "quarrel")}
+    c["_stress_slow"] = 80
+    c["lt_needs"] = {k: {"frustration": 0.9} for k in ("creative", "nature", "learning")}
+    held = _in(c, w)
+    assert "depressed" in held and "sad" not in held and c["mood"]["id"] == "depressed"
+    assert ST.lean(c, "substances") > sad["substances"] > 1 > sad["chores"] > ST.lean(c, "chores") and ST.lean(c, "quarrel") > sad["quarrel"]
+    SP.of(c)["level"] = 0
+    c["states"], c["mental_health"] = {}, ["depression"]
+    assert "depressed" in _in(c, w)                             # the illness, without any self-pity
+    c["mental_health"] = []
+    assert "depressed" not in _in(c, w, level=0)                # unmet needs and stress alone don't make it
+
+
+def test_self_destructive_makes_drink_likelier_for_adults_not_the_young(wc):
+    w, c, _ = wc
+    before = coping.susceptibility(c, w)
+    _in(c, w, level=80)
+    assert coping.susceptibility(c, w) > before * 1.4
+    c["age"] = 15
+    _in(c, w)
+    assert "sad" in c["states"] and "self_destructive" not in c["dynamic_traits"] and ST.lean(c, "substances") == 1
+
+
+def test_anger_can_build_out_of_contentment(wc):
+    w, c, _ = wc
+    _in(c, w)
+    assert c["mood"]["id"] in ("energized", "focused", "content")
+    c["grievances"] = [{"caused_by": "robert", "weight": 20, "event_type": "insult"}]
+    c["emotional_temperature"] = EM._clamp_to_mood(c, 85)
+    assert c["emotional_temperature"] == 85 and "furious" in _in(c, w)
+    assert not any(ST.data()["states"][s]["polarity"] == "positive" for s in c["states"])
+    c["emotional_temperature"] = 30
+    assert "furious" not in _in(c, w)                           # and it passes
+
+
+def test_the_moods_that_never_happened(wc):
+    w, c, r = wc
+    c["emotional_temperature"] = 30
+    store_memory(c, "I got the promotion!", importance=0.8, tags=["promotion"], tick=T)
+    assert "cheerful" in _in(c, w)
+    w["tick"] = T + 4 * 3600
+    assert "cheerful" not in _in(c, w)
+    store_memory(c, "I fell over in front of everyone", importance=0.5, tags=["embarrassed"], tick=w["tick"])
+    assert "embarrassed" in _in(c, w)
+    c["relationships"] = {"robert": {"kinship": "sibling"}}
+    store_memory(c, "Robert died", importance=0.9, tags=["death"], people=["robert"], tick=w["tick"])
+    assert "grieving" in _in(c, w) and c["mood"]["id"] == "grieving"
+    w["tick"] += 13 * 86400
+    assert "grieving" not in _in(c, w)
+
+
+def test_what_matters_shifts_with_the_state(wc):
+    w, c, _ = wc
+
+    def prio(cat, t="x"):
+        c["active_intentions"] = []
+        i = {"type": t, "category": cat, "priority": 50, "reason": "r"}
+        BI.add_intention(c, i)
+        BI.add_intention(c, i)                                  # raised again: counted once
+        return c["active_intentions"][0]["priority"]
+    c["states"], c["dynamic_traits"] = {}, []
+    assert prio("social") == prio("leisure") == 50
+    c["lt_needs"] = {"socialize": {"frustration": 0.95}}
+    assert "lonely" in _in(c, w) and prio("social") == 60
+    c["lt_needs"] = {}
+    _in(c, w, level=80)
+    assert prio("social") < 50 and prio("survival") == 50 and prio("social", "apologize") == 50
+
+
+def test_traits_that_are_states_leave_the_personality(wc):
+    w, c, _ = wc
+    c["traits"], c["personality_traits"] = ["loyal", "self_destructive"], ["moody"]
+    PP.track(c, w)
+    assert c["traits"] == ["loyal"] and c["personality_traits"] == []
+    assert any("self_destructive" in (e.get("removed") or []) for e in c["trait_log"])
+    n = len(c["trait_log"])
+    PP.track(c, w)
+    assert len(c["trait_log"]) == n
+
+
+def test_the_directors_own_traits_for_a_state_and_what_the_ai_is_told(wc):
+    from llm import talk_script
+    w, c, r = wc
+    c["mood_traits"] = {"sad": ["sarcastic"]}
+    _in(c, w, level=70)
+    assert "sarcastic" in c["dynamic_traits"]
+    said = "\n".join(PP.prompt_lines(c) + talk_script.person(c, w, r))
+    assert "sarcastic" in said and "a drink too many" in said and "self_destructive" not in said and "self destructive" not in said
+    v = {s["id"]: s for s in PP.read(c, w)["states"]}
+    assert v["sad"]["in"] and v["sad"]["made_of"][0]["what"] == "self pity" and not v["furious"]["in"]

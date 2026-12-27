@@ -6,7 +6,7 @@ systems/personality_profile.py -- the parts of a character's personality a direc
                              with c["traits"] everywhere
     c["trait_log"]           every change to either list: [{tick, when, list, added, removed, why}], newest last
     c["mood_traits"]         {mood_id: [tags]} -- traits that show only while the character is in that mood
-                             (mood ids: definitions["mood_templates"], brain/emotion.py)
+                             (mood ids: the states of systems/states.py)
     c["speech_quirks"]       [tags] -- how they talk ("says 'like' a lot", "never swears", "trails off")
     c["insecurities"]        [tags] -- what they are insecure about ("their weight", "being smart enough")
     c["confidence_sources"]  [tags] -- what their self-confidence rests on ("their looks", "being a good parent")
@@ -75,6 +75,8 @@ def keep_age_fitting(c, world):
 
 def track(c, world):
     """Catch any change to the trait lists made without note_trait_change (called every tick per character)."""
+    from systems.states import retire
+    retire(c, world)
     keep_age_fitting(c, world)
     seen = c.get("_traits_seen")
     if not isinstance(seen, dict):                     # first look at this character: what they start with is no change
@@ -104,9 +106,11 @@ def set_traits(c, world, traits, why):
 
 
 def mood_traits_now(c):
-    """The traits that show in the character's current mood (none without a mood or a table entry for it)."""
+    """The traits their states lend them right now (systems/states.py), with what the director wrote for the one that
+    shows."""
     mood = (c.get("mood") or {}).get("id")
-    return _clean((c.get("mood_traits") or {}).get(mood)) if mood else []
+    own = _clean((c.get("mood_traits") or {}).get(mood)) if mood else []
+    return own + [t for t in c.get("dynamic_traits") or [] if t not in own]
 
 
 def effective_traits(c):
@@ -123,8 +127,9 @@ def prompt_lines(c):
     lines = []
     mt = mood_traits_now(c)
     if mt:
+        from systems.states import means
         name = (c.get("mood") or {}).get("name") or (c.get("mood") or {}).get("id")
-        lines.append(f"In this {str(name).lower()} mood it shows that you are also: {', '.join(mt)}.")
+        lines.append(f"In this {str(name).lower()} mood it shows that you are also: {', '.join(means(t) for t in mt)}.")
     q = _clean(c.get("speech_quirks"))
     if q:
         lines.append(f"Quirks in the way you talk (let them show in what you say): {', '.join(q)}.")
@@ -148,7 +153,8 @@ def apply_template(c, template):
 
 def read(c, world):
     """Everything the persona editor shows."""
-    moods = (world.get("definitions") or {}).get("mood_templates") or {}
+    from systems.states import data
+    moods = data(world).get("states") or {}
     return {
         "id": c.get("id"), "name": c.get("name"),
         "traits": list(c.get("traits") or []),
@@ -164,6 +170,7 @@ def read(c, world):
         "summary": _summary(c, world),
         "inspiration": _inspiration(c),
         "self_pity": _self_pity(c, world),
+        "states": _states(c, world),
         **_llm_profile_fields(c),
     }
 
@@ -180,6 +187,11 @@ def _trait_info(c, world):
 def _inspiration(c):
     from systems.inspiration import view
     return view(c)
+
+
+def _states(c, world):
+    from systems.states import view
+    return view(c, world)
 
 
 def _self_pity(c, world):

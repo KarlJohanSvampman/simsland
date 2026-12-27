@@ -35,7 +35,7 @@ LIKELIER = {
     "nature": {"nature_lover", "calm", "spiritual", "compassionate"},
     "release": {"high_libido", "sexually_confident", "promiscuous", "hedonistic", "flirtatious"},
     "longing": {"romantic", "sexually_repressed", "sexually_insecure", "lonely", "infatuation_prone"},
-    "hardship": {"melancholic", "cynical", "pessimistic", "self_destructive", "sensitive", "dramatic", "anxious"},
+    "hardship": {"melancholic", "cynical", "pessimistic", "sensitive", "dramatic", "anxious"},
 }
 LOW, HIGH = 20.0, 90.0
 STEP_S = 30

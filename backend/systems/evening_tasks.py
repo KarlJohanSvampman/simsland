@@ -42,7 +42,8 @@ def latest_end(age):
 
 
 def wfh_chance(c):
-    traits = set(c.get("traits") or []) | set(c.get("personality_traits") or [])
+    from systems.states import now
+    traits = now(c)
     chance = WFH_CHANCE + 0.15 * bool(traits & set(WFH_KEEN)) - 0.15 * bool(traits & set(WFH_SLACK))
     return max(0.0, min(0.8, chance))
 

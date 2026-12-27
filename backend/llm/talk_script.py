@@ -68,11 +68,7 @@ _INTERNAL_TRAIT = re.compile(r"^(cognition|exercise|diet|sleep)_|_(balanced|cons
 
 def _traits(c):
     """Personality traits as words -- not the internal tags ("cognition_logical", "exercise_consistent")."""
-    try:
-        from systems.personality_profile import effective_traits
-        found = list(effective_traits(c))
-    except Exception:                                     # noqa: BLE001
-        found = list(c.get("traits") or [])
+    found = list(dict.fromkeys([*(c.get("traits") or []), *(c.get("personality_traits") or [])]))
     return [t for t in found if not _INTERNAL_TRAIT.search(str(t))][:8]
 
 
@@ -209,6 +205,11 @@ def person(c, world, other):
     t = _traits(c)
     if t:
         lines.append("Personality: " + ", ".join(str(x).replace("_", " ") for x in t))
+    from systems.personality_profile import mood_traits_now
+    from systems.states import means
+    for_now = mood_traits_now(c)                          # what the state they're in lends them (systems/states.py)
+    if for_now:
+        lines.append("Just now also: " + ", ".join(means(x, world) for x in for_now))
     try:                                                  # what the director wrote about them, approved or changed
         from systems.conversation_review import for_the_writer
         lines.extend(for_the_writer(c))

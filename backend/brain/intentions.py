@@ -340,13 +340,13 @@ def add_intention(
         0
     )
 
-    # feeling sorry for themselves: the chores can wait (systems/self_pity.py)
-    if not intention.get("_slack"):
-        from systems.self_pity import slack
-        off = slack(c, intention)
+    # what state they're in makes some things matter less or more: chores, fun, company (systems/states.py)
+    if "_leaned" not in intention:
+        from systems.states import priority as state_priority
+        off = state_priority(c, intention)
         if off:
-            intention["_slack"] = off
-            intention["priority"] = max(5, intention["priority"] - off)
+            intention["_leaned"] = off
+            intention["priority"] = max(5, intention["priority"] + off)
 
     # Per the user's explicit ask: every intention gets a unique priority the
     # first time it's created, so the whole list is strictly ordered from the

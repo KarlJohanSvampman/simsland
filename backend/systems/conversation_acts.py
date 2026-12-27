@@ -415,8 +415,8 @@ def score(c, other, world, replying_to=None, s=None):
         put("comfort", 2.0 + 2.0 * s["empathy"] + 1.0 * max(0.0, s["warmth"]),
             f"how they're feeling -- they seem {s['their_emotion']}", "they need someone")
 
-    # feeling sorry for themselves (systems/self_pity.py): quicker to blame, and defensive when something is put to them
-    from systems.self_pity import edge
+    # sad, furious, irritable...: quicker to blame, and defensive when something is put to them (systems/states.py)
+    from systems.states import edge
     e = edge(c)
     if e:
         def lean(act, by, topic, why):

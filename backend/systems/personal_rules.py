@@ -107,9 +107,9 @@ def service(c, world):
             if not notes:
                 c.pop("_rules_due", None)
             return
-        from systems.personality_profile import effective_traits
+        lasting = list(dict.fromkeys([*(c.get("traits") or []), *(c.get("personality_traits") or [])]))   # not a passing state's
         from llm.personal_rules import build_prompt, propose
-        prompt = build_prompt(c.get("name") or c["id"], c.get("age"), effective_traits(c), c.get("speech_quirks") or [],
+        prompt = build_prompt(c.get("name") or c["id"], c.get("age"), lasting, c.get("speech_quirks") or [],
                               [r["text"] for r in rules(c, "approved") + rules(c, "proposed")],
                               [r["text"] for r in rules(c, "rejected")][-REJECTED_SHOWN:], notes)
         ask = c["_rules_ask"] = {"n": (c.get("_rules_seq") or 0) + 1, "tick": tick, "note_ids": [n["id"] for n in notes],

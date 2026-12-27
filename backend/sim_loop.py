@@ -93,6 +93,7 @@ import systems.household_budget  # noqa: F401 -- the monthly savings transfer, a
 import systems.formal_suggestions  # noqa: F401 -- household meetings and votes
 import systems.life_plans  # noqa: F401 -- long-term plans: funding, carrying out, ideas
 import systems.self_pity  # noqa: F401 -- feeling sorry for themselves: what adds to it, what it does, getting help
+import systems.states  # noqa: F401 -- sad, depressed, cheerful...: what adds up to it, and the traits it lends for a while
 import systems.hobby_time  # noqa: F401 -- hobbies meet the weekly needs: someone free goes and does theirs
 import systems.leisure  # noqa: F401 -- lessons, groups and teams; anyone not yet planned this week (hourly)
 import systems.privacy  # noqa: F401 -- bathroom / bedroom doors locked from inside for private things (every 2 sim-seconds)

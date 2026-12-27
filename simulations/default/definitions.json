@@ -31729,58 +31729,6 @@
       "belief_modifiers": [],
       "conditions": []
     },
-    "moody": {
-      "name": "Moody",
-      "polarity": "negative",
-      "description": "Mood shifts unpredictably; hard to read and difficult to rely on emotionally.",
-      "need_modifiers": {
-        "fun": -0.05,
-        "stress": 0.1
-      },
-      "skill_modifiers": {},
-      "behavior_flags": [
-        "moody"
-      ],
-      "descriptions": {
-        "positive": "Even so, it isn't without an upside: Mood shifts unpredictably; hard to read and difficult to rely on emotionally.",
-        "negative": "Left unchecked, it becomes a real liability: Mood shifts unpredictably; hard to read and difficult to rely on emotionally.",
-        "balanced": "Mood shifts unpredictably; hard to read and difficult to rely on emotionally."
-      },
-      "learn_chance": {
-        "balanced": 13,
-        "logical": 12,
-        "self_aware": 15
-      },
-      "cognitive_modifiers": [],
-      "belief_modifiers": [],
-      "conditions": []
-    },
-    "nervous": {
-      "name": "Nervous",
-      "polarity": "negative",
-      "description": "Experiences heightened anxiety in uncertain or social situations.",
-      "need_modifiers": {
-        "stress": 0.15,
-        "social": -0.05
-      },
-      "skill_modifiers": {},
-      "behavior_flags": [
-        "nervous"
-      ],
-      "descriptions": {
-        "positive": "Even so, it isn't without an upside: Experiences heightened anxiety in uncertain or social situations.",
-        "negative": "Left unchecked, it becomes a real liability: Experiences heightened anxiety in uncertain or social situations.",
-        "balanced": "In practice: Experiences heightened anxiety in uncertain or social situations."
-      },
-      "learn_chance": {
-        "balanced": 13,
-        "logical": 12,
-        "self_aware": 12
-      },
-      "cognitive_modifiers": [],
-      "belief_modifiers": [],
-      "conditions": []
-    },
     "indecisive": {
       "name": "Indecisive",
       "polarity": "negative",
@@ -31874,35 +31822,6 @@
         "balanced": 13,
         "logical": 12,
         "self_aware": 12
-      },
-      "cognitive_modifiers": [],
-      "belief_modifiers": [],
-      "conditions": []
-    },
-    "apathetic": {
-      "name": "Apathetic",
-      "polarity": "negative",
-      "description": "Lacks motivation or interest; indifferent to most outcomes.",
-      "need_modifiers": {
-        "fun": -0.15,
-        "energy": 0.1
-      },
-      "skill_modifiers": {
-        "fitness": -0.05
-      },
-      "behavior_flags": [
-        "apathetic",
-        "lazy"
-      ],
-      "descriptions": {
-        "positive": "There's a version of this that serves them: Lacks motivation or interest; indifferent to most outcomes.",
-        "negative": "It has a cost that's easy to underestimate: Lacks motivation or interest; indifferent to most outcomes.",
-        "balanced": "Plainly put: Lacks motivation or interest; indifferent to most outcomes."
-      },
-      "learn_chance": {
-        "balanced": 13,
-        "logical": 12,
-        "self_aware": 15
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
@@ -32304,34 +32223,6 @@
         "positive": "It can work in their favor under the right circumstances: Fixates on people or ideas to the detriment of balance and wellbeing.",
         "negative": "There's a sharper edge to it than it first appears: Fixates on people or ideas to the detriment of balance and wellbeing.",
         "balanced": "Plainly put: Fixates on people or ideas to the detriment of balance and wellbeing."
-      },
-      "learn_chance": {
-        "balanced": 13,
-        "logical": 12,
-        "self_aware": 15
-      },
-      "cognitive_modifiers": [],
-      "belief_modifiers": [],
-      "conditions": []
-    },
-    "defeatist": {
-      "name": "Defeatist",
-      "polarity": "negative",
-      "description": "Gives up easily; assumes failure before properly attempting a task.",
-      "need_modifiers": {
-        "fun": -0.1
-      },
-      "skill_modifiers": {
-        "fitness": -0.05
-      },
-      "behavior_flags": [
-        "defeatist",
-        "pessimistic"
-      ],
-      "descriptions": {
-        "positive": "Even so, it isn't without an upside: Gives up easily; assumes failure before properly attempting a task.",
-        "negative": "Left unchecked, it becomes a real liability: Gives up easily; assumes failure before properly attempting a task.",
-        "balanced": "Gives up easily; assumes failure before properly attempting a task."
       },
       "learn_chance": {
         "balanced": 13,
@@ -33098,27 +32989,6 @@
         "positive": "There's a version of this that serves them: Experiences intense guilt or shame around sexuality and intimate desires.",
         "negative": "There's a sharper edge to it than it first appears: Experiences intense guilt or shame around sexuality and intimate desires.",
         "balanced": "In practice: Experiences intense guilt or shame around sexuality and intimate desires."
-      },
-      "learn_chance": {
-        "balanced": 13,
-        "logical": 12,
-        "self_aware": 15
-      },
-      "cognitive_modifiers": [],
-      "belief_modifiers": [],
-      "conditions": []
-    },
-    "self_destructive": {
-      "name": "Self-Destructive",
-      "polarity": "negative",
-      "description": "Prone to behaviour that causes harm to oneself, often as a coping mechanism.",
-      "behavior_flags": [
-        "self_destructive"
-      ],
-      "descriptions": {
-        "positive": "Even so, it isn't without an upside: Prone to behaviour that causes harm to oneself, often as a coping mechanism.",
-        "negative": "It has a cost that's easy to underestimate: Prone to behaviour that causes harm to oneself, often as a coping mechanism.",
-        "balanced": "Plainly put: Prone to behaviour that causes harm to oneself, often as a coping mechanism."
       },
       "learn_chance": {
         "balanced": 13,

@@ -109,7 +109,7 @@ def _clamp(x, lo=0.0, hi=1.0):
 
 def _trait_set(c):
     return set(c.get("traits", []) or []) | set(c.get("personality_traits", []) or []) | \
-           set(c.get("physical_traits", []) or [])
+           set(c.get("physical_traits", []) or []) | set(c.get("dynamic_traits") or [])
 
 
 def _household_adults(c, world):
