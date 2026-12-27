@@ -768,6 +768,18 @@ ACTIVITIES = {
     # Zone-scoped, not prop-scoped -- "clean wherever you currently are"
     # has no single prop to walk to. no_target tells start_activity() to
     # skip begin_interaction()'s anchor search entirely (see there).
+    # a hobby of theirs, at home (systems/hobby_time.py: act["hobby"], act["label"], and how long)
+    "do_hobby": {
+
+        "no_target": True,
+
+        "base_duration_minutes": 60,
+
+        "interruptible": True,
+
+        "category": "leisure"
+    },
+
     "clean_floors": {
 
         "no_target": True,

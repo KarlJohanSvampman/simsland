@@ -341,11 +341,19 @@ def generate_lt_need_intentions(c, world):
             # A full list: adding it would only push it (or another low want) straight back off at the next cap
             # (brain/agent_loop.py) -- live, the four leisure wants came and went together every few seconds to minutes.
             continue
+        # how they'd go about it: a hobby of theirs more often than not (systems/hobby_time.py), and for something
+        # creative how inspired they are (systems/inspiration.py)
+        from systems import hobby_time, inspiration
+        hobby_time.choose(c, world, need_id)
+        extra = hobby_time.say(c, world, need_id)
+        if need_id == "creative":
+            priority += int((inspiration.level(c) - 50) / 5)          # -6 .. +10
+            extra += inspiration.say(c)
         add_intention(c, {
             "type":     cfg["type"],
             "category": cfg["category"],
             "priority": priority,
-            "reason":   f"You've been neglecting {cfg['label']} lately -- you want to make time for it." + say(c, world, need_id),
+            "reason":   f"You've been neglecting {cfg['label']} lately -- you want to make time for it." + extra + say(c, world, need_id),
             "source":   "lt_need",
         })
 
@@ -358,6 +366,7 @@ def reset_weekly_counts(c):
 
 # ── NEEDS MET BY HOW AN ACTIVITY WAS SPENT ───────────────────────────────────
 
+MADE_SOMETHING = ("paint", "write", "make_drawing", "sing_karaoke")       # met the creative need all along, uncounted
 SPENT_MIN_S = 300          # an activity this long or longer counts
 NOT_ME_TIME = {"use_toilet", "use_toilet_bowels", "take_shower", "take_bath", "brush_teeth", "wash_hands", "sleep",
                "work", "work_from_home", "work_video_call", "work_phone_call", "do_homework", "homework",
@@ -369,6 +378,11 @@ def satisfy_from_activity(c, world, act, activity_type):
     """Time outdoors and time alone are met by WHERE and WITH WHOM something was done, not by an activity of their own.
     Live (2026-12-04): nothing satisfied "nature" or "solitude" at all, so outdoor_time and seek_solitude could only
     ever be dropped (34 and 46 of them)."""
+    if activity_type == "do_hobby":
+        from systems.hobby_time import activity_done
+        activity_done(c, world, act)
+    elif activity_type in MADE_SOMETHING:
+        satisfy_lt_need(c, "creative", world, via=activity_type)
     if (act.get("duration") or 0) < SPENT_MIN_S:
         return
     try:
@@ -411,6 +425,9 @@ def lt_needs_tick(c, world):
     """One 30-second step of a character's long-term needs: frustration moves toward its target, and the wants it
     raises become intentions."""
     update_lt_needs(c, world)
+    if (c.get("lt_needs") or {}).get("creative"):
+        from systems.inspiration import tick as inspiration_tick
+        inspiration_tick(c, world)
     generate_lt_need_intentions(c, world)
 
 

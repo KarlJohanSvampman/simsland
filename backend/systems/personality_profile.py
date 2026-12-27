@@ -162,6 +162,7 @@ def read(c, world):
         "trait_notes": dict(c.get("trait_notes") or {}),
         "trait_info": _trait_info(c, world),
         "summary": _summary(c, world),
+        "inspiration": _inspiration(c),
         **_llm_profile_fields(c),
     }
 
@@ -173,6 +174,11 @@ def _trait_info(c, world):
     return {t: {"name": d.get("name", t), "polarity": d.get("polarity"), "description": d.get("description")}
             for t, d in ((world.get("definitions") or {}).get("trait_templates") or {}).items()
             if not (young and t in SEXUAL_TRAITS)}
+
+
+def _inspiration(c):
+    from systems.inspiration import view
+    return view(c)
 
 
 def _summary(c, world):
@@ -207,6 +213,9 @@ def update(c, world, payload, why="set by hand"):
         c["trait_notes"] = {str(t): str(v).strip()[:300] for t, v in (payload["trait_notes"] or {}).items()
                             if t in have and str(v or "").strip()}
     keep_age_fitting(c, world)
+    if "inspiration_sources" in payload:
+        from systems.inspiration import set_sources
+        set_sources(c, payload["inspiration_sources"])
     if "summary" in payload:
         from systems.character_summary import save as save_summary
         save_summary(c, world, payload["summary"])

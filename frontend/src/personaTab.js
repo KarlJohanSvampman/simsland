@@ -137,6 +137,13 @@ function render() {
     <h4>Self-confidence rests on</h4>
     ${chipEditor("confidence_sources", d.confidence_sources, "add a source…")}
 
+    <h4>What inspires them</h4>
+    <p class="hint">Inspired right now: ${esc(d.inspiration?.level ?? "?")} of 100. The more inspired, the more they want to create something. Pick up to ${esc(d.inspiration?.most ?? 3)}.</p>
+    <div class="btns">${Object.entries(d.inspiration?.all || {}).map(([id, t]) => {
+      const on = d.inspiration.sources.includes(id);
+      return `<button data-inspire="${esc(id)}" aria-pressed="${on}" ${on ? 'style="background:#1f6feb;color:#fff"' : ""} ${!on && d.inspiration.sources.length >= d.inspiration.most ? "disabled" : ""}>${esc(t)}</button>`;
+    }).join("")}</div>
+
     <h4>Traits that show in a mood</h4>
     <p class="hint">Shown to the model only while they are in that mood${d.current_mood ? ` (now: ${esc(d.current_mood)})` : ""}.</p>
     ${moods.map((m) => `
@@ -151,7 +158,7 @@ function render() {
 
 async function save() {
   const d = state.data;
-  const body = { traits: d.traits, personality_traits: d.personality_traits, trait_notes: d.trait_notes, speech_quirks: d.speech_quirks, insecurities: d.insecurities,
+  const body = { traits: d.traits, personality_traits: d.personality_traits, trait_notes: d.trait_notes, inspiration_sources: d.inspiration?.sources, speech_quirks: d.speech_quirks, insecurities: d.insecurities,
                  confidence_sources: d.confidence_sources, mood_traits: d.mood_traits,
                  llm_profile: d.llm_profile || "" };
   if (state.useSummary || d.summary?.saved) body.summary = state.summary;
@@ -211,6 +218,13 @@ function wire(el) {
     }
     if (e.target.closest("[data-save]")) save();
     if (e.target.closest("[data-prose]")) prose();
+    const ins = e.target.closest("[data-inspire]");
+    if (ins) {
+      const s = state.data.inspiration, id = ins.dataset.inspire;
+      s.sources = s.sources.includes(id) ? s.sources.filter((x) => x !== id) : [...s.sources, id];
+      state.dirty = true;
+      render();
+    }
     if (e.target.closest("[data-compile]")) {
       state.summary = state.data.summary?.compiled || "";
       if (state.data.summary?.saved) state.dirty = true;

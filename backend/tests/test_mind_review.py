@@ -276,7 +276,7 @@ def test_the_need_stays_and_only_a_way_of_meeting_it_goes(wc):
     w, c = wc
     LT = _outlet(w, c)
     i = MR.view(c, w)["intentions"][0]
-    assert i["key"] == "creative_outlet|" and [x["id"] for x in i["need"]["ways"]] == ["listen_to_music", "play_instrument", "dance"]
+    assert i["key"] == "creative_outlet|" and [x["id"] for x in i["need"]["ways"]][:3] == ["listen_to_music", "play_instrument", "dance"]
     r = MR.review(c, w, "intention", "creative_outlet|", "disapprove", reason="out_of_character", comment="he has two left feet",
                   ways=["dance"], when="never")
     assert c["active_intentions"][0]["type"] == "creative_outlet"             # still there
@@ -290,7 +290,8 @@ def test_the_need_stays_and_only_a_way_of_meeting_it_goes(wc):
     assert c["lt_needs"]["creative"]["frustration"] < 0.5                     # ... an instrument does
     LT = _outlet(w, c)
     with pytest.raises(ValueError):                                           # one way must be left
-        MR.review(c, w, "intention", "creative_outlet|", "disapprove", ways=["listen_to_music", "play_instrument"], when="never")
+        MR.review(c, w, "intention", "creative_outlet|", "disapprove", when="never",
+                  ways=[x["id"] for x in i["need"]["ways"] if x["id"] != "dance"])
     with pytest.raises(ValueError):
         MR.review(c, w, "intention", "creative_outlet|", "disapprove", ways=["dance"])     # when?
     MR.undo(c, w, r["id"])
