@@ -9,10 +9,10 @@ Review tab (frontend/src/reviewTab.js):
     GET  /admin/mind/{id}/conversations   their conversations, the latest first: every line, and why it was started
     POST /admin/mind/{id}/line            {conv_id, tick, speaker, utterance, better?, comment?}: a line replaced, or (without
                                           "better") taken out; teaches whoever said it (systems/conversation_review.py)
-    POST /admin/mind/{id}/conversation    {conv_id, comment, reason?, teach_all?}: it never happened; comment is required
+    POST /admin/mind/{id}/conversation    {conv_id, comment, reason?, teach_all?, never?}: it never happened; comment is required
     GET  /admin/mind/{id}/options         ?kind=&key=   what there was to choose from
     POST /admin/mind/{id}/review          {kind, key, verdict, reason?, comment?, better?, ranking?, scope?, tag?, also_existing?,
-                                           teach_all?}
+                                           teach_all?, when?, circumstances?, condition?, ways?}
     POST /admin/mind/{id}/undo/{review}
 """
 
@@ -40,6 +40,10 @@ class ReviewIn(BaseModel):
     tag: str | None = None
     also_existing: bool = False
     teach_all: bool = False
+    when: str = "circumstances"
+    circumstances: list[str] = []
+    condition: str = ""
+    ways: list[str] = []
 
 
 class LineIn(BaseModel):
@@ -56,6 +60,7 @@ class ConversationIn(BaseModel):
     comment: str
     reason: str | None = None
     teach_all: bool = True
+    never: bool = False
 
 
 def _char(world, cid):

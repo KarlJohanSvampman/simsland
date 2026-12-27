@@ -92,22 +92,39 @@ function openForm(key, verdict) {
   let shown = opts.slice(0, RANKED);
   const self = opts.find((o) => o.key === key);
   if (self && !shown.includes(self)) shown = [...shown.slice(0, RANKED - 1), self];
-  S.form = { kind, key, verdict, reason: null, comment: "", better: "", rank: shown, moved: false, all: true, label: item.label, scope: "similar", tag: item.tags?.[0] || "", also: false };
+  S.form = { kind, key, verdict, reason: null, comment: "", better: "", rank: shown, moved: false, all: false, when: "circumstances", circ: [], condition: "", ways: [], scope: "similar", tag: item.tags?.[0] || "", also: false };
   S.error = null;
 }
 
-// Who learns from it. On unless you say otherwise; a bug teaches nobody.
+// Who learns from it: this sim, unless you tick it (for a whole conversation it starts ticked). A bug teaches nobody.
 function teachBox() {
-  const f = S.form, name = esc(f.who || S.data.name);
+  const f = S.form;
   if (f.reason === "broken_logic") return "";
-  const personal = f.all && ["out_of_character", "contradicts"].includes(f.reason);
-  const what = f.kind === "conversation" ? "Your reason becomes a guideline for every sim."
-    : f.verdict === "approve" ? "Your comment and your order count for every sim."
-    : f.kind === "memory" ? (f.scope === "one" ? "Your comment becomes a guideline for every sim." : "No sim will remember this kind of thing until you undo it.")
-    : S.data.intentions.find((x) => x.key === f.key)?.comes_back && f.kind === "intention" ? "It's a real need, so nobody is kept from it. Your comment becomes a guideline for every sim."
-    : "Every sim is kept from this for a day, not only this one.";
   return `<div><label class="teach"><input type="checkbox" data-f="all" data-redraw ${f.all ? "checked" : ""}> Teach all sims</label>
-    <p class="hint">${f.all ? what : `Only ${name} learns from it.`}${personal ? ` "${esc(S.data.reasons[f.reason])}" is usually about one sim: untick this to teach only ${name}.` : ""}</p></div>`;
+    <p class="hint">${f.all ? "Counts for every sim." : `Only ${esc(f.who || S.data.name)} learns from it.`}</p></div>`;
+}
+
+// A need that can be met in several ways: it stays, and so does the intention -- only some ways don't count for them.
+function waysBox(item) {
+  const f = S.form;
+  return `<div><label>What shouldn't be a way to meet this need (${esc(item.need.name)})?</label><div class="row">${item.need.ways.map((w) =>
+    `<button data-way="${esc(w.id)}" class="${f.ways.includes(w.id) ? "on" : ""}" aria-pressed="${f.ways.includes(w.id)}" ${w.out ? "disabled" : ""}>${esc(w.label)}${w.out ? " (excluded)" : ""}</button>`).join("")}</div>
+    <p class="hint">${f.ways.length ? "The need stays, and they look for another way. They can still do this for other reasons." : "Choose none to remove the intention this once. The need stays, so it may come back."}</p></div>`;
+}
+
+// When isn't it wanted? Nothing runs out by itself.
+function whenBox(item) {
+  const f = S.form;
+  if (item.need && !f.ways.length) return "";
+  if (item.comes_back && !f.ways.length) return '<p class="hint">This is a real need, so it comes back while it lasts. What you write is still told to them.</p>';
+  const picks = S.data.circumstances.map((o) => `<button data-circ="${esc(o.id)}" class="${f.circ.includes(o.id) ? "on" : ""}" aria-pressed="${f.circ.includes(o.id)}">${esc(o.label)}${o.now ? ' <span class="sub">(now)</span>' : ""}</button>`).join("");
+  const ways = f.ways.length > 0;
+  return `<div><label>${ways ? "When doesn't it count?" : "When shouldn't they?"}</label><div class="row">
+    ${(ways ? [["never", "Always"], ["circumstances", "Only in certain circumstances"]] : [["circumstances", "In certain circumstances"], ["never", "Never"]]).map(([id, t]) => `<button data-when="${id}" class="${f.when === id ? "on" : ""}" aria-pressed="${f.when === id}">${t}</button>`).join("")}</div>
+    ${f.when === "never" ? '<p class="hint">Until you undo it.</p>' : `<div class="row" style="margin-top:8px">${picks}</div>
+      <p class="hint">${!f.circ.length && ways ? "Choose at least one." : f.circ.length ? "Whenever this is so. Of the same sort, any one is enough; different sorts must all be true." : "Nothing chosen: it's removed this once, and may come back."}</p>
+      <input type="text" data-f="condition" aria-label="Other circumstances, in your own words" placeholder="or in your own words: when they just argued" value="${esc(f.condition)}">
+      <p class="hint">Your own words are told to them, but the sim can't check them.</p>`}</div>`;
 }
 
 const sendRow = (text, off = false) => `<div class="row"><button class="go" data-send ${S.busy || off ? "disabled" : ""}>${text}</button>
@@ -141,7 +158,9 @@ function form(item) {
     <ol class="rank">${f.rank.map((o, i) => `<li class="${o.key === f.key ? "this" : ""}"><span>${i + 1}. ${esc(o.label)}</span>
       <button data-up="${i}" ${i ? "" : "disabled"} aria-label="Move ${esc(o.label)} up">▲</button>
       <button data-down="${i}" ${i < f.rank.length - 1 ? "" : "disabled"} aria-label="Move ${esc(o.label)} down">▼</button></li>`).join("")}</ol></div>`);
-  part.push(teachBox(), sendRow(no ? "Remove it" : "Approve"));
+  if (no && item.need && f.reason !== "broken_logic") part.push(waysBox(item));
+  if (no && f.kind !== "memory" && f.reason !== "broken_logic") part.push(whenBox(item));
+  part.push(teachBox(), sendRow(!no ? "Approve" : f.ways.length && f.reason !== "broken_logic" ? "Exclude from this need" : "Remove it"));
   return `<div class="form">${part.join("")}</div>`;
 }
 
@@ -172,7 +191,8 @@ function lineForm() {
 function convForm() {
   return `<div class="form"><div><label for="rvComment">Why shouldn't it have happened? (required)</label>
       <textarea id="rvComment" data-f="comment" data-need rows="2">${esc(S.form.comment)}</textarea></div>
-    ${reasonRow("Kind of problem (optional)")}${teachBox()}
+    ${reasonRow("Kind of problem (optional)")}
+    <label class="teach"><input type="checkbox" data-f="never" ${S.form.never ? "checked" : ""}> Never bring this up again</label>${teachBox()}
     <p class="hint">It goes from everyone's log and memory. What it did to their feelings, and anything agreed in it, stays.</p>
     ${sendRow("Remove the conversation", !S.form.comment.trim())}</div>`;
 }
@@ -209,10 +229,10 @@ async function loadConvs() {
 
 function verdictHtml(r, whose = "") {
   const yes = r.verdict === "approve";
-  const bits = [r.reason ? S.data.reasons[r.reason] : "", r.comment, r.better ? `${r.kind === "line" ? "Now" : "Better"}: ${r.better}` : "",
+  const bits = [r.ways ? `Not by: ${r.ways.join(", ")}` : "", r.reason ? S.data.reasons[r.reason] : "", r.when === "never" ? (r.ways ? "" : "Never") : [r.not_when, r.condition].some(Boolean) ? `Not when ${[r.not_when, r.condition].filter(Boolean).join(", and ")}` : "", r.comment, r.better ? `${r.kind === "line" ? "Now" : "Better"}: ${r.better}` : "",
     r.ranking?.length > 1 ? `Preferred order: ${r.ranking.join(" › ")}` : ""].filter(Boolean);
   const open = S.open.has(r.id);
-  return `<div class="item ${r.undone ? "undone" : ""}"><div class="top"><div class="label"><span class="${yes ? "good" : "bad"}">${yes ? "Approved" : r.kind === "line" && r.better ? "Replaced" : "Removed"}</span>
+  return `<div class="item ${r.undone ? "undone" : ""}"><div class="top"><div class="label"><span class="${yes ? "good" : "bad"}">${yes ? "Approved" : r.kind === "line" && r.better ? "Replaced" : r.ways ? "Limited" : "Removed"}</span>
     ${esc(whose)}${r.kind === "line" ? `line by ${esc(r.speaker_name)}` : esc(r.kind)}: ${esc(r.label)}${bits.length ? `<div>${bits.map(esc).join("<br>")}</div>` : ""}<div class="sub">${[esc(when(r.tick)), r.all ? "taught all sims" : "", r.undone ? "undone" : ""].filter(Boolean).join(" · ")}</div></div>
     <button data-why="${esc(r.id)}" aria-expanded="${open}">Why</button>
     ${whose || r.undone ? "" : `<button data-undo="${esc(r.id)}" ${S.busy ? "disabled" : ""}>Undo</button>`}</div>${open ? whyRows(r.why) : ""}</div>`;
@@ -220,8 +240,8 @@ function verdictHtml(r, whose = "") {
 
 function verdicts() {
   const d = S.data;
-  const held = d.blocks.map((b) => `<div class="item"><div class="top"><div class="label">${b.scope === "tag" ? `memories tagged ${esc(b.tag)}` : b.scope === "similar" ? "memories like" : esc(b.kind)}: ${esc(b.label)}
-    <div class="sub">${b.all ? "for all sims · " : ""}${b.hits ? `kept away ${b.hits} time${b.hits === 1 ? "" : "s"}` : "hasn't come up again"}${b.until ? ` · until ${esc(when(b.until) || "tomorrow")}` : " · until you undo it"}</div></div>
+  const held = d.blocks.map((b) => `<div class="item"><div class="top"><div class="label">${b.scope === "tag" ? `memories tagged ${esc(b.tag)}` : b.scope === "similar" ? "memories like" : b.kind === "way" ? "not counted" : esc(b.kind)}: ${esc(b.label)}
+    <div class="sub">${b.kind === "way" ? (b.not_when ? `when ${esc(b.not_when)} · ` : "always · ") : b.not_when ? `when ${esc(b.not_when)} · ` : b.kind === "memory" ? "" : "never · "}${b.all ? "for all sims · " : ""}${b.kind === "way" ? "until you undo it" : b.hits ? `kept away ${b.hits} time${b.hits === 1 ? "" : "s"}` : "hasn't come up again"}</div></div>
     <button data-undo="${esc(b.review_id)}" ${S.busy ? "disabled" : ""}>Allow again</button></div></div>`).join("");
   const taught = (d.lessons || []).map((x) => `<div class="item"><div class="top"><div class="label">${esc(x.text)}<div class="sub">${x.all ? "all sims" : `only ${esc(d.name)}`}${x.from && x.all ? ` · from ${esc(x.from)}` : ""}</div></div>
     <button data-undo="${esc(x.review_id)}" ${S.busy ? "disabled" : ""}>Undo</button></div></div>`).join("");
@@ -300,8 +320,9 @@ function send() {
     return change("line", { conv_id: f.conv, tick: f.line.tick, speaker: f.line.speaker, utterance: f.line.utterance,
       better: f.act === "edit" ? f.better : "", comment: f.comment });
   }
-  if (f.kind === "conversation") return change("conversation", { conv_id: f.key, comment: f.comment, reason: f.reason, teach_all: f.all });
-  change("review", { teach_all: f.all, kind: f.kind, key: f.key, verdict: f.verdict, reason: f.reason, comment: f.comment, better: f.better,
+  if (f.kind === "conversation") return change("conversation", { conv_id: f.key, comment: f.comment, reason: f.reason, teach_all: f.all, never: f.never });
+  const bug = f.reason === "broken_logic";
+  change("review", { teach_all: f.all, when: f.when, circumstances: bug ? [] : f.circ, ways: bug ? [] : f.ways, condition: f.condition, kind: f.kind, key: f.key, verdict: f.verdict, reason: f.reason, comment: f.comment, better: f.better,
     ranking: f.moved ? f.rank.map((o) => o.key) : [], scope: f.scope, tag: f.scope === "tag" ? f.tag : null, also_existing: f.also });
 }
 
@@ -324,11 +345,19 @@ function wire(el) {
     else if (d.open) S.open.has(d.open) ? S.open.delete(d.open) : S.open.add(d.open);
     else if (d.edit) openLine(d.edit, "edit");
     else if (d.cut) openLine(d.cut, "remove");
-    else if (d.void) { S.form = { kind: "conversation", verdict: "disapprove", key: d.void, comment: "", reason: null, all: true,
+    else if (d.void) { S.form = { kind: "conversation", verdict: "disapprove", key: d.void, comment: "", reason: null, all: true, never: false,
       who: S.convs.find((x) => x.key === d.void)?.started_by }; S.error = null; }
     else if (d.yes) openForm(d.yes, "approve");
     else if (d.no) openForm(d.no, "disapprove");
     else if (d.reason) S.form.reason = S.form.reason === d.reason ? null : d.reason;
+    else if (d.way) {
+      const had = S.form.ways.length;
+      S.form.ways = S.form.ways.includes(d.way) ? S.form.ways.filter((x) => x !== d.way) : [...S.form.ways, d.way];
+      if (!had) S.form.when = "never";
+      if (!S.form.ways.length) { S.form.when = "circumstances"; S.form.circ = []; }
+    }
+    else if (d.when) S.form.when = d.when;
+    else if (d.circ) S.form.circ = S.form.circ.includes(d.circ) ? S.form.circ.filter((x) => x !== d.circ) : [...S.form.circ, d.circ];
     else if (d.scope) S.form.scope = d.scope;
     else if (d.up || d.down) {
       const i = Number(d.up || d.down), j = d.up ? i - 1 : i + 1, r = S.form.rank;

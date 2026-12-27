@@ -12,8 +12,7 @@ A line (change_line)
 
 A conversation (invalidate)
   never happened: out of the archive, the logs and everyone's memories (one still going on is ended first). Mostly it's
-  the reason for starting it that was wrong, so: why must be said; what the one who started it wanted doesn't come back
-  for a day; and why becomes a guideline -- for every sim, or (teach_all off) only for the one who started it.
+  the reason for starting it that was wrong, so: why must be said; that becomes a guideline -- for every sim, or (teach_all off) only for the one who started it. With never=True what they were after isn't brought up again, until undone.
   What it did to feelings, and agreements made in it, stay.
 """
 
@@ -185,7 +184,7 @@ def _title(world, e, starter):
     return f"{MR._name(world, starter)} talking to {others or 'someone'}" + (f" about {s}" if s else "")
 
 
-def invalidate(world, conv_id, comment, reason=None, teach_all=True):
+def invalidate(world, conv_id, comment, reason=None, teach_all=True, never=False):
     """The conversation never happened. comment: why, required. Returns the review, kept with the one who started it."""
     comment = MR._clean(comment)
     if not comment:
@@ -224,7 +223,9 @@ def invalidate(world, conv_id, comment, reason=None, teach_all=True):
         if ids:
             r["snapshot"] += [dict(g, owner=pid) for g in MR._remove_memories(p, ids)]
     MR.use_world(world)
-    _keep_away(world, c, e, r, teach_all)
+    if never:
+        r["when"] = "never"
+        _keep_away(world, c, e, r, teach_all)
     if reason != "broken_logic":
         s = _subject(e)
         MR.add_lesson(MR.shared(world) if teach_all else c, world, r["id"],
@@ -237,7 +238,7 @@ def invalidate(world, conv_id, comment, reason=None, teach_all=True):
 
 
 def _keep_away(world, c, e, r, teach_all):
-    """What the one who started it was after doesn't come back for a day: with that person, or -- everyone's -- that
+    """What the one who started it was after doesn't come back: with that person, or -- everyone's -- that
     subject with anyone. A light "just catching up" isn't a want of theirs: only the guideline is for that."""
     plan = ((e.get("plan") or {}).get("speaker") or {}) if isinstance(e.get("plan"), dict) else {}
     name, subject = plan.get("intention"), str(plan.get("subject") or "").strip()
@@ -245,7 +246,7 @@ def _keep_away(world, c, e, r, teach_all):
         return
     other = next((p for p in e.get("participants") or [] if p != c["id"]), None)
     tick = world.get("tick", 0)
-    base = {"kind": "topic", "key": f"{name}|{other or ''}", "subject": subject.lower(), "until": tick + MR.BLOCK_S,
+    base = {"kind": "topic", "key": f"{name}|{other or ''}", "subject": subject.lower(),
             "id": f"mb_{uuid.uuid4().hex[:8]}", "review_id": r["id"], "hits": 0, "since": tick,
             "label": f"{MR._words(name)}" + (f" about {subject}" if subject else f" with {MR._name(world, other)}")}
     if teach_all and subject:

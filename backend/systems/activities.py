@@ -2961,7 +2961,7 @@ def complete_activity(
             for other in world.get("characters", {}).values()
         )
         from systems.lt_needs import satisfy_lt_need
-        satisfy_lt_need(c, "exercise", world, hobby_id=hobby_id, has_companion=has_companion)
+        satisfy_lt_need(c, "exercise", world, hobby_id=hobby_id, has_companion=has_companion, via=activity_type)
 
     # =====================================
     # MUSIC — listen_to_music/play_instrument/dance (action_router.py).
@@ -2972,7 +2972,7 @@ def complete_activity(
 
     elif activity_type in ("listen_to_music", "play_instrument", "dance"):
         from systems.lt_needs import satisfy_lt_need
-        satisfy_lt_need(c, "creative", world)
+        satisfy_lt_need(c, "creative", world, via=activity_type)
 
     # =====================================
     # CHILDISH INTENTIONS — mimic_adult/play_alone/homework/jump_on_bed
@@ -2984,7 +2984,7 @@ def complete_activity(
 
     elif activity_type in ("mimic_adult", "play_alone", "jump_on_bed"):
         from systems.lt_needs import satisfy_lt_need
-        satisfy_lt_need(c, "play", world)
+        satisfy_lt_need(c, "play", world, via=activity_type)
         if activity_type == "mimic_adult":
             target_id = act.get("target_id")
             adult = world.get("characters", {}).get(target_id)

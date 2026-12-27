@@ -109,11 +109,11 @@ def test_conversation_gone_and_everyone_taught(wab):
     with pytest.raises(ValueError):
         CR.invalidate(w, "conv_x", "  ")
     assert "conv_x" in w["conversation_archive"]
-    r = CR.invalidate(w, "conv_x", "they fixed the fence yesterday")
+    r = CR.invalidate(w, "conv_x", "they fixed the fence yesterday", never=True)
     assert "conv_x" not in w["conversation_archive"] and not a["conversation_log"] and not b["conversation_log"]
     assert not a["memories"] and [m["text"] for m in b["memories"]] == ["The roof leaks."]
     assert "fixed the fence" in w["mind_shared"]["lessons"][0]["text"] and not a.get("mind_lessons")
-    # nobody asks anyone for help with the fence for a day; the roof is another matter
+    # nobody asks anyone for help with the fence again; the roof is another matter
     assert CM.raise_intention(b, w, "ask_for_help", "kathleen", 0.8, "x", subject="the fence") is None
     assert CM.raise_intention(b, w, "ask_for_help", "kathleen", 0.8, "x", subject="The roof")
     assert [x["id"] for x in MR._reviews_shown(b, w)] == [r["id"]] and MR.owner_of(w, r["id"]) is a
@@ -125,7 +125,7 @@ def test_conversation_gone_and_everyone_taught(wab):
 
 def test_conversation_teaching_only_the_one_who_started_it(wab):
     w, a, b = wab
-    r = CR.invalidate(w, "conv_x", "he'd never ask", teach_all=False)
+    r = CR.invalidate(w, "conv_x", "he'd never ask", teach_all=False, never=True)
     assert not MR.shared(w)["lessons"] and "never ask" in a["mind_lessons"][0]["text"] and not b.get("mind_lessons")
     assert CM.raise_intention(a, w, "ask_for_help", "robert", 0.8, "x", subject="the fence") is None
     assert CM.raise_intention(b, w, "ask_for_help", "joseph", 0.8, "x", subject="the fence")
@@ -137,6 +137,13 @@ def test_a_conversation_that_was_a_bug_teaches_nobody(wab):
     w, a, b = wab
     CR.invalidate(w, "conv_x", "he was asleep", reason="broken_logic", teach_all=True)
     assert not MR.shared(w)["lessons"] and not a.get("mind_lessons") and MR.bugs(w)[0]["comment"] == "he was asleep"
+
+
+def test_the_subject_may_come_up_again_unless_told_never(wab):
+    w, a, b = wab
+    CR.invalidate(w, "conv_x", "bad timing")
+    assert not a.get("mind_blocks") and not MR.shared(w)["mind_blocks"]
+    assert CM.raise_intention(a, w, "ask_for_help", "robert", 0.8, "x", subject="the fence")
 
 
 def test_one_still_going_on_is_ended(wab):
@@ -156,8 +163,8 @@ def test_teach_all_on_intentions_rankings_and_memories(wab):
         BI.add_intention(c, {"type": "paint", "category": "leisure", "priority": 50})
         BI.add_intention(c, {"type": "read_book", "category": "leisure", "priority": 40})
     r = MR.review(a, w, "intention", "paint|", "disapprove", reason="repetitive", comment="nobody paints at night",
-                  ranking=["read_book|", "paint|"], teach_all=True)
-    assert MR.bias(b, "intention", "read_book") > 0 and not a.get("mind_bias") and not PR._notes_waiting(a)
+                  ranking=["read_book|", "paint|"], teach_all=True, when="never")
+    assert MR.bias(b, "intention", "read_book") > 0 and not a.get("mind_bias") and not a.get("mind_lessons")
     b["active_intentions"] = []
     BI.add_intention(b, {"type": "paint", "category": "leisure", "priority": 50})
     assert not b["active_intentions"]
@@ -177,9 +184,9 @@ def test_not_teaching_all_stays_with_the_one(wab):
     w, a, b = wab
     for c in (a, b):
         BI.add_intention(c, {"type": "paint", "category": "leisure", "priority": 50})
-    MR.review(a, w, "intention", "paint|", "disapprove", reason="out_of_character", comment="hates it")
+    MR.review(a, w, "intention", "paint|", "disapprove", reason="out_of_character", comment="hates it", when="never")
     BI.add_intention(b, {"type": "paint", "category": "leisure", "priority": 50})
-    assert b["active_intentions"] and MR.bias(b, "intention", "paint") == 0 and PR._notes_waiting(a)
+    assert b["active_intentions"] and MR.bias(b, "intention", "paint") == 0 and a["mind_lessons"] and not b.get("mind_lessons")
     r = MR.review(b, w, "intention", "paint|", "disapprove", reason="broken_logic", teach_all=True)
     assert not r["all"] and not MR.shared(w)["mind_blocks"]
 

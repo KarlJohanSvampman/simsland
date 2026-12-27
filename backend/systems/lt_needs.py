@@ -226,8 +226,9 @@ def _apply_lt_frustration(c, total_frustration):
 
 # ── SATISFY A NEED ────────────────────────────────────────────────────────────
 
-def satisfy_lt_need(c, need_id, world, hobby_id=None, has_companion=False):
+def satisfy_lt_need(c, need_id, world, hobby_id=None, has_companion=False, via=None):
     """
+    via: the activity it was met by -- one the director ruled out for them doesn't count (systems/need_ways.py).
     Call when a character completes an activity that satisfies a long-term need.
     hobby_id: optional — used to route exercise sessions into the exercise system.
     has_companion: True if the character exercised with someone (affects social-only archetype).
@@ -235,6 +236,17 @@ def satisfy_lt_need(c, need_id, world, hobby_id=None, has_companion=False):
     lt = c.get("lt_needs", {})
     if need_id not in lt:
         return
+
+    if via:
+        from systems.need_ways import is_out
+        if is_out(c, world, need_id, via):
+            if need_id == "exercise":                    # it still trains the body
+                try:
+                    from systems.exercise import complete_exercise_session
+                    complete_exercise_session(c, hobby_id or "running", world, has_companion=has_companion)
+                except Exception:                        # noqa: BLE001
+                    pass
+            return
 
     nd = lt[need_id]
     nd["last_satisfied_tick"] = world.get("tick", 0)
@@ -303,6 +315,7 @@ def generate_lt_need_intentions(c, world):
     the LLM's own action choice decide how (or whether) to act on a Want.
     """
     from brain.intentions import add_intention, remove_intention
+    from systems.need_ways import say
 
     lt = c.get("lt_needs", {})
     for need_id, cfg in _LT_NEED_INTENTION_CONFIG.items():
@@ -332,7 +345,7 @@ def generate_lt_need_intentions(c, world):
             "type":     cfg["type"],
             "category": cfg["category"],
             "priority": priority,
-            "reason":   f"You've been neglecting {cfg['label']} lately -- you want to make time for it.",
+            "reason":   f"You've been neglecting {cfg['label']} lately -- you want to make time for it." + say(c, world, need_id),
             "source":   "lt_need",
         })
 
