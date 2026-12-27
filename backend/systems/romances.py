@@ -21,6 +21,7 @@ fulfilment score; contentment by aspect; affairs as their own records with who k
 Later phases: the weekly review and honest talk, the model-written encounter, jealousy triggers, protection, STIs.
 """
 
+from systems.states import mind
 import random
 import re
 import uuid
@@ -899,7 +900,7 @@ def _finish_review(world, r, got):
     log(world, r, "weekly review: " + "; ".join(f"{_first(world, x)} {v['overall']:.1f}/10" for x, v in entry["by"].items()))
     # the honest talk: when both are willing and neither is too angry to talk
     willing = [cid for cid, v in entry["by"].items() if v["willing"]]
-    angry = any(float((_chars(world).get(cid) or {}).get("emotional_temperature", 0) or 0) > 75 for cid in r["partners"])
+    angry = any(mind(_chars(world).get(cid) or {}) == "furious" for cid in r["partners"])
     if len(willing) == 2 and not angry:
         r["talk"] = {"since": _tick(world), "done": False}
         for cid in r["partners"]:

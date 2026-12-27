@@ -15,6 +15,7 @@ existing decision prompt plus a few lines, decided).
     add_claim(world, conv, ...)    something told (gossip, an urgent report): asserted -- heard is not believed
 """
 
+from systems.states import mind
 from cpl import config, store
 from cpl.protocol import codec
 
@@ -224,7 +225,7 @@ def compact_prompt(world, c, block):
     from cpl import store
     conv = store.get(world, block["conversation_id"]) or {}
     traits = ", ".join((c.get("personality_traits") or c.get("traits") or [])[:5])
-    mood = ((c.get("emotion") or {}).get("primary") or (c.get("mood") or {}).get("label") or "calm")
+    mood = mind(c)
     act = str((c.get("activity") or {}).get("type") or "nothing in particular").replace("_", " ")
     out = [f"You are {c.get('name')}" + (f" ({traits})." if traits else "."),
            f"Right now: {act}; feeling {mood}."]

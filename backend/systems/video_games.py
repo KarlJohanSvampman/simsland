@@ -277,7 +277,6 @@ def on_finished(data, world, rng=random):
 
 def _result(c, rivals, game, world, rng):
     from brain.memory import store_memory
-    from brain.emotion import nudge
     best = max(rivals, key=lambda r: stats(r)["level"])
     p_win = 0.5 + (stats(c)["level"] - stats(best)["level"]) * 0.6
     won = rng.random() < max(0.1, min(0.9, p_win))
@@ -285,14 +284,12 @@ def _result(c, rivals, game, world, rng):
     st = stats(c)
     if won:
         st["wins"] += 1
-        nudge(c, 3, f"beat {names} at {game['title']}", world)
         store_memory(c, f"I beat {names} at {game['title']}.", importance=0.3, tags=["games", "win"],
                      tick=world.get("tick", 0), source="internal")
     else:
         st["losses"] += 1
         sore = {"competitive", "sore_loser", "hot_tempered", "impatient", "arrogant"} & {
             str(t).lower() for t in (c.get("traits") or []) + (c.get("personality_traits") or [])}
-        nudge(c, -2 if sore else 0, f"lost to {names} at {game['title']}", world)
         store_memory(c, f"{names} beat me at {game['title']}" + (" -- I hate losing." if sore else "."),
                      importance=0.3, tags=["games", "loss"], tick=world.get("tick", 0), source="internal")
     by = st["by_game"].setdefault(game["id"], {"wins": 0, "losses": 0})

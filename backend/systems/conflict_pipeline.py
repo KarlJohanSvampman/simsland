@@ -35,6 +35,7 @@ Events emitted:
   fight_intervention      on third-party stop
 """
 
+from systems.states import mind
 import uuid
 import random
 
@@ -87,10 +88,10 @@ def _willingness_to_compromise(c, conflict, world):
         score -= 0.15
 
     # Emotional state
-    emotion = c.get("emotion", "neutral")
-    if emotion in ("angry", "furious", "hostile"):
+    emotion = mind(c)
+    if emotion in ("furious", "irritable"):
         score -= 0.25
-    elif emotion in ("sad", "anxious", "guilty"):
+    elif emotion in ("sad", "depressed", "anxious"):
         score += 0.10
 
     # Relationship — value it more → more willing to work it out
@@ -115,10 +116,10 @@ def _escalation_chance(c, other, stage_idx, world):
     if _has(other, "provocative", "dismissive"):
         base += 0.10
 
-    emotion = c.get("emotion", "neutral")
-    if emotion in ("furious", "angry"):
+    emotion = mind(c)
+    if emotion in ("furious", "irritable"):
         base += 0.15
-    elif emotion in ("sad", "guilty"):
+    elif emotion in ("sad", "depressed"):
         base -= 0.10
 
     rel = c.get("relationships", {}).get(other["id"], {})
@@ -134,8 +135,8 @@ def _de_escalation_chance(c, other, world):
         base += 0.20
     if _has(c, "proud", "stubborn", "aggressive"):
         base -= 0.15
-    emotion = c.get("emotion", "neutral")
-    if emotion in ("sad", "guilty", "anxious"):
+    emotion = mind(c)
+    if emotion in ("sad", "depressed", "anxious"):
         base += 0.15
     rel = c.get("relationships", {}).get(other["id"], {})
     base += rel.get("friendship", 0) * 0.002

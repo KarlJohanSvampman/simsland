@@ -1,4 +1,5 @@
-from brain.emotion import apply_emotion_inertia
+from systems.states import strain
+
 
 def analyze_sms_tone(text):
     t = text.lower()
@@ -16,22 +17,5 @@ def apply_sms_emotion(receiver, sender, text):
 
     tone = analyze_sms_tone(text)
 
-    rel = receiver.get("relationships", {}).get(sender["id"], {})
-    chemistry = rel.get("chemistry", 0)
-
-    # -----------------------
-    # determine emotional shift
-    # -----------------------
-    if tone == "positive":
-        emotion = "warm" if chemistry > 3 else "curious"
-
-    elif tone == "negative":
-        emotion = "annoyed" if chemistry > 3 else "angry"
-
-    else:
-        emotion = "curious"
-
-    # -----------------------
-    # apply via existing system
-    # -----------------------
-    apply_emotion_inertia(receiver, emotion, why=f"a {tone} text from {(sender.get('name') or 'someone').split(' ')[0]}")
+    # a nasty text stings, a kind one eases things a little
+    strain(receiver, {"negative": 3, "positive": -1}.get(tone, 0))

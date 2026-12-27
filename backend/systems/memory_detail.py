@@ -18,7 +18,7 @@ import random
 # stick harder in memory too.
 from systems.debug_log import VIOLENT_OR_ILLEGAL_ACTIONS, VIOLENT_OR_ILLEGAL_ACTIVITIES
 
-_STRONG_EMOTIONS = {"angry", "furious", "afraid", "terrified", "distressed", "devastated", "enraged"}
+_STRONG_EMOTIONS = {"furious", "grieving"}          # states of mind (systems/states.py)
 _STRONG_REACTIONS = {"cry", "sob", "distressed", "shout", "scream", "flinch"}
 
 

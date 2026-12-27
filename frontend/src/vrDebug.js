@@ -243,7 +243,7 @@ function setup(ctx) {
   function menuSpec(id) {
     const c = window.getWorldCharacter(id);
     return {
-      title: name(c, id), subtitle: [c?.age ? `${c.age}` : null, c?.emotion, c?.mood?.name].filter(Boolean).join(" · "),
+      title: name(c, id), subtitle: [c?.age ? `${c.age}` : null, c?.mood?.name].filter(Boolean).join(" · "),
       lines: [], buttons: [
         { id: "inspect", label: "Inspect" }, { id: "persona", label: "Persona" },
         { id: "follow", label: state.follow?.charId === id ? "Stop following" : "Follow" },
@@ -281,7 +281,7 @@ function setup(ctx) {
                                          color: i.stage >= 2 ? "#f85149" : i.stage === 1 ? "#d29922" : "#c9d1d9" });
     }
     if (c.last_thought) lines.push({ text: `“${c.last_thought}”`, color: "#d2a8ff" });
-    return { title: name(c, id), subtitle: [c.emotion, c.mood?.name].filter(Boolean).join(" · "), lines,
+    return { title: name(c, id), subtitle: [c.mood?.name].filter(Boolean).join(" · "), lines,
              buttons: [{ id: "back", label: "Back" }, { id: "close", label: "Close" }] };
   }
   function personaSpec(id) {

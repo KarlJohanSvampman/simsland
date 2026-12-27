@@ -1024,7 +1024,7 @@ function renderPersonalityTab() {
 // TAB: PERSONA (speech quirks, insecurities, confidence sources, traits per mood)
 // =====================================================
 // Free-text tags, not picked from a pool: these are a director's own words. Comma-separated in the form, lists in the
-// template. The mood rows come from definitions.mood_templates (brain/emotion.py).
+// template. The mood rows come from definitions.mood_templates (the same ids as the states of mind, backend/systems/states.py).
 
 function _tagsToText(list) { return (list || []).join(', '); }
 function _textToTags(text) {

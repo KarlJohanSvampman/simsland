@@ -24,6 +24,7 @@ So:
     (POST /admin/relationships/recover -- a dry run unless asked).
 """
 
+from systems.states import mind
 import re
 
 from core import scheduler as _scheduler
@@ -147,7 +148,7 @@ def hurt_is_plausible(c, utterance, act=None):
         return True
     if act in _FRIENDLY_ACTS:
         return False
-    return float(c.get("emotional_temperature", 30) or 30) >= 65
+    return mind(c) in ("furious", "irritable")
 
 
 def check_intent(c, speech, world, target_id=None):

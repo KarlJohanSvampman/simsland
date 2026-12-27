@@ -44,9 +44,9 @@ def fresh():
     ensure_world_defaults(w)
     k, r, s = w["characters"]["kathleen"], w["characters"]["robert"], w["characters"]["susan"]
     k.update(name="Kathleen Hayes", age=38, sex="female", traits=["empathetic"], hobbies=["gardening"], memories=[],
-             emotion="calm", stress=50, secrets=[], active_lies=[])
+             mood={"id": "neutral"}, stress=50, secrets=[], active_lies=[])
     r.update(name="Robert Hayes", age=40, sex="male", traits=["funny"], hobbies=["gardening"], memories=[],
-             emotion="calm", stress=50, secrets=[], active_lies=[])
+             mood={"id": "neutral"}, stress=50, secrets=[], active_lies=[])
     s.update(name="Susan Park", age=41, memories=[], secrets=[], active_lies=[])
     k["relationships"] = {"robert": {"friendship": 70, "trust": 70, "kinship": "spouse"},
                           "susan": {"friendship": 60, "trust": 60}}
@@ -199,8 +199,8 @@ w, k, r, s = fresh()
 said = [{"speaker": "robert", "move": "escalate", "act": "argue"}, {"speaker": "kathleen", "move": "acknowledge", "act": "answer"},
         {"speaker": "robert", "move": "challenge", "act": "accuse"}]
 from_moves(w, {"plan": {}}, k, r, said)
-check("L: it escalated -> resentment, a hotter temper", (k["relationships"]["robert"].get("resentment") or 0) > 0
-      and (k.get("emotional_temperature") or 0) > 50, k["relationships"]["robert"])
+check("L: it escalated -> resentment, more stress", (k["relationships"]["robert"].get("resentment") or 0) > 0
+      and k["stress"] > 50, k["relationships"]["robert"])
 check("L: what she wanted was refused -> not met", not wanted_met([{"speaker": "robert", "act": "refuse"}], "kathleen", "robert")
       and wanted_met([{"speaker": "robert", "act": "agree"}], "kathleen", "robert"))
 w, k, r, s = fresh()

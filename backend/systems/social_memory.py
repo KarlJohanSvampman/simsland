@@ -20,6 +20,7 @@ a raw wall-clock timestamp, not day-keyed) -- a new relationship field,
 existing one, since other systems already read it for other purposes.
 """
 
+from systems.states import mind
 import random
 import re
 
@@ -255,7 +256,7 @@ def maybe_log_sighting_observation(c, other, world):
     rel[key] = tick
 
     activity_desc = _describe_activity(other)
-    mood = other.get("emotion") or "neutral"
+    mood = mind(other) or "neutral"
     name = other.get("name", "someone")
 
     # Per the user's explicit ask: real memory is imperfect -- which of

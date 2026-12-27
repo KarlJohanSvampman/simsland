@@ -20,6 +20,7 @@ height/masked populated yet) as "condition not satisfied" rather than
 raising.
 """
 
+from systems.states import mind
 from systems.occupancy import occupy as _occupy  # one activity at a time (systems/occupancy.py)
 
 import random
@@ -181,10 +182,10 @@ def _evasion_chance(target, world):
         base += 0.20
     if _has(target, "clumsy", "heavy_build", "slow"):
         base -= 0.15
-    emotion = target.get("emotion", "neutral")
-    if emotion in ("alert", "focused"):
+    emotion = mind(target)
+    if emotion in ("focused", "energized"):
         base += 0.10
-    elif emotion in ("distracted", "drunk", "exhausted"):
+    elif emotion in ("depressed", "grieving"):
         base -= 0.15
 
     stance = target.get("defense_stance")

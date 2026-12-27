@@ -2,6 +2,7 @@
 health.py -- Comprehensive health simulation system for HoloSims
 """
 
+from systems.states import strain
 import random
 
 # world["tick"] advances by exactly 1 per nominal game-second (see
@@ -577,7 +578,7 @@ def _apply_passive_traits(char, hazard_tmpl, tick):
     """Decision #7: type=='passive' hazards don't roll manifestations --
     they continuously nudge a real character field instead. tired/
     low_energy -> body.fatigue, low_stamina -> stamina, moody/short_temper
-    -> emotional_temperature (the same incremental way stress/sleep_debt
+    -> stress (the same incremental way sleep_debt
     already are), dizzy -> the one genuinely new piece of state,
     health_state.temporary_traits, self-renewed each visit and read by
     movement.py's intoxication fatigue-curve multiplier rather than
@@ -592,9 +593,7 @@ def _apply_passive_traits(char, hazard_tmpl, tick):
         elif t == "low_stamina":
             char["stamina"] = max(0.0, char.get("stamina", 1.0) - _PASSIVE_TRAIT_INCREMENT * 0.01)
         elif t in ("moody", "short_temper"):
-            from brain.emotion import nudge
-            nudge(char, _PASSIVE_TRAIT_INCREMENT,
-                  f"short-tempered from feeling unwell ({hazard_tmpl.get('name') or hazard_tmpl.get('id') or 'illness'})")
+            strain(char, 0.3)
         elif t == "dizzy":
             hs = char.setdefault("health_state", {})
             hs.setdefault("temporary_traits", {})["dizzy"] = tick + _DIZZY_TRAIT_DURATION_TICKS

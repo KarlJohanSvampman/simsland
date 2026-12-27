@@ -91,7 +91,7 @@ check("raising it: a relationship talk about their sex life", any(x[1] == "relat
 kai["stress"] = 90
 check("stress slows the drive", RI.drive_factor(kai, w) < 0.8)
 kai["stress"] = 0
-kai["mood"] = "happy"
+kai["mood"] = {"id": "cheerful"}
 check("a good mood speeds it", RI.drive_factor(kai, w) > 1.0)
 r["sides"]["kai"]["contentment"]["affection"] = 2
 r["sides"]["kai"]["contentment"]["trust"] = 2

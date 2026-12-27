@@ -25,6 +25,7 @@ Replaces systems/social_projects.py as what sims start and run (its sim-made pro
 module stays underneath only for sports fixtures, hobby sessions and world events.
 """
 
+from systems.states import strain
 import random
 import re
 import uuid
@@ -1197,11 +1198,7 @@ def _setback(world, c, p, why):
     inv = r.get("involvement", 0.3)
     if inv < 0.2:
         return
-    try:
-        from brain.emotion import nudge
-        nudge(c, 4 + 10 * inv, why, world)
-    except Exception:                                     # noqa: BLE001
-        pass
+    strain(c, 1.5 + 3 * inv)
 
 
 def daily(world, entry=None):

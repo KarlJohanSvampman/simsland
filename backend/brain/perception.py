@@ -1,3 +1,4 @@
+from systems.states import mind
 import math
 import random
 import systems.perception.descriptions
@@ -481,14 +482,17 @@ def perceived_emotion(observer, other):
     Uses a deterministic hash of the two character IDs so the reading doesn't
     flicker every tick, while still producing slightly varied descriptions."""
 
-    actual = other.get("emotion", "neutral")
+    actual = mind(other)
 
-    guesses = {
-        "angry":    ["tense", "agitated", "frustrated"],
-        "fearful":  ["anxious", "uneasy", "nervous"],
-        "sad":      ["withdrawn", "quiet", "low-energy"],
-        "calm":     ["relaxed", "comfortable", "neutral"],
-        "annoyed":  ["irritated", "impatient", "tense"],
+    guesses = {                                       # states of mind (systems/states.py)
+        "furious":     ["furious", "seething", "enraged"],
+        "irritable":   ["irritated", "impatient", "tense"],
+        "anxious":     ["anxious", "uneasy", "on edge"],
+        "sad":         ["withdrawn", "quiet", "low-energy"],
+        "depressed":   ["withdrawn", "listless", "low-energy"],
+        "grieving":    ["crushed", "far away", "quiet"],
+        "embarrassed": ["embarrassed", "flustered"],
+        "neutral":     ["relaxed", "comfortable", "neutral"],
     }
 
     pool = guesses.get(actual, [actual])

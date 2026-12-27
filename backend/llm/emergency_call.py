@@ -4,6 +4,7 @@ llm/emergency_call.py -- the AI writes a 911 call (systems/emergency_calls.py).
 write(req) runs on a bg_llm worker and returns [(speaker, line), ...] with speaker "dispatcher" or "caller", or None.
 """
 
+from systems.states import mind
 import re
 
 from llm.llm_client import call_llm_safe
@@ -15,7 +16,7 @@ def _prompt(req):
     detail = f"\nWhat happened, in more detail: {req['incident_detail']}" if req.get("incident_detail") else ""
     return f"""Write the transcript of a real 911 emergency call.
 
-The caller: {c.get('name')}, age {c.get('age', '?')}, {c.get('role')} -- feeling {c.get('emotion') or 'shaken'}
+The caller: {c.get('name')}, age {c.get('age', '?')}, {c.get('role')} -- feeling {mind(c)}
 (stress {c.get('stress')}/100). Traits: {', '.join(c.get('traits') or []) or '-'}.
 Where they are: {req['where']}.
 The emergency ({req.get('incident_type')}): {req.get('report')}{detail}

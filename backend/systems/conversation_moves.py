@@ -10,6 +10,7 @@ conversation -- and labels each line with the move it made (llm/talk_script.py).
     target_depth(a, b, world, intention, topic) 1 surface | 2 personal | 3 meaningful
 """
 
+from systems.states import mind
 import random
 
 from systems import conversation_registry as REG
@@ -28,7 +29,7 @@ _TRAIT_MOVES = {
     "escalate": {"hot_tempered", "aggressive", "dramatic", "impulsive"},
     "relate": {"sociable", "talkative", "friendly"},
 }
-_UPSET = {"sad", "anxious", "angry", "furious", "annoyed", "irritable", "fearful", "lonely", "melancholy"}
+_UPSET = {"sad", "depressed", "grieving", "anxious", "irritable", "furious", "lonely", "embarrassed"}
 
 
 def _traits(c):
@@ -46,15 +47,14 @@ def move_plan(c, other, world, intention=None, rng=None):
     for m, ts in _TRAIT_MOVES.items():
         if t & ts:
             score[m] += 1.5
-    temp = float(c.get("emotional_temperature") or 0)
-    if (other.get("emotion") or "") in _UPSET:
+    if (mind(other) or "") in _UPSET:
         score["empathize"] += 1.5
         score["joke"] -= 1.0
         score["challenge"] -= 1.0
-    if temp >= 70:
+    if mind(c) in ("furious", "irritable"):
         score["escalate"] += 1.5
         score["challenge"] += 1.0
-    elif temp < 40:
+    elif mind(c) not in _UPSET:
         score["escalate"] -= 2.0
     rel = (c.get("relationships") or {}).get(other.get("id")) or {}
     warm = (float(rel.get("friendship") or 0) + float(rel.get("trust") or 0)) / 200.0
@@ -108,7 +108,7 @@ def target_depth(a, b, world, intention=None, topic=None, rng=None, medium="in_p
     close = rel.get("kinship") or warm >= 0.5
     t = (REG.topics().get(topic) or {}) if topic else {}
     d = base + (1 if close and t.get("sensitivity", 0) >= 1 else 0) - (1 if warm < 0.1 and not rel.get("kinship") else 0)
-    if (a.get("emotion") or "") in _UPSET or (b.get("emotion") or "") in _UPSET:
+    if (mind(a) or "") in _UPSET or (mind(b) or "") in _UPSET:
         d += 1 if close else 0
     if _traits(a) & {"shy", "reserved", "introverted", "aloof"}:
         d -= 1

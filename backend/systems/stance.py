@@ -20,6 +20,7 @@ told to sit down."
     a guest left standing tells them to have a seat -- and the guest mostly does.
 """
 
+from systems.states import mind
 import random
 
 from core import scheduler
@@ -291,7 +292,6 @@ def comfort(c, world, rng=random):
 import re as _re
 
 GET_UP_ASKED = _re.compile(r"\b(get up|sit up|get out of (bed|that bed|the bed)|up you get|on your feet)\b", _re.I)
-UPSET_TEMP = 70                       # emotional temperature at which lying there talking stops being possible
 ASLEEP = {"sleep", "nap", "take_nap"}
 
 
@@ -327,7 +327,7 @@ def get_up_from_lying(c, world):
     if not conv:
         return None
     why = None
-    if float(c.get("emotional_temperature") or 0) >= UPSET_TEMP:
+    if mind(c) == "furious":
         why = "it got too heated to lie there"
     else:
         asker = _asked_to_get_up(c, world, conv)

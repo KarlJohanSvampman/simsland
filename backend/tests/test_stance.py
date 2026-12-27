@@ -102,7 +102,7 @@ def test_lying_talks_and_gets_up_when_heated_or_told(monkeypatch):
     _quiet(monkeypatch)
     monkeypatch.setattr("systems.occupancy.interrupt_activity", lambda c, w, reason=None, outcome=None: c.__setitem__("activity", None))
     w, a, g = _world()
-    a.update(posture="lying", activity={"type": "lie_down"}, emotional_temperature=30, traits=["patient"])
+    a.update(posture="lying", activity={"type": "lie_down"}, mood={"id": "neutral"}, traits=["patient"])
     conv = {"id": "c1", "active": True, "participants": ["a", "g"], "history": [
         {"tick": 990, "speaker": "g", "utterance": "Did you see the game?"}]}
     w["conversations"]["c1"] = conv
@@ -115,7 +115,7 @@ def test_lying_talks_and_gets_up_when_heated_or_told(monkeypatch):
         {"tick": 996, "speaker": "g", "utterance": "Get up!"}]}
     del w["conversations"]["c1"]
     assert S.get_up_from_lying(b, w) is None and b["posture"] == "lying"            # refuses to be ordered about
-    b["emotional_temperature"] = 80
+    b["mood"] = {"id": "furious"}
     assert S.get_up_from_lying(b, w) and b["posture"] == "standing"                 # but it got heated
 
 

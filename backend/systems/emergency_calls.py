@@ -16,6 +16,7 @@ The dispatcher is one character (world["characters"]["emergency_dispatcher"], a 
 moves), so the call has someone on the other end.
 """
 
+from systems.states import mind
 import uuid
 
 from core import scheduler as _scheduler
@@ -75,7 +76,7 @@ def request(world, caller, call):
         "call_id": call["id"], "service": call.get("type"), "report": call.get("report"),
         "incident_type": inc.get("type") or call.get("type"), "incident_detail": inc.get("description") or inc.get("details"),
         "caller": {"id": caller["id"], "name": caller.get("name"), "age": caller.get("age"),
-                   "emotion": caller.get("emotion"), "stress": round(float(caller.get("stress") or 0)),
+                   "emotion": mind(caller), "stress": round(float(caller.get("stress") or 0)),
                    "traits": list(caller.get("traits") or [])[:5], "role": me},
         "where": _where(world, caller), "involved": involved,
         "injured": bool(inc.get("injured") or inc.get("victim_injured")),

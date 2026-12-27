@@ -24,6 +24,7 @@ conversation means acting on one that fits who is around -- drawn by strength, n
     at them (stable for ten minutes), else among the "anyone" ones, else a light default.
 """
 
+from systems.states import mind
 import random
 import re
 
@@ -55,7 +56,7 @@ BAD_NEWS_TAGS = {"missed", "rejected", "fired", "argument", "insult", "setback",
                  "humiliation", "embarrassed"}
 GOSSIP_TAGS = {"rumor", "rumour", "gossip", "overheard", "witnessed"}
 LONELY = {"lonely"}
-LOW = {"sad", "anxious", "melancholy", "fearful", "agony"}
+LOW = {"sad", "depressed", "grieving", "anxious"}
 WARM_TRAITS = {"cooperative", "charismatic", "friendly", "sociable", "kind", "cheerful", "supportive"}
 
 
@@ -241,7 +242,7 @@ def refresh(c, world):
                               if not str(i.get("subject") or "").startswith("I couldn't manage it")]
     chars = world.get("characters") or {}
     traits = set(c.get("traits") or []) | set(c.get("personality_traits") or [])
-    emotion = c.get("emotion") or ""
+    emotion = mind(c) or ""
     now = _tick(world)
 
     # a child's grievances about the household against the grown-ups in charge of them go (systems/family_roles.py;

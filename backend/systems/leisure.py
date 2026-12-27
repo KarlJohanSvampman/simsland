@@ -28,6 +28,7 @@ What they can sign up for is the roster's leisure entries (simulations/<sim>/off
   * Departure / return -- systems/offgrid.py: "leisure:<id>" and "watch:<id>" trips; story() writes what it was.
 """
 
+from systems.states import strain
 import random
 import uuid
 
@@ -496,11 +497,7 @@ def _miss(c, world, block, why):
         m["sessions_missed"] = m.get("sessions_missed", 0) + 1
     store_memory(c, f"You missed {block.get('label')}: {why}.", importance=0.45, tags=["leisure", "missed"],
                  tick=world.get("tick", 0), source="internal")
-    try:
-        from brain.emotion import apply_emotion_inertia
-        apply_emotion_inertia(c, "annoyed", why=f"missed {block.get('label')}", world=world)
-    except Exception:                                     # noqa: BLE001
-        pass
+    strain(c, 2)
 
 
 def depart(c, world, block):

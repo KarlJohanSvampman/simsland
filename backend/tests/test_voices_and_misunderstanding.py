@@ -54,17 +54,17 @@ def test_new_styles_exist_and_kids_skip_adult_ones():
 
 
 def test_authority_settles_or_sparks():
-    boss = _c("b", traits=["confident", "stern"], emotional_temperature=20)
-    angry = _c("a", emotional_temperature=75)
+    boss = _c("b", traits=["confident", "stern"], mood={"id": "neutral"})
+    angry = _c("a", mood={"id": "irritable"})
     V.ensure(boss, W)
     boss["voice"]["authority"] = 0.8
     assert "calms down" in V.authority_effect(boss, angry, W)
     meek = _c("m")
     V.ensure(meek, W)
     meek["voice"]["authority"] = 0.2
-    hot = _c("h", emotional_temperature=85, traits=["stubborn", "hot_tempered"])
+    hot = _c("h", mood={"id": "furious"}, traits=["stubborn", "hot_tempered"])
     assert "argument" in V.authority_effect(meek, hot, W)
-    assert V.authority_effect(meek, _c("calm", emotional_temperature=20), W) is None
+    assert V.authority_effect(meek, _c("calm", mood={"id": "neutral"}), W) is None
 
 
 def test_chance_drops_with_familiarity_and_rises_with_unclear_speech():

@@ -14,6 +14,7 @@ someone else: a trace on a phone or computer they examined (who used it last, an
 The same thing about the same person is only thought over once (DEDUP_TICKS).
 """
 
+from systems.states import mind
 from llm.learned_reflection import MAX_SHIFT
 
 DEDUP_TICKS = 6 * 3600
@@ -49,7 +50,7 @@ def learned_about(c, world, subject_id, fact, source, believe=1.0):
     from systems.reflection import queue_job
     queue_job(c, world, "learned", subject_id, {
         "person": {"id": c.get("id"), "name": c.get("name"), "traits": list(c.get("traits") or []),
-                   "emotion": c.get("emotion")},
+                   "emotion": mind(c)},
         "subject": _subject(c, subject),
         "fact": str(fact)[:300], "source": str(source)[:120], "believe": max(0.0, min(1.0, float(believe or 0))),
     }, target_id=subject_id)

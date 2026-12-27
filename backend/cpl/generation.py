@@ -13,6 +13,7 @@ cpl/generation.py -- how a turn is generated (docs/cpl_implementation_plan.md se
 The spec's own warning case -- "are you home? you were supposed to pick up the kids" -- is B (an edge), not A.
 """
 
+from systems.states import mind
 import re
 
 _FACTUAL = [
@@ -23,7 +24,7 @@ _FACTUAL = [
 ]
 _EDGE = re.compile(r"supposed to|why (didn'?t|haven'?t|aren'?t|weren'?t)|you (never|always)|again\?|\bseriously\b|!",
                    re.I)
-_UPSET = {"angry", "furious", "upset", "sad", "anxious", "scared", "hurt", "jealous", "ashamed", "humiliated"}
+_UPSET = {"furious", "irritable", "sad", "depressed", "grieving", "anxious", "embarrassed"}     # states of mind (systems/states.py)
 
 
 def _question_for_me(world, c, block):
@@ -63,7 +64,7 @@ def choose_mode(world, c, block):
     kind = next((k for k, rx in _FACTUAL if rx.search(text)), None)
     if kind is None or _EDGE.search(text):
         return "B"
-    mood = ((c.get("emotion") or {}).get("primary") or (c.get("mood") or {}).get("label") or "").lower()
+    mood = mind(c)
     if mood in _UPSET or (c.get("stress") or 0) >= 60:
         return "B"
     rel = (c.get("relationships") or {}).get(q.get("asker_id")) or {}

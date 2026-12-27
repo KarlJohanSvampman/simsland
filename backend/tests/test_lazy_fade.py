@@ -122,20 +122,6 @@ above = 6000 - (0.5 - 0.4) / FRUSTRATION_PER_SECOND
 check("... importance grows only for the time spent above 0.5",
       abs(d2["importance"] - (0.3 + IMPORTANCE_PER_SECOND * above)) < 1e-9, d2)
 
-# ── mood ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
-from brain.emotion import update_emotion
-
-w = {"sim_time": 100.0, "tick": 1, "definitions": {}}
-c = {"id": "e", "emotional_temperature": 20, "mood": {"id": "gloomy", "expires_ts": 160.0}}
-update_emotion(c, w)
-check("a mood holds until its expiry time", c.get("mood"))
-w["sim_time"] = 160.0
-update_emotion(c, w)
-check("... and ends then, however few updates happened in between", c.get("mood") is None)
-c = {"id": "e", "emotional_temperature": 20, "mood": {"id": "old", "remaining_ticks": 10}}
-update_emotion(c, w)
-check("a mood from an older save gets an expiry from its remaining ticks", c["mood"]["expires_ts"] == 169.0, c["mood"])
-
 print()
 print("all passed" if not failures else f"FAILED: {', '.join(failures)}")
 sys.exit(1 if failures else 0)

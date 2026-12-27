@@ -32,8 +32,7 @@ def rel(**kw):
     return r
 
 def person(cid, name, **kw):
-    c = {"id": cid, "name": name, "age": 35, "age_group": "adult", "traits": [], "emotional_temperature": 35,
-         "emotion": "calm", "stress": 10, "household_id": None, "hobbies": [], "active_intentions": [], "relationships": {}}
+    c = {"id": cid, "name": name, "age": 35, "age_group": "adult", "traits": [], "mood": {"id": "neutral"}, "stress": 10, "household_id": None, "hobbies": [], "active_intentions": [], "relationships": {}}
     c.update(kw)
     return c
 
@@ -44,20 +43,20 @@ def top(c, o, world, replying_to=None):
 W = {"tick": 0, "characters": {}, "social_issues": {}, "conversations": {}}
 
 # A: criticism, and empathy holding it back
-ant = person("a", "Anthony Carter", emotional_temperature=70, emotion="annoyed", stress=60,
+ant = person("a", "Anthony Carter", mood={"id": "irritable"}, stress=60,
              grievances=[{"caused_by": "r", "event_type": "left_mess", "weight": 14}])
-reb = person("r", "Rebecca Carter", emotion="calm")
+reb = person("r", "Rebecca Carter", mood={"id": "neutral"})
 ant["relationships"]["r"] = rel()
 act, sc = top(ant, reb, W)
 check("A: a grievance and a bad mood -> criticism, about the grievance", act == "criticism" and "mess" in sc["criticism"][1], (act, sc["criticism"]))
-kind = dict(ant, traits=["empathetic", "compassionate"], emotional_temperature=50, emotion="calm")
-sad = dict(reb, emotion="sad")
+kind = dict(ant, traits=["empathetic", "compassionate"], mood={"id": "neutral"})
+sad = dict(reb, mood={"id": "sad"})
 act, sc = top(kind, sad, W)
 check("A: ... but she looks sad and he's empathetic -> he holds back (inquiry / praise)", act in ("inquiry", "praise"), (act, {k: v[0] for k, v in sc.items()}))
 check("A: ... the inquiry is about how she's doing", "seem sad" in sc["inquiry"][1], sc["inquiry"])
 
 # discipline
-dad = person("d", "Patrick Moore", traits=["disciplined"], emotional_temperature=55, household_id="h",
+dad = person("d", "Patrick Moore", traits=["disciplined"], mood={"id": "neutral"}, household_id="h",
              grievances=[{"caused_by": "k", "event_type": "loud_at_night", "weight": 10}])
 kid = person("k", "Alexander Carter", age=12, age_group="child", household_id="h")
 dad["relationships"]["k"] = rel(kinship="parent")
@@ -65,28 +64,28 @@ act, sc = top(dad, kid, W)
 check("A: a parent with a misbehaving child -> discipline", act == "discipline", (act, {k: v[0] for k, v in sc.items()}))
 
 # flirt
-m = person("m", "Daniel Martinez", traits=["flirtatious"], emotion="cheerful", hobbies=["salsa"])
-f = person("f", "Margaret Moore", emotion="content", hobbies=["salsa"])
+m = person("m", "Daniel Martinez", traits=["flirtatious"], mood={"id": "cheerful"}, hobbies=["salsa"])
+f = person("f", "Margaret Moore", mood={"id": "content"}, hobbies=["salsa"])
 m["relationships"]["f"] = rel(attraction=70)
 act, sc = top(m, f, W)
 check("A: adults drawn to each other -> flirt (shared hobby as the opening)", act == "flirt" and "salsa" in sc["flirt"][1], (act, sc.get("flirt")))
 m2 = dict(m, relationships={"f": rel(attraction=70, kinship="sibling")})
 check("A: never with family", "flirt" not in A.score(m2, f, W))
-act, _ = top(m, dict(f, emotion="sad"), W)
+act, _ = top(m, dict(f, mood={"id": "sad"}), W)
 check("A: not when they're upset", act != "flirt", act)
 
 # rage
-hot = person("h", "Rebecca Carter", traits=["hot_tempered"], emotional_temperature=95, emotion="furious",
+hot = person("h", "Rebecca Carter", traits=["hot_tempered"], mood={"id": "furious"},
              grievances=[{"caused_by": "a", "event_type": "insulted", "weight": 20}])
 hot["relationships"]["a"] = rel(hostility=60, resentment=60, friendship=-30, trust=-30)
 act, sc = top(hot, ant, W)
 check("A: furious with a grievance -> rage", act == "rage", (act, {k: v[0] for k, v in sc.items()}))
-calm = dict(hot, emotional_temperature=40, emotion="calm")
+calm = dict(hot, mood={"id": "neutral"})
 check("A: no rage when calm", "rage" not in A.score(calm, ant, W))
 
 # suggest
-p1 = person("p", "Pamela Martinez", emotion="cheerful", hobbies=["chess", "hiking"])
-p2 = person("q", "Rachel Martinez", emotion="content", hobbies=["chess"])
+p1 = person("p", "Pamela Martinez", mood={"id": "cheerful"}, hobbies=["chess", "hiking"])
+p2 = person("q", "Rachel Martinez", mood={"id": "content"}, hobbies=["chess"])
 p1["relationships"]["q"] = rel(friendship=60, trust=60)
 act, sc = top(p1, p2, W)
 check("A: a shared hobby and a good mood -> suggest it", act == "suggest" and "chess" in sc["suggest"][1], (act, sc["suggest"]))
@@ -113,7 +112,7 @@ check("B: flirted with, and drawn to them -> flirt back", act == "flirt", act)
 
 # C: choose
 w = {"tick": 0, "social_issues": {}, "characters": {}, "conversations": {}}
-c1 = person("c1", "Anthony Carter", emotional_temperature=70, emotion="annoyed",
+c1 = person("c1", "Anthony Carter", mood={"id": "irritable"},
             grievances=[{"caused_by": "c2", "event_type": "left_mess", "weight": 14}],
             perception={"visible_people": [{"id": "c3", "distance": 2}, {"id": "c2", "distance": 4}]})
 c2 = person("c2", "Rebecca Carter"); c3 = person("c3", "Pamela Martinez")

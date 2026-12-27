@@ -9,11 +9,12 @@ systems/watch_values.py -- what VR "Watch values" (frontend/src/vrWatch.js) can 
 
 Only the client keeps history (the previous value, when it changed); nothing here is stored.
 """
+from systems.states import mind
 
 MAX_DEPTH = 4
 MAX_STR = 80
 ENUM_MAX_OPTIONS = 10
-KNOWN_ENUMS = {"posture", "animation_state", "emotion", "mood.name", "mood.polarity", "activity.type", "development_stage",
+KNOWN_ENUMS = {"posture", "animation_state", "mood.name", "mood.polarity", "activity.type", "development_stage",
                "family_role", "status"}
 
 
@@ -30,7 +31,7 @@ def _fmt_in(seconds):
 
 def _mood(c, w):
     m = c.get("mood") or {}
-    return m.get("name") or c.get("emotion") or "neutral"
+    return m.get("name") or "Neutral"
 
 
 def _intention(c, w):

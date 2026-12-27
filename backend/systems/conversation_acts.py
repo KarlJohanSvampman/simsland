@@ -21,7 +21,7 @@ Each act is scored for one partner from the drivers in the user's table:
 
     intention / plans    what they're trying to get done (and whether it needs this person), what they plan next
     standing             trust, friendship, respect, hostility and resentment toward them; kinship; authority
-    my mood              emotion and temperature (brain/emotion.py)
+    my mood              my state of mind (systems/states.py)
     their mood           how the other seems -- weighed by empathy (traits): an empathetic person holds back a
                          criticism when the other is down, and encourages instead
     stress               their stress
@@ -42,6 +42,7 @@ The pick is remembered (c["_conv_acts"][other_id]); when they then speak to that
 analysis reacts to: praise -> compliment, rage -> insult, criticism -> accuse, ...).
 """
 
+from systems.states import mind
 import random
 
 ACTS = ("request", "inquiry", "criticism", "debate", "praise", "discipline", "flirt", "rage", "suggest",
@@ -98,8 +99,8 @@ RESPONSES = {
 
 EMPATHIC = {"empathetic", "compassionate", "supportive", "thoughtful", "selfless", "perceptive", "protective", "fair"}
 UNFEELING = {"cruel", "selfish", "inconsiderate", "apathetic", "ruthless", "egotistical", "spiteful", "vindictive"}
-UPSET = {"sad", "anxious", "angry", "furious", "annoyed", "irritable", "fearful", "lonely", "agony", "melancholy"}
-GOOD_MOOD = {"cheerful", "content", "calm", "excited", "euphoric", "ecstatic", "warm", "playful", "focused"}
+UPSET = {"sad", "depressed", "grieving", "anxious", "irritable", "furious", "lonely", "embarrassed"}                 # states of mind (systems/states.py)
+GOOD_MOOD = {"cheerful", "content", "neutral", "playful", "romantic", "energized", "focused"}
 
 PUT_TO_THEM = {"criticism", "discipline", "debate", "request", "negotiate"}
 
@@ -119,10 +120,6 @@ def _traits(c):
 
 def _first(c):
     return (c.get("name") or "them").split(" ")[0]
-
-
-def _temp(c):
-    return float(c.get("emotional_temperature", 30) or 30)
 
 
 def _rel(c, oid):
@@ -257,9 +254,9 @@ def situation(c, other, world):
         "attraction": max(_n(rel.get("attraction")), _n(rel.get("romantic_interest")), _n(rel.get("chemistry")) * 3) / 100.0,
         "grievance": min(1.0, g_weight / 20.0), "grievance_what": g_what,
         "issue_heat": issue_heat, "issue": issue, "turned_down": _turned_down(c, oid, world),
-        "my_temp": _temp(c), "my_emotion": c.get("emotion") or "calm",
-        "their_emotion": other.get("emotion") or "calm", "their_upset": (other.get("emotion") or "") in UPSET,
-        "their_good": (other.get("emotion") or "") in GOOD_MOOD,
+        "my_emotion": mind(c) or "calm",
+        "their_emotion": mind(other) or "calm", "their_upset": (mind(other) or "") in UPSET,
+        "their_good": (mind(other) or "") in GOOD_MOOD,
         "empathy": empathy(c), "stress": _n(c.get("stress")) / 100.0, "their_stress": _n(other.get("stress")) / 100.0,
         "plan": _plan_with(c, other), "needs_hand": _needs_hand(c), "common": _common(c, other),
         "clash": _opinion_clash(c, other), "traits": _traits(c),
@@ -284,8 +281,8 @@ def score(c, other, world, replying_to=None, s=None):
     s = s or situation(c, other, world)
     t = s["traits"]
     name = _first(other)
-    hot = s["my_temp"] >= 65
-    furious = s["my_temp"] >= 85
+    hot = s["my_emotion"] in ("irritable", "furious")
+    furious = s["my_emotion"] == "furious"
     held_back = s["their_upset"] and s["empathy"] > 0          # empathy: not now, they're down
     out = {}
 
@@ -367,14 +364,11 @@ def score(c, other, world, replying_to=None, s=None):
 
     # rage: only when furious, and at someone it's about
     if furious and (s["grievance"] or s["issue_heat"] or s["hostility"] > 0.3):
-        v = 2.0 + 3 * s["grievance"] + 2 * s["hostility"] + (s["my_temp"] - 85) / 5
+        v = 2.0 + 3 * s["grievance"] + 2 * s["hostility"] + 1.0
         v += 1.5 if t & {"hot_tempered", "short_tempered", "aggressive", "impulsive", "low_self_control"} else 0
         v -= 1.5 if t & {"calm", "patient", "high_self_control", "diplomatic"} else 0
-        try:
-            from brain.emotion import explain
-            about = explain(c, world)
-        except Exception:                                 # noqa: BLE001
-            about = ""
+        from systems.states import why as state_why
+        about = state_why(c)
         put("rage", v, s["grievance_what"] or s["issue"] or about or "everything they've done", "you've had enough")
 
     # suggest: something to do together, or a fix for their problem
