@@ -1889,6 +1889,10 @@ def _sec_identity(c, world):
     # rules they keep, learned from the director's notes and approved (systems/personal_rules.py)
     from systems.personal_rules import prompt_lines as rule_lines
     bits.extend(rule_lines(c))
+    # lines of theirs the director changed, and what they (or everyone) have been taught (systems/mind_review.py)
+    from systems.conversation_review import correction_lines
+    from systems.mind_review import lesson_lines
+    bits.extend(correction_lines(c) + lesson_lines(c, world))
     # facts about them set in Director's Cuts (systems/directors_cut.py): preferences, ideals, what they expect...
     from systems.directors_cut import prompt_lines as cut_lines
     bits.extend(cut_lines(c))

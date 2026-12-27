@@ -129,7 +129,8 @@ def raise_intention(c, world, intention, target_id=None, strength=0.5, reason=""
         return None
     strength = max(0.0, min(1.0, float(strength)))
     now = _tick(world)
-    from systems.mind_review import blocks_topic, raised_from
+    from systems.mind_review import blocks_topic, raised_from, use_world
+    use_world(world)
     if blocks_topic(c, intention, target_id, subject, now):
         return None                                       # the director didn't want it (systems/mind_review.py)
     lst = intentions_of(c)
@@ -442,11 +443,15 @@ def for_partner(c, other, world):
     # most of the time but they still sometimes just catch up. Stable for ten minutes (one conversation asks it
     # several times: the act, the script writer's brief, the end).
     rng = random.Random(f"{c.get('id')}:{oid}:{_tick(world) // 600}:want")
-    best = _draw([i for i in intentions_of(c) if i.get("target_id") == oid], rng, c)
+    from systems.mind_review import blocks_topic, use_world
+    use_world(world)
+    wants = [i for i in intentions_of(c)                  # none the director has ruled out (systems/mind_review.py)
+             if not blocks_topic(c, i["intention"], i.get("target_id"), i.get("subject"), _tick(world), count=False)]
+    best = _draw([i for i in wants if i.get("target_id") == oid], rng, c)
     if best is None:
         from systems.conversation_topics import closeness_level
         level = closeness_level(c, other or {})
-        best = _draw([i for i in intentions_of(c) if i.get("target_id") is None
+        best = _draw([i for i in wants if i.get("target_id") is None
                       and level >= _NEEDS_CLOSENESS.get(i["intention"], 1)], rng, c)
     if best is not None:
         return dict(best)

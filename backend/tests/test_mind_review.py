@@ -43,31 +43,64 @@ def test_intention_goes_stays_away_and_can_be_put_back(wc):
     w, c = wc
     _want(c, "paint")
     assert "test_mind_review.py" in c["active_intentions"][0]["_from"]
-    r = MR.review(c, w, "intention", "paint|", "disapprove", reason="out_of_character", comment="he hates painting")
+    r = MR.review(c, w, "intention", "paint|", "disapprove", reason="out_of_character", comment="he hates painting",
+                  when="never")
     assert not c["active_intentions"]
     _want(c, "paint")
     assert not c["active_intentions"] and c["mind_blocks"][0]["hits"] == 1
     _want(c, "read_book")                                       # only that one
     assert [i["type"] for i in c["active_intentions"]] == ["read_book"]
-    assert MR.bias(c, "intention", "paint") < 0
+    assert "Never: paint -- he hates painting" in c["mind_lessons"][0]["text"] and not c.get("mind_bias")
     assert MR.undo(c, w, r["id"]) and MR.undo(c, w, r["id"]) is None
     assert {i["type"] for i in c["active_intentions"]} == {"read_book", "paint"} and not c["mind_blocks"]
-    assert MR.bias(c, "intention", "paint") == 0
+    assert not c["mind_lessons"]
 
 
-def test_block_runs_out(wc):
+def test_nothing_chosen_is_only_this_once(wc):
     w, c = wc
     _want(c, "paint")
     MR.review(c, w, "intention", "paint|", "disapprove", reason="repetitive")
-    BI.set_current_tick(T + MR.BLOCK_S + 1)
+    assert not c["active_intentions"] and not c.get("mind_blocks") and not c.get("mind_lessons")
     _want(c, "paint")
     assert c["active_intentions"]
+
+
+def test_only_in_certain_circumstances(wc):
+    w, c = wc
+    w["calendar"] = {"hour": 23, "weekday": "Monday"}
+    for o in w["characters"].values():
+        o["room_id"] = None
+    c["room_id"] = "starter_house_1:living_room_1"
+    _want(c, "paint")
+    MR.review(c, w, "intention", "paint|", "disapprove", circumstances=["time:evening", "time:night", "company:robert"],
+              condition="they just argued", comment="Robert is trying to sleep")
+    text = c["mind_lessons"][0]["text"]
+    assert text.startswith("Not when it's evening or it's night, and Robert is there, and they just argued: paint"), text
+    _want(c, "paint")
+    assert c["active_intentions"]                               # at night, but Robert isn't there
+    w["characters"]["robert"]["room_id"] = c["room_id"]
+    MR.enforce(w)
+    assert not c["active_intentions"]                           # he came in: it goes
+    _want(c, "paint")
+    assert not c["active_intentions"]
+    w["calendar"]["hour"] = 10
+    w["tick"] += 30 * 24 * 3600
+    _want(c, "paint")
+    assert c["active_intentions"]                               # by day it's fine
+    w["calendar"]["hour"] = 20
+    MR.enforce(w)
+    assert not c["active_intentions"]                           # a month later, and it still holds in the evening
+    v = MR.view(c, w)
+    assert v["blocks"][0]["not_when"] == "it's evening or it's night, and Robert is there"
+    assert {o["id"] for o in v["circumstances"] if o["now"]} >= {"time:evening", "day:weekday", "company:robert"}
+    with pytest.raises(ValueError):
+        MR.review(c, w, "memory", "x", "disapprove", when="tomorrow")
 
 
 def test_a_body_need_is_never_kept_away(wc):
     w, c = wc
     _want(c, "use_toilet", 97, "survival")
-    r = MR.review(c, w, "intention", "use_toilet|", "disapprove", reason="out_of_character")
+    r = MR.review(c, w, "intention", "use_toilet|", "disapprove", reason="out_of_character", when="never")
     assert r["comes_back"] and not c.get("mind_blocks") and not r["bias"]
     _want(c, "use_toilet", 97, "survival")
     assert c["active_intentions"]
@@ -95,7 +128,7 @@ def test_ranking_changes_what_wins(wc):
 def test_topic_removed_and_the_better_one_raised(wc):
     w, c = wc
     CM.raise_intention(c, w, "gossip", "robert", 0.9, "heard something", subject="The neighbours")
-    r = MR.review(c, w, "topic", "gossip|robert", "disapprove", reason="out_of_character", better="ask_for_help|robert")
+    r = MR.review(c, w, "topic", "gossip|robert", "disapprove", when="never", better="ask_for_help|robert")
     assert [i["intention"] for i in c["social_intentions"]] == ["ask_for_help"]
     assert CM.raise_intention(c, w, "gossip", "robert", 0.9, "again", subject="The neighbours") is None
     assert CM.raise_intention(c, w, "gossip", "robert", 0.9, "new", subject="Something else")
@@ -152,17 +185,13 @@ def test_a_bug_teaches_the_character_nothing(wc):
     _want(c, "read_book")
     MR.review(c, w, "intention", "paint|", "disapprove", reason="broken_logic", comment="he is asleep",
               ranking=["read_book|", "paint|"])
-    assert not PR._notes_waiting(c) and not c.get("mind_bias")
+    assert not c.get("mind_lessons") and not c.get("mind_bias")
     b = MR.bugs(w)
     assert len(b) == 1 and b[0]["name"] == c["name"] and "test_mind_review" in b[0]["raised_from"]
     r = MR.review(c, w, "intention", "read_book|", "disapprove", reason="out_of_character", comment="he can't sit still",
                   better="go for a run")
-    n = PR._notes_waiting(c)
-    assert len(n) == 1 and n[0]["suggestion"] == "go for a run"
-    from llm.personal_rules import build_prompt
-    assert 'They wanted to: "read book"' in build_prompt("J", 40, [], [], [], [], n)
-    r["used"] = True
-    assert not PR._notes_waiting(c)
+    assert not PR._notes_waiting(c)                             # told to him in the director's own words instead
+    assert r["id"] == c["mind_lessons"][0]["review_id"] and "better: go for a run" in MR.lesson_lines(c, w)[0]
 
 
 def test_wrong_arguments(wc):
@@ -194,7 +223,7 @@ def test_api(wc, monkeypatch):
     json.dumps(v)
     assert v["intentions"][0]["key"] == "paint|" and v["memories"] and v["topics"][0]["options"]
     assert {"Because", "Code"} <= {x["k"] for x in v["intentions"][0]["why"]}
-    v = A.give_review("joseph", A.ReviewIn(kind="intention", key="paint|", verdict="disapprove", reason="broken_logic"))
+    v = A.give_review("joseph", A.ReviewIn(kind="intention", key="paint|", verdict="disapprove", reason="broken_logic", when="never"))
     assert not v["intentions"] and v["blocks"] and len(A.bugs()["bugs"]) == 1 and len(A.export()["reviews"]) == 1
     v = A.undo_review("joseph", v["review"])
     assert v["intentions"] and not v["blocks"] and not A.bugs()["bugs"]
@@ -234,3 +263,67 @@ def test_no_sexual_traits_under_18(wc):
     c.update(age=30, traits=["high_libido"])
     PP.track(c, w)
     assert c["traits"] == ["high_libido"]
+
+
+def _outlet(w, c, frustration=0.8):
+    from systems import lt_needs as LT
+    c["lt_needs"] = {"creative": {"points": 50, "frustration": frustration, "last_satisfied_tick": 1, "week_count": 0, "phase_offset_ticks": 0}}
+    LT.generate_lt_need_intentions(c, w)
+    return LT
+
+
+def test_the_need_stays_and_only_a_way_of_meeting_it_goes(wc):
+    w, c = wc
+    LT = _outlet(w, c)
+    i = MR.view(c, w)["intentions"][0]
+    assert i["key"] == "creative_outlet|" and [x["id"] for x in i["need"]["ways"]] == ["listen_to_music", "play_instrument", "dance"]
+    r = MR.review(c, w, "intention", "creative_outlet|", "disapprove", reason="out_of_character", comment="he has two left feet",
+                  ways=["dance"], when="never")
+    assert c["active_intentions"][0]["type"] == "creative_outlet"             # still there
+    LT.satisfy_lt_need(c, "creative", w, via="dance")
+    assert c["lt_needs"]["creative"]["frustration"] == 0.8                    # dancing does nothing for it ...
+    LT.generate_lt_need_intentions(c, w)
+    assert "Not by dancing" in c["active_intentions"][0]["reason"] and "playing an instrument" in c["active_intentions"][0]["reason"]
+    assert "not this: dancing -- he has two left feet" in c["mind_lessons"][0]["text"]
+    LT.satisfy_lt_need(w["characters"]["robert"], "creative", w, via="dance")
+    LT.satisfy_lt_need(c, "creative", w, via="play_instrument")
+    assert c["lt_needs"]["creative"]["frustration"] < 0.5                     # ... an instrument does
+    LT = _outlet(w, c)
+    with pytest.raises(ValueError):                                           # one way must be left
+        MR.review(c, w, "intention", "creative_outlet|", "disapprove", ways=["listen_to_music", "play_instrument"], when="never")
+    with pytest.raises(ValueError):
+        MR.review(c, w, "intention", "creative_outlet|", "disapprove", ways=["dance"])     # when?
+    MR.undo(c, w, r["id"])
+    LT.satisfy_lt_need(c, "creative", w, via="dance")
+    assert c["lt_needs"]["creative"]["frustration"] < 0.5
+
+
+def test_a_way_out_only_at_night(wc):
+    w, c = wc
+    w["calendar"] = {"hour": 23, "weekday": "Monday"}
+    LT = _outlet(w, c)
+    MR.review(c, w, "intention", "creative_outlet|", "disapprove", ways=["play_instrument"], circumstances=["time:night"])
+    LT.satisfy_lt_need(c, "creative", w, via="play_instrument")
+    assert c["lt_needs"]["creative"]["frustration"] == 0.8
+    w["calendar"]["hour"] = 15
+    LT.satisfy_lt_need(c, "creative", w, via="play_instrument")
+    assert c["lt_needs"]["creative"]["frustration"] < 0.5
+
+
+def test_ways_to_get_food_and_a_body_need_is_met_all_the_same(wc):
+    from brain.actionplans import runner as R
+    from brain.actionplans import store
+    w, c = wc
+    _want(c, "eat_food", 80, "survival")
+    v = MR.view(c, w)["intentions"][0]
+    assert "order_takeout" in [x["id"] for x in v["need"]["ways"]]
+    ids = [x["id"] for x in v["need"]["ways"]]
+    first = dict(store.get(R._data(w), "intentions", "reduce_hunger"), scout_plan=None)
+    att = lambda: {"tried": [], "trace": []}  # noqa: E731
+    a = att()
+    before = R._choose(c, w, a, first)
+    MR.review(c, w, "intention", "eat_food|", "disapprove", ways=[before], when="never", teach_all=True)
+    assert R._choose(c, w, att(), first) != before and c["active_intentions"]
+    assert MR.view(w["characters"]["robert"], w)["blocks"][0]["way"] == before
+    a = {"tried": [i for i in ids if i != before], "trace": []}
+    assert R._choose(c, w, a, first) == before                                # nothing else left: they eat

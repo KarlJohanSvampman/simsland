@@ -558,6 +558,8 @@ def _tick_impl(world):
     t = world["tick"]
     _arrived = _announce_new_characters(world)
     set_current_tick(t)
+    from systems.mind_review import enforce               # what the director ruled out, for one of them or for everyone
+    enforce(world)
     _prof.mark("tick_head")
     from core import event_log as _event_log
     _event_log.set_tick(t)

@@ -170,11 +170,33 @@ def _entry_node(plan, entry_id=None):
     return entries[0].get("node")
 
 
+RULED_OUT = "ruled out by the director"
+
+
+def _bodily(world, intention):
+    drive = store.get(_data(world), "drives", intention.get("drive")) or {}
+    return str(drive.get("source") or "").startswith("body.")
+
+
 def _choose(c, world, att, intention):
     """The next plan to try: in the intention's order, untried, usable, whose entry requirements are not believed
     false. Scouting first when the character doesn't know enough and isn't impulsive."""
     plans = _plans(world)
     cands = [pid for pid in intention.get("plans") or [] if pid not in att["tried"] and _usable(plans.get(pid))]
+    # ways the director ruled out for them (systems/need_ways.py): not chosen -- but a need of the body is met some way,
+    # so once nothing else is left to try they are
+    from systems.need_ways import is_out
+    out = [pid for pid in cands if is_out(c, world, intention.get("id"), pid)]
+    left = [pid for pid in cands if pid not in out]
+    if out and left:
+        for pid in out:
+            if not any(t.get("plan") == pid and t.get("why") == RULED_OUT for t in att.get("trace") or []):
+                _trace(att, world, plan=pid, what="skipped", why=RULED_OUT)
+        cands = left + (out if _bodily(world, intention) else [])
+    elif out and not _bodily(world, intention):
+        for pid in out:
+            _trace(att, world, plan=pid, what="skipped", why=RULED_OUT)
+        return None
     scout = intention.get("scout_plan")
     if (scout and not att.get("scouted") and _usable(plans.get(scout)) and "impulsive" not in (c.get("traits") or [])
             and sum(1 for pid in cands for r in plans[pid].get("requires") or [] if believed(c, world, r) is None) >= 2):
