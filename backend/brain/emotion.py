@@ -61,7 +61,7 @@ def _temp_to_emotion(temp, active_mood=None):
         flags = active_mood.get("behavior_flags", [])
         if "depressed" in flags:
             return "sad"
-        if "grieving" in flags:
+        if "grieving" in flags or "sad" in flags:
             return "sad"
         if "furious" in flags and temp > 70:
             return "furious"

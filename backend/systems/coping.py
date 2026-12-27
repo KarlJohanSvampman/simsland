@@ -59,13 +59,15 @@ def _age(c):
 
 
 def distress(c, world):
-    """0-1: how bad things feel -- the worst of mental illness, unmet long-term needs and stress."""
+    """0-1: how bad things feel -- the worst of mental illness, unmet long-term needs, stress and self-pity."""
     from systems.work_attendance import mental_severity
     ms = max([mental_severity(c, cond, world) for cond in c.get("mental_health") or []] or [0.0])
     fr = sorted((float((n or {}).get("frustration", 0) or 0) for n in (c.get("lt_needs") or {}).values()), reverse=True)
     unmet = sum(fr[:3]) / 3 if fr else 0.0
     stress = float(c.get("stress") or 0) / 100.0
-    return round(min(1.0, max(ms, 0.6 * unmet + 0.4 * stress, 0.8 * stress)), 3)
+    from systems.self_pity import distress as pity_distress
+    pity = pity_distress(c)
+    return round(min(1.0, max(ms, 0.6 * unmet + 0.4 * stress, 0.8 * stress, pity)), 3)
 
 
 def _traits(c):
@@ -84,6 +86,8 @@ def uses(c):
 def susceptibility(c, world):
     t = _traits(c)
     s = 0.5 + 0.15 * len(t & MORE_LIKELY) - 0.2 * len(t & LESS_LIKELY)
+    from systems.self_pity import susceptible
+    s += susceptible(c)
     if uses(c):
         s += 0.2
     chars = world.get("characters") or {}

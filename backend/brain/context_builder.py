@@ -1583,6 +1583,12 @@ def build_scene_description(c, world):
                 bits.append(f"currently {p['activity']}")
             if p.get("appears"):
                 bits.append(f"appears {p['appears']}")
+            seen = (world.get("characters") or {}).get(p.get("id"))
+            if seen:                                      # face, posture, voice (systems/demeanour.py)
+                from systems.demeanour import looks
+                how = looks(seen)
+                if how:
+                    bits.append(how)
             if p.get("speaking"):
                 bits.append("speaking")
             if p.get("do_not_disturb"):
@@ -1929,6 +1935,9 @@ def _sec_identity(c, world):
     bits.append(f"Right now you feel {feel}" + (f" -- {why}." if why else "."))
     if c.get("stress", 0) > 60:
         bits.append("You're under real stress.")
+    from systems.self_pity import say as pity_say
+    if pity_say(c):
+        bits.append(pity_say(c))
     return " ".join(bits)
 
 

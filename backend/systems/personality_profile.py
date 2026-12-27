@@ -163,6 +163,7 @@ def read(c, world):
         "trait_info": _trait_info(c, world),
         "summary": _summary(c, world),
         "inspiration": _inspiration(c),
+        "self_pity": _self_pity(c, world),
         **_llm_profile_fields(c),
     }
 
@@ -179,6 +180,16 @@ def _trait_info(c, world):
 def _inspiration(c):
     from systems.inspiration import view
     return view(c)
+
+
+def _self_pity(c, world):
+    from systems.self_pity import view
+    out, now = view(c), world.get("tick", 0)
+    for e in out["log"]:
+        e["hours_ago"] = round(max(0, now - e.pop("tick")) / 3600, 1)
+    if out["therapist"] is not None:
+        out["therapist"] = round(max(0, out["therapist"] - now) / 86400, 1)
+    return out
 
 
 def _summary(c, world):

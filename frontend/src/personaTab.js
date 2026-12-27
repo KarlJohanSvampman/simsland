@@ -144,6 +144,9 @@ function render() {
       return `<button data-inspire="${esc(id)}" aria-pressed="${on}" ${on ? 'style="background:#1f6feb;color:#fff"' : ""} ${!on && d.inspiration.sources.length >= d.inspiration.most ? "disabled" : ""}>${esc(t)}</button>`;
     }).join("")}</div>
 
+    <h4>Self-pity</h4>
+    ${selfPity(d.self_pity)}
+
     <h4>Traits that show in a mood</h4>
     <p class="hint">Shown to the model only while they are in that mood${d.current_mood ? ` (now: ${esc(d.current_mood)})` : ""}.</p>
     ${moods.map((m) => `
@@ -154,6 +157,19 @@ function render() {
     <h4>Trait changes</h4>
     ${logRows ? `<table class="log">${logRows}</table>` : '<p class="hint">No changes recorded yet.</p>'}
   </div>`;
+}
+
+function selfPity(p) {
+  if (!p) return "";
+  const nice = (l) => l.map((t) => esc(t.replaceAll("_", " "))).join(", ");
+  const color = p.level >= p.deep ? "#d9534f" : p.level >= p.high ? "#e08e0b" : p.level >= p.low ? "#c9b037" : "#3fa45b";
+  const how = p.prone >= 1.3 ? "Prone to it" : p.prone <= 0.8 ? "Not prone to it" : "About average";
+  const why = [p.more.length ? `more: ${nice(p.more)}` : "", p.less.length ? `less: ${nice(p.less)}` : ""].filter(Boolean).join("; ");
+  return `<div role="meter" aria-label="Self-pity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(p.level)}" style="background:#2a2f3a;border-radius:6px;height:10px"><div style="width:${Number(p.level)}%;background:${color};height:10px;border-radius:6px"></div></div>
+    <p class="hint">${esc(p.level)} of 100. ${how} (×${esc(p.prone)}${why ? `; ${why}` : ""}). It follows from their traits: change those to change this.</p>
+    ${p.shows ? `<p class="hint">What others see: ${esc(p.shows)}.</p>` : ""}
+    ${p.therapist !== null ? `<p class="hint">Seeing a therapist in ${esc(p.therapist)} days.</p>` : ""}
+    ${p.log.length ? `<table class="log">${p.log.map((e) => `<tr><td>${e.by > 0 ? "+" : ""}${esc(e.by)}</td><td>${esc(e.why)}</td><td>${esc(e.hours_ago)} h ago</td></tr>`).join("")}</table>` : '<p class="hint">Nothing has moved it yet.</p>'}`;
 }
 
 async function save() {

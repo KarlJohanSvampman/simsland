@@ -340,6 +340,14 @@ def add_intention(
         0
     )
 
+    # feeling sorry for themselves: the chores can wait (systems/self_pity.py)
+    if not intention.get("_slack"):
+        from systems.self_pity import slack
+        off = slack(c, intention)
+        if off:
+            intention["_slack"] = off
+            intention["priority"] = max(5, intention["priority"] - off)
+
     # Per the user's explicit ask: every intention gets a unique priority the
     # first time it's created, so the whole list is strictly ordered from the
     # start rather than several tying and falling back to insertion order.

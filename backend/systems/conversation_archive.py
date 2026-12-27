@@ -67,6 +67,11 @@ def archive(world, conv):
                         rest_with(chars[p], world, q)
         except Exception as exc:               # noqa: BLE001
             print(f"[conversation_archive] rest: {exc!r}")
+    try:                                       # someone low who was heard feels better for it (systems/self_pity.py)
+        from systems.self_pity import talked
+        talked(world, conv, lines, participants)
+    except Exception as exc:                   # noqa: BLE001
+        print(f"[conversation_archive] self-pity: {exc!r}")
     if len({l.get("speaker") for l in lines}) == 1:
         # Nobody answered (the user, 2026-11-28: "when we don't get a response on the initial conversation request,
         # don't include those one-liner conversations under conversations -- just make a note you were ignored in

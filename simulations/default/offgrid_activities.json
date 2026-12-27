@@ -152,6 +152,81 @@
     ]
    ]
   },
+  "individual_therapy": {
+   "kind": "appointment",
+   "label": "Therapist",
+   "distance_km": [
+    1,
+    6
+   ],
+   "key_events": [
+    [
+     "Waiting room",
+     0.1,
+     "Waited to be called in."
+    ],
+    [
+     "The session",
+     0.8,
+     "Talked it through with the therapist."
+    ],
+    [
+     "Booking the next time",
+     0.1,
+     "Settled up and left."
+    ]
+   ]
+  },
+  "crisis_session": {
+   "kind": "appointment",
+   "label": "Therapist (urgent)",
+   "distance_km": [
+    1,
+    6
+   ],
+   "key_events": [
+    [
+     "Waiting room",
+     0.1,
+     "Waited to be called in."
+    ],
+    [
+     "The session",
+     0.8,
+     "Talked it through with the therapist."
+    ],
+    [
+     "Booking the next time",
+     0.1,
+     "Settled up and left."
+    ]
+   ]
+  },
+  "couples_therapy": {
+   "kind": "appointment",
+   "label": "Couples therapist",
+   "distance_km": [
+    1,
+    6
+   ],
+   "key_events": [
+    [
+     "Waiting room",
+     0.1,
+     "Waited to be called in."
+    ],
+    [
+     "The session",
+     0.8,
+     "Talked it through with the therapist."
+    ],
+    [
+     "Booking the next time",
+     0.1,
+     "Settled up and left."
+    ]
+   ]
+  },
   "hospital": {
    "kind": "appointment",
    "label": "Hospital",

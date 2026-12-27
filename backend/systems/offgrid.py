@@ -1399,7 +1399,7 @@ def resolve_due_appointments(c, world):
                 return                              # running late for it (systems/lateness.py)
             appt["fulfilled"] = True
             c["_pending_appointment_business"] = appt.get("business")
-            if send_offgrid(c, world, appt.get("reason", "outing"), 30):
+            if send_offgrid(c, world, appt.get("reason", "outing"), 50 if appt.get("business") == "therapist" else 30):
                 lateness.departed(c, world, "appt", key=key)
             return
 

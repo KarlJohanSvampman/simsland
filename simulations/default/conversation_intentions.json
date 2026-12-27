@@ -342,6 +342,44 @@
    "depth": 1,
    "half_life_hours": 18
   },
+  "seek_counsel": {
+   "label": "Ask someone to hear them out",
+   "wants": "someone to listen to how low they've been feeling, and maybe some advice",
+   "acts": {
+    "share": 4,
+    "request": 1
+   },
+   "moves": [
+    "disclose",
+    "elaborate",
+    "acknowledge"
+   ],
+   "topics": [
+    "people.relationships",
+    "health.illness"
+   ],
+   "depth": 3,
+   "half_life_hours": 18
+  },
+  "offer_counsel": {
+   "label": "Offer to listen",
+   "wants": "to find out what's weighing on them and be there for them",
+   "acts": {
+    "comfort": 4,
+    "inquiry": 2
+   },
+   "moves": [
+    "empathize",
+    "follow_up",
+    "advise"
+   ],
+   "topics": [
+    "people.relationships",
+    "health.illness"
+   ],
+   "depth": 3,
+   "half_life_hours": 12
+  },
   "ask_for_help": {
    "label": "Ask for help",
    "wants": "something done that needs them",

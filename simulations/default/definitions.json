@@ -29385,6 +29385,52 @@
     }
   },
   "trait_templates": {
+    "dramatic": {
+      "name": "Dramatic",
+      "polarity": "negative",
+      "description": "Makes a big thing of small setbacks and wants others to see how hard it is.",
+      "need_modifiers": {},
+      "skill_modifiers": {},
+      "behavior_flags": [
+        "dramatic"
+      ],
+      "descriptions": {
+        "positive": "Makes a big thing of small setbacks and wants others to see how hard it is.",
+        "negative": "Makes a big thing of small setbacks and wants others to see how hard it is.",
+        "balanced": "Makes a big thing of small setbacks and wants others to see how hard it is."
+      },
+      "learn_chance": {
+        "balanced": 13,
+        "logical": 10,
+        "self_aware": 15
+      },
+      "cognitive_modifiers": [],
+      "belief_modifiers": [],
+      "conditions": []
+    },
+    "self_ironic": {
+      "name": "Self-ironic",
+      "polarity": "positive",
+      "description": "Laughs at their own misfortunes instead of dwelling on them.",
+      "need_modifiers": {},
+      "skill_modifiers": {},
+      "behavior_flags": [
+        "self_ironic"
+      ],
+      "descriptions": {
+        "positive": "Laughs at their own misfortunes instead of dwelling on them.",
+        "negative": "Laughs at their own misfortunes instead of dwelling on them.",
+        "balanced": "Laughs at their own misfortunes instead of dwelling on them."
+      },
+      "learn_chance": {
+        "balanced": 13,
+        "logical": 10,
+        "self_aware": 15
+      },
+      "cognitive_modifiers": [],
+      "belief_modifiers": [],
+      "conditions": []
+    },
     "fashion_conscious": {
       "name": "Fashion-Conscious",
       "polarity": "neutral",
