@@ -209,6 +209,11 @@ def person(c, world, other):
     t = _traits(c)
     if t:
         lines.append("Personality: " + ", ".join(str(x).replace("_", " ") for x in t))
+    try:                                                  # what the director wrote about them, approved or changed
+        from systems.conversation_review import for_the_writer
+        lines.extend(for_the_writer(c))
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[talk_script] director's notes: {exc!r}")
     lines.append("Right now: " + _doing(c, world) + "; feeling " + _mood(c, world)
                  + (f"; {', '.join(_needs(c))}" if _needs(c) else ""))
     fun = _humour(c)
@@ -503,11 +508,18 @@ def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, p
         "between": [_feelings(a, b, world), _feelings(b, a, world)] + _history(a, b, world, plans),
         "a_aim": a_aim, "b_aim": b_aim, "act": act, "lines": [lo, hi],
         "make_believe": _make_believe(a, b),
+        "lessons": _lessons(a, world),
         "authority": [x for x in (_authority(a, b, world), _authority(b, a, world)) if x],
         "misunderstanding": _misunderstanding(world, a, b, medium, (plans.get("a_plan") or {}).get("intention")),
         "roles": _roles(world, a, b),
         **plans,
     }
+
+
+def _lessons(a, world):
+    """What the director has taught everyone, and the one who starts it, about conversations (systems/mind_review.py)."""
+    from systems.mind_review import lessons_for
+    return [x["text"] for x in lessons_for(a, world)]
 
 
 def _roles(world, a, b):
@@ -670,6 +682,8 @@ def _prompt(req):
         parts.append(line)
     if req.get("misunderstanding"):
         parts.append(req["misunderstanding"]["brief"])
+    if req.get("lessons"):
+        parts += ["", "Keep to these (they come from conversations that went wrong before):", *["- " + x for x in req["lessons"]]]
     parts += ["", _STYLE.get(req["medium"], _STYLE["in_person"]), ""]
     if said:
         parts += ["Already said:", *said, ""]

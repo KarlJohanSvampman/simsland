@@ -13,6 +13,14 @@ characteristics ... invalidating (which also removes it) but is still kept somew
     c["mind_blocks"]  = [{id, review_id, kind, ...what it matches, until (tick, None = until undone), hits, last}]
     c["mind_bias"]    = {"intention": {type: points}, "topic": {conversation intention: points}}
 
+"Teach all sims" (teach_all): the same three, for everyone, are in
+
+    world["mind_shared"] = {"mind_blocks": [...], "mind_bias": {...}, "lessons": [{id, review_id, text, from, tick}]}
+
+  -- the block and the ranking then count for every character, and what the director wrote is a guideline for all of them
+  (lesson_lines) instead of a note for this one's personal rules. Without it, it stays with this one. A "broken_logic"
+  verdict is never taught. Verdicts on conversations and single lines: systems/conversation_review.py.
+
 What a verdict does
   disapprove   it goes, now, and something like it stays away: an intention or a topic for BLOCK_S; a memory's like for
                as long as the block stands. A body need or a health matter goes but isn't blocked: it's real, and
@@ -49,6 +57,47 @@ OUT_OF_CHARACTER_BIAS = -6
 SIMILAR = 0.6                              # share of the words two memories have in common to be "alike"
 MEMORY_SCOPES = ("one", "similar", "tag")
 GROWN_UP_TOPICS = {"flirt", "relationship_talk"}
+
+
+# ── what everyone shares ──────────────────────────────────────────────────────────────────────────────────────────────
+
+LESSONS_KEPT = 60
+LESSONS_TOLD = 10
+LESSON_MAX = 260
+_SHARED = {}                                              # the running world's; use_world() points it there
+
+
+def shared(world):
+    return world.setdefault("mind_shared", {"mind_blocks": [], "mind_bias": {}, "lessons": []})
+
+
+def use_world(world):
+    """add_intention() and store_memory() don't know the world: every tick, and every verdict, says which it is."""
+    global _SHARED
+    _SHARED = world.get("mind_shared") or {}
+
+
+def add_lesson(holder, world, review_id, text, who):
+    """holder: shared(world), or one character. Returns the lesson."""
+    key = "lessons" if holder is world.get("mind_shared") else "mind_lessons"
+    le = {"id": f"ml_{uuid.uuid4().hex[:8]}", "review_id": review_id, "text": str(text).strip()[:LESSON_MAX], "from": who,
+          "tick": world.get("tick", 0)}
+    lst = holder.setdefault(key, [])
+    lst.append(le)
+    del lst[:-LESSONS_KEPT]
+    return le
+
+
+def lessons_for(c, world):
+    """The guidelines c goes by: everyone's, then their own. Newest last."""
+    return list((world.get("mind_shared") or {}).get("lessons") or [])[-LESSONS_TOLD:] + \
+        list((c or {}).get("mind_lessons") or [])[-LESSONS_TOLD:]
+
+
+def lesson_lines(c, world):
+    """For their prompt (brain/context_builder.py)."""
+    ls = lessons_for(c, world)
+    return ["Keep to these (they come from things that went wrong before):\n" + "\n".join(f"- {x['text']}" for x in ls)] if ls else []
 
 
 # ── where something came from ─────────────────────────────────────────────────────────────────────────────────────────
@@ -244,7 +293,8 @@ def options_for(c, world, kind, key):
 # ── keeping things away ───────────────────────────────────────────────────────────────────────────────────────────────
 
 def _blocks(c, kind, tick):
-    return [b for b in c.get("mind_blocks") or [] if b["kind"] == kind and (b.get("until") is None or tick < b["until"])]
+    return [b for b in (c.get("mind_blocks") or []) + (_SHARED.get("mind_blocks") or [])
+            if b["kind"] == kind and (b.get("until") is None or tick < b["until"])]
 
 
 def _hit(b, what, tick):
@@ -254,20 +304,26 @@ def _hit(b, what, tick):
 
 
 def blocks_intention(c, intention, tick):
-    if not c.get("mind_blocks") or intention.get("category") in NOT_BLOCKED:
+    if not (c.get("mind_blocks") or _SHARED.get("mind_blocks")) or intention.get("category") in NOT_BLOCKED:
         return None
     k = intention_key(intention)
     b = next((b for b in _blocks(c, "intention", tick) if b["key"] == k), None)
     return _hit(b, k, tick) if b else None
 
 
-def blocks_topic(c, intention, target_id, subject, tick):
-    if not c.get("mind_blocks"):
+def blocks_topic(c, intention, target_id, subject, tick, count=True):
+    """count=False: only asking."""
+    if not (c.get("mind_blocks") or _SHARED.get("mind_blocks")):
         return None
     k = f"{intention}|{target_id or ''}"
     subj = str(subject or "").strip().lower()
-    b = next((b for b in _blocks(c, "topic", tick) if b["key"] == k and (not b.get("subject") or b["subject"] == subj)), None)
-    return _hit(b, f"{k} {subject or ''}", tick) if b else None
+
+    def match(b):
+        if b.get("any_target"):                           # whoever it's with, but only about that
+            return b["key"].split("|")[0] == intention and b.get("subject") == subj
+        return b["key"] == k and (not b.get("subject") or b["subject"] == subj)
+    b = next((b for b in _blocks(c, "topic", tick) if match(b)), None)
+    return (_hit(b, f"{k} {subject or ''}", tick) if count else b) if b else None
 
 
 _WORD = re.compile(r"[a-zà-öø-ÿ']{3,}")
@@ -289,7 +345,7 @@ def _memory_matches(b, mem):
 
 
 def blocks_memory(c, mem):
-    if not c.get("mind_blocks"):
+    if not (c.get("mind_blocks") or _SHARED.get("mind_blocks")):
         return None
     b = next((b for b in _blocks(c, "memory", mem.get("tick") or 0) if _memory_matches(b, mem)), None)
     return _hit(b, mem.get("text"), mem.get("tick") or 0) if b else None
@@ -312,7 +368,9 @@ def _memory_block(mem, scope, tag=None):
 # ── rankings ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def bias(c, kind, name):
-    return ((c.get("mind_bias") or {}).get(kind) or {}).get(name) or 0
+    """Their own and everyone's, together no more than BIAS_CAP."""
+    n = sum(((h.get("mind_bias") or {}).get(kind) or {}).get(name) or 0 for h in (c, _SHARED))
+    return max(-BIAS_CAP, min(BIAS_CAP, n))
 
 
 def topic_weight(c, intention):
@@ -321,7 +379,7 @@ def topic_weight(c, intention):
 
 
 def _shift(c, kind, name, points):
-    """Returns the points really given (it's capped), so they can be taken back."""
+    """c: a character, or shared(world). Returns the points really given (it's capped), so they can be taken back."""
     d = c.setdefault("mind_bias", {}).setdefault(kind, {})
     was = d.get(name) or 0
     now = max(-BIAS_CAP, min(BIAS_CAP, was + int(points)))
@@ -332,7 +390,7 @@ def _shift(c, kind, name, points):
     return now - was
 
 
-def _learn_ranking(c, kind, options, ranking):
+def _learn_ranking(c, kind, options, ranking, holder=None):
     """ranking: keys, the preferred first. Everything moved up is worth more, everything moved down less."""
     order = [o["key"] for o in options if o["key"] in ranking]
     cat = {intention_key(i): i.get("category") for i in c.get("active_intentions") or []} if kind == "intention" else {}
@@ -343,7 +401,7 @@ def _learn_ranking(c, kind, options, ranking):
         move = max(-BIAS_MAX_MOVE, min(BIAS_MAX_MOVE, (order.index(k) - new) * BIAS_STEP))
         if move:
             name = k.split("|")[0]
-            given[name] = given.get(name, 0) + _shift(c, kind, name, move)
+            given[name] = given.get(name, 0) + _shift(holder or c, kind, name, move)
     return {n: p for n, p in given.items() if p}
 
 
@@ -367,7 +425,7 @@ def _remove_memories(c, ids):
 
 
 def review(c, world, kind, key, verdict, reason=None, comment="", better="", ranking=None, scope="similar", tag=None,
-           also_existing=False):
+           also_existing=False, teach_all=False):
     """Give a verdict on something in c's mind. better: what would have fit them (free text; for a topic, the key of
     another option raises that one instead; for a memory, what they remember in its place). Returns the review.
     ValueError on a bad argument, LookupError when it's not in their mind (any more)."""
@@ -381,6 +439,9 @@ def review(c, world, kind, key, verdict, reason=None, comment="", better="", ran
     if item is None:
         raise LookupError("that's no longer in their mind")
     tick = world.get("tick", 0)
+    teach_all = bool(teach_all) and not (verdict == "disapprove" and reason == "broken_logic")
+    holder = shared(world) if teach_all else c            # who the block, the ranking and the guideline are for
+    use_world(world)
     options = options_for(c, world, kind, key)
     by_key = {o["key"]: o for o in options}
     ranking = [k for k in dict.fromkeys(ranking or []) if k in by_key]
@@ -390,10 +451,10 @@ def review(c, world, kind, key, verdict, reason=None, comment="", better="", ran
          "verdict": verdict, "reason": reason if verdict == "disapprove" else None, "comment": _clean(comment),
          "better": by_key[better]["label"] if better in by_key else better, "ranking": [by_key[k]["label"] for k in ranking],
          "options": options[:20], "why": why, "raised_from": item.get("_from"), "tick": tick, "used": False,
-         "undone": False, "snapshot": [], "bias": {}, "added": []}
+         "undone": False, "snapshot": [], "bias": {}, "added": [], "all": teach_all}
     broken = r["reason"] == "broken_logic"
     if len(ranking) > 1 and not broken:
-        given = _learn_ranking(c, kind, options, ranking)
+        given = _learn_ranking(c, kind, options, ranking, holder)
         if given:
             r["bias"][kind] = given
     if verdict == "disapprove":
@@ -426,7 +487,7 @@ def review(c, world, kind, key, verdict, reason=None, comment="", better="", ran
             r["snapshot"] = _remove_memories(c, ids)
         if block:
             block.update(id=f"mb_{uuid.uuid4().hex[:8]}", review_id=r["id"], label=r["label"][:160], hits=0, since=tick)
-            c.setdefault("mind_blocks", []).append(block)
+            holder.setdefault("mind_blocks", []).append(block)
             r["block_id"] = block["id"]
         if kind == "memory" and better:
             from brain.memory import store_memory
@@ -437,13 +498,19 @@ def review(c, world, kind, key, verdict, reason=None, comment="", better="", ran
             if m:
                 r["added"].append({"list": "memories", "key": m["id"]})
         if kind == "intention" and r["reason"] in ("out_of_character", "contradicts") and item.get("category") not in NOT_BLOCKED:
-            p = _shift(c, "intention", item["type"], OUT_OF_CHARACTER_BIAS)
+            p = _shift(holder, "intention", item["type"], OUT_OF_CHARACTER_BIAS)
             r["bias"].setdefault("intention", {})
             r["bias"]["intention"][item["type"]] = r["bias"]["intention"].get(item["type"], 0) + p
     log = c.setdefault("mind_reviews", [])
     log.append(r)
     del log[:-KEPT]
+    if teach_all and (r["comment"] or r["better"]):
+        said = "; ".join(x for x in (r["comment"], f"better: {r['better']}" if r["better"] else "") if x)
+        about = {"intention": "Wanting to", "topic": "Wanting to", "memory": "Dwelling on"}[kind]
+        what = {"intention": _words(item.get("type")), "topic": _words(item.get("intention")), "memory": f'"{r["label"][:90]}"'}[kind]
+        add_lesson(holder, world, r["id"], f"{about} {what}{'' if verdict == 'disapprove' else ' is good'}: {said}", c.get("name"))
     tidy(c, tick)
+    tidy(shared(world), tick)
     if teaches(r):
         from systems.personal_rules import note_given
         note_given(c, world)
@@ -455,7 +522,15 @@ def undo(c, world, review_id):
     r = next((x for x in c.get("mind_reviews") or [] if x["id"] == review_id), None)
     if not r or r.get("undone"):
         return None
-    c["mind_blocks"] = [b for b in c.get("mind_blocks") or [] if b.get("review_id") != review_id]
+    holder = shared(world) if r.get("all") else c
+    use_world(world)
+    holder["mind_blocks"] = [b for b in holder.get("mind_blocks") or [] if b.get("review_id") != review_id]
+    for h, k in ((shared(world), "lessons"), (c, "mind_lessons")):
+        if h.get(k):
+            h[k] = [x for x in h[k] if x.get("review_id") != review_id]
+    if r["kind"] in ("line", "conversation"):
+        from systems.conversation_review import put_back
+        put_back(world, r)
     for a in r.get("added") or []:
         if a["list"] == "social_intentions":
             from systems.conversation_motivation import drop
@@ -463,7 +538,7 @@ def undo(c, world, review_id):
             drop(c, name, tid or None)
         else:
             _remove_memories(c, {a["key"]})
-    for s in r.get("snapshot") or []:
+    for s in (r.get("snapshot") or []) if r["kind"] in KINDS else []:
         lst, item = c.setdefault(s["list"], []), copy.deepcopy(s["item"])
         same = {"active_intentions": lambda x: x.get("type") == item.get("type"),
                 "social_intentions": lambda x: topic_key(x) == topic_key(item)}.get(s["list"], lambda x: x.get("id") == item.get("id"))
@@ -477,7 +552,7 @@ def undo(c, world, review_id):
         _rank(c)
     for kind, given in (r.get("bias") or {}).items():
         for name, p in given.items():
-            _shift(c, kind, name, -p)
+            _shift(holder, kind, name, -p)
     r["undone"] = True
     r["undone_tick"] = world.get("tick", 0)
     return r
@@ -491,13 +566,16 @@ def tidy(c, tick):
 
 # ── what is learned from them ─────────────────────────────────────────────────────────────────────────────────────────
 
-LEADS = {"intention": "They wanted to", "topic": "In conversation they wanted to", "memory": "They made a point of remembering"}
+LEADS = {"intention": "They wanted to", "topic": "In conversation they wanted to", "memory": "They made a point of remembering",
+         "line": "They said"}
 
 
 def teaches(r):
     """Is there something in it for the character's own rules? A fault in the simulation teaches them nothing."""
-    if r.get("undone") or r.get("reason") == "broken_logic":
-        return False
+    if r.get("undone") or r.get("reason") == "broken_logic" or r.get("all") or r["kind"] == "conversation":
+        return False                                      # (a conversation's reason is a guideline already: mind_lessons)
+    if r["kind"] == "line":
+        return True
     return bool(r.get("comment") or r.get("better") or r.get("reason") in ("out_of_character", "contradicts"))
 
 
@@ -522,9 +600,24 @@ def bugs(world):
     return sorted(out, key=lambda r: -(r.get("tick") or 0))
 
 
+def owner_of(world, review_id):
+    """The character a verdict is kept with (one on a conversation shows for everyone who was in it)."""
+    return next((c for c in (world.get("characters") or {}).values()
+                 for r in c.get("mind_reviews") or [] if r["id"] == review_id), None)
+
+
+def _reviews_shown(c, world):
+    mine = [r for r in c.get("mind_reviews") or []]
+    mine += [r for o in (world.get("characters") or {}).values() if o is not c for r in o.get("mind_reviews") or []
+             if c.get("id") in (r.get("participants") or [])]
+    return sorted(mine, key=lambda r: -(r.get("tick") or 0))[:60]
+
+
 def view(c, world, memories=60, debug=False):
     """Everything the Review tab shows."""
     tick = world.get("tick", 0)
+    use_world(world)
+    sh = world.get("mind_shared") or {}
     ints = []
     for i in c.get("active_intentions") or []:
         score, bd = _scores(c, world, i)
@@ -544,7 +637,9 @@ def view(c, world, memories=60, debug=False):
                       "tags": list(m.get("tags") or [])[:8], "why": why_memory(c, world, m),
                       "alike": len(memories_like(c, m))} for m in mems],
         "reviews": [{k: v for k, v in r.items() if k not in ("snapshot", "options")}
-                    for r in reversed((c.get("mind_reviews") or [])[-60:])],
-        "blocks": [b for b in c.get("mind_blocks") or [] if b.get("until") is None or tick < b["until"]],
+                    for r in _reviews_shown(c, world)],
+        "blocks": [dict(b, all=b in (sh.get("mind_blocks") or [])) for b in (c.get("mind_blocks") or []) + (sh.get("mind_blocks") or [])
+                   if b.get("until") is None or tick < b["until"]],
+        "lessons": [dict(x, all=True) for x in reversed(sh.get("lessons") or [])] + list(reversed(c.get("mind_lessons") or [])),
         "bias": c.get("mind_bias") or {},
     }

@@ -558,6 +558,8 @@ def _tick_impl(world):
     t = world["tick"]
     _arrived = _announce_new_characters(world)
     set_current_tick(t)
+    from systems.mind_review import use_world             # what the director taught everyone, for code without the world at hand
+    use_world(world)
     _prof.mark("tick_head")
     from core import event_log as _event_log
     _event_log.set_tick(t)
