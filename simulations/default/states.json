@@ -7,7 +7,7 @@
    "polarity": "negative",
    "from": {
     "anger": 60,
-    "provoked": 65
+    "wronged": 65
    },
    "enter": 55,
    "leave": 25,
@@ -140,7 +140,7 @@
    "from": {
     "stress": 60,
     "tired": 35,
-    "provoked": 30,
+    "provoked": 70,
     "anger": 25
    },
    "enter": 68,
