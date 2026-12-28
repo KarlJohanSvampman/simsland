@@ -52,4 +52,5 @@ def apply_waiting_stress(c, world):
     planned = min(count_planned(c, world), WAITING_STRESS_MAX_PLANNED)
     if planned <= 0:
         return
-    c["stress"] = min(100, c.get("stress", 0) + WAITING_STRESS_PER_TICK * planned)
+    from systems.meters import felt
+    felt(c, world, "kept_waiting", WAITING_STRESS_PER_TICK * planned / 10)

@@ -158,7 +158,7 @@ def add_grievance(c, caused_by_id, event_type, world, severity=None, details=Non
         "tick":        world["tick"],
         "details":     details or {},
     })
-    strain(c, min(6.0, base_severity * 0.4))
+    strain(c, min(6.0, base_severity * 0.4), world, "hurt_by_someone")
     from systems.meters import wronged
     wronged(c, world, event_type, base_severity)      # anger, by how bad it was
     # The incident is evidence on the issue between them (social/issues.py: the persistent problem, which a

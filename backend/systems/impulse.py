@@ -386,9 +386,8 @@ def sync_anger_from_grievances(c, world):
     sync_anger(c, world)
     current = imp.get("anger_pressure", 0.0)
     if pressure_from_grievances > current:
-        imp["anger_pressure"] = round(
-            min(1.0, current + (pressure_from_grievances - current) * 0.05 * _by_traits(c, world)), 4
-        )
+        from systems.meters import felt
+        felt(c, world, "holding_a_grudge", (pressure_from_grievances - current) * 0.5)
 
 
 # ── Context helper ────────────────────────────────────────────────────────

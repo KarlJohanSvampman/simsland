@@ -1748,7 +1748,6 @@ def process_return(c, world):
         c.setdefault("private_off_grid_history", []).append(entry)
         c["private_off_grid_history"] = c["private_off_grid_history"][-12:]
 
-    c["stress"] = max(0, min(100, c.get("stress", 0) + story["impact"]["stress"]))
     if reason == "work" and c.get("employed"):
         from systems.clothing import restore_pre_work_outfit
         restore_pre_work_outfit(c, world)
@@ -2078,6 +2077,11 @@ def process_return(c, world):
     trip_tags = [f"trip:{trip_id}"] if trip_id else []
     store_memory(c, story["summary"], .75, ["offgrid"] + story["tags"] + trip_tags,
                  "offgrid_story", world["tick"], story=public_story)
+    # what it was like for them: the AI judges the summary (systems/impressions.py); without an answer, what the story itself says
+    from systems.impressions import been_away
+    strained = (story.get("impact") or {}).get("stress") or 0
+    been_away(c, world, reason, summary_object.get("label"), story["summary"], story.get("tags"), story.get("id"), summary_object["id"],
+              ("hard_time_away" if strained > 0 else "good_time_away", abs(strained) / 10) if strained else None)
     events = world.setdefault("events", [])
     events.append({
         "id":           story["id"],
@@ -2181,5 +2185,7 @@ def tick_long_stay_checkins(world):
             summary = flavor
 
         from brain.memory import store_memory
-        store_memory(c, summary, 0.5, ["long_stay_checkin", reason], "long_stay_checkin", world["tick"])
+        store_memory(c, summary, 0.5, ["long_stay_checkin", reason], "long_stay_checkin", world["tick"], story={"id": f"checkin_{c['id']}_{world['tick']}"})
+        from systems.impressions import been_away
+        been_away(c, world, reason, reason.replace("_", " "), summary, ["long_stay"], f"checkin_{c['id']}_{world['tick']}")
         c["_next_long_stay_checkin_tick"] = world["tick"] + _LONG_STAY_CHECKIN_DAYS * TICKS_PER_DAY

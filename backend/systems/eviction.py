@@ -43,10 +43,8 @@ def evict_household(
         if not c:
             continue
 
-        c["stress"] = min(
-            1.0,
-            c.get("stress",0) + 0.5
-        )
+        from systems.meters import felt
+        felt(c, world, "evicted")
 
         c["housing_insecure"] = True
 

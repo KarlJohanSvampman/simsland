@@ -77,6 +77,8 @@ def load_definitions(sim_id: str):
             "meter_templates":        {},
             "impression_templates":   {},
             "event_templates":        {},
+            "expectation_templates":  {},
+            "expectation_outcomes":   {},
             "state_templates":        {},
             "activity_templates":     {},
             "interaction_templates":  {},

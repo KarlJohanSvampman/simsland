@@ -305,7 +305,8 @@ def decide(world, s):
                      tick=world.get("tick", 0), source="internal")
         _tell(m, summary + (" You were outvoted." if lost else ""))
         if lost and mine not in CAUTIOUS:
-            m["stress"] = min(100, (m.get("stress") or 0) + 4)
+            from systems.meters import felt
+            felt(m, world, "outvoted")
     return win
 
 

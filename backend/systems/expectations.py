@@ -41,8 +41,6 @@ employment change gets picked up naturally on the next cadence tick.
 
 from datetime import date, timedelta
 
-MISS_STRESS_DELTA     = 5.0   # mirrors lt_needs.py::satisfy_lt_need()'s -5 stress, inverted
-SATISFY_STRESS_DELTA  = 5.0
 FRUSTRATION_DELTA     = 0.4   # mirrors lt_needs.py's FRUSTRATION_DECAY_ON_SATISFY
 
 
@@ -656,11 +654,20 @@ def tell_missed(c, nd, world):
     return told
 
 
+def _importance(world, nd):
+    """1-5, how much an agreement matters to whoever asked for it; None for anything else."""
+    a = nd.get("agreement") or {}
+    k = (world.get("social_contracts") or {}).get(a.get("contract_id")) or {}
+    return next((t.get("importance") for t in k.get("terms") or [] if t.get("id") == a.get("term_id")), None)
+
+
 def _apply_miss_feedback(c, nd, world):
-    c["stress"] = min(100.0, c.get("stress", 0.0) + MISS_STRESS_DELTA)
     nd["frustration"] = min(1.0, nd.get("frustration", 0.0) + FRUSTRATION_DELTA)
     nd["last_miss_reason"] = _diagnose_miss_reason(c, world, nd)
+    blamed = [b for b in nd.get("last_missed_blame") or [] if b != c.get("id")]
     _attribute_blame(c, nd, world)
+    from systems.impressions import lived_up
+    lived_up(c, world, nd, False, owed_to(c, nd, world), _importance(world, nd), blamed)
     if nd.get("of_self", True):
         try:
             tell_missed(c, nd, world)
@@ -721,7 +728,8 @@ def satisfy_expectation(c, expectation_id, world):
     mark(c, world, f"expectation:{expectation_id}", "done", "expectation met")
     nd["streak"] = nd.get("streak", 0) + 1
     nd["frustration"] = max(0.0, nd.get("frustration", 0.0) - FRUSTRATION_DELTA)
-    c["stress"] = max(0.0, c.get("stress", 0.0) - SATISFY_STRESS_DELTA)
+    from systems.impressions import lived_up
+    lived_up(c, world, nd, True, owed_to(c, nd, world), _importance(world, nd))
     from systems.worry_producers import on_expectation_satisfied
     on_expectation_satisfied(c, expectation_id, world)
     return True

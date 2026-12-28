@@ -177,7 +177,7 @@ function impressionRow(p) {
 
 function meterRow(m) {
   const list = (o, pre) => Object.entries(o || {}).map(([t, p]) => `${pre}${esc(t.replaceAll("_", " "))} ${esc(p)}%`);
-  const pct = [...list(m.traits, ""), ...list(m.needs, "unmet need: ")].join(", ");
+  const pct = [...list(m.states, "state of mind: "), ...list(m.traits, ""), ...list(m.needs, "unmet need: ")].join(", ");
   const log = (m.log || []).map((e) => `${e.by > 0 ? "+" : ""}${esc(e.by)} ${esc(e.why)}`).join("; ");
   return `<div class="moodrow" title="${esc(m.description || "")}">
     <div class="name">${esc(m.name)}: ${esc(m.level)}${m.decay?.points ? ` <span class="hint">loses ${esc(m.decay.points)} every ${m.decay.hours === 1 ? "hour" : `${esc(m.decay.hours)} hours`}</span>` : ""}</div>

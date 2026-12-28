@@ -593,7 +593,7 @@ def _apply_passive_traits(char, hazard_tmpl, tick):
         elif t == "low_stamina":
             char["stamina"] = max(0.0, char.get("stamina", 1.0) - _PASSIVE_TRAIT_INCREMENT * 0.01)
         elif t in ("moody", "short_temper"):
-            strain(char, 0.3)
+            strain(char, 0.3, None, "medicine_mood")
         elif t == "dizzy":
             hs = char.setdefault("health_state", {})
             hs.setdefault("temporary_traits", {})["dizzy"] = tick + _DIZZY_TRAIT_DURATION_TICKS

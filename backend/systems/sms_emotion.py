@@ -18,4 +18,4 @@ def apply_sms_emotion(receiver, sender, text):
     tone = analyze_sms_tone(text)
 
     # a nasty text stings, a kind one eases things a little
-    strain(receiver, {"negative": 3, "positive": -1}.get(tone, 0))
+    strain(receiver, {"negative": 3, "positive": -1}.get(tone, 0), None, {"negative": "nasty_text", "positive": "kind_text"}.get(tone))

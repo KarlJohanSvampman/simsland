@@ -356,7 +356,8 @@ def resolve(world):
                     if c.get("x") is None or c.get("y") is None:       # workplace NPCs have no position
                         continue
                     if abs(c["x"] - loc["x"]) + abs(c["y"] - loc["y"]) < 4:
-                        c["stress"] = max(0, (c.get("stress") or 0) - 5)
+                        from systems.meters import felt
+                        felt(c, world, "help_arrived")
             elif r["type"] == "medical":
                 # The actual payoff of the health-severity spine reaching all
                 # the way to a physical consequence: an ambulance resolving

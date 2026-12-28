@@ -22,7 +22,12 @@ All of it is in definitions.json (the Definitions page):
                              while_unmet_per_hour: {meter: points}; unmet_modifiers: {meter: percent}, as a trait's, for as long as
                              it is unmet -- from unmet_at (0-100, how badly they miss it) until it is met again
     trait_templates[trait]["meter_modifiers"]   {meter: percent} -- what is ADDED to the meter counts for that much; several
-                             traits multiply. For focus, which is worked out and not added to, it counts on the meter itself.
+                             multiply. state_templates[state]["meter_modifiers"]: the same, for as long as the state holds.
+
+No meter moves another (the user, 2026-12-28: "that will convolute things ... meter thresholds cause states, states cause modifiers to
+scores added to certain meters including focus, and impressions alone will actually add to the individual meters"):
+    impressions, what they do, a need met or going unmet, and time passing  ->  meters  ->  states  ->  percentages on what is added
+Code that has something to say about how they feel says what happened (felt / happened), and event_templates says what that does.
 
 An event reaches them from: the tags of a memory they store; a grievance ("wronged_" + its type; without such an event it adds
 anger by how bad it was); and what is subscribed to at the end of this file. The same impression, or activity, again within
@@ -30,10 +35,11 @@ SAME_S counts half.
 
     c["meters"]         the ones kept here: {meter: {"level", "tick", "log": [{tick, by, why}]}} -- joy, embarrassment, grief,
                         romance, loneliness, boredom. The others live where they always did: stress (c["stress"]), tiredness
-                        (body), anger (systems/impulse.py), self-pity (systems/self_pity.py); focus is worked out.
+                        (body), anger (systems/impulse.py), self-pity (systems/self_pity.py), libido (systems/libido.py).
     c["meter_levels"]   all of them as whole numbers, for the inspector
 
     happened(c, world, events, why)    something happened to them: the impressions it makes
+    felt(c, world, event, share, why)  the same for something that comes in larger or smaller doses, or goes on for a while
     impressed(c, world, ids, why)      they were left with these impressions: what each does to their meters
     did(c, world, activity, why)       they finished doing something
     add(c, world, meter, by, why)      points on one meter; what is added counts by their traits, what is taken off doesn't
@@ -58,7 +64,6 @@ FUN_TYPES = {"do_hobby", "play", "watch_tv", "watch_movie", "watch_movie_togethe
              "watch_online_videos", "watch_videos_online", "browse_social_media", "listen_to_music", "hangout"}
 IDLE = {"wait", "daydream", "reflect", "sit_and_relax", "use_seat", "stand", "interact"}
 SLEEP = {"sleep", "nap", "take_nap"}
-TIRED_FROM, TIRED_COSTS, ANGER_COSTS = 50, 0.6, 0.2       # focus: 100 points of tiredness take 30, of anger 20
 SLIGHT, GRAVE_SHARE, SLIGHT_MOST, GRAVE_MOST = 0.035, 0.055, 0.45, 0.7
 SAME_S, ECHO_S = 6 * HOUR, 60          # the same event within ECHO_S is the same thing told twice (an event and its memory)
 QUEUE_KEPT = 40
@@ -112,9 +117,16 @@ def by_need(c, meter, world=None):
     return {n: p for n, p in out.items() if isinstance(p, (int, float)) and p != 100}
 
 
+def by_state(c, meter, world=None):
+    """{state: percent} of the state of mind they are in."""
+    t = section(world, "state_templates")
+    out = {s: ((t.get(s) or {}).get("meter_modifiers") or {}).get(meter) for s in c.get("states") or {}}
+    return {s: p for s, p in out.items() if isinstance(p, (int, float)) and p != 100}
+
+
 def modifier(c, meter, world=None):
     m = 1.0
-    for pct in [*by_trait(c, meter, world).values(), *by_need(c, meter, world).values()]:
+    for pct in [*by_state(c, meter, world).values(), *by_trait(c, meter, world).values(), *by_need(c, meter, world).values()]:
         m *= pct / 100
     return max(LEAST, min(MOST, m))
 
@@ -180,7 +192,7 @@ def of(c, meter, world):
     now = (world or {}).get("tick", 0)
     st = ms.get(meter)
     if not isinstance(st, dict):
-        st = ms[meter] = {"level": 0.0, "tick": now, "log": []}
+        st = ms[meter] = {"level": _n((meters(world).get(meter) or {}).get("start")), "tick": now, "log": []}
     gone = now - (st.get("tick") or 0)
     if gone > 0:
         st["level"] = round(max(0.0, st["level"] - lost(meter, world, now - gone, now)), 3)
@@ -263,11 +275,11 @@ def pass_time(c, world):
                     add(c, world, meter, _n(rate) * hours)
         for meter, spec in meters(world).items():
             rates = spec.get("per_hour")
-            if not rates or meter in OTHERS:              # (libido builds in systems/libido.py)
+            if not rates or meter == "libido":            # (that one builds in systems/libido.py)
                 continue
             k = "fun_too_long" if was == "fun" and "fun_too_long" in rates and now - t.get("since", now) > spec.get("too_long_h", 2) * HOUR else was
             rate = rates.get(k, 0 if was in ("asleep", "away") else rates.get("awake", 0))
-            _shift(c, world, meter, _n(rate) * hours)
+            (add if meter in OTHERS else _shift)(c, world, meter, _n(rate) * hours)
     if (kind, what) != (was, t.get("what")):
         t.update(kind=kind, what=what, since=now)
         if kind == "fun" and what:
@@ -323,6 +335,9 @@ def forget_peaks(c):
 def add(c, world, meter, by, why=None):
     if not _person(c) or not by:
         return
+    if meter in OTHERS and why and abs(by) >= 1:          # why, for the ones that are kept elsewhere
+        logs = c.setdefault("meters", {}).setdefault("why", {})
+        logs[meter] = (logs.get(meter) or [])[-(LOG_KEPT - 1):] + [{"tick": (world or {}).get("tick", 0), "by": round(by), "why": str(why)[:120]}]
     if meter == "stress":
         c["stress"] = max(0.0, min(MAX, _n(c.get("stress")) + (by * modifier(c, "stress", world) if by > 0 else by)))
         c["_stress_seen"] = c["stress"]
@@ -354,6 +369,20 @@ def impressed(c, world, ids, why=None, witnessed=False, echo=0):
         if moves:
             _move(c, world, i, moves, why or spec.get("name"), echo)
     return hit
+
+
+def felt(c, world, event, share=1.0, why=None):
+    """Something that got to them (or eased things), in a dose: event_templates[event], times share. Nothing is counted half for
+    coming again: waiting goes on, a grudge is held. Never raises."""
+    try:
+        if not _person(c) or not share:
+            return
+        t, ids = section(world, "impression_templates"), (section(world, "event_templates").get(event) or {}).get("impressions") or {}
+        for i, pct in ids.items():
+            for meter, by in ((t.get(i) or {}).get("meters") or {}).items():
+                add(c, world, meter, _n(by) * _n(pct) / 100 * share, why or event.replace("_", " "))
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[meters] felt {event} {(c or {}).get('id')}: {exc!r}")
 
 
 def activity(what, world=None, act=None):
@@ -490,12 +519,6 @@ def _has(c, spec):
     return not (spec.get("grown_ups_only") and _n(c.get("age") or 0) < 18)
 
 
-def _focus(c, world):
-    from systems.worry_cases import focus_available
-    left = focus_available(c, world) - max(0.0, _tired(c) - TIRED_FROM) * TIRED_COSTS - _anger(c, world) * ANGER_COSTS
-    return left * modifier(c, "focus", world)
-
-
 # readings that aren't kept as meters of their own: worked out from things that are measured elsewhere
 OTHERS = {
     "stress": lambda c, w: _n(c.get("stress")),
@@ -503,7 +526,6 @@ OTHERS = {
     "tiredness": lambda c, w: _tired(c),
     "self_pity": lambda c, w: _n((c.get("self_pity") or {}).get("level")),
     "anger": lambda c, w: _anger(c, w),
-    "focus": _focus,
     "unmet_needs": lambda c, w: _worst_needs(c),
     "worries": lambda c, w: _worries(c),
     "illness": _illness,
@@ -549,9 +571,9 @@ def view(c, world):
         if spec.get("opposite_of") or not _has(c, spec):
             continue
         out.append({"id": m, "name": spec.get("name", m), "good": bool(spec.get("good")), "description": spec.get("description"),
-                    "level": round(level(c, m, world)), "traits": by_trait(c, m, world), "needs": by_need(c, m, world), "decay": dict(zip(("points", "hours"), decay(m, world))), "modifier": round(100 * modifier(c, m, world)),
+                    "level": round(level(c, m, world)), "traits": by_trait(c, m, world), "needs": by_need(c, m, world), "states": by_state(c, m, world), "decay": dict(zip(("points", "hours"), decay(m, world))), "modifier": round(100 * modifier(c, m, world)),
                     "log": [{"tick": e["tick"], "by": e["by"], "why": e["why"]}
-                            for e in reversed(((c.get("meters") or {}).get(m) or {}).get("log") or [])][:5]})
+                            for e in reversed(((c.get("meters") or {}).get("why") or {}).get(m) or ((c.get("meters") or {}).get(m) or {}).get("log") or [])][:5]})
     return out
 
 
@@ -567,7 +589,7 @@ def wronged(c, world, event_type, severity):
     room, m = max(0.0, (GRAVE_MOST if grave else SLIGHT_MOST) - level(c, "anger", world) / 100), modifier(c, "anger", world)
     by = min(room, severity * (GRAVE_SHARE if grave else SLIGHT) * m)
     if by > 0:
-        add(c, world, "anger", 100 * by / m, str(event_type).replace("_", " "))
+        felt(c, world, "wronged_by_someone", 10 * by / m, str(event_type).replace("_", " "))
 
 
 # ── what happens to them ──────────────────────────────────────────────────────────────────────────────────────────────

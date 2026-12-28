@@ -18835,7 +18835,8 @@
         }
       ],
       "meters": {
-        "stress": -4
+        "stress": -4,
+        "focus": 4
       },
       "noteworthy": false
     },
@@ -19220,7 +19221,8 @@
       "meters": {
         "stress": -6,
         "joy": 4,
-        "self_pity": -3
+        "self_pity": -3,
+        "focus": 5
       },
       "noteworthy": true
     },
@@ -19247,7 +19249,8 @@
       "meters": {
         "stress": -6,
         "joy": 4,
-        "self_pity": -3
+        "self_pity": -3,
+        "focus": 5
       },
       "noteworthy": true
     },
@@ -20266,7 +20269,8 @@
         }
       ],
       "meters": {
-        "stress": -4
+        "stress": -4,
+        "focus": 5
       },
       "noteworthy": false
     },
@@ -21767,7 +21771,8 @@
       "meters": {
         "stress": -6,
         "joy": 5,
-        "self_pity": -4
+        "self_pity": -4,
+        "focus": 10
       },
       "noteworthy": true
     },
@@ -23788,7 +23793,8 @@
       "meters": {
         "joy": 3,
         "stress": -2,
-        "self_pity": -2
+        "self_pity": -2,
+        "focus": 5
       },
       "noteworthy": false
     },
@@ -23810,7 +23816,8 @@
       "meters": {
         "joy": 3,
         "stress": -2,
-        "self_pity": -2
+        "self_pity": -2,
+        "focus": -3
       },
       "noteworthy": false
     },
@@ -24161,7 +24168,8 @@
       "steps": [],
       "meters": {
         "stress": -6,
-        "joy": 3
+        "joy": 3,
+        "focus": 6
       },
       "noteworthy": true
     },
@@ -24172,7 +24180,8 @@
       "meters": {
         "stress": -6,
         "joy": 5,
-        "self_pity": -4
+        "self_pity": -4,
+        "focus": 5
       },
       "noteworthy": true
     },
@@ -24182,7 +24191,8 @@
       "steps": [],
       "meters": {
         "stress": -6,
-        "joy": 3
+        "joy": 3,
+        "focus": 6
       },
       "noteworthy": true
     },
@@ -24221,7 +24231,8 @@
       "steps": [],
       "meters": {
         "stress": -12,
-        "anger": -10
+        "anger": -10,
+        "focus": 15
       },
       "noteworthy": false
     },
@@ -24252,7 +24263,8 @@
       "steps": [],
       "meters": {
         "stress": -5,
-        "self_pity": -2
+        "self_pity": -2,
+        "focus": 4
       },
       "noteworthy": true
     },
@@ -24263,7 +24275,8 @@
       "meters": {
         "stress": 5,
         "joy": -4,
-        "self_pity": 3
+        "self_pity": 3,
+        "focus": -8
       },
       "noteworthy": true
     },
@@ -24418,7 +24431,8 @@
       "steps": [],
       "meters": {
         "stress": -8,
-        "anger": -5
+        "anger": -5,
+        "focus": 8
       },
       "noteworthy": true
     },
@@ -30976,7 +30990,10 @@
       "good": false,
       "description": "Pressure, from everything that gets to them.",
       "decay_points": 24,
-      "decay_every_hours": 1
+      "decay_every_hours": 1,
+      "per_hour": {
+        "asleep": -4
+      }
     },
     "tiredness": {
       "name": "Tiredness",
@@ -31071,7 +31088,14 @@
     "focus": {
       "name": "Focus",
       "good": true,
-      "description": "How much attention they have to spare: what worries, tiredness and anger leave of it. Decides how well they concentrate and how much they notice."
+      "description": "How much attention they have to spare: decides how well they concentrate and how much they notice. Sleep brings it back.",
+      "start": 80,
+      "decay_points": 0,
+      "decay_every_hours": 1,
+      "per_hour": {
+        "awake": -2,
+        "asleep": 8
+      }
     },
     "calm": {
       "name": "Calm",
@@ -31101,7 +31125,8 @@
       "description": "thrilling, something is happening",
       "meters": {
         "joy": 10,
-        "boredom": -20
+        "boredom": -20,
+        "focus": 4
       },
       "meters_witnessed": {
         "boredom": -8
@@ -31135,7 +31160,8 @@
       "name": "Interesting",
       "description": "worth listening to or watching",
       "meters": {
-        "boredom": -12
+        "boredom": -12,
+        "focus": 4
       },
       "meters_witnessed": {
         "boredom": -6
@@ -31147,7 +31173,8 @@
       "meters": {
         "joy": 8,
         "boredom": -8,
-        "self_pity": -4
+        "self_pity": -4,
+        "focus": 5
       },
       "meters_witnessed": {
         "joy": 4,
@@ -31168,7 +31195,8 @@
       "name": "Boring",
       "description": "dull, goes on too long",
       "meters": {
-        "boredom": 12
+        "boredom": 12,
+        "focus": -6
       },
       "meters_witnessed": {
         "boredom": 3
@@ -31316,7 +31344,8 @@
         "anger": 12,
         "embarrassment": 14,
         "joy": -10,
-        "self_pity": 8
+        "self_pity": 8,
+        "focus": -6
       },
       "meters_witnessed": {
         "anger": 3
@@ -31341,7 +31370,8 @@
         "embarrassment": 30,
         "joy": -12,
         "anger": 6,
-        "self_pity": 8
+        "self_pity": 8,
+        "focus": -6
       },
       "meters_witnessed": {
         "anger": 2
@@ -31365,7 +31395,8 @@
         "embarrassment": 60,
         "joy": -15,
         "anger": 6,
-        "self_pity": 8
+        "self_pity": 8,
+        "focus": -10
       },
       "meters_witnessed": {
         "anger": 4
@@ -31377,7 +31408,8 @@
       "meters": {
         "anger": 12,
         "stress": 10,
-        "joy": -8
+        "joy": -8,
+        "focus": -8
       },
       "meters_witnessed": {
         "stress": 6
@@ -31389,7 +31421,8 @@
       "meters": {
         "stress": 14,
         "anger": 8,
-        "joy": -10
+        "joy": -10,
+        "focus": -10
       },
       "meters_witnessed": {
         "stress": 7
@@ -31400,7 +31433,8 @@
       "description": "blamed them for something",
       "meters": {
         "anger": 7,
-        "joy": -4
+        "joy": -4,
+        "focus": -4
       },
       "meters_witnessed": {}
     },
@@ -31543,7 +31577,8 @@
       "name": "Worrying",
       "description": "something seems wrong with them, or it may end badly",
       "meters": {
-        "stress": 6
+        "stress": 6,
+        "focus": -5
       },
       "meters_witnessed": {
         "stress": 3
@@ -31568,7 +31603,8 @@
         "self_pity": -6
       },
       "meters_witnessed": {},
-      "for_ai": false
+      "for_ai": false,
+      "for_trips": true
     },
     "wonderful": {
       "name": "Wonderful",
@@ -31587,7 +31623,8 @@
         "self_pity": -4
       },
       "meters_witnessed": {},
-      "for_ai": false
+      "for_ai": false,
+      "for_trips": true
     },
     "pleasant": {
       "name": "Pleasant",
@@ -31597,7 +31634,8 @@
         "self_pity": -4
       },
       "meters_witnessed": {},
-      "for_ai": false
+      "for_ai": false,
+      "for_trips": true
     },
     "new_experience": {
       "name": "New experience",
@@ -31607,7 +31645,8 @@
         "boredom": -20
       },
       "meters_witnessed": {},
-      "for_ai": false
+      "for_ai": false,
+      "for_trips": true
     },
     "closeness": {
       "name": "Closeness",
@@ -31645,7 +31684,8 @@
         "joy": -50,
         "romance": -60,
         "grief": 35,
-        "loneliness": 30
+        "loneliness": 30,
+        "focus": -35
       },
       "meters_witnessed": {},
       "for_ai": false
@@ -31655,7 +31695,8 @@
       "description": "Someone died",
       "meters": {
         "grief": 100,
-        "joy": -80
+        "joy": -80,
+        "focus": -50
       },
       "meters_witnessed": {},
       "for_ai": false
@@ -31676,7 +31717,8 @@
         "embarrassment": 25
       },
       "meters_witnessed": {},
-      "for_ai": false
+      "for_ai": false,
+      "for_trips": true
     },
     "misfortune": {
       "name": "Misfortune",
@@ -31686,7 +31728,8 @@
         "joy": -8
       },
       "meters_witnessed": {},
-      "for_ai": false
+      "for_ai": false,
+      "for_trips": true
     },
     "downcast": {
       "name": "Downcast",
@@ -31704,7 +31747,8 @@
         "joy": -10
       },
       "meters_witnessed": {},
-      "for_ai": false
+      "for_ai": false,
+      "for_trips": true
     },
     "slight": {
       "name": "Slight",
@@ -31732,6 +31776,110 @@
         "stress": 8,
         "anger": 10,
         "joy": -10
+      },
+      "meters_witnessed": {},
+      "for_ai": false,
+      "for_trips": true
+    },
+    "unreliable": {
+      "name": "Unreliable",
+      "description": "doesn't do what they said they would",
+      "meters": {
+        "anger": 6,
+        "joy": -4,
+        "stress": 2
+      },
+      "meters_witnessed": {
+        "anger": 2
+      }
+    },
+    "strain": {
+      "name": "Strain",
+      "description": "Something that wears on them",
+      "meters": {
+        "stress": 10,
+        "focus": -2
+      },
+      "meters_witnessed": {},
+      "for_ai": false,
+      "for_trips": true
+    },
+    "relief": {
+      "name": "Relief",
+      "description": "Something that takes a load off",
+      "meters": {
+        "stress": -10,
+        "focus": 2
+      },
+      "meters_witnessed": {},
+      "for_ai": false,
+      "for_trips": true
+    },
+    "provoked": {
+      "name": "Provoked",
+      "description": "Something that makes them angry",
+      "meters": {
+        "anger": 10
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    },
+    "proud": {
+      "name": "Proud",
+      "description": "Pleased with themselves",
+      "meters": {
+        "joy": 10,
+        "self_pity": -4
+      },
+      "meters_witnessed": {},
+      "for_ai": false,
+      "for_trips": true
+    },
+    "ashamed": {
+      "name": "Ashamed",
+      "description": "Not living up to what they expect of themselves",
+      "meters": {
+        "embarrassment": 12,
+        "self_pity": 6
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    },
+    "guilty": {
+      "name": "Guilty",
+      "description": "Having let someone down",
+      "meters": {
+        "stress": 8,
+        "self_pity": 4,
+        "joy": -4
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    },
+    "unburdened": {
+      "name": "Unburdened",
+      "description": "Having been heard",
+      "meters": {
+        "self_pity": -10
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    },
+    "aroused": {
+      "name": "Aroused",
+      "description": "Turned on",
+      "meters": {
+        "libido": 15
+      },
+      "meters_witnessed": {},
+      "for_ai": false,
+      "adult": true
+    },
+    "distracted": {
+      "name": "Distracted",
+      "description": "Their mind keeps going elsewhere",
+      "meters": {
+        "focus": -10
       },
       "meters_witnessed": {},
       "for_ai": false
@@ -31787,13 +31935,15 @@
     "team_won": {
       "description": "Their team won",
       "impressions": {
-        "good_news": 85
+        "good_news": 85,
+        "relief": 20
       }
     },
     "team_lost": {
       "description": "Their team lost",
       "impressions": {
-        "disappointment": 100
+        "disappointment": 100,
+        "strain": 40
       }
     },
     "something_new": {
@@ -32081,6 +32231,310 @@
         "humiliation": 100,
         "wronged": 250
       }
+    },
+    "strained": {
+      "description": "Something got to them (not said what)",
+      "impressions": {
+        "strain": 100
+      }
+    },
+    "eased": {
+      "description": "Something eased things (not said what)",
+      "impressions": {
+        "relief": 100
+      }
+    },
+    "rattled": {
+      "description": "Someone provoked them",
+      "impressions": {
+        "strain": 100
+      }
+    },
+    "nasty_text": {
+      "description": "Got a nasty text",
+      "impressions": {
+        "strain": 100
+      }
+    },
+    "kind_text": {
+      "description": "Got a kind text",
+      "impressions": {
+        "relief": 100
+      }
+    },
+    "missed_outing": {
+      "description": "Missed an outing they had planned",
+      "impressions": {
+        "strain": 100
+      }
+    },
+    "awful_music": {
+      "description": "Music they can't stand",
+      "impressions": {
+        "strain": 100
+      }
+    },
+    "interrupted": {
+      "description": "Interrupted at a bad moment",
+      "impressions": {
+        "strain": 100
+      }
+    },
+    "stopped_halfway": {
+      "description": "Had to stop halfway",
+      "impressions": {
+        "aroused": 100
+      }
+    },
+    "hurt_by_someone": {
+      "description": "Wronged by someone: how it weighs on them",
+      "impressions": {
+        "strain": 100
+      }
+    },
+    "wronged_by_someone": {
+      "description": "Wronged by someone: the anger, by how bad it was",
+      "impressions": {
+        "provoked": 100
+      }
+    },
+    "a_grievance_sinks_in": {
+      "description": "A grievance sinks in",
+      "impressions": {
+        "downcast": 165
+      }
+    },
+    "holding_a_grudge": {
+      "description": "Still not over what someone did",
+      "impressions": {
+        "provoked": 100
+      }
+    },
+    "project_setback": {
+      "description": "A setback in a project",
+      "impressions": {
+        "strain": 100
+      }
+    },
+    "project_going_well": {
+      "description": "A project is going well",
+      "impressions": {
+        "relief": 30
+      }
+    },
+    "medicine_mood": {
+      "description": "Medicine or illness makes them moody",
+      "impressions": {
+        "strain": 100
+      }
+    },
+    "routine_upset": {
+      "description": "Something they rely on isn't there",
+      "impressions": {
+        "strain": 100
+      }
+    },
+    "threw_up": {
+      "description": "Threw up: a relief, in a way",
+      "impressions": {
+        "relief": 50
+      }
+    },
+    "kept_waiting": {
+      "description": "Kept waiting, with a lot to do",
+      "impressions": {
+        "strain": 100
+      }
+    },
+    "banged_on_the_door": {
+      "description": "Waited so long they banged on the door",
+      "impressions": {
+        "strain": 40
+      }
+    },
+    "made_to_feel_guilty": {
+      "description": "Someone made them feel guilty",
+      "impressions": {
+        "guilty": 75
+      }
+    },
+    "trapped": {
+      "description": "Trapped in a small space",
+      "impressions": {
+        "strain": 100
+      }
+    },
+    "panic_attack": {
+      "description": "A panic attack",
+      "impressions": {
+        "strain": 1000
+      }
+    },
+    "out_in_bad_weather": {
+      "description": "Too cold or too hot",
+      "impressions": {
+        "strain": 100
+      }
+    },
+    "help_arrived": {
+      "description": "Help arrived",
+      "impressions": {
+        "relief": 50
+      }
+    },
+    "resting": {
+      "description": "Sitting down to relax",
+      "impressions": {
+        "relief": 100
+      }
+    },
+    "ordered_about": {
+      "description": "Ordered about",
+      "impressions": {
+        "strain": 30
+      }
+    },
+    "heated_debate_online": {
+      "description": "A heated debate online",
+      "impressions": {
+        "strain": 100
+      }
+    },
+    "calm_debate_online": {
+      "description": "A calm debate online",
+      "impressions": {
+        "relief": 100
+      }
+    },
+    "own_mistake": {
+      "description": "Got something wrong",
+      "impressions": {
+        "strain": 40,
+        "provoked": 20
+      }
+    },
+    "told_to_calm_down": {
+      "description": "Told to calm down",
+      "impressions": {
+        "strain": 40,
+        "provoked": 50
+      }
+    },
+    "seen_to_properly": {
+      "description": "A doctor saw to it properly",
+      "impressions": {
+        "relief": 150
+      }
+    },
+    "seen_by_a_doctor": {
+      "description": "Saw a doctor",
+      "impressions": {
+        "relief": 50
+      }
+    },
+    "adult_service": {
+      "description": "Paid for company",
+      "impressions": {
+        "relief": 150
+      }
+    },
+    "turned_down_tonight": {
+      "description": "Turned down by their partner, or no chance to be alone",
+      "impressions": {
+        "strain": 40
+      }
+    },
+    "lost_income": {
+      "description": "Lost their income",
+      "impressions": {
+        "strain": 300
+      }
+    },
+    "hard_time_away": {
+      "description": "Something hard while away",
+      "impressions": {
+        "strain": 100
+      }
+    },
+    "good_time_away": {
+      "description": "Something good while away",
+      "impressions": {
+        "relief": 100
+      }
+    },
+    "evicted": {
+      "description": "Evicted",
+      "impressions": {
+        "strain": 500,
+        "misfortune": 300
+      }
+    },
+    "confided": {
+      "description": "Confided in someone",
+      "impressions": {
+        "relief": 100
+      }
+    },
+    "outvoted": {
+      "description": "Outvoted at home",
+      "impressions": {
+        "strain": 40
+      }
+    },
+    "guilt": {
+      "description": "Knows that what they did was wrong",
+      "impressions": {
+        "strain": 100
+      }
+    },
+    "witnessed_domestic_abuse": {
+      "description": "Saw someone being abused",
+      "impressions": {
+        "provoked": 100
+      }
+    },
+    "affair_humiliation": {
+      "description": "Found out about an affair, in public",
+      "impressions": {
+        "provoked": 250
+      }
+    },
+    "pestered": {
+      "description": "Pestered",
+      "impressions": {
+        "provoked": 80
+      }
+    },
+    "had_enough": {
+      "description": "Had enough of someone",
+      "impressions": {
+        "provoked": 350
+      }
+    },
+    "saw_someone_attractive_undressed": {
+      "description": "Saw someone attractive undressed (grown-ups only)",
+      "impressions": {
+        "aroused": 100
+      }
+    },
+    "new_worry": {
+      "description": "Something new to worry about",
+      "impressions": {
+        "distracted": 60,
+        "strain": 40
+      }
+    },
+    "talked_it_over": {
+      "description": "Told someone how things have been",
+      "impressions": {
+        "unburdened": 100
+      }
+    },
+    "therapy": {
+      "description": "Talked to a therapist",
+      "impressions": {
+        "unburdened": 250
+      }
     }
   },
   "state_templates": {
@@ -32113,6 +32567,11 @@
         "creative": 60,
         "exercise": 130,
         "solitude": 150
+      },
+      "meter_modifiers": {
+        "focus": 40,
+        "libido": 60,
+        "joy": 50
       }
     },
     "grieving": {
@@ -32146,6 +32605,11 @@
         "exercise": 40,
         "solitude": 150,
         "spirituality": 150
+      },
+      "meter_modifiers": {
+        "focus": 40,
+        "libido": 40,
+        "joy": 50
       }
     },
     "depressed": {
@@ -32192,6 +32656,11 @@
         "exercise": 20,
         "purpose": 40,
         "solitude": 140
+      },
+      "meter_modifiers": {
+        "focus": 50,
+        "libido": 50,
+        "joy": 60
       }
     },
     "sad": {
@@ -32229,6 +32698,11 @@
         "learning": 60,
         "romance": 70,
         "solitude": 120
+      },
+      "meter_modifiers": {
+        "focus": 75,
+        "libido": 70,
+        "joy": 80
       }
     },
     "anxious": {
@@ -32259,6 +32733,11 @@
         "nature": 120,
         "exercise": 120,
         "spirituality": 130
+      },
+      "meter_modifiers": {
+        "focus": 60,
+        "libido": 80,
+        "stress": 115
       }
     },
     "irritable": {
@@ -32288,6 +32767,10 @@
         "romance": 60,
         "intimacy": 70,
         "solitude": 150
+      },
+      "meter_modifiers": {
+        "focus": 80,
+        "libido": 80
       }
     },
     "embarrassed": {
@@ -32309,6 +32792,9 @@
         "socialize": 20,
         "romance": 40,
         "solitude": 160
+      },
+      "meter_modifiers": {
+        "focus": 70
       }
     },
     "lonely": {
@@ -32331,6 +32817,9 @@
         "romance": 150,
         "intimacy": 130,
         "solitude": 0
+      },
+      "meter_modifiers": {
+        "focus": 85
       }
     },
     "restless": {
@@ -32356,6 +32845,9 @@
         "play": 140,
         "exercise": 140,
         "solitude": 50
+      },
+      "meter_modifiers": {
+        "focus": 80
       }
     },
     "romantic": {
@@ -32379,6 +32871,10 @@
         "romance": 170,
         "intimacy": 170,
         "solitude": 30
+      },
+      "meter_modifiers": {
+        "libido": 125,
+        "romance": 115
       }
     },
     "cheerful": {
@@ -32405,6 +32901,9 @@
       "need_priority": {
         "socialize": 130,
         "play": 120
+      },
+      "meter_modifiers": {
+        "libido": 115
       }
     },
     "playful": {
@@ -32430,6 +32929,9 @@
         "socialize": 120,
         "adventure": 120,
         "sleep": 90
+      },
+      "meter_modifiers": {
+        "libido": 115
       }
     },
     "energized": {
@@ -32453,6 +32955,9 @@
         "exercise": 150,
         "adventure": 120,
         "nature": 120
+      },
+      "meter_modifiers": {
+        "focus": 115
       }
     },
     "focused": {
@@ -32466,8 +32971,8 @@
         "rested": 20,
         "self_pity": -30
       },
-      "enter": 93,
-      "leave": 82,
+      "enter": 85,
+      "leave": 75,
       "dynamic_traits": [
         "diligent",
         "observant"
@@ -32480,6 +32985,10 @@
         "creative": 150,
         "purpose": 140,
         "socialize": 70
+      },
+      "meter_modifiers": {
+        "focus": 130,
+        "boredom": 80
       }
     },
     "content": {
@@ -32501,7 +33010,11 @@
         "cooperative"
       ],
       "strength": 1.0,
-      "need_priority": {}
+      "need_priority": {},
+      "meter_modifiers": {
+        "libido": 110,
+        "stress": 90
+      }
     },
     "neutral": {
       "name": "Neutral",
@@ -32511,7 +33024,8 @@
       "default": true,
       "from": {},
       "dynamic_traits": [],
-      "need_priority": {}
+      "need_priority": {},
+      "meter_modifiers": {}
     }
   },
   "trait_templates": {
@@ -58758,7 +59272,7 @@
   "need_templates": {
     "socialize": {
       "name": "Socialise",
-      "description": "Spend quality time with other people \u2014 friends, neighbours, or family.",
+      "description": "Spend quality time with other people — friends, neighbours, or family.",
       "category": "social",
       "weekly_target": 1,
       "satisfying_activities": [
@@ -58810,7 +59324,7 @@
     },
     "exercise": {
       "name": "Physical Exercise",
-      "description": "Engage in physical activity \u2014 gym, running, sports, or home workout.",
+      "description": "Engage in physical activity — gym, running, sports, or home workout.",
       "category": "health",
       "weekly_target": 2,
       "satisfying_activities": [
@@ -58836,7 +59350,7 @@
     },
     "creative": {
       "name": "Creative Outlet",
-      "description": "Engage in a creative activity \u2014 art, music, writing, cooking, or crafting.",
+      "description": "Engage in a creative activity — art, music, writing, cooking, or crafting.",
       "category": "self_expression",
       "weekly_target": 1,
       "satisfying_activities": [
@@ -58863,7 +59377,7 @@
     },
     "romance": {
       "name": "Romance",
-      "description": "Seek or maintain a romantic relationship \u2014 quality one-on-one time with a partner, dating, or pursuing new connections.",
+      "description": "Seek or maintain a romantic relationship — quality one-on-one time with a partner, dating, or pursuing new connections.",
       "category": "relationships",
       "weekly_target": 1,
       "satisfying_activities": [
@@ -59073,7 +59587,8 @@
         "stress": -3
       },
       "while_unmet_per_hour": {
-        "stress": 4
+        "stress": 4,
+        "focus": -3
       },
       "unmet_modifiers": {
         "anger": 140,
@@ -59093,7 +59608,9 @@
         "anger": -10
       },
       "while_unmet_per_hour": {
-        "stress": 2
+        "stress": 4,
+        "focus": -3,
+        "anger": 1
       },
       "unmet_modifiers": {
         "anger": 130,
@@ -71440,6 +71957,43 @@
       "aftercare_modifier": 0.3
     }
   },
+  "expectation_outcomes": {
+    "expectation": {
+      "self_met": {
+        "proud": 40,
+        "relief": 50
+      },
+      "self_failed": {
+        "ashamed": 50,
+        "strain": 50
+      },
+      "others_met": {
+        "responsible": 60
+      },
+      "others_failed": {
+        "careless": 70,
+        "unreliable": 50
+      }
+    },
+    "agreement": {
+      "self_met": {
+        "proud": 60,
+        "relief": 50
+      },
+      "self_failed": {
+        "guilty": 100,
+        "ashamed": 40
+      },
+      "others_met": {
+        "trustworthy": 80,
+        "responsible": 60
+      },
+      "others_failed": {
+        "unreliable": 120,
+        "selfish": 50
+      }
+    }
+  },
   "expectation_templates": {
     "go_to_work": {
       "label": "Go to work",
@@ -71452,7 +72006,22 @@
       ],
       "base_priority": 60,
       "category": "schedule",
-      "activity_type": "work_shift"
+      "activity_type": "work_shift",
+      "impressions": {
+        "self_met": {
+          "relief": 30
+        },
+        "self_failed": {
+          "ashamed": 70,
+          "strain": 80
+        },
+        "others_met": {
+          "responsible": 40
+        },
+        "others_failed": {
+          "careless": 80
+        }
+      }
     },
     "get_kids_to_school": {
       "label": "Get the kids to school",
@@ -71464,7 +72033,24 @@
         "parent"
       ],
       "base_priority": 65,
-      "category": "schedule"
+      "category": "schedule",
+      "impressions": {
+        "self_met": {
+          "proud": 30,
+          "relief": 50
+        },
+        "self_failed": {
+          "guilty": 120,
+          "ashamed": 50
+        },
+        "others_met": {
+          "responsible": 80
+        },
+        "others_failed": {
+          "careless": 120,
+          "worrying": 60
+        }
+      }
     },
     "make_dinner": {
       "label": "Make dinner",
@@ -71479,7 +72065,23 @@
       ],
       "base_priority": 50,
       "category": "schedule",
-      "activity_type": "cook_recipe"
+      "activity_type": "cook_recipe",
+      "impressions": {
+        "self_met": {
+          "proud": 50
+        },
+        "self_failed": {
+          "ashamed": 40
+        },
+        "others_met": {
+          "kindness": 60,
+          "responsible": 60
+        },
+        "others_failed": {
+          "careless": 60,
+          "unreliable": 40
+        }
+      }
     },
     "family_dinner_together": {
       "label": "Have dinner together as a family",
@@ -71493,7 +72095,22 @@
       "base_priority": 55,
       "category": "social",
       "activity_type": "family_dinner",
-      "grievance_event_type": "family_dinner_skipped"
+      "grievance_event_type": "family_dinner_skipped",
+      "impressions": {
+        "self_met": {
+          "pleasant": 80
+        },
+        "self_failed": {
+          "disappointment": 80
+        },
+        "others_met": {
+          "kindness": 60
+        },
+        "others_failed": {
+          "dismissive": 80,
+          "unreliable": 60
+        }
+      }
     },
     "keep_room_clean": {
       "label": "Keep your room clean",
@@ -71505,7 +72122,21 @@
         "child_or_teen"
       ],
       "base_priority": 35,
-      "category": "chores"
+      "category": "chores",
+      "impressions": {
+        "self_met": {
+          "proud": 40
+        },
+        "self_failed": {
+          "ashamed": 50
+        },
+        "others_met": {
+          "responsible": 60
+        },
+        "others_failed": {
+          "careless": 80
+        }
+      }
     },
     "keep_a_promise": {
       "label": "Do the errand you promised",
@@ -71517,7 +72148,24 @@
         "social_contract"
       ],
       "base_priority": 70,
-      "category": "social"
+      "category": "social",
+      "impressions": {
+        "self_met": {
+          "proud": 60,
+          "relief": 50
+        },
+        "self_failed": {
+          "guilty": 120,
+          "ashamed": 50
+        },
+        "others_met": {
+          "trustworthy": 100
+        },
+        "others_failed": {
+          "unreliable": 150,
+          "dishonest": 50
+        }
+      }
     },
     "acquire_driver_license": {
       "label": "Get your driver's license",
@@ -71529,7 +72177,17 @@
         "driving_age"
       ],
       "base_priority": 50,
-      "category": "identity"
+      "category": "identity",
+      "impressions": {
+        "self_met": {
+          "triumph": 60
+        },
+        "self_failed": {
+          "disappointment": 60
+        },
+        "others_met": {},
+        "others_failed": {}
+      }
     },
     "file_taxes": {
       "label": "File your taxes",
@@ -71542,7 +72200,17 @@
       ],
       "base_priority": 55,
       "category": "chores",
-      "activity_type": "file_taxes"
+      "activity_type": "file_taxes",
+      "impressions": {
+        "self_met": {
+          "relief": 80
+        },
+        "self_failed": {
+          "strain": 100
+        },
+        "others_met": {},
+        "others_failed": {}
+      }
     },
     "relax_with_someone": {
       "label": "Unwind with your spouse or a friend",
@@ -71554,7 +72222,17 @@
         "adult"
       ],
       "base_priority": 30,
-      "category": "leisure"
+      "category": "leisure",
+      "impressions": {
+        "self_met": {
+          "pleasant": 60
+        },
+        "self_failed": {
+          "disappointment": 50
+        },
+        "others_met": {},
+        "others_failed": {}
+      }
     },
     "spend_time_alone": {
       "label": "Get some time to yourself",
@@ -71566,7 +72244,17 @@
         "adult"
       ],
       "base_priority": 25,
-      "category": "leisure"
+      "category": "leisure",
+      "impressions": {
+        "self_met": {
+          "relief": 60
+        },
+        "self_failed": {
+          "strain": 60
+        },
+        "others_met": {},
+        "others_failed": {}
+      }
     },
     "child_bedtime_check": {
       "label": "Check on the kids before bed",
@@ -71578,7 +72266,22 @@
         "parent_of_young_child"
       ],
       "base_priority": 60,
-      "category": "household"
+      "category": "household",
+      "impressions": {
+        "self_met": {
+          "proud": 30
+        },
+        "self_failed": {
+          "guilty": 60
+        },
+        "others_met": {
+          "affectionate": 60,
+          "responsible": 40
+        },
+        "others_failed": {
+          "careless": 70
+        }
+      }
     }
   },
   "exercise_type_registry": {

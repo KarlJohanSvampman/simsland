@@ -10,7 +10,7 @@ conversation), and the result being that the AI must choose one or more impressi
     definitions.json impression_templates[id]   name, description (what the AI goes by); meters: what it does to someone it is
                                                 aimed at; meters_witnessed: to someone who only saw or overheard it (without
                                                 it, nothing); adult: never by or about anyone under 18; for_ai: false for the
-                                                ones only life events give
+                                                ones only life events give; for_trips: true for those that also fit a trip
     definitions.json event_templates[event]     {"impressions": {id: percent}}: what happens to them with nobody to judge (a promotion, a
                                                 death), and the tags of their memories -- no AI needed (systems/meters.py)
     definitions.json belief_templates[b]["impressions"]    what a belief makes likelier, about whom and in what (systems/belief_bias.py)
@@ -22,7 +22,10 @@ conversation), and the result being that the AI must choose one or more impressi
 
   talked       a conversation is over: each of them judges the whole of it, and so does whoever overheard enough of it
   saw          someone doing something (brain/perception.py): once a day per person and activity, a few at a time
+  been_away    back from an off-grid trip: the summary of it, judged for how it was for them (no one in particular)
   evaluate     the question to the AI (llm/impressions.py), from what they know, who they are, how they feel and what they believe
+  lived_up     someone did, or didn't, do what was expected of them or what they had agreed to: no AI needed, the definitions say what
+               that leaves with them and with the others (expectation_templates[x]["impressions"], expectation_outcomes)
   apply        what they were left with: on the meters, in the log about that person, and with the memory of it
 """
 
@@ -156,11 +159,11 @@ def evaluate(c, other, world, how, what, of_=None, conv_id=None, tags=()):
 def question(c, other, world, ask):
     from systems.states import now
     from systems.belief_bias import leanings, lines
-    mood, can = (c.get("mood") or {}).get("name") or "Neutral", choices(world, c, other)
+    mood, can = (c.get("mood") or {}).get("name") or "Neutral", choices(world, c, other) if other else trip_choices(world, c)
     traits = ", ".join(sorted(t.replace("_", " ") for t in now(c)))[:300] or "nothing special"
     return {"me": {"name": _first(c), "about": f"{_about(c)}; {traits}", "mood": f"in this state of mind: {mood.lower()}"},
-            "them": {"name": _first(other), "about": _about(other)}, "known": _known(world, c, other), "how": ask["how"],
-            "verb": VERBS[ask["how"]].format(o=_first(other)), "what": ask["what"], "choices": can,
+            "them": {"name": _first(other), "about": _about(other)} if other else None, "known": _known(world, c, other) if other else [],
+            "how": ask["how"], "verb": VERBS[ask["how"]].format(o=_first(other)) if other else f"is back ({ask['of']})", "what": ask["what"], "choices": can,
             "leans": lines(leanings(c, other, world, ask.get("tags"), can))}
 
 
@@ -173,18 +176,21 @@ def service(world):
         c = chars.get(cid)
         for ask in list((c or {}).get("_judging") or []):
             other, key = chars.get(ask["other"]), f"impr:{ask['id']}"
-            if not other:
+            if not other and ask["how"] != "away":
                 c["_judging"].remove(ask)
                 continue
             ready, got = bg_llm.take(key)
             if ready:
                 if got:
                     c["_judging"].remove(ask)
-                    apply(c, other, world, got, ask)
+                    (apply(c, other, world, got, ask) if other else _apply_trip(c, world, got, ask))
                     continue
                 ask["tries"] += 1
                 if ask["tries"] >= TRIES:
                     c["_judging"].remove(ask)
+                    if ask.get("otherwise"):
+                        from systems.meters import felt
+                        felt(c, world, *ask["otherwise"])
                     continue
             if not bg_llm.is_pending(key):
                 bg_llm.submit(key, judge, question(c, other, world, ask), c["id"])
@@ -192,6 +198,120 @@ def service(world):
             if c:
                 c.pop("_judging", None)
             bg_work.done(world, "impressions", cid)
+
+
+def been_away(c, world, reason, label, summary, tags=(), story_id=None, summary_id=None, otherwise=None):
+    """Back from somewhere (systems/offgrid.py): what the summary of it says it was like for them. otherwise: (event, share) for
+    when the AI has no answer."""
+    if not _able(c) or not str(summary or "").strip():
+        return None
+    ask = {"id": f"{c['id']}:away:{summary_id or world.get('tick', 0)}", "other": None, "how": "away", "what": str(summary)[:3500],
+           "of": str(label or reason or "a trip")[:80], "tick": world.get("tick", 0), "tries": 0,
+           "tags": [str(t)[:40] for t in dict.fromkeys([reason, *(tags or ())]) if t][:24], "story": story_id, "summary": summary_id,
+           "otherwise": list(otherwise) if otherwise else None}
+    q = c.setdefault("_judging", [])
+    q.append(ask)
+    del q[:-20]
+    from systems import bg_work
+    bg_work.note(world, "impressions", c["id"])
+    return ask
+
+
+def trip_choices(world, c):
+    young = _n(c.get("age") or 30) < 18
+    return {i: t.get("description") or t.get("name") or i for i, t in templates(world).items()
+            if (t.get("for_ai", True) or t.get("for_trips")) and not (young and t.get("adult"))}
+
+
+def _apply_trip(c, world, got, ask):
+    """What it was like, on their meters, with the memory of the trip and on its summary (the Off-Grid tab)."""
+    allowed = trip_choices(world, c)
+    ids = [i for i in got.get("impressions") or [] if i in allowed]
+    if not ids:
+        return []
+    from systems.belief_bias import leanings
+    from systems.meters import impressed
+    beliefs = [o["name"] for o in leanings(c, None, world, ask.get("tags"), allowed) if any(o["impressions"].get(i, 0) > 0 for i in ids)]
+    names, why = " and ".join(_name(world, i) for i in ids), got.get("why")
+    impressed(c, world, ids, f"{ask['of']}: {why or names}")
+    rec = {"about": None, "ids": ids, "why": why, **({"beliefs": beliefs} if beliefs else {})}
+    for s in c.get("offgrid_summaries") or []:
+        if ask.get("summary") and s.get("id") == ask["summary"]:
+            s["impressions"] = {**rec, "names": names}
+    m = next((m for m in reversed(c.get("memories") or []) if ask.get("story") and (m.get("story") or {}).get("id") == ask["story"]), None)
+    if m is not None:
+        m["impressions"] = [rec]
+        if ids != ["ordinary"]:
+            from systems.dialogue_memory import render
+            m["impression_text"] = f"It was {names}" + (f": {str(why).strip()}" if why else ".")
+            render(m, base=f"{m.get('base_text') or m.get('text')} {m['impression_text']}")
+    return ids
+
+
+def outcome(world, nd):
+    """What living up to it, or not, leaves behind: the expectation's own template, else what goes for any agreement or any
+    expectation (definitions.json expectation_outcomes)."""
+    from systems.meters import section
+    every = section(world, "expectation_outcomes")
+    own = (section(world, "expectation_templates").get(nd.get("template_id")) or {}).get("impressions")
+    return own or nd.get("impressions") or every.get("agreement" if nd.get("agreement") else "expectation") or {}
+
+
+SAME_OUTCOME_S = 12 * HOUR
+
+
+def lived_up(c, world, nd, met, others=(), importance=None, blamed=()):
+    """c did (met) or didn't do what was expected of them (systems/expectations.py), or what they had agreed to
+    (social/contracts.py). How they see themselves for it, and how those it was owed to see them. blamed: whose doing it was that
+    c's own expectation wasn't met -- c is let down by them, and doesn't blame themselves."""
+    try:
+        now, how, spec = world.get("tick", 0), "met" if met else "failed", outcome(world, nd)
+        what = str(nd.get("label") or str(nd.get("template_id") or "it").replace("_", " ")).strip().rstrip(".")
+        ref = (nd.get("agreement") or {}).get("contract_id") or nd.get("template_id") or what
+        seen, key = c.setdefault("_outcomes_seen", {}), f"{ref}:{how}"
+        if now - seen.get(key, -DAY) < SAME_OUTCOME_S:    # one miss, told in two ways (the expectation, and the agreement)
+            return
+        for k in [k for k, t in seen.items() if now - t >= DAY]:
+            del seen[k]
+        seen[key] = now
+        weight, chars = _n(importance or 3) / 3, world.get("characters") or {}
+
+        def scaled(which):
+            return {i: _n(p) * weight for i, p in (spec.get(which) or {}).items()}
+        from systems.meters import impressed
+        if not blamed and _able(c):
+            ids = scaled(f"self_{how}")
+            impressed(c, world, ids, f"{'did' if met else 'did not do'} it: {what}")
+            if ids and not met:
+                from brain.memory import store_memory
+                names = " and ".join(_name(world, i) for i in ids)
+                store_memory(c, f"I didn't live up to it: {what}. It left me feeling {names}.", importance=0.35, tags=["impression"], tick=now,
+                             source="internal", impressions=[{"about": c["id"], "ids": list(ids), "why": what}])
+        pairs = [(c, chars[b]) for b in blamed if b in chars] or [(chars[o], c) for o in others if o in chars and o != c["id"]]
+        for observer, subject in pairs:
+            if _able(observer):
+                leave(observer, subject, world, scaled(f"others_{how}"),
+                      f"{'did what they were supposed to' if met else 'let me down'}: {what}", what, remember=not met)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[impressions] lived up {c.get('id')}: {exc!r}")
+
+
+def _name(world, i):
+    return str((templates(world).get(i) or {}).get("name") or i).lower()
+
+
+def leave(c, other, world, strengths, why, of_, remember=True):
+    """An impression that needs no judging: {impression: percent} on c, about other."""
+    from systems.meters import impressed
+    t, young = templates(world), min(_n(c.get("age") or 30), _n(other.get("age") or 30)) < 18
+    strengths = {i: p for i, p in strengths.items() if i in t and not (young and t[i].get("adult"))}
+    if not strengths:
+        return
+    r, ids = of(c, other["id"]), list(strengths)
+    r["log"] = (r["log"] + [{"tick": world.get("tick", 0), "how": "expected", "ids": ids, "why": why, "of": of_}])[-LOG_KEPT:]
+    impressed(c, world, strengths, f"{_first(other)} {why}")
+    if remember:
+        _with_the_memory(c, other, world, ids, why, {"how": "expected", "what": "", "of": f"counted on {_first(other)} for this: {of_}"}, [])
 
 
 def apply(c, other, world, got, ask):

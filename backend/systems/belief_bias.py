@@ -180,6 +180,10 @@ def _involved(wanted, tags):
 
 
 def fits(rule, c, other, world, tags=()):
+    """other: None for something with nobody in particular in it (a trip): only what holds for everyone, by its tags."""
+    if other is None:
+        return not rule.get("has") and bool(_list(rule.get("tags"))) and _involved(_list(rule["tags"]), tags) and \
+            (not _list(rule.get("about")) or any(_norm(w) in ("everyone", "all", "*", "any", "anyone") for w in _list(rule["about"])))
     about = _list(rule.get("about"))
     if about and not any(is_who(c, other, w) for w in about):
         return False

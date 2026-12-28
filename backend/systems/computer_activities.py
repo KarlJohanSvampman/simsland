@@ -265,10 +265,8 @@ def debate(c, world, action, rng=random):
     heat = 0.4 + 0.15 * len(t & HOTHEADS) - 0.15 * len(t & CALM)
     heated = rng.random() < max(0.05, min(0.95, heat))
     replies = rng.randint(0, 40 if heated else 8)
-    if heated:
-        c["stress"] = min(100, float(c.get("stress") or 0) + rng.uniform(3, 10))
-    else:
-        c["stress"] = max(0, float(c.get("stress") or 0) - rng.uniform(0, 3))
+    from systems.meters import felt
+    felt(c, world, "heated_debate_online" if heated else "calm_debate_online", rng.uniform(0.3, 1) if heated else rng.uniform(0, 0.3))
     rec = {"platform": "XTwat", "topic": topic, "side": side, "heated": heated, "replies": replies,
            "tick": world.get("tick", 0)}
     c.setdefault("online_debates", []).append(rec)

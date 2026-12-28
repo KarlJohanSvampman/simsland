@@ -205,7 +205,8 @@ def _relax(c, world):
         if (c.get("activity") or {}).get("type") != "use_seat":     # still walking to the seat: keep it
             c.pop("_relaxing", None)
         return
-    c["stress"] = max(0.0, float(c.get("stress") or 0) - RELAX_STRESS_PER_SWEEP)
+    from systems.meters import felt
+    felt(c, world, "resting", RELAX_STRESS_PER_SWEEP / 10)
 
 
 def _fatigue(c):
@@ -337,7 +338,8 @@ def get_up_from_lying(c, world):
             else:
                 c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
                     "You were told to get up -- and you don't feel like being ordered about.")
-                c["stress"] = min(100.0, float(c.get("stress") or 0) + 3)
+                from systems.meters import felt
+                felt(c, world, "ordered_about")
     if not why:
         return None
     from systems.posture import set_posture

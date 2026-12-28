@@ -332,12 +332,6 @@ def update_body_needs(c, dt=1.0, world=None, asleep=None, stimulant=None, check_
     bowel_mult = max(1, b.get("toilet_visits_needed_today", 1))
     b["bowels"] = min(100, b["bowels"] + BOWELS_RATE_PER_TICK * bowel_mult * dt)
 
-    # ── STRESS  (winds down while genuinely asleep -- see the user's
-    # explicit ask; awake-state stress changes are driven by other
-    # systems throughout the codebase and are untouched here) ──────────────
-    if is_asleep:
-        c["stress"] = max(0, c.get("stress", 0) - SLEEP_STRESS_RECOVERY_PER_TICK * dt)
-
     # Real per-tick tally of actual hours slept today -- accumulated
     # regardless of whether the sleep session completes naturally or gets
     # interrupted (a bathroom break, etc.), feeding the real daily
@@ -445,7 +439,6 @@ def update_body_needs(c, dt=1.0, world=None, asleep=None, stimulant=None, check_
         b["energy"] = max(0, b["energy"] - energy_decay * dt)
 
     # ── APPLY SLEEP DEBT EFFECTS ─────────────────────────────────────────────
-    _apply_sleep_debt_effects(c)
 
     # ── DAILY NUTRITION/WEIGHT/ADDICTION SETTLEMENT  (real calendar-midnight
     # detection, immune to CADENCE/tick-rate drift -- see systems/nutrition.py) ──
@@ -475,16 +468,6 @@ def update_body_needs(c, dt=1.0, world=None, asleep=None, stimulant=None, check_
     clamp_body(c)
     if check_health:
         _check_health_thresholds(c)
-
-
-def _apply_sleep_debt_effects(c):
-    """Sleep debt raises stress and emotional temperature baseline."""
-    debt = c.get("body", {}).get("sleep_debt", 0)
-    if debt < 20:
-        return
-    # Raise stress proportional to debt
-    stress_bump = (debt - 20) / 80 * 15   # max +15 stress from sleep debt
-    c["stress"] = min(100, c.get("stress", 0) + stress_bump * 0.001)
 
 
 # Confirmed live bug (player report: a character stuck at stress=100 for
@@ -776,7 +759,8 @@ def on_vomit_complete(c, world=None):
     b["hunger"] = min(100, b.get("hunger", 0) + 15)
     b["hygiene"] = max(0, b.get("hygiene", 100) - 20)
     b["mouth_hygiene"] = max(0, b.get("mouth_hygiene", 100) - 15)
-    c["stress"] = max(0, c.get("stress", 0) - 5)
+    from systems.meters import felt
+    felt(c, None, "threw_up")
     touch(c)
 
     state = c.get("condition_state", {})

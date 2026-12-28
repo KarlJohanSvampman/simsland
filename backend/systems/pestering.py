@@ -88,12 +88,12 @@ def _say(world, c, text, target_id):
 
 
 def _react(world, by, to, step, kind, rng):
-    from systems.impulse import add_anger_pressure
+    from systems.meters import felt
     tick = world.get("tick", 0)
     who = by.get("first_name") or (by.get("name") or "they").split(" ")[0]
     small_child = _age(by) < 10
     kid = _age(to) < 13
-    add_anger_pressure(to, 0.08 * step, f"pestered by {who}", world)
+    felt(to, world, "pestered", step, f"pestered by {who}")
     if step <= 5 or kid or small_child:
         line = rng.choice(LINES[min(step, 5) if not (kid or small_child) else min(step, 4)])
         _say(world, to, line, by["id"])
@@ -109,7 +109,7 @@ def _react(world, by, to, step, kind, rng):
     if step >= 6 and not kid and not small_child:
         what = rng.choice(TAKE_IT_OUT)
         _say(world, to, rng.choice(["That's IT!", "ENOUGH!", "I can't take this anymore!"]), by["id"])
-        add_anger_pressure(to, 0.35, f"had it with {who}", world)
+        felt(to, world, "had_enough", 1, f"had it with {who}")
         try:
             from core.event_bus import emit
             emit("impulsive_outburst", {"actor_id": to["id"], "target_id": None, "act_type": "property_damage",

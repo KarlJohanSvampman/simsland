@@ -9,7 +9,7 @@ depressed. The more of it, the likelier they are to look for help, and the likel
     c["self_pity"] = {"level": 0-100, "at": tick, "log": [{tick, by, why}], ...}
 
   up       what happened to them (the tags in definitions.json that move the self_pity meter, systems/meters.py), being
-           shamed, a new grievance; hours of high stress. x prone(c), less for the same kind of thing again within SAME_S.
+           shamed, a new grievance. x prone(c), less for the same kind of thing again within SAME_S.
   down     good memories, kind words, a real talk about it (talked), a therapist (on_returned); some of it every
            hour (meter_templates.self_pity in definitions.json: decay_points, decay_every_hours), slower for the prone.
   what it does
@@ -36,7 +36,6 @@ DAY = 86400
 LOW, HIGH, DEEP = 35, 55, 75
 MAX = 100
 SAME_S = 6 * 3600
-STRESSED, STRESS_PER_H = 60, 0.6
 TALK_RELIEF, TALK_EVERY_S, TALK_LINES = 12, 3 * 3600, 4
 THERAPY_RELIEF = 25
 THERAPY = {"individual_therapy", "crisis_session"}
@@ -99,11 +98,13 @@ def _about(c, n=1):
 # ── what goes in and out ──────────────────────────────────────────────────────────────────────────────────────────────
 
 def _from_grievances(c, world, since):
+    from systems.meters import felt
     chars = world.get("characters") or {}
     for g in c.get("grievances") or []:
         if (g.get("tick") or 0) > since and not g.get("resolved"):
             what = str(g.get("event_type") or "what they did").replace("_", " ")
-            add(c, world, min(10.0, float(g.get("weight") or 0) * 0.6), f"{_first(chars.get(g.get('caused_by')))}: {what}", f"grievance:{what}")
+            felt(c, world, "a_grievance_sinks_in", min(10.0, float(g.get("weight") or 0) * 0.6) / 10,
+                 f"{_first(chars.get(g.get('caused_by')))}: {what}")
 
 
 def live(c, world):
@@ -114,28 +115,11 @@ def live(c, world):
     if since is None or since > tick:                     # first look: their past isn't news
         c.pop("_memory_tags", None)
         return
-    hours = min(tick - since, DAY) / 3600
     from systems.meters import lost, take_in
     st["level"] = round(max(0.0, st["level"] - lost("self_pity", world, max(since, tick - DAY), tick) / math.sqrt(prone(c, world))), 2)
-    if float(c.get("_stress_slow", c.get("stress")) or 0) >= STRESSED:
-        st["level"] = round(min(MAX, st["level"] + STRESS_PER_H * hours * prone(c, world)), 2)
     take_in(c, world)
     _from_grievances(c, world, since)
     st.pop("deep_since", None)
-
-
-def on_speech(data, world):
-    """Kind words ease it, being shamed adds to it (what counts as which: systems/social_script.py)."""
-    from systems.social_script import is_kind, is_shaming
-    chars = world.get("characters") or {}
-    a, b = chars.get(data.get("character_id")), chars.get(data.get("target_id"))
-    if not a or not b or a is b:
-        return
-    line, act = data.get("utterance") or "", data.get("speech_act")
-    if is_shaming(line, act):
-        add(b, world, 6, f'{_first(a)} said "{line[:80]}"', "shamed")
-    elif is_kind(line, act) and level(b) > 0:
-        add(b, world, -1.5, f"kind words from {_first(a)}")
 
 
 # ── what it does ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -308,6 +292,7 @@ def talked(world, conv, lines, participants):
     want = {p: (plan.get("speaker" if p == first else "listener") or {}).get("intention") for p in participants}
     from systems.conversation_acts import empathy
     from systems.conversation_topics import closeness_level
+    from systems.meters import felt
     from systems.social_script import is_shaming
     for p, q in (participants, participants[::-1]):
         c, o = chars.get(p), chars.get(q)
@@ -323,7 +308,7 @@ def talked(world, conv, lines, participants):
         st["talked"], conv["_heard_out"] = tick, True
         by = TALK_RELIEF * (1 + 0.5 * empathy(o)) * (0.7 + 0.2 * closeness_level(c, o))
         low = level(c) >= LOW
-        add(c, world, -by, f"talked it over with {_first(o)}")
+        felt(c, world, "talked_it_over", by / 10, f"talked it over with {_first(o)}")
         if low:
             _remember(c, world, f"I told {_first(o)} how things have been for me. It helped to be heard.", 0.5, [q])
 
@@ -334,7 +319,8 @@ def on_returned(data, world):
     if not c or data.get("reason") not in THERAPY:
         return
     c.pop("_pending_appointment_business", None)
-    add(c, world, -THERAPY_RELIEF, "talked to a therapist")
+    from systems.meters import felt
+    felt(c, world, "therapy", 1, "talked to a therapist")
     ill = "depression" in (c.get("mental_health") or [])
     if ill:
         c.setdefault("mental_health_treatment", {}).setdefault("depression", {})["in_therapy"] = True
@@ -368,7 +354,5 @@ def view(c, world=None):
             "log": [{"by": e["by"], "why": e["why"], "tick": e["tick"]} for e in reversed(st["log"][-8:]) if abs(e["by"]) >= 0.5],
             "therapist": next((a["tick"] for a in c.get("appointments") or [] if a.get("business") == "therapist" and not a.get("fulfilled")), None)}
 
-
-subscribe("speech_spoken", on_speech)
 subscribe("character.returned", on_returned)
 _scheduler.register_daily(OWNER, daily, at=AT)

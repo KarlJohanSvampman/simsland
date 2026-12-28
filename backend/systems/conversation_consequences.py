@@ -34,10 +34,6 @@ def _first(c):
     return str(c.get("name") or c.get("id") or "").split(" ")[0]
 
 
-def _stress(c, delta):
-    c["stress"] = max(0.0, min(100.0, float(c.get("stress") or 0) + delta))
-
-
 def _note(out, who, what):
     out.append({"who": who, "what": what})
 
@@ -63,7 +59,6 @@ def from_moves(world, conv, a, b, said):
                           ("comfort", "supportive")):
                 modify_relationship(me, oid, "trust", 2.0)
                 modify_relationship(me, oid, "comfort", 1.5)
-                _stress(me, -4)
                 _note(out, me_id, f"opened up to {_first(other)} and was met kindly")
             elif reply and (reply.get("move") in ("challenge", "withdraw", "escalate") or reply.get("act") in UNMET):
                 modify_relationship(me, oid, "trust", -2.0)
@@ -73,10 +68,8 @@ def from_moves(world, conv, a, b, said):
         n_emp = moves[me_id].count("empathize") + acts[me_id].count("comfort") + acts[me_id].count("supportive")
         if n_emp:
             modify_relationship(other, me_id, "friendship", min(2.0, 0.75 * n_emp))
-            _stress(other, -min(6, 2 * n_emp))
             _note(out, oid, f"felt listened to by {_first(me)}")
         if acts[me_id].count("compliment"):
-            _stress(other, -1.5)
             modify_relationship(other, me_id, "friendship", 0.5)
             _note(out, oid, f"was lifted by {_first(me)}'s compliment")
         hard = moves[me_id].count("escalate") * 2 + moves[me_id].count("challenge") + \
@@ -84,7 +77,6 @@ def from_moves(world, conv, a, b, said):
         if hard >= 2:
             modify_relationship(other, me_id, "resentment", min(6.0, 1.5 * hard))
             modify_relationship(other, me_id, "friendship", -min(3.0, 0.75 * hard))
-            _stress(other, hard)
             _note(out, oid, f"was left bristling at {_first(me)}")
         if moves[me_id].count("withdraw") and not ((conv.get("plan") or {}).get(_side(conv, oid)) or {}).get("default"):
             modify_relationship(other, me_id, "friendship", -0.5)

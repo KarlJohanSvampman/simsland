@@ -6209,6 +6209,7 @@ function openOffgridModal(s){
   }).join("");
   body.innerHTML = `
     <div>${_escapeHTML(s.description || "")}</div>
+    ${s.impressions ? `<div class="ogNote">It was <b>${_escapeHTML(s.impressions.names || "")}</b>${s.impressions.why ? `: ${_escapeHTML(s.impressions.why)}` : ""}</div>` : ""}
     <div class="ogTimeline">
       <div class="eventModalRowMeta" style="margin-bottom:6px">Timeline</div>
       <div class="ogAxis"><span>${_escapeHTML(s.start_clock || "")}</span><span>${_escapeHTML(s.end_clock || "")}</span></div>

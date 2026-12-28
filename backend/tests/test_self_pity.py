@@ -90,11 +90,6 @@ def test_time_and_good_things_take_it_away_and_repeats_count_less(wc):
     store_memory(c, "I got the promotion", importance=0.8, tags=["promotion"], tick=w["tick"] + 1)
     _step(w, c)
     assert SP.level(c) < before - 5
-    SP.of(c)["level"] = 40
-    SP.on_speech({"character_id": "robert", "target_id": "joseph", "utterance": "I'm here for you"}, w)
-    assert SP.level(c) == 38.5
-    SP.on_speech({"character_id": "robert", "target_id": "joseph", "utterance": "you're pathetic"}, w)
-    assert SP.level(c) > 40
 
 
 def test_old_memories_are_not_news(wc):

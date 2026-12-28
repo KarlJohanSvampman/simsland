@@ -133,15 +133,36 @@ def test_what_happens_to_them_reaches_the_meters(wc):
     assert ST.mind(r) == "cheerful"
 
 
-def test_focus_goes_with_worries_tiredness_and_who_they_are(wc):
+def test_focus_is_a_meter_like_any_other(wc):
     from systems.attention import adjust
     w, c, _ = wc
-    assert _lv(c, w, "focus") == 100
+    assert _lv(c, w, "focus") == 80
     heard = adjust(c, w, 0.8)[0]
-    c["body"] = {"fatigue": 100, "sleep_debt": 0}
-    assert _lv(c, w, "focus") == 70
-    c["traits"] = ["forgetful"]
-    assert _lv(c, w, "focus") == 56 and adjust(c, w, 0.8)[0] < heard
+    M.happened(c, w, "death_close")
+    assert _lv(c, w, "focus") == 30 and adjust(c, w, 0.8)[0] < heard
+    c["activity"] = {"type": "sleep"}
+    M.pass_time(c, w)
+    w["tick"] += 2 * H
+    M.pass_time(c, w)
+    assert _lv(c, w, "focus") == 46
+    c["states"] = {"anxious": {"since": 1}}                      # a state of mind changes what is added to it
+    c["traits"] = c["dynamic_traits"] = []
+    M.add(c, w, "focus", 10)
+    assert _lv(c, w, "focus") == 52 and M.by_state(c, "focus", w) == {"anxious": 60}
+
+
+def test_no_meter_moves_another(wc):
+    w, c, _ = wc
+    from systems.libido import tension_rate_per_day
+    c["body"] = {"fatigue": 10, "sleep_debt": 10, "hunger": 10}
+    c["states"], rate = {}, tension_rate_per_day(c, w)
+    M.refresh(c, w)
+    before = {m: _lv(c, w, m) for m in M.meters(w)}
+    c["stress"], c["impulse_state"], c["self_pity"] = 100, {"anger_pressure": 1.0}, {"level": 100, "log": []}
+    c["body"].update(fatigue=59, sleep_debt=59)
+    M.refresh(c, w)
+    moved = {m for m in M.meters(w) if _lv(c, w, m) != before[m]}
+    assert moved == {"stress", "calm", "anger", "self_pity", "tiredness", "rested"} and tension_rate_per_day(c, w) == rate
 
 
 def test_slights_alone_make_nobody_furious_or_violent(wc):

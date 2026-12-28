@@ -188,6 +188,8 @@ def register_worry(c, subject, severity, source, note, world, tags=None, summary
         "summary": summary or note, "mitigated_by": [],
     }
     _prune_closed(cases)
+    from systems.meters import felt
+    felt(c, world, "new_worry", _focus_cost(sev) / 10, f"worried about {subject.get('label') or subject.get('ref') or 'something'}")
     _remember(c, case, world, created=True)
     update_focus(c, world)
     _mitigate(c, world)

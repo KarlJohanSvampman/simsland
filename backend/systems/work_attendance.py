@@ -410,7 +410,8 @@ def dismiss(c, world, why):
     jobs.clear_job(c, world)
     _remember(c, world, f"I was fired: {why}.", ["job", "fired", "stress"], importance=0.9,
               people=[boss["id"]] if boss else None)
-    c["stress"] = min(100.0, (c.get("stress") or 0) + 30)
+    from systems.meters import felt
+    felt(c, world, "lost_income")
     _drop_reviews(c)
     try:
         from core.event_bus import emit

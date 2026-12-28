@@ -106,9 +106,10 @@ def _slow_stress(c, world):
     c["_stress_slow_ts"] = now_
 
 
-def strain(c, by):
-    """Something got to them (or eased things): stress, 0-100. Their traits are counted at the next look (systems/meters.py)."""
-    c["stress"] = max(0.0, min(100.0, _n(c.get("stress")) + by))
+def strain(c, by, world=None, event=None):
+    """Something got to them (or, by < 0, eased things), in points of ten a dose: `event` in event_templates says what it does."""
+    from systems.meters import felt
+    felt(c, world, event or ("strained" if by > 0 else "eased"), abs(by) / 10)
 
 
 def _tired(c, world):

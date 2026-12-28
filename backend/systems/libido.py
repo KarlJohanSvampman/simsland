@@ -126,8 +126,7 @@ def tension_rate_per_day(c, world=None):
     asleep = (c.get("activity") or {}).get("type") in ("sleep", "nap")
     rate = float(per_hour.get("asleep" if asleep and "asleep" in per_hour else "awake", PER_HOUR)) * 24 / 100
     rate *= (0.30 + 0.50 * lib) / 0.55 * modifier(c, "libido", world)       # the person they are, then their traits
-    from systems.romance_intimacy import drive_factor    # mood: stress, sadness, tiredness slow it; a good mood speeds it
-    return rate * (SPIKE_TENSION_FACTOR if is_spiking(c) else 1.0) * drive_factor(c, None)
+    return rate * (SPIKE_TENSION_FACTOR if is_spiking(c) else 1.0)
 
 
 def tick_libido(world, entry=None):
@@ -250,7 +249,8 @@ def note_denied(c, world):
     watches."""
     state = ensure_libido_state(c)
     state["denied_count"] = state.get("denied_count", 0) + 1
-    c["stress"] = min(100.0, c.get("stress", 0.0) + DENIAL_STRESS_DELTA)
+    from systems.meters import felt
+    felt(c, world, "turned_down_tonight")
 
 
 def note_released(c, world, how="sex"):
