@@ -230,6 +230,8 @@ def finished(c, world, hid, how):
             satisfy_lt_need(c, n, world)
     for n in needs_of(world, hid):
         (c.get("_hobby_choice") or {}).pop(n, None)
+    from systems.meters import did
+    did(c, world, "do_hobby", name_of(world, hid), hobby=hid)
     from brain.memory import store_memory
     store_memory(c, f"Spent some time on my hobby, {name_of(world, hid)}{how}.", importance=0.4, tags=["hobby", hid],
                  tick=world.get("tick", 0), source="internal")

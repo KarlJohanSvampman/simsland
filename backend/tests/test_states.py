@@ -32,7 +32,6 @@ def test_every_state_is_made_of_things_that_exist():
         assert s.get("default") or s["leave"] < s["enter"] <= sum(p for p in s["from"].values() if p > 0), sid
         assert all(T_[t]["kind"] in ("dynamic", "both") and t in d["trait_means"] for t in s["dynamic_traits"]), sid
     assert all(t["kind"] in ("permanent", "dynamic", "both") and set(t["meter_modifiers"]) <= set(M.meters()) for t in T_.values())
-    assert all(set(t["meters"]) <= set(M.meters()) for t in DEFS["tag_templates"].values())
 
 
 def test_one_state_at_a_time_and_only_a_more_severe_one_takes_over(wc):

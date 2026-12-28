@@ -27,17 +27,17 @@ def _pass(c, w, hours, step=0.25):
         M.refresh(c, w)
 
 
-def test_a_tag_moves_every_meter_it_lists_and_again_soon_counts_half(wc):
+def test_an_event_moves_every_meter_it_lists_and_again_soon_counts_half(wc):
     w, c, _ = wc
-    M.tagged(c, w, "fired")
+    M.happened(c, w, "fired")
     assert _lv(c, w, "embarrassment") == 25 and _lv(c, w, "anger") == pytest.approx(15, abs=.1) and _lv(c, w, "joy") == 0
-    M.tagged(c, w, "fired")                                      # the same thing told twice
+    M.happened(c, w, "fired")                                      # the same thing told twice
     assert _lv(c, w, "embarrassment") == 25
     w["tick"] += 600
     before = _lv(c, w, "embarrassment")
-    M.tagged(c, w, "fired")
+    M.happened(c, w, "fired")
     assert _lv(c, w, "embarrassment") == pytest.approx(before + 12.5, abs=.2)
-    M.tagged(c, w, ["not_a_tag", None, 3])                       # nothing, and no error
+    M.happened(c, w, ["not_a_tag", None, 3])                       # nothing, and no error
 
 
 def test_a_trait_halves_or_adds_to_what_is_added_not_to_what_is_taken_off(wc):
@@ -71,10 +71,11 @@ def test_stress_added_anywhere_counts_by_their_traits(wc):
     assert c["stress"] == pytest.approx(10)
 
 
-def test_a_new_meter_and_tag_from_the_definitions_just_work(wc):
+def test_a_new_meter_and_event_from_the_definitions_just_work(wc):
     w, c, _ = wc
     w["definitions"].update(meter_templates={**DEFS["meter_templates"], "pride": {"name": "Pride", "decay_per_hour": 1}},
-                            tag_templates={**DEFS["tag_templates"], "cooked_dinner": {"meters": {"pride": 30, "boredom": -5}}},
+                            impression_templates={**DEFS["impression_templates"], "proud_of": {"meters": {"pride": 60, "boredom": -10}}},
+                            event_templates={**DEFS["event_templates"], "cooked_dinner": {"impressions": {"proud_of": 50}}},
                             state_templates={"proud": {"name": "Proud", "severity": 5, "from": {"pride": 100}, "enter": 25, "leave": 15, "dynamic_traits": []},
                                              "neutral": DEFS["state_templates"]["neutral"]})
     store_memory(c, "I cooked for everyone", importance=0.5, tags=["cooked_dinner"], tick=T)
@@ -124,9 +125,8 @@ def test_what_happens_to_them_reaches_the_meters(wc):
     r["partner_id"] = None
     emit("walked_in_on", {"participant_id": "joseph", "observer_id": "robert"}, w)
     emit("character_hired", {"character_id": "robert"})
-    emit("speech_spoken", {"character_id": "robert", "target_id": "joseph", "speech_act": "compliment", "utterance": "Nice work."})
     event_bus.flush(w)
-    assert _lv(c, w, "embarrassment") >= 55 and _lv(r, w, "joy") == 55 and _lv(c, w, "joy") >= 14
+    assert _lv(c, w, "embarrassment") >= 55 and _lv(r, w, "joy") == 55
     ST.update(c, w)
     assert ST.mind(c) == "embarrassed"
     ST.update(r, w)

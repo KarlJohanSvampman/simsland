@@ -171,7 +171,7 @@ def read(c, world):
         "inspiration": _inspiration(c),
         "self_pity": _self_pity(c, world),
         "states": _states(c, world),
-        "meters": _meters(c, world),
+        "meters": _meters(c, world), "impressions": _impressions(c, world),
         **_llm_profile_fields(c),
     }
 
@@ -193,6 +193,11 @@ def _inspiration(c):
 
 def _meters(c, world):
     from systems.meters import view
+    return view(c, world)
+
+
+def _impressions(c, world):
+    from systems.impressions import view
     return view(c, world)
 
 

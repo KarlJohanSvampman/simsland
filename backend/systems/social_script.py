@@ -311,8 +311,8 @@ def on_speech(data, world):
 
 
 def shamed(world, c, by, line):
-    from systems.meters import tagged
-    tagged(c, world, "shamed", f"{(by or {}).get('name') or 'someone'} shamed them")
+    from systems.meters import happened
+    happened(c, world, "shamed", f"{(by or {}).get('name') or 'someone'} shamed them")
     ensure_traits(c)
     st = c["social_script"]
     tick = world.get("tick", 0)

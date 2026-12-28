@@ -22,7 +22,8 @@ let definitions = {
   need_templates: {},
   mood_templates: {},
   meter_templates: {},
-  tag_templates: {},
+  impression_templates: {},
+  event_templates: {},
   state_templates: {},
   trait_templates: {},
   belief_templates: {},
@@ -44,7 +45,8 @@ const tabs = [
   "need_templates",
   "mood_templates",
   "meter_templates",
-  "tag_templates",
+  "impression_templates",
+  "event_templates",
   "state_templates",
   "activity_templates",
   "interaction_templates",
@@ -1298,6 +1300,8 @@ const DEFAULT_TEMPLATES = {
     category: "misc",
     interruptible: true,
     satisfies_needs: [],
+    meters: {},          // {meter: points} for the one who does it, when it is finished; negative takes off
+    noteworthy: true,    // false: seeing someone do it leaves no impression
     steps: [
       {
         id: "step_1",

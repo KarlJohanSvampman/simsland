@@ -144,8 +144,12 @@ function render() {
     }).join("")}</div>
 
     <h4>Meters</h4>
-    <p class="hint">What happens to them moves these, by the tags in Definitions (tag_templates). Their traits, and the needs that go unmet, decide how much of what is added counts.</p>
+    <p class="hint">These move with what they do (each activity in Definitions says how), with the impressions others leave on them, and with what happens to them. Their traits, and the needs that go unmet, decide how much of what is added counts.</p>
     ${(d.meters || []).map(meterRow).join("")}
+
+    <h4>Impressions of others</h4>
+    <p class="hint">Picked by the AI after each conversation, and for what they see and overhear, from impression_templates in Definitions.</p>
+    ${(d.impressions || []).map(impressionRow).join("") || '<p class="hint">None yet.</p>'}
 
     <h4>Self-pity</h4>
     ${selfPity(d.self_pity)}
@@ -158,6 +162,13 @@ function render() {
     <h4>Trait changes</h4>
     ${logRows ? `<table class="log">${logRows}</table>` : '<p class="hint">No changes recorded yet.</p>'}
   </div>`;
+}
+
+function impressionRow(p) {
+  const often = p.often.map((o) => `${esc(o.name.toLowerCase())}${o.times > 1 ? ` ×${esc(o.times)}` : ""}`).join(", ");
+  const log = p.log.map((e) => `<li><b>${esc(e.names.join(", "))}</b> · ${esc(e.of)}${e.why ? `: ${esc(e.why)}` : ""}</li>`).join("");
+  return `<div class="moodrow"><div class="name">${esc(p.name)}${often ? ` <span class="hint">lately ${often}</span>` : ""}</div>
+    ${p.expects ? `<p class="hint">Expects: ${esc(p.expects)}</p>` : ""}<ul class="hint" style="margin:4px 0 0 16px;padding:0">${log}</ul></div>`;
 }
 
 function meterRow(m) {

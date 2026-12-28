@@ -18706,7 +18706,11 @@
             "heat"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 2
+      },
+      "noteworthy": false
     },
     "heat_meal": {
       "name": "Heat a Meal",
@@ -18748,7 +18752,11 @@
             "heat"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 2
+      },
+      "noteworthy": false
     },
     "get_snack": {
       "name": "Get a Snack",
@@ -18779,7 +18787,11 @@
             "get"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 2
+      },
+      "noteworthy": false
     },
     "take_shower": {
       "name": "Take a Shower",
@@ -18821,7 +18833,11 @@
             "shower"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -4
+      },
+      "noteworthy": false
     },
     "brush_teeth": {
       "name": "Brush Teeth",
@@ -18840,7 +18856,11 @@
           "duration_minutes": 3,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -1
+      },
+      "noteworthy": false
     },
     "use_toilet": {
       "name": "Use Toilet",
@@ -18870,7 +18890,11 @@
             "toilet"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -1
+      },
+      "noteworthy": false
     },
     "go_to_sleep": {
       "name": "Go to Sleep",
@@ -18912,7 +18936,11 @@
             "sleep"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -4
+      },
+      "noteworthy": false
     },
     "take_nap": {
       "name": "Take a Nap",
@@ -18931,7 +18959,11 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -4
+      },
+      "noteworthy": false
     },
     "hangout": {
       "name": "Hang Out",
@@ -18953,7 +18985,12 @@
           "duration_minutes": 90,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 7,
+        "loneliness": -10
+      },
+      "noteworthy": true
     },
     "call_person": {
       "name": "Call Someone",
@@ -18971,7 +19008,12 @@
           "duration_minutes": 15,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 4,
+        "loneliness": -3
+      },
+      "noteworthy": true
     },
     "text_person": {
       "name": "Text Someone",
@@ -18989,7 +19031,12 @@
           "duration_minutes": 3,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 4,
+        "loneliness": -3
+      },
+      "noteworthy": false
     },
     "gossip": {
       "name": "Gossip",
@@ -19007,7 +19054,12 @@
           "duration_minutes": 20,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 4,
+        "loneliness": -4
+      },
+      "noteworthy": true
     },
     "watch_tv": {
       "name": "Watch TV",
@@ -19040,7 +19092,13 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 3,
+        "stress": -2,
+        "self_pity": -2
+      },
+      "noteworthy": true
     },
     "use_computer": {
       "name": "Use Computer",
@@ -19062,7 +19120,13 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 3,
+        "stress": -2,
+        "self_pity": -2
+      },
+      "noteworthy": true
     },
     "read_book": {
       "name": "Read a Book",
@@ -19097,7 +19161,13 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 3,
+        "stress": -2,
+        "self_pity": -2
+      },
+      "noteworthy": true
     },
     "work_from_home": {
       "name": "Work from Home",
@@ -19118,7 +19188,11 @@
           "duration_minutes": 480,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": 4
+      },
+      "noteworthy": true
     },
     "workout": {
       "name": "Work Out",
@@ -19139,7 +19213,13 @@
           "duration_minutes": 45,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 4,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "jog": {
       "name": "Go for a Jog",
@@ -19160,7 +19240,13 @@
           "duration_minutes": 30,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 4,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "do_laundry": {
       "name": "Do Laundry",
@@ -19200,7 +19286,11 @@
             "wait"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -1
+      },
+      "noteworthy": true
     },
     "clean_house": {
       "name": "Clean the House",
@@ -19219,7 +19309,12 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -2,
+        "self_pity": -1
+      },
+      "noteworthy": true
     },
     "date_night": {
       "name": "Date Night",
@@ -19264,7 +19359,13 @@
             "dine"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "romance": 30,
+        "joy": 12,
+        "loneliness": -15
+      },
+      "noteworthy": true
     },
     "be_intimate": {
       "name": "Be Intimate",
@@ -19285,7 +19386,13 @@
           "duration_minutes": 30,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "romance": 35,
+        "joy": 12,
+        "loneliness": -15
+      },
+      "noteworthy": false
     },
     "morning_routine": {
       "name": "Morning Routine",
@@ -19335,7 +19442,11 @@
             "shower"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -1
+      },
+      "noteworthy": false
     },
     "wind_down": {
       "name": "Wind Down for Bed",
@@ -19398,7 +19509,11 @@
             "lie"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -4
+      },
+      "noteworthy": false
     },
     "toilet_break": {
       "name": "Toilet Break",
@@ -19426,7 +19541,11 @@
             "use"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -1
+      },
+      "noteworthy": false
     },
     "check_phone": {
       "name": "Check Phone",
@@ -19464,7 +19583,12 @@
             "check"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 4,
+        "loneliness": -3
+      },
+      "noteworthy": false
     },
     "make_phone_call": {
       "name": "Make a Phone Call",
@@ -19493,7 +19617,12 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 4,
+        "loneliness": -3
+      },
+      "noteworthy": true
     },
     "send_texts": {
       "name": "Send Texts",
@@ -19531,7 +19660,12 @@
             "read"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 4,
+        "loneliness": -3
+      },
+      "noteworthy": false
     },
     "charge_devices": {
       "name": "Charge Phone",
@@ -19548,7 +19682,11 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -1
+      },
+      "noteworthy": false
     },
     "browse_social_media": {
       "name": "Browse Social Media",
@@ -19582,7 +19720,13 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 3,
+        "stress": -2,
+        "self_pity": -2
+      },
+      "noteworthy": true
     },
     "watch_videos_online": {
       "name": "Watch Videos Online",
@@ -19615,7 +19759,13 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 3,
+        "stress": -2,
+        "self_pity": -2
+      },
+      "noteworthy": true
     },
     "play_computer_game": {
       "name": "Play Computer Game",
@@ -19648,7 +19798,13 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 3,
+        "stress": -2,
+        "self_pity": -2
+      },
+      "noteworthy": true
     },
     "do_research": {
       "name": "Research a Topic",
@@ -19686,7 +19842,12 @@
             "keyword": "{{keyword}}"
           }
         }
-      ]
+      ],
+      "meters": {
+        "joy": 2,
+        "stress": 2
+      },
+      "noteworthy": true
     },
     "window_shop_online": {
       "name": "Window Shop Online",
@@ -19718,7 +19879,13 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 3,
+        "stress": -2,
+        "self_pity": -2
+      },
+      "noteworthy": true
     },
     "online_dating": {
       "name": "Browse Dating Apps",
@@ -19752,7 +19919,11 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "romance": 4
+      },
+      "noteworthy": true
     },
     "job_search": {
       "name": "Search for Jobs",
@@ -19796,7 +19967,11 @@
             "browse"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": 4
+      },
+      "noteworthy": true
     },
     "manage_emails": {
       "name": "Manage Emails",
@@ -19840,7 +20015,11 @@
             "check"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": 4
+      },
+      "noteworthy": false
     },
     "send_email": {
       "name": "Write and Send Email",
@@ -19870,7 +20049,11 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": 4
+      },
+      "noteworthy": false
     },
     "check_stocks": {
       "name": "Check Stock Portfolio",
@@ -19912,7 +20095,11 @@
             "list"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": 3
+      },
+      "noteworthy": false
     },
     "trade_stocks": {
       "name": "Trade Stocks",
@@ -19954,7 +20141,11 @@
             "list"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": 3
+      },
+      "noteworthy": true
     },
     "order_groceries_online": {
       "name": "Order Groceries Online",
@@ -19984,7 +20175,9 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {},
+      "noteworthy": true
     },
     "hire_service": {
       "name": "Hire a Home Service",
@@ -20026,7 +20219,9 @@
             "browse"
           ]
         }
-      ]
+      ],
+      "meters": {},
+      "noteworthy": true
     },
     "relax_on_sofa": {
       "name": "Relax on the Sofa",
@@ -20066,7 +20261,11 @@
             "lie"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -4
+      },
+      "noteworthy": false
     },
     "sit_and_think": {
       "name": "Sit and Reflect",
@@ -20097,7 +20296,11 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -4
+      },
+      "noteworthy": false
     },
     "sit_down_for_meal": {
       "name": "Sit Down for a Meal",
@@ -20136,7 +20339,11 @@
             "eat"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 2
+      },
+      "noteworthy": false
     },
     "drive_to_work": {
       "name": "Drive to Work",
@@ -20157,7 +20364,9 @@
             "destination": "work"
           }
         }
-      ]
+      ],
+      "meters": {},
+      "noteworthy": false
     },
     "drive_to_store": {
       "name": "Drive to Store",
@@ -20178,7 +20387,9 @@
             "destination": "store"
           }
         }
-      ]
+      ],
+      "meters": {},
+      "noteworthy": false
     },
     "drive_home": {
       "name": "Drive Home",
@@ -20199,7 +20410,9 @@
             "destination": "home"
           }
         }
-      ]
+      ],
+      "meters": {},
+      "noteworthy": false
     },
     "work_from_home_session": {
       "name": "Work from Home Session",
@@ -20276,7 +20489,11 @@
             "return"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": 4
+      },
+      "noteworthy": true
     },
     "evening_social": {
       "name": "Evening Social Check",
@@ -20335,7 +20552,12 @@
             "reply"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 4,
+        "loneliness": -3
+      },
+      "noteworthy": true
     },
     "creative_project": {
       "name": "Work on Creative Project",
@@ -20383,7 +20605,13 @@
             "research"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_painting": {
       "name": "Painting Session",
@@ -20416,7 +20644,13 @@
             "setup"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_photography": {
       "name": "Photography Session",
@@ -20446,7 +20680,13 @@
             "shoot"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_graffiti_street_art": {
       "name": "Street Art Session",
@@ -20467,7 +20707,13 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_wildlife_photography": {
       "name": "Wildlife Photography",
@@ -20498,7 +20744,13 @@
             "shoot"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_guitar": {
       "name": "Guitar Practice",
@@ -20530,7 +20782,13 @@
             "tune"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_piano": {
       "name": "Piano Practice",
@@ -20562,7 +20820,13 @@
             "tune"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_violin": {
       "name": "Violin Practice",
@@ -20594,7 +20858,13 @@
             "tune"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_drums": {
       "name": "Drum Practice",
@@ -20616,7 +20886,13 @@
           "duration_minutes": 45,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_bass_guitar": {
       "name": "Bass Guitar Practice",
@@ -20648,7 +20924,13 @@
             "tune"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_trumpet": {
       "name": "Trumpet Practice",
@@ -20680,7 +20962,13 @@
             "tune"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_saxophone": {
       "name": "Saxophone Practice",
@@ -20712,7 +21000,13 @@
             "tune"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_flute": {
       "name": "Flute Practice",
@@ -20733,7 +21027,13 @@
           "duration_minutes": 45,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_singing_karaoke": {
       "name": "Singing / Karaoke Session",
@@ -20764,7 +21064,13 @@
             "warmup"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_vinyl_records": {
       "name": "Vinyl Listening Session",
@@ -20796,7 +21102,13 @@
             "browse"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_music_events": {
       "name": "Attend Music Event",
@@ -20818,7 +21130,13 @@
           "duration_minutes": 120,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_theater": {
       "name": "Theater Rehearsal",
@@ -20858,7 +21176,12 @@
             "rehearse"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_opera": {
       "name": "Opera Practice",
@@ -20898,7 +21221,12 @@
             "rehearse"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_dancing": {
       "name": "Dance Fitness Session",
@@ -20927,7 +21255,12 @@
             "stretch"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_movies": {
       "name": "Watch a Movie",
@@ -20961,7 +21294,13 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 3,
+        "stress": -2,
+        "self_pity": -2
+      },
+      "noteworthy": true
     },
     "hobby_movie_making": {
       "name": "Movie Making Session",
@@ -21002,7 +21341,12 @@
             "film"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_podcasts": {
       "name": "Podcast Recording Session",
@@ -21047,7 +21391,12 @@
             "record"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_art_festivals": {
       "name": "Attend Art Festival",
@@ -21067,7 +21416,13 @@
           "duration_minutes": 120,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_music_festivals": {
       "name": "Attend Music Festival",
@@ -21087,7 +21442,13 @@
           "duration_minutes": 180,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_hiking": {
       "name": "Hiking Trip",
@@ -21107,7 +21468,13 @@
           "duration_minutes": 120,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_camping": {
       "name": "Camping Trip",
@@ -21147,7 +21514,13 @@
             "setup"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_fishing": {
       "name": "Fishing Trip",
@@ -21176,7 +21549,13 @@
             "cast"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_birdwatching": {
       "name": "Birdwatching Session",
@@ -21196,7 +21575,13 @@
           "duration_minutes": 90,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_gardening": {
       "name": "Gardening Session",
@@ -21231,7 +21616,13 @@
             "plant"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_astronomy": {
       "name": "Stargazing Session",
@@ -21253,7 +21644,13 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_mountain_climbing": {
       "name": "Mountain Climbing",
@@ -21275,7 +21672,13 @@
           "duration_minutes": 120,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_hunting": {
       "name": "Hunting Trip",
@@ -21295,7 +21698,13 @@
           "duration_minutes": 180,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_running": {
       "name": "Running Session",
@@ -21323,7 +21732,13 @@
             "stretch"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 5,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_yoga": {
       "name": "Yoga Session",
@@ -21345,7 +21760,13 @@
           "duration_minutes": 45,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 5,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_weightlifting": {
       "name": "Weightlifting Session",
@@ -21389,7 +21810,13 @@
             "lift"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 5,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_crossfit": {
       "name": "CrossFit Session",
@@ -21445,7 +21872,13 @@
             "bag"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 5,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_swimming": {
       "name": "Swimming Session",
@@ -21465,7 +21898,13 @@
           "duration_minutes": 45,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 5,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_cycling": {
       "name": "Cycling Session",
@@ -21485,7 +21924,13 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 5,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_martial_arts": {
       "name": "Martial Arts Training",
@@ -21528,7 +21973,13 @@
             "bag"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 5,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_dance_fitness": {
       "name": "Dance Fitness Session",
@@ -21557,7 +22008,13 @@
             "stretch"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 5,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_boxing": {
       "name": "Boxing Training",
@@ -21590,7 +22047,13 @@
             "warmup"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 5,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_fencing": {
       "name": "Fencing Practice",
@@ -21610,7 +22073,13 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -6,
+        "joy": 5,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_tennis": {
       "name": "Tennis Session",
@@ -21630,7 +22099,13 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -5,
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_basketball": {
       "name": "Basketball Session",
@@ -21650,7 +22125,13 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -5,
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_football_soccer": {
       "name": "Football / Soccer Match",
@@ -21670,7 +22151,13 @@
           "duration_minutes": 90,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -5,
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_golf": {
       "name": "Golf Round",
@@ -21690,7 +22177,13 @@
           "duration_minutes": 180,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -5,
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_bowling": {
       "name": "Bowling Session",
@@ -21709,7 +22202,13 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -5,
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_archery": {
       "name": "Archery Practice",
@@ -21730,7 +22229,13 @@
           "duration_minutes": 45,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -5,
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_horseback_riding": {
       "name": "Horseback Riding",
@@ -21750,7 +22255,13 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -5,
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_surfing": {
       "name": "Surfing Session",
@@ -21770,7 +22281,13 @@
           "duration_minutes": 90,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -5,
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_snowboarding": {
       "name": "Snowboarding Session",
@@ -21790,7 +22307,13 @@
           "duration_minutes": 120,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -5,
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_american_football": {
       "name": "American Football Practice",
@@ -21810,7 +22333,13 @@
           "duration_minutes": 90,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -5,
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_baseball": {
       "name": "Baseball Session",
@@ -21830,7 +22359,13 @@
           "duration_minutes": 90,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -5,
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_ice_hockey": {
       "name": "Ice Hockey Session",
@@ -21850,7 +22385,13 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -5,
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_volleyball": {
       "name": "Volleyball Session",
@@ -21870,7 +22411,13 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -5,
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_shooting_sports": {
       "name": "Shooting Range Session",
@@ -21891,7 +22438,13 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -5,
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_skateboarding": {
       "name": "Skateboarding Session",
@@ -21911,7 +22464,13 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "stress": -5,
+        "joy": 7,
+        "self_pity": -4
+      },
+      "noteworthy": true
     },
     "hobby_coin_collecting": {
       "name": "Coin Collecting Session",
@@ -21944,7 +22503,13 @@
             "examine"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "stress": -2,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_stamp_collecting": {
       "name": "Stamp Collecting Session",
@@ -21977,7 +22542,13 @@
             "examine"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "stress": -2,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_trading_cards": {
       "name": "Trading Card Session",
@@ -22011,7 +22582,13 @@
             "examine"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "stress": -2,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_action_figures": {
       "name": "Action Figure Session",
@@ -22045,7 +22622,13 @@
             "examine"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "stress": -2,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_comic_books": {
       "name": "Read Comics",
@@ -22077,7 +22660,13 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "stress": -2,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_model_trains": {
       "name": "Model Train Session",
@@ -22099,7 +22688,13 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "stress": -2,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_video_game_collecting": {
       "name": "Video Game Collection Session",
@@ -22133,7 +22728,13 @@
             "examine"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "stress": -2,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_art_museums": {
       "name": "Visit Art Museum",
@@ -22153,7 +22754,12 @@
           "duration_minutes": 90,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_museum_visits": {
       "name": "Visit Museum",
@@ -22173,7 +22779,12 @@
           "duration_minutes": 90,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_historical_research": {
       "name": "Historical Research Session",
@@ -22195,7 +22806,12 @@
           "duration_minutes": 90,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_historical_writing": {
       "name": "Historical Writing Session",
@@ -22230,7 +22846,12 @@
             "research"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_historical_reenactment": {
       "name": "Historical Reenactment",
@@ -22261,7 +22882,12 @@
             "rehearse"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_archaeology": {
       "name": "Archaeology Field Work",
@@ -22281,7 +22907,12 @@
           "duration_minutes": 180,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_poker": {
       "name": "Poker Session",
@@ -22304,7 +22935,12 @@
           "duration_minutes": 120,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 6,
+        "stress": 4
+      },
+      "noteworthy": true
     },
     "hobby_blackjack": {
       "name": "Blackjack Session",
@@ -22326,7 +22962,12 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 6,
+        "stress": 4
+      },
+      "noteworthy": true
     },
     "hobby_slot_machines": {
       "name": "Slot Machine Session",
@@ -22345,7 +22986,12 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 6,
+        "stress": 4
+      },
+      "noteworthy": true
     },
     "hobby_roulette": {
       "name": "Roulette Session",
@@ -22365,7 +23011,12 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 6,
+        "stress": 4
+      },
+      "noteworthy": true
     },
     "hobby_sports_betting": {
       "name": "Sports Betting",
@@ -22383,7 +23034,12 @@
           "duration_minutes": 15,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 6,
+        "stress": 4
+      },
+      "noteworthy": true
     },
     "hobby_horse_racing_betting": {
       "name": "Horse Racing & Betting",
@@ -22414,7 +23070,12 @@
             "bet"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 6,
+        "stress": 4
+      },
+      "noteworthy": true
     },
     "hobby_bingo": {
       "name": "Bingo Session",
@@ -22435,7 +23096,12 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 6,
+        "stress": 4
+      },
+      "noteworthy": true
     },
     "hobby_lottery": {
       "name": "Play Lottery",
@@ -22453,7 +23119,12 @@
           "duration_minutes": 5,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 6,
+        "stress": 4
+      },
+      "noteworthy": true
     },
     "hobby_boardgames": {
       "name": "Board Game Session",
@@ -22475,7 +23146,12 @@
           "duration_minutes": 90,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 6,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_pictionary": {
       "name": "Pictionary Session",
@@ -22497,7 +23173,12 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 6,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_quiz_games": {
       "name": "Quiz Night",
@@ -22519,7 +23200,12 @@
           "duration_minutes": 60,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 6,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_video_games": {
       "name": "Video Game Session",
@@ -22556,7 +23242,12 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 6,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_esports": {
       "name": "Esports Session",
@@ -22591,7 +23282,12 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 6,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_cooking": {
       "name": "Cooking Session",
@@ -22646,7 +23342,12 @@
             "plate"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_baking": {
       "name": "Baking Session",
@@ -22689,7 +23390,12 @@
             "mix"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_wine_tasting": {
       "name": "Wine Tasting",
@@ -22711,7 +23417,12 @@
           "duration_minutes": 30,
           "requires": []
         }
-      ]
+      ],
+      "meters": {
+        "joy": 5,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_reading": {
       "name": "Reading Session",
@@ -22743,7 +23454,13 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -4,
+        "joy": 4,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_books": {
       "name": "Reading Session",
@@ -22775,7 +23492,13 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -4,
+        "joy": 4,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_reading_biographies": {
       "name": "Read Biography",
@@ -22806,7 +23529,13 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -4,
+        "joy": 4,
+        "self_pity": -3
+      },
+      "noteworthy": true
     },
     "hobby_book_club": {
       "name": "Book Club Meeting",
@@ -22851,7 +23580,855 @@
             "sit"
           ]
         }
-      ]
+      ],
+      "meters": {
+        "stress": -4,
+        "joy": 4,
+        "self_pity": -3
+      },
+      "noteworthy": true
+    },
+    "visit_person": {
+      "name": "Visit person",
+      "category": "social",
+      "steps": [],
+      "meters": {
+        "joy": 4,
+        "loneliness": -3
+      },
+      "noteworthy": true
+    },
+    "seek_comfort": {
+      "name": "Seek comfort",
+      "category": "support",
+      "steps": [],
+      "meters": {
+        "stress": -5,
+        "loneliness": -8
+      },
+      "noteworthy": true
+    },
+    "apologize": {
+      "name": "Apologize",
+      "category": "support",
+      "steps": [],
+      "meters": {
+        "anger": -10,
+        "stress": -3
+      },
+      "noteworthy": true
+    },
+    "retrieve_food": {
+      "name": "Retrieve food",
+      "category": "food",
+      "steps": [],
+      "meters": {
+        "joy": 2
+      },
+      "noteworthy": false
+    },
+    "start_microwave": {
+      "name": "Start microwave",
+      "category": "food",
+      "steps": [],
+      "meters": {
+        "joy": 2
+      },
+      "noteworthy": false
+    },
+    "take_out_of_microwave": {
+      "name": "Take out of microwave",
+      "category": "food",
+      "steps": [],
+      "meters": {
+        "joy": 2
+      },
+      "noteworthy": false
+    },
+    "store_leftovers": {
+      "name": "Store leftovers",
+      "category": "food",
+      "steps": [],
+      "meters": {
+        "joy": 2
+      },
+      "noteworthy": false
+    },
+    "cook_recipe": {
+      "name": "Cook recipe",
+      "category": "food",
+      "steps": [],
+      "meters": {
+        "joy": 2
+      },
+      "noteworthy": true
+    },
+    "sleep": {
+      "name": "Sleep",
+      "category": "rest",
+      "steps": [],
+      "meters": {
+        "stress": -4
+      },
+      "noteworthy": false
+    },
+    "nap": {
+      "name": "Nap",
+      "category": "body",
+      "steps": [],
+      "meters": {},
+      "noteworthy": false
+    },
+    "vomit": {
+      "name": "Vomit",
+      "category": "body",
+      "steps": [],
+      "meters": {
+        "stress": 4,
+        "embarrassment": 5
+      },
+      "noteworthy": true
+    },
+    "wash_hands": {
+      "name": "Wash Hands",
+      "category": "hygiene",
+      "steps": [],
+      "meters": {
+        "stress": -1
+      },
+      "noteworthy": false
+    },
+    "shave": {
+      "name": "Shave",
+      "category": "appearance",
+      "steps": [],
+      "meters": {},
+      "noteworthy": false
+    },
+    "apply_makeup": {
+      "name": "Apply makeup",
+      "category": "appearance",
+      "steps": [],
+      "meters": {},
+      "noteworthy": false
+    },
+    "eat_snack": {
+      "name": "Eat snack",
+      "category": "body",
+      "steps": [],
+      "meters": {},
+      "noteworthy": false
+    },
+    "eat_meal": {
+      "name": "Eat a Meal",
+      "category": "food",
+      "steps": [],
+      "meters": {
+        "joy": 2
+      },
+      "noteworthy": false
+    },
+    "drink_water": {
+      "name": "Drink water",
+      "category": "body",
+      "steps": [],
+      "meters": {},
+      "noteworthy": false
+    },
+    "watch_movie": {
+      "name": "Watch movie",
+      "category": "leisure",
+      "steps": [],
+      "meters": {
+        "joy": 3,
+        "stress": -2,
+        "self_pity": -2
+      },
+      "noteworthy": true
+    },
+    "sort_mail": {
+      "name": "Sort mail",
+      "category": "domestic",
+      "steps": [],
+      "meters": {},
+      "noteworthy": false
+    },
+    "pay_bills": {
+      "name": "Pay bills",
+      "category": "domestic",
+      "steps": [],
+      "meters": {
+        "stress": 4
+      },
+      "noteworthy": true
+    },
+    "respond_to_mail": {
+      "name": "Respond to mail",
+      "category": "domestic",
+      "steps": [],
+      "meters": {
+        "stress": 2
+      },
+      "noteworthy": true
+    },
+    "fill_form": {
+      "name": "Fill form",
+      "category": "domestic",
+      "steps": [],
+      "meters": {},
+      "noteworthy": true
+    },
+    "sit_and_relax": {
+      "name": "Sit and relax",
+      "category": "leisure",
+      "steps": [],
+      "meters": {
+        "joy": 3,
+        "stress": -2,
+        "self_pity": -2
+      },
+      "noteworthy": false
+    },
+    "listen_to_music": {
+      "name": "Listen to music",
+      "category": "leisure",
+      "steps": [],
+      "meters": {
+        "joy": 3,
+        "stress": -2,
+        "self_pity": -2
+      },
+      "noteworthy": true
+    },
+    "browse_phone": {
+      "name": "Browse phone",
+      "category": "leisure",
+      "steps": [],
+      "meters": {
+        "joy": 3,
+        "stress": -2,
+        "self_pity": -2
+      },
+      "noteworthy": false
+    },
+    "read_newspaper": {
+      "name": "Read newspaper",
+      "category": "leisure",
+      "steps": [],
+      "meters": {
+        "stress": 1
+      },
+      "noteworthy": true
+    },
+    "browse_news": {
+      "name": "Browse news",
+      "category": "leisure",
+      "steps": [],
+      "meters": {
+        "stress": 2
+      },
+      "noteworthy": true
+    },
+    "take_out_trash": {
+      "name": "Take out trash",
+      "category": "chore",
+      "steps": [],
+      "meters": {
+        "stress": -1
+      },
+      "noteworthy": true
+    },
+    "do_laundry_fill": {
+      "name": "Do laundry fill",
+      "category": "chores",
+      "steps": [],
+      "meters": {
+        "stress": -1
+      },
+      "noteworthy": false
+    },
+    "wash_dishes": {
+      "name": "Wash dishes",
+      "category": "chore",
+      "steps": [],
+      "meters": {
+        "stress": -1
+      },
+      "noteworthy": true
+    },
+    "load_dishwasher": {
+      "name": "Load dishwasher",
+      "category": "chore",
+      "steps": [],
+      "meters": {
+        "stress": -1
+      },
+      "noteworthy": false
+    },
+    "do_hobby": {
+      "name": "Do hobby",
+      "category": "leisure",
+      "steps": [],
+      "meters": {
+        "joy": 5,
+        "stress": -3,
+        "self_pity": -4
+      },
+      "noteworthy": true
+    },
+    "clean_floors": {
+      "name": "Clean floors",
+      "category": "chore",
+      "steps": [],
+      "meters": {
+        "stress": -1
+      },
+      "noteworthy": true
+    },
+    "dust_and_wipe": {
+      "name": "Dust and wipe",
+      "category": "chore",
+      "steps": [],
+      "meters": {
+        "stress": -1
+      },
+      "noteworthy": true
+    },
+    "water_plants": {
+      "name": "Water Plants",
+      "category": "nature",
+      "steps": [],
+      "meters": {
+        "stress": -6,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
+    },
+    "weed_plants": {
+      "name": "Weed plants",
+      "category": "chore",
+      "steps": [],
+      "meters": {
+        "stress": -1
+      },
+      "noteworthy": true
+    },
+    "harvest_plants": {
+      "name": "Harvest plants",
+      "category": "chore",
+      "steps": [],
+      "meters": {
+        "stress": -1
+      },
+      "noteworthy": true
+    },
+    "redecorate_room": {
+      "name": "Redecorate room",
+      "category": "chore",
+      "steps": [],
+      "meters": {
+        "joy": 6
+      },
+      "noteworthy": true
+    },
+    "throw_away_trash": {
+      "name": "Throw away trash",
+      "category": "chore",
+      "steps": [],
+      "meters": {
+        "stress": -1
+      },
+      "noteworthy": false
+    },
+    "work_shift": {
+      "name": "Work shift",
+      "category": "work",
+      "steps": [],
+      "meters": {
+        "stress": 4
+      },
+      "noteworthy": true
+    },
+    "apply_job": {
+      "name": "Apply job",
+      "category": "work",
+      "steps": [],
+      "meters": {
+        "stress": 4
+      },
+      "noteworthy": true
+    },
+    "look_for_job": {
+      "name": "Look for job",
+      "category": "work",
+      "steps": [],
+      "meters": {
+        "stress": 4
+      },
+      "noteworthy": true
+    },
+    "do_homework": {
+      "name": "Do homework",
+      "category": "learning",
+      "steps": [],
+      "meters": {
+        "joy": 2,
+        "stress": 2
+      },
+      "noteworthy": true
+    },
+    "work_video_call": {
+      "name": "Work video call",
+      "category": "work",
+      "steps": [],
+      "meters": {
+        "stress": 4
+      },
+      "noteworthy": true
+    },
+    "work_phone_call": {
+      "name": "Work phone call",
+      "category": "work",
+      "steps": [],
+      "meters": {
+        "stress": 4
+      },
+      "noteworthy": true
+    },
+    "study": {
+      "name": "Study",
+      "category": "learning",
+      "steps": [],
+      "meters": {
+        "joy": 2,
+        "stress": 2
+      },
+      "noteworthy": true
+    },
+    "write": {
+      "name": "Write",
+      "category": "literary",
+      "steps": [],
+      "meters": {
+        "stress": -4,
+        "joy": 4,
+        "self_pity": -3
+      },
+      "noteworthy": true
+    },
+    "paint": {
+      "name": "Paint",
+      "category": "art",
+      "steps": [],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
+    },
+    "practice_skill": {
+      "name": "Practice skill",
+      "category": "learning",
+      "steps": [],
+      "meters": {
+        "joy": 2,
+        "stress": 2
+      },
+      "noteworthy": true
+    },
+    "make_drawing": {
+      "name": "Make drawing",
+      "category": "art",
+      "steps": [],
+      "meters": {
+        "stress": -3,
+        "joy": 6,
+        "self_pity": -4
+      },
+      "noteworthy": true
+    },
+    "order_taxi": {
+      "name": "Order taxi",
+      "category": "errand",
+      "steps": [],
+      "meters": {},
+      "noteworthy": false
+    },
+    "flirt": {
+      "name": "Flirt",
+      "category": "romance",
+      "steps": [],
+      "meters": {
+        "romance": 12,
+        "joy": 4
+      },
+      "noteworthy": true
+    },
+    "argue": {
+      "name": "Argue",
+      "category": "conflict",
+      "steps": [],
+      "meters": {
+        "anger": 8,
+        "stress": 6,
+        "joy": -6
+      },
+      "noteworthy": true
+    },
+    "comfort_someone": {
+      "name": "Comfort someone",
+      "category": "support",
+      "steps": [],
+      "meters": {
+        "joy": 5,
+        "loneliness": -5,
+        "self_pity": -3
+      },
+      "noteworthy": true
+    },
+    "phone_call": {
+      "name": "Make a Phone Call",
+      "category": "phone",
+      "steps": [],
+      "meters": {},
+      "noteworthy": true
+    },
+    "texting": {
+      "name": "Texting",
+      "category": "social",
+      "steps": [],
+      "meters": {
+        "joy": 4,
+        "loneliness": -3
+      },
+      "noteworthy": false
+    },
+    "invite_over": {
+      "name": "Invite over",
+      "category": "social",
+      "steps": [],
+      "meters": {
+        "joy": 4,
+        "loneliness": -3
+      },
+      "noteworthy": true
+    },
+    "go_shopping": {
+      "name": "Go shopping",
+      "category": "errand",
+      "steps": [],
+      "meters": {
+        "joy": 3
+      },
+      "noteworthy": false
+    },
+    "convenience_store_checkout": {
+      "name": "Convenience store checkout",
+      "category": "errand",
+      "steps": [],
+      "meters": {},
+      "noteworthy": false
+    },
+    "use_atm": {
+      "name": "Use atm",
+      "category": "errand",
+      "steps": [],
+      "meters": {},
+      "noteworthy": false
+    },
+    "get_dressed": {
+      "name": "Get dressed",
+      "category": "self_care",
+      "steps": [],
+      "meters": {},
+      "noteworthy": false
+    },
+    "buy_food": {
+      "name": "Buy food",
+      "category": "errand",
+      "steps": [],
+      "meters": {},
+      "noteworthy": false
+    },
+    "walk_neighborhood": {
+      "name": "Walk neighborhood",
+      "category": "leisure",
+      "steps": [],
+      "meters": {
+        "stress": -6,
+        "joy": 3
+      },
+      "noteworthy": true
+    },
+    "exercise": {
+      "name": "Exercise",
+      "category": "health",
+      "steps": [],
+      "meters": {
+        "stress": -6,
+        "joy": 5,
+        "self_pity": -4
+      },
+      "noteworthy": true
+    },
+    "sit_in_park": {
+      "name": "Sit in park",
+      "category": "leisure",
+      "steps": [],
+      "meters": {
+        "stress": -6,
+        "joy": 3
+      },
+      "noteworthy": true
+    },
+    "reflect": {
+      "name": "Reflect",
+      "category": "internal",
+      "steps": [],
+      "meters": {
+        "stress": -3
+      },
+      "noteworthy": false
+    },
+    "cry": {
+      "name": "Cry",
+      "category": "internal",
+      "steps": [],
+      "meters": {
+        "stress": -8,
+        "grief": -3,
+        "self_pity": -2
+      },
+      "noteworthy": true
+    },
+    "daydream": {
+      "name": "Daydream",
+      "category": "internal",
+      "steps": [],
+      "meters": {
+        "stress": -2
+      },
+      "noteworthy": false
+    },
+    "meditate": {
+      "name": "Meditate",
+      "category": "internal",
+      "steps": [],
+      "meters": {
+        "stress": -12,
+        "anger": -10
+      },
+      "noteworthy": false
+    },
+    "play_video_game": {
+      "name": "Play Video Game",
+      "category": "games",
+      "steps": [],
+      "meters": {
+        "joy": 6,
+        "self_pity": -3
+      },
+      "noteworthy": true
+    },
+    "watch_online_videos": {
+      "name": "Watch online videos",
+      "category": "leisure",
+      "steps": [],
+      "meters": {
+        "joy": 3,
+        "stress": -2,
+        "self_pity": -2
+      },
+      "noteworthy": true
+    },
+    "journal": {
+      "name": "Journal",
+      "category": "literary",
+      "steps": [],
+      "meters": {
+        "stress": -5,
+        "self_pity": -2
+      },
+      "noteworthy": true
+    },
+    "doomscroll": {
+      "name": "Doomscroll",
+      "category": "internal",
+      "steps": [],
+      "meters": {
+        "stress": 5,
+        "joy": -4,
+        "self_pity": 3
+      },
+      "noteworthy": true
+    },
+    "cook_together": {
+      "name": "Cook together",
+      "category": "social",
+      "steps": [],
+      "meters": {
+        "joy": 7,
+        "loneliness": -10
+      },
+      "noteworthy": true
+    },
+    "watch_movie_together": {
+      "name": "Watch movie together",
+      "category": "social",
+      "steps": [],
+      "meters": {
+        "joy": 7,
+        "loneliness": -8,
+        "stress": -3
+      },
+      "noteworthy": true
+    },
+    "family_dinner": {
+      "name": "Family dinner",
+      "category": "social",
+      "steps": [],
+      "meters": {
+        "joy": 7,
+        "loneliness": -12
+      },
+      "noteworthy": true
+    },
+    "party": {
+      "name": "Party",
+      "category": "social",
+      "steps": [],
+      "meters": {
+        "joy": 12,
+        "loneliness": -10,
+        "stress": -5
+      },
+      "noteworthy": true
+    },
+    "fight": {
+      "name": "Fight",
+      "category": "conflict",
+      "steps": [],
+      "meters": {
+        "anger": 12,
+        "stress": 12,
+        "joy": -10
+      },
+      "noteworthy": true
+    },
+    "unpack_delivery": {
+      "name": "Unpack delivery",
+      "category": "errand",
+      "steps": [],
+      "meters": {},
+      "noteworthy": false
+    },
+    "use_toilet_bowels": {
+      "name": "Use toilet bowels",
+      "category": "body",
+      "steps": [],
+      "meters": {},
+      "noteworthy": false
+    },
+    "relieve_outdoors": {
+      "name": "Relieve outdoors",
+      "category": "body",
+      "steps": [],
+      "meters": {
+        "embarrassment": 6
+      },
+      "noteworthy": true
+    },
+    "relieve_outdoors_bowels": {
+      "name": "Relieve outdoors bowels",
+      "category": "body",
+      "steps": [],
+      "meters": {
+        "embarrassment": 15
+      },
+      "noteworthy": true
+    },
+    "masturbate_private": {
+      "name": "Masturbate private",
+      "category": "private",
+      "steps": [],
+      "meters": {
+        "stress": -6
+      },
+      "noteworthy": false
+    },
+    "masturbate_in_bed": {
+      "name": "Masturbate in bed",
+      "category": "private",
+      "steps": [],
+      "meters": {
+        "stress": -6
+      },
+      "noteworthy": false
+    },
+    "masturbate_on_toilet": {
+      "name": "Masturbate on toilet",
+      "category": "private",
+      "steps": [],
+      "meters": {
+        "stress": -6
+      },
+      "noteworthy": false
+    },
+    "masturbate_in_shower": {
+      "name": "Masturbate in shower",
+      "category": "private",
+      "steps": [],
+      "meters": {
+        "stress": -6
+      },
+      "noteworthy": false
+    },
+    "masturbate_to_porn": {
+      "name": "Masturbate to porn",
+      "category": "private",
+      "steps": [],
+      "meters": {
+        "stress": -6
+      },
+      "noteworthy": false
+    },
+    "masturbate_to_porn_tv": {
+      "name": "Masturbate to porn tv",
+      "category": "private",
+      "steps": [],
+      "meters": {
+        "stress": -6
+      },
+      "noteworthy": false
+    },
+    "time_to_myself": {
+      "name": "Time to myself",
+      "category": "leisure",
+      "steps": [],
+      "meters": {
+        "stress": -8,
+        "anger": -5
+      },
+      "noteworthy": true
+    },
+    "hang_out": {
+      "name": "Hang out",
+      "category": "leisure",
+      "steps": [],
+      "meters": {
+        "joy": 5,
+        "loneliness": -5
+      },
+      "noteworthy": true
+    },
+    "wash_up": {
+      "name": "Wash up",
+      "category": "body",
+      "steps": [],
+      "meters": {},
+      "noteworthy": false
     }
   },
   "wall_segment_templates": {
@@ -29481,492 +31058,993 @@
       "opposite_of": "boredom"
     }
   },
-  "tag_templates": {
-    "hired": {
-      "description": "Got a job",
+  "impression_templates": {
+    "ordinary": {
+      "name": "Ordinary",
+      "description": "nothing special, everyday behaviour",
+      "meters": {},
+      "meters_witnessed": {}
+    },
+    "exciting": {
+      "name": "Exciting",
+      "description": "thrilling, something is happening",
       "meters": {
-        "joy": 55
+        "joy": 10,
+        "boredom": -20
+      },
+      "meters_witnessed": {
+        "boredom": -8
       }
     },
-    "promotion": {
-      "description": "Got promoted",
+    "fun": {
+      "name": "Fun",
+      "description": "a good time, playful",
       "meters": {
-        "joy": 60,
-        "self_pity": -6
+        "joy": 12,
+        "boredom": -15
+      },
+      "meters_witnessed": {
+        "joy": 3,
+        "boredom": -5
       }
     },
-    "fired": {
-      "description": "Lost their job",
+    "humorous": {
+      "name": "Humorous",
+      "description": "made them laugh or smile",
       "meters": {
-        "joy": -40,
-        "embarrassment": 25,
-        "anger": 15,
-        "self_pity": 10
+        "joy": 10,
+        "boredom": -8
+      },
+      "meters_witnessed": {
+        "joy": 4,
+        "boredom": -4
       }
     },
-    "job_rejected": {
-      "description": "Turned down for a job",
+    "interesting": {
+      "name": "Interesting",
+      "description": "worth listening to or watching",
       "meters": {
+        "boredom": -12
+      },
+      "meters_witnessed": {
+        "boredom": -6
+      }
+    },
+    "inspiring": {
+      "name": "Inspiring",
+      "description": "makes them want to do something themselves",
+      "meters": {
+        "joy": 8,
+        "boredom": -8,
+        "self_pity": -4
+      },
+      "meters_witnessed": {
+        "joy": 4,
+        "self_pity": -2
+      }
+    },
+    "impressive": {
+      "name": "Impressive",
+      "description": "skilled, brave or clever",
+      "meters": {
+        "joy": 4
+      },
+      "meters_witnessed": {
+        "joy": 2
+      }
+    },
+    "boring": {
+      "name": "Boring",
+      "description": "dull, goes on too long",
+      "meters": {
+        "boredom": 12
+      },
+      "meters_witnessed": {
+        "boredom": 3
+      }
+    },
+    "compliment": {
+      "name": "Compliment",
+      "description": "praised or appreciated them",
+      "meters": {
+        "joy": 15,
+        "embarrassment": -5,
+        "self_pity": -4
+      },
+      "meters_witnessed": {}
+    },
+    "kindness": {
+      "name": "Kindness",
+      "description": "warm, thoughtful",
+      "meters": {
+        "joy": 10,
+        "loneliness": -8,
+        "stress": -4
+      },
+      "meters_witnessed": {
+        "joy": 4
+      }
+    },
+    "supportive": {
+      "name": "Supportive",
+      "description": "listened, helped or stood by someone",
+      "meters": {
+        "joy": 6,
+        "loneliness": -10,
+        "stress": -6
+      },
+      "meters_witnessed": {
+        "joy": 3
+      }
+    },
+    "generous": {
+      "name": "Generous",
+      "description": "gave more than they had to",
+      "meters": {
+        "joy": 10
+      },
+      "meters_witnessed": {
+        "joy": 4
+      }
+    },
+    "respectful": {
+      "name": "Respectful",
+      "description": "took them seriously, considerate",
+      "meters": {
+        "joy": 5,
+        "stress": -2
+      },
+      "meters_witnessed": {
+        "joy": 1
+      }
+    },
+    "trustworthy": {
+      "name": "Trustworthy",
+      "description": "honest, does what they say",
+      "meters": {
+        "stress": -5
+      },
+      "meters_witnessed": {
+        "stress": -1
+      }
+    },
+    "affectionate": {
+      "name": "Affectionate",
+      "description": "tender, loving, close",
+      "meters": {
+        "joy": 10,
+        "loneliness": -12
+      },
+      "meters_witnessed": {
+        "joy": 2
+      }
+    },
+    "apologetic": {
+      "name": "Apologetic",
+      "description": "said sorry and seemed to mean it",
+      "meters": {
+        "anger": -20
+      },
+      "meters_witnessed": {
+        "anger": -3
+      }
+    },
+    "responsible": {
+      "name": "Responsible",
+      "description": "hard-working, takes care of things",
+      "meters": {
+        "stress": -3
+      },
+      "meters_witnessed": {
+        "joy": 1
+      }
+    },
+    "flirting": {
+      "name": "Flirting",
+      "description": "romantic interest, and it is welcome",
+      "meters": {
+        "romance": 20,
+        "joy": 6
+      },
+      "meters_witnessed": {},
+      "adult": true
+    },
+    "eroticism": {
+      "name": "Eroticism",
+      "description": "sexually charged, and it is welcome",
+      "meters": {
+        "romance": 30,
+        "joy": 5
+      },
+      "meters_witnessed": {
+        "romance": 5
+      },
+      "adult": true
+    },
+    "unwelcome_advance": {
+      "name": "Unwelcome advance",
+      "description": "romantic or sexual attention that isn't wanted",
+      "meters": {
+        "anger": 8,
+        "stress": 8,
+        "embarrassment": 12
+      },
+      "meters_witnessed": {
+        "anger": 4
+      },
+      "adult": true
+    },
+    "insulting": {
+      "name": "Insulting",
+      "description": "put them down with words",
+      "meters": {
+        "anger": 12,
+        "embarrassment": 14,
         "joy": -10,
-        "embarrassment": 20
+        "self_pity": 8
+      },
+      "meters_witnessed": {
+        "anger": 3
       }
     },
-    "project_done": {
-      "description": "A project they were in is finished",
+    "mean": {
+      "name": "Mean",
+      "description": "hurtful on purpose",
       "meters": {
-        "joy": 35
+        "anger": 8,
+        "joy": -10,
+        "self_pity": 5
+      },
+      "meters_witnessed": {
+        "anger": 4
       }
     },
-    "child_born": {
-      "description": "Had a child",
+    "ridicule": {
+      "name": "Ridicule",
+      "description": "laughed at, made fun of to hurt",
+      "meters": {
+        "embarrassment": 30,
+        "joy": -12,
+        "anger": 6,
+        "self_pity": 8
+      },
+      "meters_witnessed": {
+        "anger": 2
+      }
+    },
+    "teasing": {
+      "name": "Teasing",
+      "description": "poked fun, without malice",
+      "meters": {
+        "embarrassment": 10,
+        "joy": 2
+      },
+      "meters_witnessed": {
+        "joy": 2
+      }
+    },
+    "humiliation": {
+      "name": "Humiliation",
+      "description": "made small in front of others",
+      "meters": {
+        "embarrassment": 60,
+        "joy": -15,
+        "anger": 6,
+        "self_pity": 8
+      },
+      "meters_witnessed": {
+        "anger": 4
+      }
+    },
+    "aggression": {
+      "name": "Aggression",
+      "description": "hostile, shouting, about to hit or hitting",
+      "meters": {
+        "anger": 12,
+        "stress": 10,
+        "joy": -8
+      },
+      "meters_witnessed": {
+        "stress": 6
+      }
+    },
+    "intimidation": {
+      "name": "Intimidation",
+      "description": "threatening, frightening",
+      "meters": {
+        "stress": 14,
+        "anger": 8,
+        "joy": -10
+      },
+      "meters_witnessed": {
+        "stress": 7
+      }
+    },
+    "accusing": {
+      "name": "Accusing",
+      "description": "blamed them for something",
+      "meters": {
+        "anger": 7,
+        "joy": -4
+      },
+      "meters_witnessed": {}
+    },
+    "controlling": {
+      "name": "Controlling",
+      "description": "decides for others, pushy",
+      "meters": {
+        "anger": 7,
+        "stress": 5
+      },
+      "meters_witnessed": {
+        "anger": 2
+      }
+    },
+    "manipulative": {
+      "name": "Manipulative",
+      "description": "plays on feelings to get their way",
+      "meters": {
+        "anger": 7,
+        "stress": 4
+      },
+      "meters_witnessed": {
+        "anger": 2
+      }
+    },
+    "dishonest": {
+      "name": "Dishonest",
+      "description": "lies or hides something",
+      "meters": {
+        "anger": 7,
+        "stress": 4
+      },
+      "meters_witnessed": {
+        "anger": 2
+      }
+    },
+    "suspicious": {
+      "name": "Suspicious",
+      "description": "up to something",
+      "meters": {
+        "stress": 4
+      },
+      "meters_witnessed": {
+        "stress": 2
+      }
+    },
+    "greedy": {
+      "name": "Greedy",
+      "description": "wants more than their share",
+      "meters": {
+        "anger": 5
+      },
+      "meters_witnessed": {
+        "anger": 2
+      }
+    },
+    "selfish": {
+      "name": "Selfish",
+      "description": "thinks only of themselves",
+      "meters": {
+        "anger": 6,
+        "joy": -4
+      },
+      "meters_witnessed": {
+        "anger": 2
+      }
+    },
+    "arrogant": {
+      "name": "Arrogant",
+      "description": "thinks they are better than others",
+      "meters": {
+        "anger": 5
+      },
+      "meters_witnessed": {
+        "anger": 2
+      }
+    },
+    "careless": {
+      "name": "Careless",
+      "description": "lazy or sloppy, leaves it to others",
+      "meters": {
+        "anger": 4,
+        "stress": 2
+      },
+      "meters_witnessed": {
+        "anger": 2
+      }
+    },
+    "rude": {
+      "name": "Rude",
+      "description": "bad manners, disrespectful",
+      "meters": {
+        "anger": 7,
+        "joy": -3
+      },
+      "meters_witnessed": {
+        "anger": 2
+      }
+    },
+    "dismissive": {
+      "name": "Dismissive",
+      "description": "cold, ignored them or brushed them off",
+      "meters": {
+        "loneliness": 8,
+        "anger": 4,
+        "joy": -4
+      },
+      "meters_witnessed": {}
+    },
+    "jealous": {
+      "name": "Jealous",
+      "description": "begrudges others what they have",
+      "meters": {
+        "stress": 4
+      },
+      "meters_witnessed": {}
+    },
+    "awkward": {
+      "name": "Awkward",
+      "description": "uncomfortable, embarrassing to be part of",
+      "meters": {
+        "embarrassment": 8
+      },
+      "meters_witnessed": {
+        "embarrassment": 2
+      }
+    },
+    "disgusting": {
+      "name": "Disgusting",
+      "description": "gross, repulsive",
+      "meters": {
+        "joy": -4,
+        "stress": 2
+      },
+      "meters_witnessed": {
+        "joy": -2
+      }
+    },
+    "worrying": {
+      "name": "Worrying",
+      "description": "something seems wrong with them, or it may end badly",
+      "meters": {
+        "stress": 6
+      },
+      "meters_witnessed": {
+        "stress": 3
+      }
+    },
+    "sad": {
+      "name": "Sad",
+      "description": "touchingly unhappy",
+      "meters": {
+        "joy": -5
+      },
+      "meters_witnessed": {
+        "joy": -3
+      }
+    },
+    "triumph": {
+      "name": "Triumph",
+      "description": "A big success",
+      "meters": {
+        "joy": 55,
+        "boredom": -20,
+        "self_pity": -6
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    },
+    "wonderful": {
+      "name": "Wonderful",
+      "description": "One of the best things there are",
       "meters": {
         "joy": 80
-      }
+      },
+      "meters_witnessed": {},
+      "for_ai": false
     },
-    "child_milestone": {
-      "description": "A child at home learned something new",
+    "good_news": {
+      "name": "Good news",
+      "description": "Something good happened",
       "meters": {
-        "joy": 20
-      }
+        "joy": 30,
+        "self_pity": -4
+      },
+      "meters_witnessed": {},
+      "for_ai": false
     },
-    "team_won": {
-      "description": "Their team won",
+    "pleasant": {
+      "name": "Pleasant",
+      "description": "A nice time",
       "meters": {
-        "joy": 25
-      }
+        "joy": 10,
+        "self_pity": -4
+      },
+      "meters_witnessed": {},
+      "for_ai": false
     },
-    "team_lost": {
-      "description": "Their team lost",
-      "meters": {
-        "joy": -10
-      }
-    },
-    "something_new": {
-      "description": "Did something fun they haven't done for two weeks",
+    "new_experience": {
+      "name": "New experience",
+      "description": "Something they haven't done for a long while",
       "meters": {
         "joy": 8,
         "boredom": -20
-      }
+      },
+      "meters_witnessed": {},
+      "for_ai": false
     },
-    "romance_milestone": {
-      "description": "A first date, a first kiss, got engaged, married...",
+    "closeness": {
+      "name": "Closeness",
+      "description": "A real talk with someone close",
       "meters": {
-        "romance": 60,
-        "joy": 35,
-        "loneliness": -20
-      }
+        "loneliness": -55
+      },
+      "meters_witnessed": {},
+      "for_ai": false
     },
-    "breakup": {
-      "description": "Broke up, separated or divorced",
+    "company": {
+      "name": "Company",
+      "description": "A bit of company",
+      "meters": {
+        "loneliness": -8
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    },
+    "romantic_moment": {
+      "name": "Romantic moment",
+      "description": "A romantic moment with someone",
+      "meters": {
+        "romance": 35,
+        "joy": 14,
+        "loneliness": -15
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    },
+    "heartbreak": {
+      "name": "Heartbreak",
+      "description": "It is over between them",
       "meters": {
         "joy": -50,
         "romance": -60,
         "grief": 35,
         "loneliness": 30
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    },
+    "bereavement": {
+      "name": "Bereavement",
+      "description": "Someone died",
+      "meters": {
+        "grief": 100,
+        "joy": -80
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    },
+    "exposed": {
+      "name": "Exposed",
+      "description": "Seen when they shouldn't have been",
+      "meters": {
+        "embarrassment": 50
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    },
+    "embarrassing": {
+      "name": "Embarrassing",
+      "description": "An awkward moment of their own",
+      "meters": {
+        "embarrassment": 25
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    },
+    "misfortune": {
+      "name": "Misfortune",
+      "description": "Something went against them",
+      "meters": {
+        "self_pity": 8,
+        "joy": -8
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    },
+    "downcast": {
+      "name": "Downcast",
+      "description": "A memory that felt bad",
+      "meters": {
+        "self_pity": 6
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    },
+    "disappointment": {
+      "name": "Disappointment",
+      "description": "It didn't turn out as hoped",
+      "meters": {
+        "joy": -10
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    },
+    "slight": {
+      "name": "Slight",
+      "description": "A small slight",
+      "meters": {
+        "anger": 5
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    },
+    "wronged": {
+      "name": "Wronged",
+      "description": "Treated unjustly",
+      "meters": {
+        "anger": 15,
+        "joy": -5
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    },
+    "robbed": {
+      "name": "Robbed",
+      "description": "Something of theirs was taken",
+      "meters": {
+        "stress": 8,
+        "anger": 10,
+        "joy": -10
+      },
+      "meters_witnessed": {},
+      "for_ai": false
+    }
+  },
+  "event_templates": {
+    "hired": {
+      "description": "Got a job",
+      "impressions": {
+        "triumph": 100
+      }
+    },
+    "promotion": {
+      "description": "Got promoted",
+      "impressions": {
+        "triumph": 110
+      }
+    },
+    "fired": {
+      "description": "Lost their job",
+      "impressions": {
+        "embarrassing": 100,
+        "wronged": 100,
+        "misfortune": 125,
+        "disappointment": 250
+      }
+    },
+    "job_rejected": {
+      "description": "Turned down for a job",
+      "impressions": {
+        "embarrassing": 80,
+        "disappointment": 100
+      }
+    },
+    "project_done": {
+      "description": "A project they were in is finished",
+      "impressions": {
+        "good_news": 115
+      }
+    },
+    "child_born": {
+      "description": "Had a child",
+      "impressions": {
+        "wonderful": 100
+      }
+    },
+    "child_milestone": {
+      "description": "A child at home learned something new",
+      "impressions": {
+        "good_news": 65
+      }
+    },
+    "team_won": {
+      "description": "Their team won",
+      "impressions": {
+        "good_news": 85
+      }
+    },
+    "team_lost": {
+      "description": "Their team lost",
+      "impressions": {
+        "disappointment": 100
+      }
+    },
+    "something_new": {
+      "description": "Did something fun they haven't done for two weeks",
+      "impressions": {
+        "new_experience": 100
+      }
+    },
+    "romance_milestone": {
+      "description": "A first date, a first kiss, got engaged, married...",
+      "impressions": {
+        "romantic_moment": 170
+      }
+    },
+    "breakup": {
+      "description": "Broke up, separated or divorced",
+      "impressions": {
+        "heartbreak": 100
       }
     },
     "walked_in_on": {
       "description": "Someone walked in on them",
-      "meters": {
-        "embarrassment": 65
+      "impressions": {
+        "exposed": 130
       }
     },
     "walked_in": {
       "description": "Walked in on someone",
-      "meters": {
-        "embarrassment": 35
+      "impressions": {
+        "exposed": 70
       }
     },
     "seen_naked": {
       "description": "Was seen undressed (not by their partner)",
-      "meters": {
-        "embarrassment": 50
+      "impressions": {
+        "exposed": 100
       }
     },
     "saw_naked": {
       "description": "Saw someone undressed",
-      "meters": {
-        "embarrassment": 20
+      "impressions": {
+        "exposed": 40
       }
     },
     "blushed": {
       "description": "Blushed",
-      "meters": {
-        "embarrassment": 15
+      "impressions": {
+        "embarrassing": 60
       }
     },
     "real_talk": {
       "description": "A real talk with someone close (six lines or more, not small talk)",
-      "meters": {
-        "loneliness": -55
+      "impressions": {
+        "closeness": 100
       }
     },
     "small_talk": {
       "description": "A short or shallow talk",
-      "meters": {
-        "loneliness": -8
-      }
-    },
-    "got_apologize": {
-      "description": "Someone apologized to them",
-      "meters": {
-        "anger": -20
+      "impressions": {
+        "company": 100
       }
     },
     "death_close": {
       "description": "A partner, relative or housemate died",
-      "meters": {
-        "grief": 100,
-        "joy": -80
+      "impressions": {
+        "bereavement": 100
       }
     },
     "death_friend": {
       "description": "A friend died",
-      "meters": {
-        "grief": 65,
-        "joy": -40
+      "impressions": {
+        "bereavement": 60
       }
     },
     "death_known": {
       "description": "Someone they knew died",
-      "meters": {
-        "grief": 25,
-        "joy": -10
+      "impressions": {
+        "bereavement": 20
       }
     },
     "achievement": {
       "description": "Finished something big, such as a long-term plan",
-      "meters": {
-        "joy": 50,
-        "boredom": -30,
-        "self_pity": -6
+      "impressions": {
+        "triumph": 100
       }
     },
     "leisure": {
       "description": "Did a leisure activity",
-      "meters": {
-        "self_pity": -4
+      "impressions": {
+        "pleasant": 30
       }
     },
     "leisure_event": {
       "description": "A match, show or outing",
-      "meters": {
-        "self_pity": -4,
-        "joy": 8
+      "impressions": {
+        "pleasant": 80
       }
     },
     "learned": {
       "description": "Learned something",
-      "meters": {
-        "self_pity": -4,
-        "joy": 4
-      }
-    },
-    "hobby": {
-      "description": "Spent time on a hobby",
-      "meters": {
-        "self_pity": -4,
-        "joy": 5
+      "impressions": {
+        "pleasant": 40
       }
     },
     "won": {
       "description": "Won something",
-      "meters": {
-        "self_pity": -4,
-        "joy": 30
+      "impressions": {
+        "good_news": 100
       }
     },
     "good_news": {
       "description": "Got good news",
-      "meters": {
-        "self_pity": -4,
-        "joy": 30
+      "impressions": {
+        "good_news": 100
       }
     },
     "positive": {
       "description": "Something nice while away",
-      "meters": {
-        "self_pity": -4,
-        "joy": 12
+      "impressions": {
+        "pleasant": 120
       }
     },
     "win": {
       "description": "Won a game or a match",
-      "meters": {
-        "joy": 25,
-        "self_pity": -4
+      "impressions": {
+        "good_news": 85
       }
     },
     "missed": {
       "description": "Missed something they planned",
-      "meters": {
-        "self_pity": 8
+      "impressions": {
+        "misfortune": 100
       }
     },
     "rejected": {
       "description": "Was turned down",
-      "meters": {
-        "self_pity": 8,
-        "embarrassment": 25,
-        "joy": -10
+      "impressions": {
+        "embarrassing": 100,
+        "misfortune": 100
       }
     },
     "argument": {
       "description": "Had an argument",
-      "meters": {
-        "self_pity": 8,
-        "joy": -8
+      "impressions": {
+        "misfortune": 100
       }
     },
     "insult": {
       "description": "Was insulted",
-      "meters": {
-        "self_pity": 8
+      "impressions": {
+        "insulting": 60
       }
     },
     "setback": {
       "description": "A setback",
-      "meters": {
-        "self_pity": 8,
-        "joy": -8
+      "impressions": {
+        "misfortune": 100
       }
     },
     "failed": {
       "description": "Failed at something",
-      "meters": {
-        "self_pity": 8,
-        "joy": -8
+      "impressions": {
+        "misfortune": 100
       }
     },
     "sick": {
       "description": "Fell ill",
-      "meters": {
-        "self_pity": 8
+      "impressions": {
+        "misfortune": 100
       }
     },
     "injury": {
       "description": "Got hurt",
-      "meters": {
-        "self_pity": 8,
-        "joy": -10
+      "impressions": {
+        "misfortune": 110
       }
     },
     "loss": {
       "description": "Lost something or someone",
-      "meters": {
-        "self_pity": 8
+      "impressions": {
+        "misfortune": 100
       }
     },
     "humiliation": {
       "description": "Was humiliated",
-      "meters": {
-        "self_pity": 8,
-        "embarrassment": 60,
-        "joy": -15
+      "impressions": {
+        "humiliation": 100
       }
     },
     "embarrassed": {
       "description": "Was embarrassed",
-      "meters": {
-        "self_pity": 8,
-        "embarrassment": 50
+      "impressions": {
+        "exposed": 100
       }
     },
     "money_trouble": {
       "description": "Money trouble",
-      "meters": {
-        "self_pity": 8
+      "impressions": {
+        "misfortune": 100
       }
     },
     "ridiculed": {
       "description": "Was laughed at",
-      "meters": {
-        "self_pity": 8,
-        "embarrassment": 60,
-        "joy": -15
+      "impressions": {
+        "ridicule": 150
       }
     },
     "felt_bad": {
       "description": "A memory that felt bad, with none of the tags above",
-      "meters": {
-        "self_pity": 6
+      "impressions": {
+        "downcast": 100
       }
     },
     "teased": {
       "description": "Was teased",
-      "meters": {
-        "embarrassment": 12
+      "impressions": {
+        "teasing": 100
       }
     },
     "caught": {
       "description": "Was caught doing something",
-      "meters": {
-        "embarrassment": 30
+      "impressions": {
+        "embarrassing": 120
       }
     },
     "shame": {
       "description": "Was ashamed",
-      "meters": {
-        "embarrassment": 25
-      }
-    },
-    "let_down": {
-      "description": "Was let down",
-      "meters": {
-        "joy": -8,
-        "anger": 5
-      }
-    },
-    "ignored": {
-      "description": "Was ignored",
-      "meters": {
-        "loneliness": 6,
-        "anger": 4
-      }
-    },
-    "slight": {
-      "description": "A small slight",
-      "meters": {
-        "anger": 5
-      }
-    },
-    "theft": {
-      "description": "Something was stolen",
-      "meters": {
-        "stress": 8,
-        "anger": 10,
-        "joy": -10
-      }
-    },
-    "intimacy": {
-      "description": "Was intimate with someone",
-      "meters": {
-        "romance": 35,
-        "joy": 12,
-        "loneliness": -15
-      }
-    },
-    "sex": {
-      "description": "Slept with someone",
-      "meters": {
-        "romance": 35,
-        "joy": 12,
-        "loneliness": -15
-      }
-    },
-    "got_compliment": {
-      "description": "Someone complimented or praised them",
-      "meters": {
-        "joy": 15,
-        "embarrassment": -5
-      }
-    },
-    "got_joke": {
-      "description": "Someone joked with them",
-      "meters": {
-        "joy": 6,
-        "boredom": -4
-      }
-    },
-    "got_flirt": {
-      "description": "Someone flirted with them (both are adults and it is welcome)",
-      "meters": {
-        "romance": 20,
-        "joy": 5
-      }
-    },
-    "gave_flirt": {
-      "description": "Flirted with someone",
-      "meters": {
-        "romance": 12
-      }
-    },
-    "got_comfort": {
-      "description": "Someone comforted them",
-      "meters": {
-        "joy": 5,
-        "loneliness": -10
-      }
-    },
-    "got_supportive": {
-      "description": "Someone was supportive",
-      "meters": {
-        "joy": 5,
-        "loneliness": -6
-      }
-    },
-    "got_insult": {
-      "description": "Someone insulted them",
-      "meters": {
-        "anger": 10,
-        "embarrassment": 15,
-        "joy": -10
-      }
-    },
-    "got_accuse": {
-      "description": "Someone accused them",
-      "meters": {
-        "anger": 6,
-        "joy": -4
-      }
-    },
-    "got_threaten": {
-      "description": "Someone threatened them",
-      "meters": {
-        "anger": 10,
-        "stress": 8,
-        "joy": -10
+      "impressions": {
+        "embarrassing": 100
       }
     },
     "shamed": {
       "description": "Someone shamed them",
-      "meters": {
-        "embarrassment": 30,
-        "joy": -10,
-        "anger": 6
+      "impressions": {
+        "ridicule": 100
       }
     },
-    "laughed_together": {
-      "description": "Laughed together with someone",
-      "meters": {
-        "joy": 15,
-        "boredom": -10
+    "let_down": {
+      "description": "Was let down",
+      "impressions": {
+        "disappointment": 80,
+        "slight": 100
+      }
+    },
+    "ignored": {
+      "description": "Was ignored",
+      "impressions": {
+        "dismissive": 75
+      }
+    },
+    "slight": {
+      "description": "A small slight",
+      "impressions": {
+        "slight": 100
+      }
+    },
+    "theft": {
+      "description": "Something was stolen",
+      "impressions": {
+        "robbed": 100
+      }
+    },
+    "intimacy": {
+      "description": "Was intimate with someone",
+      "impressions": {
+        "romantic_moment": 100
+      }
+    },
+    "sex": {
+      "description": "Slept with someone",
+      "impressions": {
+        "romantic_moment": 100
       }
     },
     "wronged_rejected_advance": {
       "description": "Their advance was turned down",
-      "meters": {
-        "embarrassment": 45,
-        "romance": -30,
-        "joy": -10
+      "impressions": {
+        "embarrassing": 180,
+        "disappointment": 100
       }
     },
     "wronged_fight_loss_humiliation": {
       "description": "Lost a fight in front of others",
-      "meters": {
-        "embarrassment": 60,
-        "anger": 45,
-        "joy": -20
-      }
-    },
-    "exercise": {
-      "description": "Finished a workout",
-      "meters": {
-        "stress": -3,
-        "joy": 4
-      }
-    },
-    "take_bath": {
-      "description": "Took a bath",
-      "meters": {
-        "stress": -5
-      }
-    },
-    "nature": {
-      "description": "Did something outdoors in nature",
-      "meters": {
-        "stress": -3,
-        "joy": 3
+      "impressions": {
+        "humiliation": 100,
+        "wronged": 250
       }
     }
   },

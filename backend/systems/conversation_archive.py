@@ -127,6 +127,11 @@ def archive(world, conv):
         _walkout_note(world, conv, entry)
     except Exception as exc:                   # noqa: BLE001
         print(f"[conversation_archive] walkout: {exc!r}")
+    try:                                       # what impression did it leave? (systems/impressions.py)
+        from systems.impressions import talked as _impressions
+        _impressions(world, conv, lines, participants)
+    except Exception as exc:                   # noqa: BLE001
+        print(f"[conversation_archive] impressions: {exc!r}")
     if len(store) > ARCHIVE_CAP:
         for old in sorted(store, key=lambda k: store[k].get("ended_tick") or 0)[:len(store) - ARCHIVE_CAP]:
             store.pop(old, None)

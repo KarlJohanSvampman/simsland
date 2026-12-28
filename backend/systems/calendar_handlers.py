@@ -134,6 +134,8 @@ def _background_services(world, entry):
     service_narrations(world)
     from systems.personal_rules import service_all as personal_rules_service    # rules from the director's notes
     personal_rules_service(world)
+    from systems.impressions import service as impressions_service            # how they take what others do and say
+    impressions_service(world)
 
 
 # (scheduled from core/flow.py)

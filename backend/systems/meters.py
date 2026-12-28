@@ -5,30 +5,36 @@ The user (2026-12-28): the conditions for a state of mind "need to be based in m
 actually kick in as it is"; and traits (permanent and dynamic) should "include modifiers to meters, 50% on loneliness
 meter would mean any value added to it is cut in half".
 
-"could we have an extendable system of meters also based in definitions/templates ... what changes a meter ... based on
-tags, and then a register of tags where each tag can affect any number of meters".
+"could we have an extendable system of meters also based in definitions/templates"; and, instead of tags, "a new data object type
+namely impressions, this is how anything and everything might be perceived ... and as far as activities performed by the subject
+sim I would rather be able to define how the various meters are affected, on each activity template".
 
 All of it is in definitions.json (the Definitions page):
     meter_templates[meter]   name, description, good; decay_per_hour: points it loses every hour; per_hour: points it gets (or
                              loses) an hour by what they are doing (idle, busy, fun, fun_too_long, talking, asleep, away, or
-                             awake for any but the last two); opposite_of: 100 minus another. A new one just works: it is kept, shown, moved by tags and usable in a state's conditions.
-    tag_templates[tag]       {"meters": {meter: points}} -- points added, or taken off when negative
+                             awake for any but the last two); opposite_of: 100 minus another. A new one just works: it is kept, shown, moved by impressions and usable in a state's conditions.
+    impression_templates[id] {"meters": {meter: points}} -- added, or taken off when negative. The AI picks them for what others do
+                             and say (systems/impressions.py)
+    event_templates[event]   {"impressions": {id: percent}} -- what happens to them with nobody to judge, and how strongly
+    activity_templates[a]    {"meters": {meter: points}} -- what doing it does to the one who did it, once, when it is finished
     need_templates[need]     what a weekly need (systems/lt_needs.py), or food and sleep, does: when_met: {meter: points}, once;
                              while_unmet_per_hour: {meter: points}; unmet_modifiers: {meter: percent}, as a trait's, for as long as
                              it is unmet -- from unmet_at (0-100, how badly they miss it) until it is met again
     trait_templates[trait]["meter_modifiers"]   {meter: percent} -- what is ADDED to the meter counts for that much; several
                              traits multiply. For focus, which is worked out and not added to, it counts on the meter itself.
 
-A tag reaches them from: the tags of a memory they store; something finished (the activity's id and its category); a line said
-to them ("got_" + the speech act) or by them ("gave_"); a grievance ("wronged_" + its type; without such a tag it adds anger
-by how bad it was); and the events at the end of this file. The same tag again within SAME_S counts half.
+An event reaches them from: the tags of a memory they store; a grievance ("wronged_" + its type; without such an event it adds
+anger by how bad it was); and what is subscribed to at the end of this file. The same impression, or activity, again within
+SAME_S counts half.
 
     c["meters"]         the ones kept here: {meter: {"level", "tick", "log": [{tick, by, why}]}} -- joy, embarrassment, grief,
                         romance, loneliness, boredom. The others live where they always did: stress (c["stress"]), tiredness
                         (body), anger (systems/impulse.py), self-pity (systems/self_pity.py); focus is worked out.
     c["meter_levels"]   all of them as whole numbers, for the inspector
 
-    tagged(c, world, tags, why)        something happened to them: every meter its tags move
+    happened(c, world, events, why)    something happened to them: the impressions it makes
+    impressed(c, world, ids, why)      they were left with these impressions: what each does to their meters
+    did(c, world, activity, why)       they finished doing something
     add(c, world, meter, by, why)      points on one meter; what is added counts by their traits, what is taken off doesn't
     level(c, meter, world)             0-100 now
     modifier(c, meter, world)          1 = as usual
@@ -53,7 +59,7 @@ IDLE = {"wait", "daydream", "reflect", "sit_and_relax", "use_seat", "stand", "in
 SLEEP = {"sleep", "nap", "take_nap"}
 TIRED_FROM, TIRED_COSTS, ANGER_COSTS = 50, 0.6, 0.2       # focus: 100 points of tiredness take 30, of anger 20
 SLIGHT, GRAVE_SHARE, SLIGHT_MOST, GRAVE_MOST = 0.035, 0.055, 0.45, 0.7
-SAME_S, ECHO_S = 6 * HOUR, 60          # the same tag within ECHO_S is the same thing told twice (an event and its memory)
+SAME_S, ECHO_S = 6 * HOUR, 60          # the same event within ECHO_S is the same thing told twice (an event and its memory)
 QUEUE_KEPT = 40
 MIN_IMPORTANCE = 0.25                 # a memory less important than this moves nothing
 
@@ -186,14 +192,20 @@ def decay(meter, world=None):
     return max(0.0, _n((meters(world).get(meter) or {}).get("decay_per_hour")))
 
 
-def _doing(c):
+def talking(c, world):
+    """The conversation they are in now, or None (a character doesn't carry it; the conversation knows who is in it)."""
+    return next((v for v in ((world or {}).get("conversations") or {}).values()
+                 if v.get("active") and c.get("id") in (v.get("participants") or [])), None)
+
+
+def _doing(c, world):
     """(kind of time, what) -- how boredom and loneliness count it."""
     if c.get("off_grid"):
         return "away", None
     t = (c.get("activity") or {}).get("type")
     if t in SLEEP:
         return "asleep", t
-    if c.get("conversation"):
+    if talking(c, world):
         return "talking", t
     if not t or t in IDLE:
         return "idle", t
@@ -222,7 +234,7 @@ def pass_time(c, world):
         return
     now, ms = world.get("tick", 0), c.setdefault("meters", {})
     t = ms.get("time")
-    kind, what = _doing(c)
+    kind, what = _doing(c, world)
     if not isinstance(t, dict) or now < t.get("tick", 0):
         ms["time"] = {"tick": now, "kind": kind, "what": what, "since": now}
         return
@@ -255,7 +267,7 @@ def _new_to_them(c, world, t, what):
         del done[k]
     if new and known and now - t.get("new", -NEW_ONCE_S) >= NEW_ONCE_S:
         t["new"] = now
-        _tag(c, world, "something_new", f"something new: {what.replace('_', ' ')}")
+        _event(c, world, "something_new", f"something new: {what.replace('_', ' ')}")
 
 
 def _shift(c, world, meter, by, why=None):
@@ -309,17 +321,54 @@ def add(c, world, meter, by, why=None):
         _shift(c, world, meter, by, why)
 
 
-def _tag(c, world, tag, why=None):
-    moves = (section(world, "tag_templates").get(tag) or {}).get("meters")
-    return bool(moves) and _move(c, world, tag, moves, why)
+def impressed(c, world, ids, why=None, witnessed=False, echo=0):
+    """ids: impression ids, or {id: percent}. witnessed: they only saw or overheard it, it wasn't aimed at them."""
+    t, hit = section(world, "impression_templates"), []
+    if not _person(c):
+        return hit
+    for i, pct in (ids if isinstance(ids, dict) else dict.fromkeys(ids or [], 100)).items():
+        spec = t.get(i)
+        if not spec:
+            continue
+        hit.append(i)
+        moves = {m: _n(by) * _n(pct) / 100 for m, by in (spec.get("meters_witnessed" if witnessed else "meters") or {}).items()}
+        if moves:
+            _move(c, world, i, moves, why or spec.get("name"), echo)
+    return hit
 
 
-def _move(c, world, tag, moves, why=None):
+def activity(what, world=None, act=None):
+    """The template for something they do: a hobby has its own ("hobby_" + its id)."""
+    regs = section(world, "activity_templates"), section(world, "interaction_templates")
+    for k in ([f"hobby_{act['hobby']}"] if (act or {}).get("hobby") else []) + [what]:
+        for reg in regs:
+            if k in reg and (reg is regs[0] or "meters" in reg[k] or k not in regs[0]):
+                return reg[k]
+    return None
+
+
+def did(c, world, what, why=None, hobby=None):
+    """They finished doing it."""
+    try:
+        spec = activity(what, world, {"hobby": hobby}) or {}
+        if _person(c) and spec.get("meters"):
+            _move(c, world, f"did:{hobby or what}", spec["meters"], why or str(spec.get("name") or what).lower())
+            refresh(c, world)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[meters] did {what} {(c or {}).get('id')}: {exc!r}")
+
+
+def _event(c, world, event, why=None):
+    ids = (section(world, "event_templates").get(event) or {}).get("impressions")
+    return bool(ids) and bool(impressed(c, world, ids, why or event.replace("_", " "), echo=ECHO_S))
+
+
+def _move(c, world, tag, moves, why=None, echo=ECHO_S):
     now, seen = world.get("tick", 0), c.setdefault("meters", {}).setdefault("tags", {})
     for k in [k for k, ticks in seen.items() if now - ticks[-1] >= SAME_S]:
         del seen[k]
     lately = [x for x in seen.get(tag, []) if 0 <= now - x < SAME_S]
-    if lately and now - lately[-1] < ECHO_S:
+    if lately and now - lately[-1] < echo:
         return True
     seen[tag] = (lately + [now])[-6:]
     for meter, by in moves.items():
@@ -327,17 +376,17 @@ def _move(c, world, tag, moves, why=None):
     return True
 
 
-def tagged(c, world, tags, why=None):
+def happened(c, world, events, why=None):
     """Something happened to them. Never raises: it is called from the middle of other things."""
     try:
         if not _person(c):
             return False
-        hit = [t for t in dict.fromkeys([tags] if isinstance(tags, str) else tags or []) if isinstance(t, str) and _tag(c, world, t, why)]
+        hit = [t for t in dict.fromkeys([events] if isinstance(events, str) else events or []) if isinstance(t, str) and _event(c, world, t, why)]
         if hit:
             refresh(c, world)
         return bool(hit)
     except Exception as exc:                              # noqa: BLE001
-        print(f"[meters] {tags} {(c or {}).get('id')}: {exc!r}")
+        print(f"[meters] {events} {(c or {}).get('id')}: {exc!r}")
         return False
 
 
@@ -359,9 +408,9 @@ def take_in(c, world):
     for m in q:
         if m["importance"] < MIN_IMPORTANCE or set(m["tags"]) & NOT_NEWS_TAGS or "self_pity" in m["tags"]:
             continue
-        hit = [t for t in dict.fromkeys(m["tags"]) if _tag(c, world, t, m["why"])]
+        hit = [t for t in dict.fromkeys(m["tags"]) if _event(c, world, t, m["why"])]
         if not hit and m["felt"] < -0.1:
-            _tag(c, world, "felt_bad", m["why"])
+            _event(c, world, "felt_bad", m["why"])
 
 
 def count_stress(c, world):
@@ -453,6 +502,8 @@ def refresh(c, world):
     if not _person(c):
         return
     count_stress(c, world)
+    from systems.impressions import think_over
+    think_over(c, world)
     look_at_needs(c, world)
     take_in(c, world)
     pass_time(c, world)
@@ -477,9 +528,9 @@ def view(c, world):
 # ── being wronged (systems/grievances.py) ─────────────────────────────────────────────────────────────────────────────
 
 def wronged(c, world, event_type, severity):
-    """A tag of its own ("wronged_" + the type), or anger by how bad it was: slights alone take nobody past SLIGHT_MOST, grave
+    """An event of its own ("wronged_" + the type), or anger by how bad it was: slights alone take nobody past SLIGHT_MOST, grave
     ones past GRAVE_MOST -- neither makes them lash out by itself."""
-    if tagged(c, world, f"wronged_{event_type}"):
+    if happened(c, world, f"wronged_{event_type}"):
         return
     from systems.states import GRAVE
     grave = event_type in GRAVE
@@ -499,7 +550,7 @@ def _on(event, key="character_id", why=None):
     def handler(d, world):
         c = _who(world, (d or {}).get(key))
         if c:
-            tagged(c, world, event, why)
+            happened(c, world, event, why)
     handler.__name__ = f"meters_{event}"
     return handler
 
@@ -514,37 +565,22 @@ def _on_finished(d, world):
     c, t = _who(world, (d or {}).get("character_id")), (d or {}).get("activity_type")
     if c and t:
         pass_time(c, world)
-        tagged(c, world, [t, _category(t)], f"finished {str(t).replace('_', ' ')}")
-
-
-def _on_speech(d, world):
-    a, b, act = _who(world, (d or {}).get("character_id")), _who(world, (d or {}).get("target_id")), str((d or {}).get("speech_act") or "").lower()
-    if not a or not b or a is b or not act:
-        return
-    if act == "flirt":
-        from systems.conversation_consequences import _may_flirt
-        rel = (b.get("relationships") or {}).get(a["id"]) or {}
-        if not _may_flirt(a, b):
-            return
-        if a["id"] not in (b.get("partner_id"), b.get("spouse_id")) and max(_n(rel.get("attraction")), _n(rel.get("romantic_interest"))) < 25:
-            tagged(a, world, "gave_flirt")                # not welcome: it does nothing for the other
-            return
-    tagged(a, world, f"gave_{act}", f"to {_first(b)}: {act.replace('_', ' ')}")
-    tagged(b, world, f"got_{act}", f"{_first(a)}: {act.replace('_', ' ')}")
+        if t != "do_hobby":                               # systems/hobby_time.py::finished says which
+            did(c, world, t)
 
 
 def _on_born(d, world):
     for k in ("mother_id", "father_id"):
         c = _who(world, (d or {}).get(k))
         if c:
-            tagged(c, world, "child_born")
+            happened(c, world, "child_born")
 
 
 def _on_milestone(d, world):
     child = _who(world, (d or {}).get("child_id"))
     for c in list((world.get("characters") or {}).values()):
         if child and c is not child and c.get("household_id") and c.get("household_id") == child.get("household_id"):
-            tagged(c, world, "child_milestone", (d or {}).get("description"))
+            happened(c, world, "child_milestone", (d or {}).get("description"))
 
 
 def _on_nudity(d, world):
@@ -552,9 +588,9 @@ def _on_nudity(d, world):
     if not a or not b or b["id"] in (a.get("partner_id"), a.get("spouse_id")):
         return
     if _n(b.get("age") or 30) >= MIN_AGE:
-        tagged(b, world, "seen_naked", f"{_first(a)} saw them undressed")
+        happened(b, world, "seen_naked", f"{_first(a)} saw them undressed")
     if (d or {}).get("reaction") == "embarrassed":
-        tagged(a, world, "saw_naked")
+        happened(a, world, "saw_naked")
 
 
 def _first(c):
@@ -569,7 +605,7 @@ def on_death(dead, world):
         near = rel.get("kinship") or dead["id"] in (c.get("partner_id"), c.get("spouse_id")) or \
             (c.get("household_id") and c.get("household_id") == dead.get("household_id"))
         f = _n(rel.get("friendship"))
-        tagged(c, world, "death_close" if near else "death_friend" if f >= 40 else "death_known", f"{_first(dead)} died")
+        happened(c, world, "death_close" if near else "death_friend" if f >= 40 else "death_known", f"{_first(dead)} died")
 
 
 SMALL = {"greet", "small_talk", "catch_up", "say_goodbye"}
@@ -587,7 +623,7 @@ def talked(world, conv, lines, participants):
         c = chars.get(p)
         near = [q for q in participants if q != p and q in chars and c and closeness_level(c, chars[q]) >= 2]
         if c:
-            tagged(c, world, "real_talk" if deep and near else "small_talk",
+            happened(c, world, "real_talk" if deep and near else "small_talk",
                      f"talked with {_first(chars.get((near or [q for q in participants if q != p])[0]))}")
 
 
@@ -602,4 +638,3 @@ subscribe("child_born", _on_born)
 subscribe("child_milestone", _on_milestone)
 subscribe("activity_started", _on_activity)
 subscribe("activity_finished", _on_finished)
-subscribe("speech_spoken", _on_speech)

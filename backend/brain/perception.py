@@ -969,6 +969,12 @@ def perceive_audio(
                       f'You hear {other.get("name", "someone")} {"yell" if _alarm >= 0.5 else "say"}: "{speech["utterance"]}"',
                       clarity, _alarm)
 
+        try:                                              # overheard: how they take it (systems/impressions.py)
+            from systems.impressions import heard as _overheard
+            _overheard(c, world, other, speech, clarity)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[perception] overheard: {exc!r}")
+
         real_topic = speech.get("topic")
 
         heard_topic = _perceived_topic(
@@ -1717,6 +1723,11 @@ def perceive(
             log_observation(c, target, world)
         except Exception:
             pass
+        try:                                              # and what impression that leaves (systems/impressions.py)
+            from systems.impressions import saw
+            saw(c, world, target)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[perception] impressions: {exc!r}")
 
         # systems/social_memory.py -- once per real day, the FIRST time c
         # actually sees this specific person, recall what's stored about

@@ -1,0 +1,361 @@
+"""
+systems/impressions.py -- how anything and everything is perceived.
+
+The user (2026-12-28): "a new data object type namely impressions ... whenever evaluating another sim's behavior (perceive them
+performing activity or overhearing conversations, especially that which concerns the subject's persona, how they treat others,
+possible patterns up ahead) but not least including conversations between the subject sim and another one, I want to run a function
+that will ask the AI to evaluate what is perceived, and/or what is heard (in case of conversations, have it judge the whole
+conversation), and the result being that the AI must choose one or more impressions from available impression templates".
+
+    definitions.json impression_templates[id]   name, description (what the AI goes by); meters: what it does to someone it is
+                                                aimed at; meters_witnessed: to someone who only saw or overheard it (without
+                                                it, nothing); adult: never by or about anyone under 18; for_ai: false for the
+                                                ones only life events give
+    definitions.json event_templates[event]     {"impressions": {id: percent}}: what happens to them with nobody to judge (a promotion, a
+                                                death), and the tags of their memories -- no AI needed (systems/meters.py)
+    definitions.json activity_templates[a]["noteworthy"]   false: seeing someone do it is nothing to have an impression of
+
+    c["impressions"][other id] = {"log": [{"tick", "how", "ids", "why", "of"}], "expects": what they expect of them from here on}
+    c["_to_judge"]             what they have seen and overheard and not thought about yet, by whom
+    c["_judging"]              what the AI has been asked (kept, so a restart asks again)
+
+  talked       a conversation is over: each of them judges the whole of it, and so does whoever overheard enough of it
+  saw          someone doing something (brain/perception.py): once a day per person and activity, a few at a time
+  evaluate     the question to the AI (llm/impressions.py), from what they know, who they are and how they feel
+"""
+
+from core.event_bus import subscribe
+
+HOUR = 3600
+DAY = 24 * HOUR
+LOG_KEPT = 30
+WAIT_S = 20 * 60                 # what was seen is judged together, this long after the first of it
+TOGETHER = 5                     # ... or as soon as there is this much
+CLEAR_ENOUGH = 0.45              # overheard this clearly (0-1), it counts
+OVERHEARD_LINES = 3              # this much of a conversation, to have an impression of it
+A_DAY = 25                       # judged per person and day, besides their own conversations
+TRIES = 2
+MIN_AGE = 5
+PATTERN_DAYS = 14
+VERBS = {"conversation": "has just talked with {o}", "about_me": "has overheard {o}", "witnessed": "has seen or overheard {o}"}
+
+
+def _n(v):
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0.0
+
+
+def _first(c):
+    return str((c or {}).get("name") or "someone").split(" ")[0]
+
+
+def _able(c):
+    return bool(c) and c.get("alive") is not False and not c.get("is_workplace_npc") and not c.get("is_service_worker") \
+        and _n(c.get("age") or 30) >= MIN_AGE
+
+
+def templates(world=None):
+    from systems.meters import section
+    return section(world, "impression_templates")
+
+
+def choices(world, me, them):
+    """{id: description} the AI may choose from: nothing of an adult nature with anyone under 18, or relatives."""
+    age, partners = min(_n(me.get("age") or 30), _n(them.get("age") or 30)), them["id"] in (me.get("partner_id"), me.get("spouse_id"))
+    kin = ((me.get("relationships") or {}).get(them["id"]) or {}).get("kinship")
+    young = age < 18 or (kin and not partners)
+    return {i: t.get("description") or t.get("name") or i for i, t in templates(world).items()
+            if t.get("for_ai", True) and not (young and t.get("adult"))}
+
+
+# ── what they already make of them ────────────────────────────────────────────────────────────────────────────────────
+
+def of(c, other_id):
+    return c.setdefault("impressions", {}).setdefault(other_id, {"log": [], "expects": None})
+
+
+def pattern(c, other_id, world, most=4):
+    """[(id, times)] over the last PATTERN_DAYS, the most frequent first."""
+    now, n = world.get("tick", 0), {}
+    for e in ((c.get("impressions") or {}).get(other_id) or {}).get("log") or []:
+        if now - e["tick"] <= PATTERN_DAYS * DAY:
+            for i in e["ids"]:
+                if i != "ordinary":
+                    n[i] = n.get(i, 0) + 1
+    return sorted(n.items(), key=lambda kv: -kv[1])[:most]
+
+
+def says(c, other, world):
+    """For prompts: "often humorous, once rude. You expect her to ..." or None."""
+    t = templates(world)
+    pat = pattern(c, other["id"], world)
+    if not pat:
+        return None
+    line = "lately came across as " + ", ".join(
+        f"{str((t.get(i) or {}).get('name') or i).lower()}{f' ({k} times)' if k > 1 else ''}" for i, k in pat)
+    exp = ((c.get("impressions") or {}).get(other["id"]) or {}).get("expects")
+    return line + (f"; you expect: {str(exp).rstrip('.')}" if exp else "")
+
+
+def _relation(me, them):
+    rel = (me.get("relationships") or {}).get(them["id"]) or {}
+    labels = [str(x).replace("_", " ") for x in rel.get("labels") or []][:3]
+    if rel.get("kinship"):
+        labels.insert(0, str(rel["kinship"]).replace("_", " "))
+    if them["id"] in (me.get("partner_id"), me.get("spouse_id")) and "partner" not in labels:
+        labels.insert(0, "partner")
+    f = _n(rel.get("friendship"))
+    feel = "close" if f >= 60 else "friendly" if f >= 25 else "on bad terms" if f <= -15 or _n(rel.get("hostility")) >= 40 else \
+        "barely know each other" if _n(rel.get("familiarity")) < 15 else "neutral"
+    return ", ".join(dict.fromkeys(labels)) or "acquaintance", feel
+
+
+def _about(c):
+    age = c.get("age")
+    return ", ".join(x for x in (f"{int(age)}" if isinstance(age, (int, float)) else "", str(c.get("sex") or "")) if x) or "a person"
+
+
+def _known(world, me, them):
+    kin, feel = _relation(me, them)
+    out = [f"{_first(them)} is their {kin}; they are {feel}" if feel in ("close", "friendly", "on bad terms", "neutral")
+           else f"they barely know each other ({kin})"]
+    seen = me.get("_learned_seen") or {}                  # systems/learned_about.py: "<who>|<fact>": tick
+    out += [f"found out: {k.split('|', 1)[1]}" for k in sorted(seen, key=seen.get, reverse=True) if k.startswith(them["id"] + "|")][:3]
+    for p in sorted((me.get("behavior_patterns") or {}).get(them["id"]) or [], key=lambda p: -p.get("count", 0))[:2]:
+        if p.get("count", 0) >= 3:
+            out.append(f"often seen: {str(p['activity']).replace('_', ' ')}")
+    s = says(me, them, world)
+    if s:
+        out.append(f"{_first(them)} {s}")
+    return out
+
+
+# ── asking ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def evaluate(c, other, world, how, what, of_=None, conv_id=None):
+    """Ask the AI what impression `what` (plain text: a conversation, or what was seen and overheard) leaves on c about `other`.
+    how: "conversation" | "about_me" | "witnessed". The answer comes later (service)."""
+    if not _able(c) or not other or other is c or not str(what or "").strip():
+        return None
+    ask = {"id": f"{c['id']}:{other['id']}:{world.get('tick', 0)}:{how}", "other": other["id"], "how": how, "what": str(what)[:3500],
+           "of": str(of_ or how)[:80], "tick": world.get("tick", 0), "tries": 0,
+           **({"conv": conv_id} if conv_id else {})}
+    q = c.setdefault("_judging", [])
+    if conv_id:                                           # carried on after it had ended: the longer one counts
+        q[:] = [a for a in q if a.get("conv") != conv_id]
+    if any(a["id"] == ask["id"] for a in q):
+        return None
+    q.append(ask)
+    del q[:-20]
+    from systems import bg_work
+    bg_work.note(world, "impressions", c["id"])
+    return ask
+
+
+def question(c, other, world, ask):
+    from systems.states import now
+    mood = (c.get("mood") or {}).get("name") or "Neutral"
+    traits = ", ".join(sorted(t.replace("_", " ") for t in now(c)))[:300] or "nothing special"
+    return {"me": {"name": _first(c), "about": f"{_about(c)}; {traits}", "mood": f"in this state of mind: {mood.lower()}"},
+            "them": {"name": _first(other), "about": _about(other)}, "known": _known(world, c, other), "how": ask["how"],
+            "verb": VERBS[ask["how"]].format(o=_first(other)), "what": ask["what"], "choices": choices(world, c, other)}
+
+
+def service(world):
+    """systems/calendar_handlers.py background services: hand the questions over, take the answers."""
+    from llm.impressions import judge
+    from systems import bg_llm, bg_work
+    chars = world.get("characters") or {}
+    for cid in bg_work.targets(world, "impressions"):
+        c = chars.get(cid)
+        for ask in list((c or {}).get("_judging") or []):
+            other, key = chars.get(ask["other"]), f"impr:{ask['id']}"
+            if not other:
+                c["_judging"].remove(ask)
+                continue
+            ready, got = bg_llm.take(key)
+            if ready:
+                if got:
+                    c["_judging"].remove(ask)
+                    apply(c, other, world, got, ask)
+                    continue
+                ask["tries"] += 1
+                if ask["tries"] >= TRIES:
+                    c["_judging"].remove(ask)
+                    continue
+            if not bg_llm.is_pending(key):
+                bg_llm.submit(key, judge, question(c, other, world, ask), c["id"])
+        if not (c or {}).get("_judging"):
+            if c:
+                c.pop("_judging", None)
+            bg_work.done(world, "impressions", cid)
+
+
+def apply(c, other, world, got, ask):
+    """The impressions they were left with: remembered about that person, and what each does to their meters."""
+    allowed = choices(world, c, other)
+    ids = [i for i in got.get("impressions") or [] if i in allowed]
+    if not ids:
+        return []
+    r = of(c, other["id"])
+    r["log"] = (r["log"] + [{"tick": ask["tick"], "how": ask["how"], "ids": ids, "why": got.get("why"), "of": ask["of"]}])[-LOG_KEPT:]
+    if got.get("pattern"):
+        r["expects"] = got["pattern"]
+    from systems.meters import impressed
+    impressed(c, world, ids, f"{_first(other)}: {got.get('why') or ask['of']}", witnessed=ask["how"] == "witnessed")
+    return ids
+
+
+# ── conversations ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def talked(world, conv, lines, participants):
+    """A conversation is over (systems/conversation_archive.py): the whole of it, judged by each who was in it. With more than two,
+    of whoever else spoke most."""
+    chars = world.get("characters") or {}
+    if len({l.get("speaker") for l in lines}) < 2:
+        return
+    text = "\n".join(f"{_first(chars.get(l.get('speaker')))}: {l.get('utterance')}" for l in lines[-40:])
+    for pid in participants:
+        n = {}
+        for l in lines:
+            if l.get("speaker") != pid and l.get("speaker") in chars:
+                n[l["speaker"]] = n.get(l["speaker"], 0) + 1
+        if n and pid in chars:
+            who = max(n, key=n.get)
+            evaluate(chars[pid], chars[who], world, "conversation", text, f"talking with {_first(chars[who])}", conv.get("id"))
+    for c in chars.values():
+        got = (c.get("_overheard") or {}).pop(conv.get("id"), None)
+        if got and c.get("id") not in participants:
+            _judge_overheard(c, world, got, participants)
+        if "_overheard" in c and not c["_overheard"]:
+            del c["_overheard"]
+
+
+def heard(c, world, speaker, speech, clarity):
+    """brain/perception.py: a line that wasn't said to them, heard this clearly."""
+    line = str(speech.get("utterance") or "").strip()
+    last, at = c.setdefault("_heard_line", {}), [speech.get("tick") or speech.get("expires_at_tick"), line[:40]]
+    if last.get(speaker["id"]) == at:                     # the same words, still in the air
+        return
+    if not line or clarity < CLEAR_ENOUGH or speech.get("target") == c["id"] or not _able(c) or (c.get("activity") or {}).get("type") == "sleep":
+        return
+    last[speaker["id"]] = at
+    from systems.meters import talking
+    conv = talking(speaker, world)
+    if conv:
+        conv_id = conv["id"]
+        if c["id"] in conv.get("participants") or []:
+            return
+        box = c.setdefault("_overheard", {})
+        got = box.setdefault(conv_id, {"tick": world.get("tick", 0), "lines": []})
+        if not any(l[2] == line and l[0] == speaker["id"] for l in got["lines"][-6:]):
+            got["lines"].append([speaker["id"], _first(speaker), line[:240]])
+            del got["lines"][:-30]
+        for k in list(box)[:-4]:
+            del box[k]
+    else:
+        _notice(c, world, speaker, "heard", f'heard {_first(speaker)} say: "{line[:240]}"', line)
+
+
+def _judge_overheard(c, world, got, participants):
+    lines, me = got["lines"], _first(c).lower()
+    if len(lines) < OVERHEARD_LINES or not _room_today(c, world):
+        return
+    chars = world.get("characters") or {}
+    about_me = [l for l in lines if me in str(l[2]).lower().replace("'s", " ").replace(",", " ").replace(".", " ").split()]
+    who = [l[0] for l in (about_me or lines) if l[0] in chars]
+    if not who:
+        return
+    pid = max(set(who), key=who.count)
+    rest = " and ".join(_first(chars.get(p)) for p in participants if p != pid) or "someone"
+    evaluate(c, chars[pid], world, "about_me" if about_me else "witnessed",
+             f"{_first(chars[pid])} talking with {rest} (parts of it):\n" + "\n".join(f"{n}: {t}" for _, n, t in lines),
+             f"overheard {_first(chars[pid])} and {rest}")
+
+
+# ── what they see others do ───────────────────────────────────────────────────────────────────────────────────────────
+
+def saw(c, world, other):
+    """brain/perception.py, for everyone in view: what they are doing, once a day per person and activity."""
+    act = other.get("activity") or {}
+    what = act.get("type")
+    if not what or other is c or act.get("phase") == "walking" or not _able(c) or (c.get("activity") or {}).get("type") == "sleep":
+        return
+    from systems.meters import activity
+    spec = activity(what, world, act)
+    if not spec or spec.get("noteworthy", True) is False or spec.get("category") in ("sexual", "private"):
+        return
+    now, seen = world.get("tick", 0), c.setdefault("_judged_seen", {})
+    key = f"{other['id']}|{act.get('hobby') or what}"
+    if now - seen.get(key, -DAY) < DAY:
+        return
+    seen[key] = now
+    for k in [k for k, t in seen.items() if now - t >= DAY]:
+        del seen[k]
+    label = str(act.get("label") or spec.get("name") or what).replace("_", " ").lower()
+    with_ = [(world.get("characters") or {}).get(p) for p in act.get("participants") or [] if p != other["id"]]
+    together = " with " + " and ".join(_first(p) for p in with_ if p) if any(with_) else ""
+    _notice(c, world, other, "saw", f"saw {_first(other)}: {label}{together}")
+
+
+def _notice(c, world, other, how, text, line=None):
+    now, box = world.get("tick", 0), c.setdefault("_to_judge", {})
+    q = box.setdefault(other["id"], [])
+    if any(x["text"] == text for x in q):
+        return
+    me = _first(c).lower()
+    q.append({"tick": now, "how": how, "text": text, **({"me": True} if line and me in line.lower().split() else {})})
+    del q[:-12]
+    if len(q) >= TOGETHER:
+        _think(c, world, other["id"])
+
+
+def _room_today(c, world):
+    day, d = world.get("tick", 0) // DAY, c.setdefault("_judged_today", {"day": -1, "n": 0})
+    if d["day"] != day:
+        d.update(day=day, n=0)
+    if d["n"] >= A_DAY:
+        return False
+    d["n"] += 1
+    return True
+
+
+def _think(c, world, other_id):
+    q = (c.get("_to_judge") or {}).pop(other_id, None)
+    other = (world.get("characters") or {}).get(other_id)
+    if q and other and _room_today(c, world):
+        evaluate(c, other, world, "about_me" if any(x.get("me") for x in q) else "witnessed", "\n".join(f"- {_first(c)} {x['text']}" for x in q),
+                 q[-1]["text"])
+
+
+def think_over(c, world):
+    """systems/meters.py, with the rest of their minute: what has waited long enough is judged."""
+    now = world.get("tick", 0)
+    for oid, q in list((c.get("_to_judge") or {}).items()):
+        if q and now - q[0]["tick"] >= WAIT_S:
+            _think(c, world, oid)
+    if "_to_judge" in c and not c["_to_judge"]:
+        del c["_to_judge"]
+
+
+def view(c, world):
+    """For the Persona tab: the latest, about whom, and what they expect."""
+    chars, t = world.get("characters") or {}, templates(world)
+    out = []
+    for oid, r in (c.get("impressions") or {}).items():
+        if r.get("log") and oid in chars:
+            out.append({"id": oid, "name": chars[oid].get("name"), "expects": r.get("expects"),
+                        "often": [{"name": (t.get(i) or {}).get("name", i), "times": k} for i, k in pattern(c, oid, world)],
+                        "log": [{"tick": e["tick"], "of": e["of"], "why": e.get("why"), "how": e["how"],
+                                 "names": [(t.get(i) or {}).get("name", i) for i in e["ids"]]} for e in reversed(r["log"][-6:])]})
+    return sorted(out, key=lambda x: -x["log"][0]["tick"])
+
+
+def _on_gone(d, world):
+    """A conversation that ended without being archived: what was overheard of it is dropped."""
+    cid = (d or {}).get("conv_id")
+    if cid and cid not in (world.get("conversations") or {}):
+        for c in (world.get("characters") or {}).values():
+            (c.get("_overheard") or {}).pop(cid, None)
+
+
+subscribe("conversation.ended", _on_gone)

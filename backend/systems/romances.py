@@ -263,8 +263,8 @@ def story(world, r, kind, text, tick=None, feelings=None, once=None):
             if c and tick is None:
                 _remember(world, c, f"With {_first(world, other(r, cid))}: {MILESTONE_WORDS.get(kind, kind)} -- {text}",
                           0.6 if kind in ONCE else 0.5, [other(r, cid)])
-                from systems.meters import tagged
-                tagged(c, world, "breakup" if kind in ENDED else "romance_milestone" if kind in HAPPY else kind,
+                from systems.meters import happened
+                happened(c, world, "breakup" if kind in ENDED else "romance_milestone" if kind in HAPPY else kind,
                        MILESTONE_WORDS.get(kind, kind))
     return s
 
