@@ -163,9 +163,22 @@ def record_violation(world, k, term, responsible_id, observed_by=None, violation
     if term:
         term["status"] = "disputed" if disputed else "violated"
     k["state"] = "disputed" if disputed else "violated"
+    if not disputed:
+        _lived_up(world, k, term, responsible_id, False, v["observed_by"])
     emit("SocialContractViolated", {"contract_id": k["id"], "violation_id": v["id"], "responsible_id": responsible_id,
                                     "disputed": bool(disputed)})
     return v
+
+
+def _lived_up(world, k, term, who, met, others):
+    """How it leaves each of them (systems/impressions.py::lived_up)."""
+    c = chars(world).get(who)
+    if c:
+        from systems.impressions import lived_up
+        t = term or {}
+        lived_up(c, world, {"agreement": {"contract_id": k["id"], "term_id": t.get("id")}, "template_id": None,
+                            "label": t.get("obligation") or t.get("commitment") or k.get("title") or "what we agreed"},
+                 met, others, t.get("importance"))
 
 
 def violation(world, k, responsible_id, what, observed_by=None, disputed=False, evidence=None):
@@ -185,6 +198,7 @@ def kept(world, k, responsible_id, term_id=None):
     for t in k["terms"]:
         if t.get("responsible_party") == responsible_id and (term_id is None or t["id"] == term_id):
             t["status"] = "kept"
+            _lived_up(world, k, t, responsible_id, True, [p for p in k["parties"] if p != responsible_id])
     if k["state"] in ("violated", "disputed"):
         k["state"] = "active"
     from social import standing

@@ -21,7 +21,7 @@ Rolled once per character, seeded by the character's id (so a running sim gets t
 "conforming" trait counts as conformist, "independent" leans non-conformist.
 
 c["social_script"] = {
-    "milestones": {key: "done" | "not_yet" | "on_track" | "behind" | "far_behind"},   (refreshed hourly)
+    "milestones": {key: "done" | "not_yet" | "on_track" | "behind" | "far_behind"},   (refreshed daily)
     "hopelessness": 0..1,     drifts toward what being behind warrants; shame pushes it up, progress pulls it down
     "low_since": tick | None, hopelessness has been high since then (feeds depression after a while)
     "shamed": [{tick, by, line}],   the last few times someone shamed them
@@ -60,8 +60,8 @@ CONFORMIST_SHARE = 0.30
 NONCONFORMIST_SHARE = 0.10
 VALIDATION_SHARE = 0.25
 
-HOPE_UP_PER_HOUR = 0.02
-HOPE_DOWN_PER_HOUR = 0.03
+HOPE_UP_PER_DAY = 0.48
+HOPE_DOWN_PER_DAY = 0.72
 LOW_HOPELESSNESS = 0.75             # above this for DEPRESSION_AFTER_TICKS -> depression
 DEPRESSION_AFTER_TICKS = 3 * 86400
 SHAME_WINDOW_TICKS = 7 * 86400
@@ -225,7 +225,7 @@ def refresh(world, c):
     target = min(1.0, behind_score(status) * _sensitivity(c) + 0.15 * len(_recent_shame(st, tick)) * _sensitivity(c) / 3)
     if st.get("defiant_until", 0) > tick:
         target *= 0.5
-    hope = min(target, hope + HOPE_UP_PER_HOUR) if hope < target else max(target, hope - HOPE_DOWN_PER_HOUR)
+    hope = min(target, hope + HOPE_UP_PER_DAY) if hope < target else max(target, hope - HOPE_DOWN_PER_DAY)
     st["hopelessness"] = round(hope, 3)
     if hope >= LOW_HOPELESSNESS:
         st.setdefault("low_since", tick)
@@ -246,6 +246,11 @@ def _recent_shame(st, tick):
 
 
 def tick_all(world, entry=None):
+    if entry and str(entry.get("key", "")).startswith("crisis:"):      # nobody came
+        c = (world.get("characters") or {}).get(entry["key"].split(":", 1)[1])
+        if c:
+            _crisis_step(world, c)
+        return
     for c in (world.get("characters") or {}).values():
         try:
             refresh(world, c)
@@ -306,6 +311,8 @@ def on_speech(data, world):
 
 
 def shamed(world, c, by, line):
+    from systems.meters import happened
+    happened(c, world, "shamed", f"{(by or {}).get('name') or 'someone'} shamed them")
     ensure_traits(c)
     st = c["social_script"]
     tick = world.get("tick", 0)
@@ -346,6 +353,7 @@ def _crisis_step(world, c):
             st["crisis"] = None
         elif hope >= CRISIS_AT and _recent_shame(st, tick):
             cr.update(stage="crisis", since=tick)
+            _scheduler.schedule_in(world, OWNER, f"crisis:{c['id']}", CRISIS_SELF_HELP_TICKS + 1)
             try:
                 from systems.emergency import report_medical_emergency_incident
                 inc = report_medical_emergency_incident(world, c)
@@ -495,5 +503,5 @@ def _remember(c, world, text, importance):
 from core import scheduler as _scheduler        # noqa: E402
 from core.event_bus import subscribe as _subscribe   # noqa: E402
 
-_scheduler.register_hourly(OWNER, tick_all, at=1800)
+_scheduler.register_daily(OWNER, tick_all, at=4 * 3600)
 _subscribe("speech_spoken", on_speech)

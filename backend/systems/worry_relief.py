@@ -176,12 +176,14 @@ def focus_check_for(c, world):
         return
     if not c.get("worry_cases"):
         return
+    from systems.meters import level
     avail = wc.focus_available(c, world)
     from systems.worry_breakdown import tick_breakdown, in_breakdown
     tick_breakdown(c, world, avail)                   # starts, steps or ends a breakdown episode
     if in_breakdown(c):
         return                                       # nothing else applies while they are falling apart
     sync_mitigation(c, world, avail)
+    avail = round(level(c, "focus", world))           # tiredness, anger and who they are count too
     act = c.get("activity")
     if not act or act.get("phase") != "using":
         return

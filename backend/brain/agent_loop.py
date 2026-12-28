@@ -249,7 +249,7 @@ def update_internal_state(
     from systems.social import generate_social_intentions     # lonely enough: a want to see someone (idempotent)
     generate_social_intentions(c, world)
     from systems.body import sync_stress_decay                # stress eases on its own, lazily (step 5a)
-    sync_stress_decay(c, world.get("tick", 0))
+    sync_stress_decay(c, world.get("tick", 0), world)
     from systems.grievances import social_checks_for          # grievances, goodwill, guilt fade; thresholds (5a)
     social_checks_for(c, world)
     from brain.opinions import sync_polarization              # opinions drift outward, lazily (step 5a)
@@ -764,6 +764,8 @@ def update_agent(
     # over everyone on every step.
     from systems.schema_defaults import ensure_character_defaults
     ensure_character_defaults(c, world=world)
+    from systems.meters import refresh as _meters          # joy, boredom, loneliness...: up to date (systems/meters.py)
+    _meters(c, world)
     # which model profile this character's calls go to (llm/provider.py) -- their own choice, the profiles file, the default
     from llm.provider import resolve_character as _llm_profile
     _llm_profile(c)

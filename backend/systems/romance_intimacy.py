@@ -249,19 +249,6 @@ def _main_romance(c, world):
     return min(rs, key=lambda r: _RANK.index(r["stage"])) if rs else None
 
 
-def drive_factor(c, world):
-    """systems/libido.py: how fast tension builds, from mood. 0.5-1.4."""
-    stress = float(c.get("stress", 0) or 0) / 100.0
-    fatigue = float((c.get("body") or {}).get("fatigue", 0) or 0) / 100.0
-    mood = mind(c)
-    f = 1.0 - 0.35 * stress - 0.25 * max(0.0, fatigue - 0.4)
-    if any(x in mood for x in ("sad", "depressed", "grieving")):
-        f -= 0.2
-    if any(x in mood for x in ("content", "cheerful", "playful", "romantic")):
-        f += 0.2
-    return round(_clamp(f, 0.5, 1.4), 3)
-
-
 def release_tilt(c, world):
     """systems/libido.py: -0.3..+0.3 on release vs closeness, from the romance."""
     r = _main_romance(c, world) if world else None

@@ -1011,7 +1011,8 @@ function renderPoolPicker(container, pool, getAssigned, setAssigned, onChange) {
 
 function renderPersonalityTab() {
   const container = document.getElementById('personalityPicker');
-  const pool = poolFromTemplates(definitions.trait_templates);
+  // a dynamic trait only ever comes from a state of mind
+  const pool = poolFromTemplates(definitions.trait_templates).filter((t) => t.raw?.kind !== "dynamic");
   renderPoolPicker(
     container,
     pool,

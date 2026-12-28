@@ -150,6 +150,9 @@ def _set_state(world, p, state, why=""):
             c = _chars(world).get(cid)
             if c:
                 _remember(world, c, f"The project \"{p['title']}\" came to an end ({why or 'it is over'}).", 0.5)
+                if any(w in str(why).lower() for w in ("done", "finish", "complete", "reached", "success")):
+                    from systems.meters import happened
+                    happened(c, world, "project_done", f"finished: {p['title']}")
     _sync_hobbies(world, p)
 
 
@@ -1194,7 +1197,7 @@ def _setback(world, c, p, why):
     inv = r.get("involvement", 0.3)
     if inv < 0.2:
         return
-    strain(c, 1.5 + 3 * inv)
+    strain(c, 1.5 + 3 * inv, world, "project_setback")
 
 
 def daily(world, entry=None):
@@ -1212,7 +1215,8 @@ def daily(world, entry=None):
                 r["involvement"] = round(max(0.05, r.get("involvement", 0.3) - 0.02), 3)
             if p["state"] == "ongoing" and recent and not r.get("paused") and not p["blockers"]:
                 inv = r.get("involvement", 0.3)
-                c["stress"] = max(0.0, float(c.get("stress", 0) or 0) - 3 * inv)
+                from systems.meters import felt
+                felt(c, world, "project_going_well", inv)
                 if inv >= 0.4:
                     _fulfil(world, c, "purpose")
 

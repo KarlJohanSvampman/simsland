@@ -19,7 +19,7 @@ import random
 from core import scheduler
 
 OWNER = "investigations"
-SWEEP_S = 1800
+AT = 11 * 3600                    # once a day
 MIN_DAYS, MAX_DAYS = 1, 3
 BASE_SOLVE = 0.2
 NAMED_RIGHT = 0.4
@@ -147,4 +147,4 @@ def sweep(world, entry=None):
                 inv["status"] = "closed"
 
 
-scheduler.register_recurring(OWNER, sweep, SWEEP_S, 900)
+scheduler.register_daily(OWNER, sweep, at=AT)

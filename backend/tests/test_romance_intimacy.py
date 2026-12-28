@@ -88,11 +88,12 @@ raised.clear()
 RI.daily(w, r)
 check("raising it: a relationship talk about their sex life", any(x[1] == "relationship_talk" for x in raised))
 
-kai["stress"] = 90
-check("stress slows the drive", RI.drive_factor(kai, w) < 0.8)
-kai["stress"] = 0
-kai["mood"] = {"id": "cheerful"}
-check("a good mood speeds it", RI.drive_factor(kai, w) > 1.0)
+from systems.libido import tension_rate_per_day             # noqa: E402
+kai["states"], usual = {}, tension_rate_per_day(kai, w)
+kai["states"] = {"depressed": {"since": 1}}
+check("a dark state of mind slows the drive", tension_rate_per_day(kai, w) < 0.8 * usual)
+kai["states"] = {"cheerful": {"since": 1}}
+check("a cheerful one speeds it", tension_rate_per_day(kai, w) > usual)
 r["sides"]["kai"]["contentment"]["affection"] = 2
 r["sides"]["kai"]["contentment"]["trust"] = 2
 check("resentment and a low score tilt it to release", RI.release_tilt(kai, w) > 0.1)

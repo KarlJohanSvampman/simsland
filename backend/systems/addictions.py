@@ -84,6 +84,8 @@ def record_usage(c, key, world):
     entry = _ensure_entry(c, key, world)
     entry["usages"] = entry.get("usages", 0) + 1
     sim_time = world.get("sim_time", 0.0)
+    if entry.get("last_used_sim_time") is not None:       # the longest they went without today (_addictions_day)
+        entry["longest_without_h"] = max(entry.get("longest_without_h", 0), round((sim_time - entry["last_used_sim_time"]) / SECONDS_PER_HOUR, 2))
     entry["last_used_sim_time"] = sim_time
     entry["last_used_tick"] = world.get("tick", 0)
     # Any fresh use resets the decay clock -- decay only resumes once
@@ -204,50 +206,17 @@ def _roll_hazards(c, world, key, tmpl):
 # soda, tea) or painkillers -- scoped to what was actually asked for
 # ("drug or alcohol"), not every substance this registry tracks.
 _DEPRESSION_INDUCING_ADDICTIONS = {"alcohol", "cocaine", "amphetamines", "ketamine", "cannabis"}
-DEPRESSION_INDUCTION_CHANCE = 0.03  # rolled each time usages cross threshold, same moment _roll_hazards() checks
 
 
-def maybe_induce_depression_from_addiction(c, key, world):
-    if key not in _DEPRESSION_INDUCING_ADDICTIONS:
-        return
-    mental_health = c.setdefault("mental_health", [])
-    if "depression" in mental_health:
-        return
-    if random.random() < DEPRESSION_INDUCTION_CHANCE:
-        mental_health.append("depression")
-
-
-def tick_addictions(world, entry=None):
-    """Hourly cadence (sim_time-gated, not a raw tick divisor -- see module
-    docstring). Called from a moderate CADENCE entry in sim_loop.py; no-ops
-    internally until a full sim-hour has actually passed."""
+def daily(world, entry=None):
+    """Once a day (core/flow.py CLOCK `addictions`): what being hooked does to them."""
     templates = world.get("definitions", {}).get("addiction_templates", {})
-    if not templates:
-        return
-    sim_time = world.get("sim_time", 0.0)
-    last_check = world.get("_addictions_last_check_sim_time")
-    if last_check is not None and sim_time - last_check < SECONDS_PER_HOUR:
-        return
-    world["_addictions_last_check_sim_time"] = sim_time
-
-    for c in world.get("characters", {}).values():
-        _addictions_hour(c, world, templates, sim_time)
+    for c in list((world.get("characters") or {}).values()):
+        if templates and c.get("alive") is not False:
+            _addictions_day(c, world, templates, world.get("sim_time", 0.0))
 
 
-def addictions_active(c, world):
-    """Has this character an addiction still counting down (core/flow.py PERCHAR `addictions`, hourly)."""
-    return bool(world.get("definitions", {}).get("addiction_templates")) and any(
-        (e or {}).get("usages", 0) > 0 for e in (c.get("addictions") or {}).values())
-
-
-def addictions_for(c, world):
-    """One hour of cravings for one character."""
-    templates = world.get("definitions", {}).get("addiction_templates", {})
-    if templates:
-        _addictions_hour(c, world, templates, world.get("sim_time", 0.0))
-
-
-def _addictions_hour(c, world, templates, sim_time):
+def _addictions_day(c, world, templates, sim_time):
     addictions = c.get("addictions")
     if not addictions:
         return
@@ -264,7 +233,7 @@ def _addictions_hour(c, world, templates, sim_time):
         last_used = entry.get("last_used_sim_time")
         if last_used is None:
             continue
-        hours_since_use = (sim_time - last_used) / SECONDS_PER_HOUR
+        hours_since_use = max((sim_time - last_used) / SECONDS_PER_HOUR, entry.pop("longest_without_h", 0))   # today
         if hours_since_use < tmpl.get("cooldown_hours", 24):
             continue
 
@@ -281,7 +250,6 @@ def _addictions_hour(c, world, templates, sim_time):
 
         if entry.get("usages", 0) >= tmpl.get("threshold", 9999):
             _roll_hazards(c, world, key, tmpl)
-            maybe_induce_depression_from_addiction(c, key, world)
             if key in _DEPRESSION_INDUCING_ADDICTIONS:
                 try:
                     from systems.detective_work import notice_substance_abuse

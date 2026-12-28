@@ -241,6 +241,9 @@ MILESTONE_WORDS = {
     "widowed": "death parted them", "affair_found": "an affair came out", "walked_in_on": "were walked in on",
     "memorable": "a night to remember", "before_sim": "before the sim began",
 }
+ENDED = {"broke_up", "separated", "divorced"}
+HAPPY = {"first_date", "first_kiss", "first_time", "together", "together_dating", "moved_in", "engaged", "married",
+         "back_together", "memorable"}
 ONCE = {"first_met", "first_noticed", "first_date", "first_kiss", "first_time", "moved_in", "engaged", "married"}
 
 
@@ -260,6 +263,9 @@ def story(world, r, kind, text, tick=None, feelings=None, once=None):
             if c and tick is None:
                 _remember(world, c, f"With {_first(world, other(r, cid))}: {MILESTONE_WORDS.get(kind, kind)} -- {text}",
                           0.6 if kind in ONCE else 0.5, [other(r, cid)])
+                from systems.meters import happened
+                happened(c, world, "breakup" if kind in ENDED else "romance_milestone" if kind in HAPPY else kind,
+                       MILESTONE_WORDS.get(kind, kind))
     return s
 
 

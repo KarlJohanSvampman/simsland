@@ -497,7 +497,7 @@ def _miss(c, world, block, why):
         m["sessions_missed"] = m.get("sessions_missed", 0) + 1
     store_memory(c, f"You missed {block.get('label')}: {why}.", importance=0.45, tags=["leisure", "missed"],
                  tick=world.get("tick", 0), source="internal")
-    strain(c, 2)
+    strain(c, 2, world, "missed_outing")
 
 
 def depart(c, world, block):

@@ -12,7 +12,8 @@ Each character has an impulse_state:
 Traits:
   high_self_control  → self_control +0.40, threshold ×1.60
   low_self_control   → self_control -0.35, threshold ×0.55
-  hot_tempered       → anger gain ×1.50, but decays faster
+  hot_tempered       → decays faster
+  Every trait's effect on how much anger is ADDED is in definitions.json (trait_templates: meter_modifiers).
 
 Pressure sources (called by other systems):
   add_anger_pressure(c, amount, source, world)
@@ -36,8 +37,7 @@ import random
 
 # ── Constants ─────────────────────────────────────────────────────────────
 OUTBURST_THRESHOLD    = 0.75    # base boilover point
-ANGER_DECAY_PER_TICK  = 0.00008 # slow natural decay
-ANGER_DECAY_FAST      = 0.00020 # hot_tempered — spikes fast, cools faster
+HOT_TEMPERED_COOLS    = 2.5     # spikes fast, cools faster
 OUTBURST_COOLDOWN     = 60 * 60 * 6   # 6 game hours between outbursts (ticks)
 SELF_CONTROL_BASE     = 0.50
 
@@ -86,31 +86,47 @@ def init_impulse_state(c):
 
 
 def sync_anger(c, world):
-    """Anger pressure cools as a lazy value of sim time (core/lazy.py): at the old per-tick rate, only while it is at
-    least 0.05 (it stops just under that, as the per-tick decay did), and not while they are away (off-grid)."""
+    """Anger pressure cools as a lazy value of sim time (core/lazy.py): what the anger meter loses, as often as it does
+    (definitions.json meter_templates.anger); not while they are away (off-grid)."""
     from core.lazy import elapsed_ticks
     imp = c.get("impulse_state")
     if not imp:
         return
     ticks = elapsed_ticks(imp, "anger", world)
-    if not ticks or c.get("is_offscreen") or c.get("off_grid"):
-        return
     p = imp.get("anger_pressure", 0.0)
-    if p < 0.05:
+    if not ticks or c.get("is_offscreen") or c.get("off_grid") or p <= 0:
         return
-    traits = set(c.get("traits", []) + c.get("personality_traits", []))
-    decay = ANGER_DECAY_FAST if "hot_tempered" in traits else ANGER_DECAY_PER_TICK
-    # the per-tick loop stepped while p >= 0.05: the first step that takes it under (an epsilon for float division)
-    steps = min(int(ticks), int((p - 0.05) / decay + 1e-9) + 1)
-    imp["anger_pressure"] = round(max(0.0, p - steps * decay), 5)
+    from systems.meters import lost
+    now, hot = world.get("tick", 0), "hot_tempered" in (c.get("traits") or []) + (c.get("personality_traits") or [])
+    imp["anger_pressure"] = round(max(0.0, p - lost("anger", world, now - ticks, now) / 100 * (HOT_TEMPERED_COOLS if hot else 1)), 5)
+
+
+def _by_traits(c, world):
+    """What their traits make of any anger added (meter_modifiers in definitions.json, systems/meters.py)."""
+    from systems.meters import modifier
+    return modifier(c, "anger", world)
+
+
+def _flared(c, imp):
+    from systems.meters import peak
+    peak(c, "anger", 100 * imp["anger_pressure"])
+
+
+def ease_anger(c, amount, world):
+    """Something took the edge off (an apology)."""
+    sync_anger(c, world)
+    imp = c.get("impulse_state")
+    if imp:
+        imp["anger_pressure"] = round(max(0.0, imp.get("anger_pressure", 0.0) - amount), 4)
 
 
 def bump_anger(c, world, amount):
-    """Add raw anger pressure (no trait scaling) -- brought up to date first, and the character's update runs next so a
+    """Add anger pressure -- brought up to date first, and the character's update runs next so a
     boilover is checked at once (brain/agent_wake.py)."""
     imp = c.setdefault("impulse_state", {})
     sync_anger(c, world)
-    imp["anger_pressure"] = min(1.0, imp.get("anger_pressure", 0) + amount)
+    imp["anger_pressure"] = min(1.0, imp.get("anger_pressure", 0) + amount * _by_traits(c, world))
+    _flared(c, imp)
     from brain import agent_wake
     agent_wake.wake(c, world, "anger")
 
@@ -122,26 +138,12 @@ def add_anger_pressure(c, amount, source, world):
     source: string label for the cause (used in event/context).
     """
     sync_anger(c, world)
-    traits = set(c.get("traits", []) + c.get("personality_traits", []))
     imp = c.setdefault("impulse_state", {
         "anger_pressure": 0.0, "self_control": SELF_CONTROL_BASE,
         "last_outburst_tick": 0,
     })
-
-    # Trait scaling
-    gain = amount
-    if "hot_tempered" in traits:
-        gain *= 1.50
-    if "aggressive" in traits:
-        gain *= 1.25
-    if "high_self_control" in traits:
-        gain *= 0.60
-    if "patient" in traits or "calm" in traits:
-        gain *= 0.70
-    if "sensitive" in traits:
-        gain *= 1.20
-
-    imp["anger_pressure"] = round(min(1.0, imp.get("anger_pressure", 0.0) + gain), 4)
+    imp["anger_pressure"] = round(min(1.0, imp.get("anger_pressure", 0.0) + amount * _by_traits(c, world)), 4)
+    _flared(c, imp)
     from brain import agent_wake          # a boilover is checked in their own update, which runs next
     agent_wake.wake(c, world, "anger")
 
@@ -384,9 +386,8 @@ def sync_anger_from_grievances(c, world):
     sync_anger(c, world)
     current = imp.get("anger_pressure", 0.0)
     if pressure_from_grievances > current:
-        imp["anger_pressure"] = round(
-            current + (pressure_from_grievances - current) * 0.05, 4
-        )
+        from systems.meters import felt
+        felt(c, world, "holding_a_grudge", (pressure_from_grievances - current) * 0.5)
 
 
 # ── Context helper ────────────────────────────────────────────────────────

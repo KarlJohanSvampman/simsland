@@ -91,6 +91,7 @@ import systems.romances  # noqa: F401 -- romantic relationships: the couple's re
 import systems.household_budget  # noqa: F401 -- the monthly savings transfer, allowances
 import systems.formal_suggestions  # noqa: F401 -- household meetings and votes
 import systems.life_plans  # noqa: F401 -- long-term plans: funding, carrying out, ideas
+import systems.meters  # noqa: F401 -- every meter, and the tags that move them
 import systems.self_pity  # noqa: F401 -- feeling sorry for themselves: what adds to it, what it does, getting help
 import systems.states  # noqa: F401 -- sad, depressed, cheerful...: what adds up to it, and the traits it lends for a while
 import systems.household_manager  # noqa: F401 -- the house on record is the one they live in
@@ -984,7 +985,7 @@ def _job_daily_finance(world, entry):
     for c in characters:
         if not c.get("alive", True):
             continue
-        home_fraction = roll_over_home_presence_day(c)
+        home_fraction = roll_over_home_presence_day(c, world)
         tick_daily_data_usage(c, world, home_fraction)
         tick_depression_effects(c, world)
         maybe_return_from_separation(c, world)
@@ -1519,15 +1520,6 @@ def _job_cookware(world, entry):
 def _job_food_aging(world, entry):
     """Scheduled job `food_aging` (was an every() block in tick()); see core/scheduler.py."""
     age_food_items(world)
-
-
-def _job_home_presence(world, entry):
-    """Scheduled job `home_presence` (was an every() block in tick()); see core/scheduler.py."""
-    characters = [c for c in world.get("characters", {}).values() if not c.get("is_workplace_npc")]
-    from systems.home_presence import tick_home_presence_sample
-    for c in characters:
-        if c.get("alive", True) and not c.get("off_grid"):
-            tick_home_presence_sample(c, world)
 
 
 def _job_body_composition(world, entry):

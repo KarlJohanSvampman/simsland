@@ -36,7 +36,8 @@ _ROLE_TRAIT_FLAVOR_COUNT = (1, 2)
 
 
 def _pick_flavor_traits(defs):
-    pool = list((defs.get("trait_templates") or {}).keys())
+    from systems.states import personality_only
+    pool = list(personality_only(defs.get("trait_templates") or {}))
     if not pool:
         return []
     n = random.randint(*_ROLE_TRAIT_FLAVOR_COUNT)

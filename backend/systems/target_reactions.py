@@ -131,7 +131,7 @@ def flag_provocation(target, world, actor, provocation_type, outcome=None, incid
         return
     # Only a reaction that rattles them costs something: a compliment or a flirt they liked doesn't.
     if label not in _CALM_REACTIONS:
-        strain(target, 1.5 if label in _MILD_REACTIONS else 4)
+        strain(target, 1.5 if label in _MILD_REACTIONS else 4, None, "rattled")
 
     top = sorted(weights.items(), key=lambda kv: -kv[1])[:2]
     if len(top) > 1 and top[1][1] >= 0.2:

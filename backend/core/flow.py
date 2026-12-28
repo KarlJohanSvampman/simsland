@@ -135,7 +135,6 @@ JOBS = [
           "diaries, stories fading, birthdays, baby routines, life comparison bookkeeping", daily=21),
     CLOCK("food_aging", "_job_food_aging", "food gets a day older", daily=40),
     CLOCK("body_composition", "_job_body_composition", "weight and fitness move a day's worth", daily=41),
-    CLOCK("home_presence", "_job_home_presence", "the hourly 'are they home' sample", hourly=46),
 
     # ── processes: time passing ────────────────────────────────────────────────────────────────────────────────────
     PROCESS("relationships", "_job_relationships", 15 * SECOND, "time spent near each other builds familiarity"),
@@ -145,8 +144,8 @@ JOBS = [
     PROCESS("conflicts", "_job_conflicts", 5 * SECOND, "an argument or fight in progress moves on"),
     DUTY("grapples", "_job_grapples", 5 * SECOND, "a grapple in progress moves on", "systems.duties:grapples_active"),
     DUTY("sports_watching", "_job_reading_2", 5 * SECOND, "games kick off (from each fixture's timer)", "systems.sports:kickoff_pending"),
-    CLOCK("agent_hourly_wake", "brain.agent_wake:_hourly",
-          "top of the hour: every character's update runs (hour-grained plans, habits, daily checks)", hourly=0),
+    CLOCK("agent_daily_wake", "brain.agent_wake:_daily",
+          "midnight: every character's update runs (a new day's plans); in between, their own timers do", daily=0),
     *[CLOCK(f"bus_slot_{m:02d}", "systems.transit:_bus_slot",
             "a bus departure is due: the bus joins its active loop (core/active_loops.py) until the trip is over",
             hourly=m * MINUTE) for m in (0, 15, 30, 45)],
@@ -188,8 +187,7 @@ JOBS = [
     PROCESS("cleanliness", "_job_cleanliness", 30 * MINUTE, "rooms get dirty: per person in them (mess_costs.json)"),
     PERCHAR("personal_mess", "systems.chores:personal_mess_for", 30 * SECOND,
             "mess bothers people; clothes get dirty", "systems.chores:personal_mess_active"),
-    PERCHAR("addictions", "systems.addictions:addictions_for", HOUR, "cravings, hourly",
-            "systems.addictions:addictions_active"),
+    CLOCK("addictions", "systems.addictions:daily", "what being hooked does: health, a dealer, someone noticing", daily=17 * HOUR),
     PROCESS("cookware", "_job_cookware", 30 * SECOND, "dinner planning and who cooks"),
     PROCESS("emergencies", "_job_arrests", 30 * SECOND, "incidents happen, are reported, responders arrive, arrests"),
     PROCESS("weather", "_job_weather", MINUTE, "the weather changes"),
@@ -241,7 +239,7 @@ JOBS = [
          "background-LLM work is submitted and collected while any is waiting (systems/bg_work.py)", "systems.bg_work:active"),
     PROCESS("movelog", "systems.movement_log:_job", 15 * SECOND, "the movement log samples where people are"),
     DUTY("convtags", "systems.conversation_archive:_service", 5 * SECOND, "archived conversations get their AI tags", "systems.duties:convtags_active"),
-    PROCESS("riftscan", "systems.rifts:on_timer", HOUR, "standing between housemates is re-read", offset=1234),
+    CLOCK("riftscan", "systems.rifts:on_timer", "standing between housemates is re-read", daily=22 * HOUR),
 ]
 
 

@@ -164,7 +164,8 @@ def claustrophobia_for(c, world):
         return
 
     state["panic"] = min(MAX_PANIC, state["panic"] + PANIC_PER_CHECK)
-    c["stress"] = min(100.0, c.get("stress", 0.0) + STRESS_PER_CHECK)
+    from systems.meters import felt
+    felt(c, world, "trapped", STRESS_PER_CHECK / 10)
 
     # Per the user's explicit ask ("remove any hardcoded speech"):
     # this used to speak a fixed canned line directly via
@@ -194,4 +195,4 @@ def claustrophobia_for(c, world):
             c, "Had a full-blown panic attack, trapped with no way out.", 0.85,
             ["panic", "claustrophobia", "trauma"], "claustrophobia", tick,
         )
-        c["stress"] = 100.0
+        felt(c, world, "panic_attack")

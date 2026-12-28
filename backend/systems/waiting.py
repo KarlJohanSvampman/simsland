@@ -196,7 +196,8 @@ def tick_waiting(c, world):
             from systems.incidental_speech import fire_incidental
             text = "Hurry up in there!" if bang_count == 1 else "Come ON, seriously?!"
             fire_incidental(c, "inform", f"*bangs on the door* {text}", world)
-            c["stress"] = min(100, c.get("stress", 0) + 4 * bang_count)
+            from systems.meters import felt
+            felt(c, world, "banged_on_the_door", bang_count)
 
             # Re-arm a fixed follow-up timer (still occupied means still
             # banging) -- the 30-min hard cap above is what actually bounds

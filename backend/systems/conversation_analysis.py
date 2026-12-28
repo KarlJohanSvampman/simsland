@@ -424,7 +424,8 @@ def apply_speech_act_analysis(
             # pre-existing gap, confirmed via analyze_message()'s body --
             # only relationship_effects/conversation_effects get a real
             # apply_*() pass).
-            listener["stress"] = min(100, listener.get("stress", 0) + 6)
+            from systems.meters import happened
+            happened(listener, world, "made_to_feel_guilty")
         else:
             # A guilt trip that doesn't land reads as manipulative rather
             # than sympathetic -- a real relationship cost, not a no-op.

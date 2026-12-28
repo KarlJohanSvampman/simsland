@@ -2590,7 +2590,7 @@ def complete_activity(
     # =====================================
 
     elif activity_type == "time_to_myself":
-        c["stress"] = max(0.0, (c.get("stress") or 0) - 10)
+        pass                                              # what it does to them: activity_templates.time_to_myself
 
     elif activity_type == "wash_up":
         b = c.setdefault("body", {})

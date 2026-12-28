@@ -116,6 +116,8 @@ def maybe_consolidate_memories(c, world):
     if tick - last < CONSOLIDATION_INTERVAL_TICKS:
         return
     c["_last_memory_consolidation_tick"] = tick
+    from systems.self_pity import live
+    live(c, world)                                        # what these did to how low they feel, before they are cleared
 
     memories = c.get("memories", [])
     # An hour the AI couldn't summarise last time is still waiting: widen the window back to it.

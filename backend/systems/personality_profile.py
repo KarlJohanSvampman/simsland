@@ -171,6 +171,8 @@ def read(c, world):
         "inspiration": _inspiration(c),
         "self_pity": _self_pity(c, world),
         "states": _states(c, world),
+        "meters": _meters(c, world), "impressions": _impressions(c, world),
+        **_skin(c, world),
         **_llm_profile_fields(c),
     }
 
@@ -179,7 +181,8 @@ def _trait_info(c, world):
     """Every trait there is, to pick from: {id: {name, polarity, description}} (none of the sexual ones for the young)."""
     from systems.character_summary import SEXUAL_TRAITS, is_minor
     young = is_minor(c)
-    return {t: {"name": d.get("name", t), "polarity": d.get("polarity"), "description": d.get("description")}
+    return {t: {"name": d.get("name", t), "polarity": d.get("polarity"), "description": d.get("description"),
+                "kind": d.get("kind", "permanent")}
             for t, d in ((world.get("definitions") or {}).get("trait_templates") or {}).items()
             if not (young and t in SEXUAL_TRAITS)}
 
@@ -189,6 +192,22 @@ def _inspiration(c):
     return view(c)
 
 
+def _meters(c, world):
+    from systems.meters import view
+    return view(c, world)
+
+
+def _skin(c, world):
+    from systems.belief_bias import skin_tone
+    from systems.meters import section
+    return {"skin_tone": skin_tone(c, world), "skin_tones": list(section(world, "skin_tones") or [])}
+
+
+def _impressions(c, world):
+    from systems.impressions import view
+    return view(c, world)
+
+
 def _states(c, world):
     from systems.states import view
     return view(c, world)
@@ -196,7 +215,7 @@ def _states(c, world):
 
 def _self_pity(c, world):
     from systems.self_pity import view
-    out, now = view(c), world.get("tick", 0)
+    out, now = view(c, world), world.get("tick", 0)
     for e in out["log"]:
         e["hours_ago"] = round(max(0, now - e.pop("tick")) / 3600, 1)
     if out["therapist"] is not None:
@@ -245,6 +264,8 @@ def update(c, world, payload, why="set by hand"):
     for f in TAG_FIELDS:
         if f in payload:
             c[f] = _clean(payload[f])
+    if payload.get("skin_tone"):
+        c["skin_tone"] = str(payload["skin_tone"])[:40]
     if "mood_traits" in payload:
         c["mood_traits"] = {str(m): _clean(v) for m, v in (payload["mood_traits"] or {}).items() if _clean(v)}
     if "llm_profile" in payload:

@@ -271,7 +271,8 @@ def _apply_exposure_consequences(c, world):
 
     # Gentle stress drift proportional to how bad it is, same shape as
     # systems/lt_needs.py's _apply_lt_frustration.
-    c["stress"] = min(100, c.get("stress", 0) + (worst - 40) * 0.01)
+    from systems.meters import felt
+    felt(c, world, "out_in_bad_weather", (worst - 40) * 0.001)
 
     if worst >= _EXPOSURE_SICKNESS_THRESHOLD:
         if random.random() < _EXPOSURE_SICKNESS_CHANCE_PER_TICK:

@@ -301,7 +301,36 @@ _CHARACTER_KEYED_CONTAINERS = {
 }
 
 
-def _scrub_leftovers_after_wipe(world):
+# ... and what the running world still held of them on 2026-12-28 (40 places, 14 MB of old conversations): emptied, whatever
+# kind of container each is. Lazily rebuilt by the systems they belong to.
+_ALL_ABOUT_CHARACTERS = (
+    "_bathroom_done", "_bathroom_used", "_bg_work", "_conv_health", "_conv_loops", "_conv_tag_queue", "_intent_check", "_known_char_ids",
+    "_perchar_members", "_personal_space", "_return_mode_cache", "_spies", "_talk_recent", "_talk_stats", "active_sex_locations",
+    "activity_clashes", "arguments", "conditional_demands", "confrontations", "conversation_archive", "conversation_reach_log",
+    "cpl_dedupe", "cpl_requests", "darknet_listings", "deliveries", "emails", "fight_log", "formal_suggestions", "game_sessions", "grapples",
+    "household_processes", "intercourse_sessions", "leisure_events", "leisure_groups", "marketplace_listings", "message_queue",
+    "messages", "micro_request_queue", "mind_shared", "notes", "pending_contract_proposals", "pending_effects", "pending_payouts",
+    "pending_scripts", "pi_assignments", "police_reports", "projects", "romances", "room_passes", "scripted_conversations",
+    "social_issues", "speech_queue", "surveillance_feeds", "talk_scripts", "threads", "trade_appointments", "trades", "used_condoms",
+    "walkouts",
+)
+
+
+def _backup_before_wipe(sim_id, world):
+    """The whole world as it was, next to its definitions: simulations/<sim>/backups/. The name, or an error that stops the wipe."""
+    import gzip
+    import json
+    import time as _time
+    from core.definitions import BASE
+    folder = BASE / sim_id / "backups"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"world_before_reset_{_time.strftime('%Y%m%d_%H%M%S')}.json.gz"
+    with gzip.open(path, "wt", encoding="utf-8", compresslevel=5) as f:
+        json.dump({k: v for k, v in world.items() if k not in ("definitions", "_dirty")}, f, default=str)
+    return path.name
+
+
+def _scrub_leftovers_after_wipe(world, removed_ids=()):
     """Called by reset_characters once every character and household is gone.
 
     The original reset only dealt with characters, households, building owners, a
@@ -321,10 +350,13 @@ def _scrub_leftovers_after_wipe(world):
     for key, kind in _CHARACTER_KEYED_CONTAINERS.items():
         if key in world:
             world[key] = kind()
+    for key in _ALL_ABOUT_CHARACTERS:
+        if isinstance(world.get(key), (dict, list)):
+            world[key] = type(world[key])()
     for key in [k for k in world if k.startswith("_") and k.endswith("_sessions")]:
         world[key] = {}      # per-character LLM session caches
     # character-owned timers ("body:<id>", ...); the recurring jobs have no ":" in their owner
-    world["timers"] = [t for t in world.get("timers", []) if ":" not in t.get("owner", "")]
+    world["timers"] = [t for t in world.get("timers", []) if ":" not in t.get("owner", "") and t.get("key", "recurring") == "recurring"]
 
     for prop in world.get("props", []):
         for holder in [prop] + list(prop.get("anchors") or []):
@@ -357,6 +389,12 @@ def _scrub_leftovers_after_wipe(world):
     for company in (world.get("companies") or {}).values():
         company["employee_ids"] = []
         company["boss_id"] = None
+
+    placed = world.get("placed_items")
+    if isinstance(placed, dict) and removed_ids:                          # litter and the like: by whom doesn't matter any more
+        for item in placed.values():
+            for k in [k for k, v in item.items() if isinstance(v, str) and v in removed_ids]:
+                item[k] = None
 
     def _clear_rosters(node):
         if isinstance(node, dict):
@@ -392,7 +430,8 @@ def reset_characters(sim_id: str = DEFAULT_SIM_ID):
     characters they named were gone)."""
     with world_lock():
         world = load_world(sim_id)
-        removed_ids = set(world["characters"].keys())
+        backup = _backup_before_wipe(sim_id, world)        # first: if it can't be written, nothing is wiped
+        removed_ids = set(world["characters"].keys()) | set(world["households"].keys())
         world["characters"] = {}
         world["households"] = {}
         for building in world.get("buildings", []):
@@ -444,7 +483,7 @@ def reset_characters(sim_id: str = DEFAULT_SIM_ID):
                 if anchor.get("occupied_by"):
                     anchor["occupied_by"] = None
 
-        _scrub_leftovers_after_wipe(world)
+        _scrub_leftovers_after_wipe(world, removed_ids)
 
         save_world(sim_id, world)
 
@@ -467,6 +506,34 @@ def reset_characters(sim_id: str = DEFAULT_SIM_ID):
     except Exception:
         pass
 
+    return {"ok": True, "backup": backup}
+
+
+@router.post("/restore_backup")
+@command("admin.restore_backup", entities="world")
+def restore_backup(payload: dict, sim_id: str = DEFAULT_SIM_ID):
+    """Undo a reset: put back a world saved by reset_characters. payload: {"name": "world_before_reset_....json.gz"}"""
+    import gzip
+    import json
+    from core.definitions import BASE
+    name = str((payload or {}).get("name") or "")
+    path = BASE / sim_id / "backups" / name
+    if "/" in name or "\\" in name or not name.startswith("world_before_reset_") or not path.exists():
+        return {"ok": False, "error": "no such backup"}
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        old = json.load(f)
+    with world_lock():
+        world = load_world(sim_id)
+        for k in [k for k in world if k not in old and k != "definitions"]:
+            del world[k]
+        world.update(old)
+        save_world(sim_id, world)
+    try:
+        from main import _clients
+        for client in _clients:
+            client["needs_full"] = True
+    except Exception:
+        pass
     return {"ok": True}
 
 

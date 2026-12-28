@@ -83,6 +83,8 @@ def _ctx_block(ctx):
 async def _tag(transcript, people, earlier, ctx=None):
     earlier_txt = "\n".join(f"- {e['id']}: {e.get('subject') or '(untagged)'} ({e.get('when', '')})" for e in earlier) \
         or "(none)"
+    matter = (ctx or {}).get("tags_that_matter")
+    matter = f"; and any of these that it was really about: {', '.join(matter)}" if matter else ""
     prompt = f"""
 The conversation, between {', '.join(people)} (the first speaker started it):
 {transcript}
@@ -96,7 +98,7 @@ Already on record between them:
 Describe it. STRICT JSON with exactly these keys:
 {{"subject": <3-8 words: what it was about>,
   "opening": <what the first speaker opened with, one of: {", ".join(OPENINGS)}>,
-  "tags": <2-5 short lowercase topic tags>,
+  "tags": <2-5 short lowercase topic tags{matter}>,
   "interaction_tags": <1-4 of: {", ".join(INTERACTION_TAGS)}>,
   "tone": <one of: {", ".join(TONES)}>,
   "relates_to": <the id of the earlier conversation it continues or refers back to, or null>,
@@ -202,7 +204,7 @@ def _clean(data, earlier_ids, ctx):
     contract_ids = {k["id"] for k in ctx.get("contracts") or []}
     rumour_ids = {r["id"] for r in ctx.get("rumours") or []}
     opening = str(data.get("opening") or "").strip().lower().replace(" ", "_")
-    tags = [str(t).strip().lower()[:30] for t in (data.get("tags") or []) if str(t).strip()][:5]
+    tags = [str(t).strip().lower()[:30] for t in (data.get("tags") or []) if str(t).strip()][:9]
     itags = [t for t in (str(x).strip().lower() for x in data.get("interaction_tags") or []) if t in INTERACTION_TAGS][:4]
     tone = str(data.get("tone") or "").strip().lower()
 

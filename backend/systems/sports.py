@@ -6,7 +6,7 @@ see sports_teams in definitions.json) and local-league players (invented
 per-simulation clubs, see world["local_teams"]).
 
 Team assignment happens the moment a character picks up a matching
-hobby_templates entry (one tagged sports_role="supporter"/"player") --
+hobby_templates entry (one happened sports_role="supporter"/"player") --
 see sync_sports_hobbies(), called from both character_gen.py's initial
 hobby pick and hobbies.py::assign_hobbies()'s runtime path.
 
@@ -128,7 +128,7 @@ def assign_local_team(c, sport, world):
 
 def sync_sports_hobbies(c, world):
     """
-    Scan this character's current hobbies for any sports-tagged entry
+    Scan this character's current hobbies for any sports-happened entry
     (sports_role="supporter"|"player") and assign the matching team if not
     already assigned. Safe to call repeatedly -- both assignment functions
     are idempotent, so this can run on generation AND every time hobbies
@@ -480,7 +480,8 @@ def _apply_offscreen_mood(world, sport, scope, fx):
         my_score, opp_score = (result["home"], result["away"]) if my_team == home else (result["away"], result["home"])
         delta = OFFSCREEN_WIN_STRESS if my_score > opp_score else OFFSCREEN_LOSS_STRESS if my_score < opp_score else 0.0
         if delta:
-            c["stress"] = max(0.0, min(100.0, c.get("stress", 0.0) + delta))
+            from systems.meters import happened
+            happened(c, world, "team_won" if my_score > opp_score else "team_lost", f"{my_team}: {my_score}-{opp_score}")
 
 
 def _maybe_rival_conflict(world, sport, scope, fx):

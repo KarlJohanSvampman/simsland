@@ -389,7 +389,7 @@ def _others_hear(c, world, music):
         if g in f["music"]["genres"] or music.get("id") in f["music"]["artists"]:
             line = f"{first} put on {music['name']} -- you like this."
         elif g in f["music"]["dislikes"]:
-            strain(o, 0.5)
+            strain(o, 0.5, world, "awful_music")
             line = f"{first} put on {music['name']} ({g.replace('_', ' ')}) -- you can't stand it."
         else:
             line = f"{first} put on some music ({music['name']})."

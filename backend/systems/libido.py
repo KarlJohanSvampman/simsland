@@ -47,15 +47,16 @@ RELEASED_BELOW          = 0.40
 # it should stack up as sexual tension every time such urges go unmet, and with each time it gets more a need for
 # sexual release rather than intimacy") ────────────────────────────────────────────────────────────────────────────
 #
-#   state["tension"]      0-1, builds every sim hour for every adult, faster with a high libido (and during a spike);
+#   state["tension"]      the "libido" meter (systems/meters.py shows it as 1-100; the user, 2026-12-28: "change whatever
+#                         we do atm to be the same sort of meter"): its points an hour are in meter_templates, and traits,
+#                         impressions and activities move it like any other. Kept here as 0-1. Builds every sim hour for every adult, faster with a high libido (and during a spike);
 #                         released by sex (to 0) or masturbation (nearly 0). Past SEEK_RELEASE_THRESHOLD they want it
 #                         dealt with: the "Relieve Sexual Tension" intention (partner, booty call, alone and private).
 #   state["unmet_days"]   days in a row that ended with the urge there and nothing done about it -- each one stacks
 #                         more tension on (UNMET_DAY_BONUS) and tips what they want from closeness toward release.
 #   release_share(c)      0-1: how much of it is about release rather than intimacy (grows with unmet_days). Sex meets
 #                         both; masturbation meets the intimacy need too once it's mostly about release.
-TENSION_PER_DAY_MIN     = 0.30     # libido 0: a bit under two days to wanting it
-TENSION_PER_DAY_LIBIDO  = 0.50     # + this x libido (libido 0.5: 0.55/day -- about a day)
+PER_HOUR                = 2.3      # if meter_templates has none: points an hour for someone average (55 a day)
 SPIKE_TENSION_FACTOR    = 2.0      # a "hornier than usual" spell doubles the build-up
 UNMET_DAY_BONUS         = 0.10     # each day that ends unmet stacks this much on top
 SOLO_LEFTOVER           = 0.05     # masturbation takes the edge off, not quite all of it
@@ -108,11 +109,24 @@ def release_share(c):
     return round(max(0.0, min(1.0, 0.2 + 0.2 * days + tilt)), 2)
 
 
-def tension_rate_per_day(c):
+def add_points(c, by, world=None):
+    """Points (0-100) on the libido meter (systems/meters.py::add, which has counted their traits)."""
+    if not is_adult(c):
+        return
+    state = ensure_libido_state(c)
+    state["tension"] = round(max(0.0, min(1.0, tension(c) + by / 100)), 4)
+    if state["tension"] >= SEEK_RELEASE_THRESHOLD:
+        state["_look_at"] = None                          # looked at right away
+
+
+def tension_rate_per_day(c, world=None):
     lib = max(0.0, min(1.0, (c.get("attraction_profile") or {}).get("libido", 0.5)))
-    rate = TENSION_PER_DAY_MIN + TENSION_PER_DAY_LIBIDO * lib
-    from systems.romance_intimacy import drive_factor    # mood: stress, sadness, tiredness slow it; a good mood speeds it
-    return rate * (SPIKE_TENSION_FACTOR if is_spiking(c) else 1.0) * drive_factor(c, None)
+    from systems.meters import meters, modifier
+    per_hour = (meters(world).get("libido") or {}).get("per_hour") or {}
+    asleep = (c.get("activity") or {}).get("type") in ("sleep", "nap")
+    rate = float(per_hour.get("asleep" if asleep and "asleep" in per_hour else "awake", PER_HOUR)) * 24 / 100
+    rate *= (0.30 + 0.50 * lib) / 0.55 * modifier(c, "libido", world)       # the person they are, then their traits
+    return rate * (SPIKE_TENSION_FACTOR if is_spiking(c) else 1.0)
 
 
 def tick_libido(world, entry=None):
@@ -172,7 +186,7 @@ def _libido_step(c, world, day_key, tick):
     last = state.get("_tension_tick")
     if last is not None and tick > last:
         days = min(1.0, (tick - last) / TICKS_PER_DAY)
-        state["tension"] = round(min(1.0, state["tension"] + days * tension_rate_per_day(c)), 4)
+        state["tension"] = round(min(1.0, state["tension"] + days * tension_rate_per_day(c, world)), 4)
     state["_tension_tick"] = tick
     try:
         from core.clock import now_ts
@@ -235,7 +249,8 @@ def note_denied(c, world):
     watches."""
     state = ensure_libido_state(c)
     state["denied_count"] = state.get("denied_count", 0) + 1
-    c["stress"] = min(100.0, c.get("stress", 0.0) + DENIAL_STRESS_DELTA)
+    from systems.meters import felt
+    felt(c, world, "turned_down_tonight")
 
 
 def note_released(c, world, how="sex"):

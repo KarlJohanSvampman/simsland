@@ -260,37 +260,4 @@ def update_attention(
         "focus"
     )
 
-    if focus:
-
-        key = focus.get(
-            "key",
-            ""
-        )
-
-        if key.startswith(
-            "person:"
-        ):
-
-            pid = key.split(":")[1]
-
-            rel = c.get(
-                "social",
-                {}
-            ).get(
-                pid,
-                {}
-            )
-
-            if rel.get(
-                "tension",
-                0
-            ) > 0.7:
-
-                c["stress"] = min(
-                    1,
-                    c.get(
-                        "stress",
-                        0
-                    ) + 0.01
-                )
     select_attention_focus(c)

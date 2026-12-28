@@ -812,13 +812,14 @@ def apply_effect(c, world, v, service):
             diagnosed(world, c)
         except Exception as exc:                          # noqa: BLE001
             print(f"[venues] sti: {exc!r}")
+    from systems.meters import felt
     if eff == "medical_full":
         hs["doctor_visits_needed"] = 0
-        c["stress"] = max(0, (c.get("stress") or 0) - 15)
+        felt(c, world, "seen_to_properly")
         return "You've been seen to properly."
     if eff == "medical":
         hs["doctor_visits_needed"] = max(0, (hs.get("doctor_visits_needed") or 0) - 1)
-        c["stress"] = max(0, (c.get("stress") or 0) - 5)
+        felt(c, world, "seen_by_a_doctor")
         return "The doctor had a look at you."
     if eff == "prescription":
         return _give(c, world, service.get("gives") or "pain_medication")
@@ -837,7 +838,7 @@ def apply_effect(c, world, v, service):
     if eff == "mail":
         return None
     if eff == "adult_service":
-        c["stress"] = max(0, (c.get("stress") or 0) - 15)
+        felt(c, world, "adult_service")
         return None
     return None
 

@@ -367,12 +367,13 @@ def interrupt(world, sess, a, b, intruder):
         print(f"[encounters] story: {exc!r}")
     try:
         from systems.libido import ensure_libido_state, note_denied
+        from systems.meters import felt
         for c in (a, b):
             st = ensure_libido_state(c)
-            st["tension"] = round(min(1.0, float(st.get("tension") or 0) + 0.15), 3)
+            felt(c, world, "stopped_halfway")
             st["unmet_days"] = int(st.get("unmet_days") or 0) + 1
             note_denied(c, world)
-            strain(c, 3)
+            strain(c, 3, world, "interrupted")
     except Exception as exc:                              # noqa: BLE001
         print(f"[encounters] frustration: {exc!r}")
     for c in (a, b):
@@ -383,7 +384,7 @@ def interrupt(world, sess, a, b, intruder):
                             f"So embarrassing -- and we had to stop.", [intruder["id"], (b if c is a else a)["id"]])
     _tell(intruder, f"You walked in on {a.get('name')} and {b.get('name')} having sex. You back out at once.")
     _remember(world, intruder, f"I walked in on {a.get('name')} and {b.get('name')} having sex.", [a["id"], b["id"]], 0.7)
-    strain(intruder, 3)
+    strain(intruder, 3, world, "interrupted")
     try:
         from brain.cognition_scheduler import wake_character
         wake_character(intruder, world, "heard_notable",

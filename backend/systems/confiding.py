@@ -25,6 +25,7 @@ this round doesn't otherwise touch. This is the "jumps on the first
 opportunity" behavior at a daily grain rather than a per-tick one.
 """
 
+from systems.meters import felt
 import random
 
 from brain.memory import store_memory
@@ -193,14 +194,14 @@ def _do_confide(c, confidant, mem, world):
         approves = bool(result.get("approves")) if result else True
 
         if approves:
-            c["stress"] = max(0.0, c.get("stress", 0.0) - STRESS_RELIEF_VALIDATED)
+            felt(c, world, "confided", STRESS_RELIEF_VALIDATED / 10)
             rel["trust"] = min(100, rel.get("trust", 0) + 4)
             rel["comfort"] = min(100, rel.get("comfort", 0) + 3)
         else:
-            c["stress"] = max(0.0, c.get("stress", 0.0) - STRESS_RELIEF_UNVALIDATED)
+            felt(c, world, "confided", STRESS_RELIEF_UNVALIDATED / 10)
             rel["comfort"] = min(100, rel.get("comfort", 0) + 1)
     else:
-        c["stress"] = max(0.0, c.get("stress", 0.0) - STRESS_RELIEF_COMFORTED)
+        felt(c, world, "confided", STRESS_RELIEF_COMFORTED / 10)
         rel["comfort"] = min(100, rel.get("comfort", 0) + 6)
         rel["trust"] = min(100, rel.get("trust", 0) + 2)
 

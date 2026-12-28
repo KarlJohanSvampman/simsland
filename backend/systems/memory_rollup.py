@@ -134,4 +134,4 @@ def _job(world, timer=None):
                 print(f"[memory_rollup] {c.get('id')}: {exc!r}")
 
 
-scheduler.register_recurring("memory_rollup", _job, 3600, 600)    # a length check most of the time
+scheduler.register_daily("memory_rollup", _job, at=3 * 3600)

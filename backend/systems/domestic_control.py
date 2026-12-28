@@ -392,7 +392,8 @@ def on_abuse_revealed(abuser_id, victim_id, world):
         if knows_victim and c.get("relationships", {}).get(victim_id, {}).get("trust", 0) >= 55:
             anger *= 1.60   # close friend of victim
 
-        add_anger_pressure(c, anger, "witnessed_domestic_abuse", world)
+        from systems.meters import felt
+        felt(c, world, "witnessed_domestic_abuse", 10 * anger)
 
         # Grievance against abuser
         from systems.grievances import add_grievance
@@ -1255,8 +1256,8 @@ def _apply_affair_humiliation(controller, partner, world):
 
     # Anger pressure on partner — may boil over eventually
     try:
-        from systems.impulse import add_anger_pressure
-        add_anger_pressure(partner, 0.25, "affair_humiliation", world)
+        from systems.meters import felt
+        felt(partner, world, "affair_humiliation")
     except Exception:
         pass
 

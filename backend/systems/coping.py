@@ -11,7 +11,7 @@ DISTRESS (0-1): the worst of how bad a mental condition is (systems/work_attenda
 SUSCEPTIBILITY (0.05-1): traits that make it likelier (impulsive, reckless, anxious...) or less likely (disciplined,
   health-conscious, devout...), already using something, someone at home who does.
 
-PICKING UP A HABIT -- every few hours, with a chance growing with both: they start. Cigarettes or drink first (legal --
+PICKING UP A HABIT -- once a day, with a chance growing with both: they start. Cigarettes or drink first (legal --
   18+ / 21+); the dealer's cannabis only when it's bad; cocaine or pills only when it's very bad and they already use.
   It becomes something they want (an intention naming where to get it: "visit_place convenience store | Pack of
   Cigarettes") and a want for shopping trips (systems/wants.py).
@@ -30,8 +30,9 @@ OWNER = "coping"
 # c["substance_habits"] until 2026-12-15 (moved over by addictions.migrate). c["habits"] is the activity-habit learner's.
 SWEEP_S = 2 * 3600
 START_AT = 0.4                    # distress below this: no new habit
-START_RATE = 0.05                 # x how far past START_AT (0-1) x susceptibility, per 2-hour sweep (12 a day):
-                                  # at the worst, ~25% a day for an average person
+START_RATE = 0.45                 # x how far past START_AT (0-1) x susceptibility, once a day: at the worst, ~22% for
+                                  # an average person
+START_CHECK_AT = 20 * 3600
 USE_AT = 0.45                     # distress (or craving) at which carrying it becomes "I could use one"
 
 # key -> how it's got and used
@@ -278,11 +279,21 @@ def sweep(world, entry=None):
             continue
         try:
             _migrate(c, world)
-            maybe_start(c, world)
             restock(c, world)
             maybe_use(c, world)
         except Exception as exc:                         # noqa: BLE001
             print(f"[coping] {c.get('id')}: {exc!r}")
 
 
+def daily(world, entry=None):
+    for c in list((world.get("characters") or {}).values()):
+        if c.get("alive") is False:
+            continue
+        try:
+            maybe_start(c, world)
+        except Exception as exc:                         # noqa: BLE001
+            print(f"[coping] {c.get('id')}: {exc!r}")
+
+
 _scheduler.register_recurring(OWNER, sweep, SWEEP_S, offset=7)
+_scheduler.register_daily("coping_habit", daily, at=START_CHECK_AT)

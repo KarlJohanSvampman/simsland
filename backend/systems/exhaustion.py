@@ -110,9 +110,7 @@ def should_wake_for_duty(c, world):
 # ---- what it does to them ------------------------------------------------------------------------------------------------------------
 
 def _apply_strain(c, world, s):
-    c["stress"] = min(100, (c.get("stress") or 0) + 1.5 * s)
-    from systems.impulse import add_anger_pressure
-    add_anger_pressure(c, 0.004 * s, "exhaustion", world)
+    # (what lost sleep does to the meters: definitions.json need_templates.sleep)
     c["_strained_at"] = world.get("tick", 0)
 
 
@@ -125,9 +123,8 @@ def _maybe_slip(c, world, s):
     if random.random() >= SLIP_CHANCE_PER_MINUTE * s:
         return
     what = random.choice(SLIPS)
-    c["stress"] = min(100, (c.get("stress") or 0) + 4)
-    from systems.impulse import add_anger_pressure
-    add_anger_pressure(c, 0.02, "own_mistake", world)
+    from systems.meters import felt
+    felt(c, world, "own_mistake", 1, what)
     c["_last_slip_tick"] = world.get("tick", 0)
     try:
         from brain.memory import store_memory
@@ -205,9 +202,8 @@ def _offer(c, helper, world, count):
     c["_rest_offer"] = {"by": helper["id"], "tick": tick, "count": count, "decide_at": tick + random.randint(*DECIDE_AFTER)}
     _say(helper, world, random.choice(OFFERS).format(what=_what(c, world)), c["id"], act="offer", intent={"valence": "help"})
     _say(c, world, random.choice(RETORTS), helper["id"], act="retort")
-    from systems.impulse import add_anger_pressure
-    add_anger_pressure(c, 0.05, "told_to_calm_down", world)               # being told to calm down does not calm anyone down
-    c["stress"] = min(100, (c.get("stress") or 0) + 4)
+    from systems.meters import felt
+    felt(c, world, "told_to_calm_down")                   # being told to calm down does not calm anyone down
 
 
 def _decide(c, helper, world):

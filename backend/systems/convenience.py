@@ -94,7 +94,8 @@ def disrupt_convenience(c, category, world, cause=None, event_type=None):
     conv["established"] = False
     conv["disrupted_count"] = conv.get("disrupted_count", 0) + 1
     conv["frustration"] = min(1.0, conv.get("frustration", 0.0) + DISRUPT_FRUSTRATION_DELTA)
-    c["stress"] = min(100.0, c.get("stress", 0.0) + DISRUPT_STRESS_DELTA)
+    from systems.meters import felt
+    felt(c, world, "routine_upset", DISRUPT_STRESS_DELTA / 10)
 
     if cause and event_type and cause in world.get("characters", {}):
         from systems.grievances import add_grievance

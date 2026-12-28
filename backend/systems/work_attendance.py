@@ -410,7 +410,8 @@ def dismiss(c, world, why):
     jobs.clear_job(c, world)
     _remember(c, world, f"I was fired: {why}.", ["job", "fired", "stress"], importance=0.9,
               people=[boss["id"]] if boss else None)
-    c["stress"] = min(100.0, (c.get("stress") or 0) + 30)
+    from systems.meters import felt
+    felt(c, world, "lost_income")
     _drop_reviews(c)
     try:
         from core.event_bus import emit
@@ -549,8 +550,8 @@ def _promote_or_raise(c, world, rng):
 # ── mental illness and addiction escalating ─────────────────────────────────────────────────────────────────────────
 
 def escalate(c, world, rng=random):
-    """Once a day: each mental condition gets worse with stress and heavy drinking/drug use, better with treatment;
-    heavy use can bring on depression (downers) or anxiety (stimulants)."""
+    """Once a day: each mental condition gets worse with stress and heavy drinking/drug use, better with treatment. What
+    heavy use does to someone without one is a state of mind (systems/states.py), not a new illness."""
     sev_map = c.setdefault("mental_severity", {})
     heavy = [k for k in (c.get("addictions") or {}) if k in DEPRESSANTS and _craving(c, k, world) >= 0.5]
     stress = float(c.get("stress") or 0)
@@ -566,13 +567,6 @@ def escalate(c, world, rng=random):
             d -= 0.04
         d += (base - sev) * 0.05                               # drifts back toward its usual level
         sev_map[cond] = round(max(0.0, min(1.0, sev + d)), 3)
-    for k in heavy:
-        cond = "anxiety_disorder" if k in STIMULANTS else "depression"
-        if cond not in (c.get("mental_health") or []) and rng.random() < 0.01 + 0.04 * _craving(c, k, world):
-            c.setdefault("mental_health", []).append(cond)
-            sev_map[cond] = 0.4
-            _remember(c, world, f"I've been feeling worse and worse lately -- the {k.replace('_', ' ')} isn't helping.",
-                      ["health", "mental"], importance=0.5)
 
 
 def prompt_lines(c, world):

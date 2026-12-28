@@ -80,7 +80,8 @@ def generate_offense_rationalization(offender, world, incident):
     )
 
     offender["_guilt_paranoia"] = min(100.0, offender.get("_guilt_paranoia", 0.0) + _GUILT_PARANOIA_INCIDENT_BUMP)
-    offender["stress"] = min(100.0, offender.get("stress", 0.0) + _GUILT_STRESS_BUMP)
+    from systems.meters import felt
+    felt(offender, world, "guilt", _GUILT_STRESS_BUMP / 10)
 
 
 def decay_guilt_paranoia(c):

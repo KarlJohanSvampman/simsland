@@ -64,7 +64,7 @@ check("B: a single parent of 42 is behind, not far behind", S.milestone_status(w
 conf = dict(old, id="conf", traits=["conformist"]); non = dict(old, id="non", traits=["nonconformist"])
 for x in (conf, non):
     x["social_script"] = {"_rolled": True}
-    for _ in range(48):
+    for _ in range(2):                       # once a day
         S.refresh(w, x)
 check("C: behind in life -> hopelessness rises", conf["social_script"]["hopelessness"] > 0.3, conf["social_script"])
 check("C: a conformist more than a non-conformist",
