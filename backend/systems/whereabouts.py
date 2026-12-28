@@ -15,7 +15,7 @@ contact["_pending_relay_messages"] = [{"to", "from", "message", "tick"}]
 the target (deliver_pending_relays()), not resolved instantly.
 """
 
-import random
+from systems.build_up import builds
 
 REGULAR_CONTACT_FAMILIARITY  = 40
 REGULAR_CONTACT_INTERACTIONS = 5
@@ -126,7 +126,7 @@ def check_ask_whereabouts(c, world):
     tick = world.get("tick", 0)
     if tick - last < RELAY_COOLDOWN_TICKS:
         return False
-    if random.random() >= ASK_WHEREABOUTS_CHANCE:
+    if not builds(c, f"asks_after:{target_id}", ASK_WHEREABOUTS_CHANCE):
         return False
 
     contact = world.get("characters", {}).get(candidate_id)

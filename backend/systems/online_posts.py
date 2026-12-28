@@ -22,9 +22,9 @@ then those by people they know), when they like or comment on a post, and by cha
 about them comes across it at DISCOVER_CHANCE per check (someone sends them the link, they see it in passing).
 """
 
-import random
 
 from core.event_bus import emit, subscribe
+from systems.build_up import builds
 
 HOUR = 3600
 POST_LIFETIME_TICKS = 72 * HOUR
@@ -147,7 +147,7 @@ def tick_post_discovery(world):
             if (not subject or sid in remark["delivered"] or subject.get("alive") is False or subject.get("off_grid")
                     or (subject.get("activity") or {}).get("type") == "sleep"):
                 continue
-            if random.random() < DISCOVER_CHANCE:
+            if builds(subject, "sees_what_is_posted", DISCOVER_CHANCE):
                 view_post(subject, world, post["id"])
 
 

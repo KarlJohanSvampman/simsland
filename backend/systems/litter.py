@@ -234,7 +234,7 @@ def on_activity_finished(data, world, rng=random):
     for kind, p in kinds:
         if kind == "toy" and float(c.get("age") or 30) >= 13:
             continue
-        if rng.random() < min(0.95, p * scale):
+        if builds(c, f"leaves:{kind}", min(0.95, p * scale)):
             item = place(world, c, kind)
             if kind in AWAY_KINDS:
                 item["owner_id"] = c.get("id")

@@ -19,6 +19,7 @@ import re
 
 from llm.llm_client import call_llm_safe
 from llm.llm_gate import run_llm_call, PRIORITY_BACKGROUND
+from systems.build_up import builds, pick
 
 MIN_LINES = 1           # fewer new lines than this and the answer is not used
 MAX_LINES = 16
@@ -139,7 +140,7 @@ def _humour(c, rng=None):
         return ""
     traits = {str(t).lower() for t in list(c.get("traits") or []) + list(c.get("personality_traits") or [])}
     chance = 0.45 + 0.15 * len(traits & FUNNY)
-    if rng.random() >= min(0.9, chance):
+    if not builds(c, "jokes", min(0.9, chance)):
         return ""
     try:
         age = float(c.get("age") or 30)

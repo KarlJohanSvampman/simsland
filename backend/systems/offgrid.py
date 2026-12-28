@@ -323,6 +323,21 @@ _JAIL_SITUATIONAL_HOOKS = [
 ]
 
 
+def _in_jail(c):
+    """How they carry themselves in there: by temper and nature."""
+    t = {str(x).lower() for x in (c.get("traits") or []) + (c.get("personality_traits") or [])}
+    anger = float((c.get("impulse_state") or {}).get("anger_pressure") or 0)
+    if anger >= 0.6 or t & {"aggressive", "hot_headed", "hotheaded", "violent"}:
+        return _JAIL_SITUATIONAL_HOOKS[3 if anger >= 0.8 else 0]
+    if t & {"rebellious", "defiant", "stubborn"}:
+        return _JAIL_SITUATIONAL_HOOKS[2]
+    if t & {"kind", "generous", "helpful", "empathetic", "compassionate"}:
+        return _JAIL_SITUATIONAL_HOOKS[4]
+    if t & {"outgoing", "extroverted", "charming", "charismatic", "friendly"}:
+        return _JAIL_SITUATIONAL_HOOKS[1]
+    return _JAIL_SITUATIONAL_HOOKS[5]
+
+
 def _find_fellow_inmates(c, world, limit=2):
     """Best-effort 'who else is in jail right now' proxy -- there is no real
     jail/facility model in this codebase (c["legal"] tracks only status/
@@ -348,7 +363,7 @@ def _jail_details(c, world, reason, normalcy):
         "fellow_inmates": _find_fellow_inmates(c, world),
     }
     if normalcy != "normal":
-        details["situational_hook"] = random.choice(_JAIL_SITUATIONAL_HOOKS)
+        details["situational_hook"] = _in_jail(c)
     return details
 
 
@@ -1434,10 +1449,10 @@ def _story(c, world, reason):
         if random.random() > env.get("traffic_safety", .7):
             parts.append("was delayed by a traffic scare")
             emotion = "annoyed"; impact["stress"] += 5; tags += ["traffic"]
-        if random.random() > env.get("health_quality", .7):
+        if ((c.get("body") or {}).get("sickness") or 0) >= 30 or (c.get("health_state") or {}).get("active_conditions"):
             parts.append("felt unwell while out")
             emotion = "sad"; impact["stress"] += 4; tags += ["health"]
-        if reason == "shopping" and random.random() < env.get("cost_of_living_index", 1) - .7:
+        if reason == "shopping" and env.get("cost_of_living_index", 1) >= 1.15:
             parts.append("was shocked by high prices")
             emotion = "annoyed"; impact["stress"] += 5; tags += ["money", "cost_of_living"]
         if not parts:

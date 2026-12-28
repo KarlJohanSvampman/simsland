@@ -23,6 +23,7 @@ them (get_child_whereabouts_summary's own current_caretaker).
 """
 
 import random
+from systems.build_up import builds
 
 
 def _current_day_key(world):
@@ -225,7 +226,7 @@ def tick_dependent_checks(parent, world):
         timers[cid] = _roll_next_check_tick(world, child.get("age"))
 
         skip_chance = _MAX_SKIP_CHANCE * _age_scale(child.get("age"))
-        if random.random() < skip_chance:
+        if builds(parent, f"forgets_to_check:{cid}", skip_chance):
             continue  # this cycle's check is skipped -- timer already reset above
 
         summary = get_child_whereabouts_summary(parent, child, world)

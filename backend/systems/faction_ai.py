@@ -32,8 +32,8 @@ Each member also gets:
     c["faction_memberships"] = [{"faction_id": ..., "role": ..., "joined_tick": ...}]
 """
 
-import random
 import uuid
+from systems.build_up import builds
 
 
 # ---------------------------------------------------------------------------
@@ -172,7 +172,7 @@ def apply_faction_influence(world):
             from systems.reputation import _regress
             for key in ("public", "among_rivals", "among_allies"):
                 if key in rep:
-                    rep[key] = _regress(rep[key], random.uniform(-0.001, 0.001))
+                    rep[key] = _regress(rep[key], 0)
 
 
 # ---------------------------------------------------------------------------
@@ -203,7 +203,7 @@ def process_rival_tensions(world):
                     .get("rival_types", [])
                 )
             )
-            if are_rivals and random.random() < 0.01:
+            if are_rivals and builds(f1, f"friction:{f2.get('id')}", 0.01):
                 # Small notoriety bump from territory friction
                 f1["reputation"]["notoriety"] = min(1, f1["reputation"].get("notoriety",0) + 0.01)
                 f2["reputation"]["notoriety"] = min(1, f2["reputation"].get("notoriety",0) + 0.01)

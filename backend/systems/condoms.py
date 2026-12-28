@@ -17,6 +17,7 @@ found"; the user, 2026-12-11): bought, kept, used up, and a used one left behind
 """
 
 import random
+from systems.build_up import builds, leans
 
 TEMPLATE = "condoms"
 PACK_USES = 12
@@ -141,7 +142,7 @@ def leave_used(world, sess, a, b, owner):
     hasty = sess.get("pace") == "quickie" or set((sess.get("reasons") or {}).values()) & {"thrill", "lapse"}
     away = not (_at_home(world, a) or _at_home(world, b))
     p_elsewhere = 0.1 + (0.25 if hasty else 0) + (0.3 if away else 0) + (0.15 if place not in ("bed", "") else 0)
-    where = "elsewhere" if random.random() < p_elsewhere else "bin"
+    where = "elsewhere" if leans(p_elsewhere) else "bin"
     used = world.setdefault("used_condoms", [])
     used.append({"id": f"uc_{_tick(world)}_{random.randrange(16 ** 4):04x}", "building_id": a.get("building_id"),
                  "room_id": a.get("room_id"), "where": where, "by": [a["id"], b["id"]], "owner": (owner or a)["id"],
@@ -168,7 +169,7 @@ def sweep(world, entry=None):
                 continue
             if (f.get("activity") or {}).get("type") == "sleep":
                 continue
-            if random.random() < chance:
+            if builds(f, "comes_across_condom", chance):
                 found(world, f, u)
 
 

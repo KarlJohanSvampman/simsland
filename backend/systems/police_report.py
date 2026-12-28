@@ -66,8 +66,7 @@ def _offender_says(world, off, victim, topic, rng, inc):
     rat = off.get("_offense_rationalization") or {}
     resolve = rat.get("resolve") if rat.get("incident_id") == inc["id"] else _compute_resolve(off)
     v = name_of(world, victim["id"]) if victim else None
-    roll = rng.random()
-    if roll < (1 - resolve) * 0.9:
+    if (1 - resolve) * 0.9 >= 0.45:
         stance = "admits"
         if v:
             text = rng.choice([
@@ -77,7 +76,7 @@ def _offender_says(world, off, victim, topic, rng, inc):
             ])
         else:
             text = "Yes, it was me. I lost my head."
-    elif roll < 0.85:
+    elif resolve < 0.85:
         stance = "minimises"
         if v:
             text = rng.choice([
@@ -103,13 +102,12 @@ def _victim_says(world, victim, off, topic, rng, inc):
     p_frightened = min(0.5, max(0.0, fear - 20) / 100.0)
     p_declines = 0.15 + (0.25 if off and victim.get("household_id") and victim.get("household_id") == off.get("household_id") else 0.0)
     p_declines += 0.1 if (rel.get("friendship", 0) or 0) > 30 else 0.0
-    roll = rng.random()
-    if roll < p_frightened:
+    if p_frightened >= 0.25:
         return "frightened", rng.choice([
             f"It was {o}. I... I don't want to say more. I just want it to stop.",
             f"{o} did it. Please, I don't want to get into the rest right now.",
         ])
-    if roll < p_frightened + p_declines:
+    if p_frightened + p_declines >= 0.35:
         return "declines", rng.choice([
             f"{o} and I were arguing about {topic}. It got out of hand, but I don't want to press charges.",
             f"It was {o}. It's between us and I'd rather leave it. I won't make a complaint.",
@@ -126,7 +124,7 @@ def _witness_says(world, w, off, victim, topic, rng):
     v = name_of(world, victim["id"]) if victim else "someone"
     fond = off is not None and (_rel(w, off["id"]).get("friendship", 0) or 0) > 40
     roll = rng.random()
-    if fond and roll < 0.4:
+    if fond:
         return "evasive", "I didn't see what happened. I was looking the other way."
     if roll < 0.7:
         return "saw", rng.choice([
@@ -286,12 +284,11 @@ def questioned_at_station(world, c, inc):
     was = (before or {}).get("stance", "denies")
     victim = (world.get("characters") or {}).get(report.get("victim_id"))
     v = name_of(world, victim["id"]) if victim else "the other person"
-    rng = _rng(inc["id"], c["id"], "station")
     pressure = 0.1 + (0.3 if any(i["stance"] == "presses" for i in report["interrogations"]) else 0.0) + \
         0.2 * sum(1 for i in report["interrogations"] if i["stance"] == "saw")
     if was == "admits":
         stance, text, added = "admits", f"Confirmed what I said at the scene and went through it step by step: {v}, the argument, and how it ended.", 0.1
-    elif rng.random() < min(0.7, pressure) * (0.6 if was == "denies" else 1.0):
+    elif min(0.7, pressure) * (0.6 if was == "denies" else 1.0) >= 0.3:              # enough against them
         stance, text, added = "admits", f"Shown that {v} and the witnesses had given statements, I stopped denying it and admitted what happened.", 0.25
     else:
         stance, text, added = "denies" if was == "denies" else "minimises", "Kept to my story through hours of questions and asked for a lawyer.", 0.0

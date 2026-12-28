@@ -58,9 +58,10 @@ c["food_taste"] = {"chicken": -0.9, "egg": 0.9}
 s = eating.sandwich_item(c, w)
 check("they choose the filling they like", "egg" in {i["template_id"] for i in s["ingredients"]} and "chicken" not in {i["template_id"] for i in s["ingredients"]}, str(s["ingredients"]))
 
-sandwiches = 0
+sandwiches, eater = 0, {}
 for i in range(100):
     w, h, c = setup(bread_loaf=2, cheese=2, tomato=2)
+    c["_building"] = eater
     random.seed(i)
     item = eating.stock_item(c, w, groups=("bread",))
     sandwiches += item.get("name") == "Sandwich"

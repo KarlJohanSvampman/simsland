@@ -96,8 +96,9 @@ def _ask_permission_to_use(c, world, prop):
         return False
     rel = (c.get("relationships") or {}).get(resident["id"], {})
     familiarity = rel.get("familiarity", 0.0)
-    import random
-    return random.random() < (0.3 + min(0.5, familiarity))
+    # the resident decides: yes to somebody they know
+    known = float(((resident.get("relationships") or {}).get(c.get("id")) or {}).get("familiarity") or 0)
+    return max(familiarity, known) >= 20
 
 
 # Some activities ask for a kind of spot no prop has under that name (live: no prop offers "desk" or "computer", so

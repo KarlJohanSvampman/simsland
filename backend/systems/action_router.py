@@ -12,6 +12,7 @@ import random
 from systems.activities import get_phase_animation, get_clean_animation
 from systems.navigation import plan_character_route
 from core.tick_schedule import TICK_RATE_SECONDS
+from systems.build_up import builds
 
 
 # =========================================================
@@ -475,7 +476,7 @@ def apply_speech(c, world, speech):
             if _list:
                 conv["talk"] = _list
             conv["planned_length_ticks"] = planned_length_ticks(engagement)
-            conv["will_suggest_seating"] = random.random() < SEATING_SUGGESTION_CHANCE
+            conv["will_suggest_seating"] = builds(c, "suggests_sitting", SEATING_SUGGESTION_CHANCE)
             conv["seating_suggested"] = False
 
         # Personal per-participant conversation goals (systems/
@@ -6005,7 +6006,7 @@ def _maybe_notice_snooping(c, phone, world):
         return
     phone["_last_snooped_by"] = None
     phone["_last_snooped_tick"] = None
-    if random.random() < 0.25:
+    if builds(c, "phone_was_moved", 0.25 * (0.5 + float(c.get("curiosity") or 50) / 100)):
         from systems.worries import bump_suspicion
         snooper = world.get("characters", {}).get(snooper_id)
         bump_suspicion(
@@ -6069,7 +6070,7 @@ def _route_contact_business(c, world, action):
     metadata = {"reason": reason, "caller_name": c.get("name") or c["id"]}
 
     if (business.get("presence") == "online"
-            and random.random() < _ONLINE_BUSINESS_EMAIL_SHORTCUT_CHANCE):
+            and builds(c, "writes_instead", _ONLINE_BUSINESS_EMAIL_SHORTCUT_CHANCE)):
         add_inbox_message(inbox, "email", c["id"], business_key, reason, tick, metadata)
         c["activity"] = _occupy(c, world, _scaffold(c, world, "contact_business", interaction="contact_business", duration=60))
         return

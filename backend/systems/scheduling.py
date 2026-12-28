@@ -19,6 +19,7 @@ abort/pause the current activity.
 
 import random
 from datetime import datetime
+from systems.build_up import builds
 
 WEEKDAYS = [
     "monday", "tuesday", "wednesday", "thursday",
@@ -511,7 +512,7 @@ def update_schedule_runtime(c, world):
                 current = previous
             else:
                 c["_oversleep_until_tick"] = None
-        elif was_sleeping and waking_now and random.random() < OVERSLEEP_CHANCE:
+        elif was_sleeping and waking_now and builds(c, "oversleeps", OVERSLEEP_CHANCE * (0.5 + ((c.get("body") or {}).get("fatigue") or 0) / 50)):
             lo, hi = OVERSLEEP_EXTRA_TICKS
             c["_oversleep_until_tick"] = tick + random.randint(lo, hi)
             current = previous

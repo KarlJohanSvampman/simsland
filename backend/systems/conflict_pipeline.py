@@ -37,7 +37,6 @@ Events emitted:
 
 from systems.states import mind
 import uuid
-import random
 
 from core.event_bus import emit
 from systems.fights import topic_of
@@ -103,7 +102,7 @@ def _willingness_to_compromise(c, conflict, world):
     score += friendship * 0.003
     score -= hostility  * 0.004
 
-    return max(0.0, min(1.0, score + random.gauss(0, 0.05)))
+    return max(0.0, min(1.0, score))
 
 
 def _escalation_chance(c, other, stage_idx, world):

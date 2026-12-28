@@ -22,6 +22,7 @@ Each sets act["screen_results"] = {"summary", "items", ...}, which the screen lo
 """
 
 import random
+from systems.build_up import leans
 
 MINUTES = {"computer_social_media": 20, "computer_debate": 30, "computer_browse_web": 40, "computer_search_web": 15, "computer_download_media": 20,
            "computer_ai_generation": 30, "computer_stream": 60}
@@ -152,7 +153,7 @@ def download(c, world, action, rng=random):
     pirate_p = 0.25 + 0.2 * len(t & PIRATES) - 0.3 * len(t & HONEST) + (0.3 if _age(c) < 18 else 0)
     if float(c.get("cash") or c.get("money") or 0) < price:
         pirate_p += 0.4
-    pirated = rng.random() < max(0.02, min(0.95, pirate_p))
+    pirated = leans(pirate_p)
     paid = 0.0
     if not pirated:
         try:
@@ -257,16 +258,17 @@ def debate(c, world, action, rng=random):
     topic = _detail(action, "topic")
     side = None
     if beliefs:
-        b = rng.choice(beliefs)
+        b = max(beliefs, key=lambda x: float(x.get("conviction") or 0) if isinstance(x, dict) else 0)       # what they are surest of
         side = b.get("name")
         topic = topic or f"{side.lower()} views"
     topic = topic or rng.choice(DEBATE_TOPICS)
     t = _traits(c)
     heat = 0.4 + 0.15 * len(t & HOTHEADS) - 0.15 * len(t & CALM)
-    heated = rng.random() < max(0.05, min(0.95, heat))
+    heat += (float(c.get("stress") or 0) - 40) / 200
+    heated = leans(heat)
     replies = rng.randint(0, 40 if heated else 8)
     from systems.meters import felt
-    felt(c, world, "heated_debate_online" if heated else "calm_debate_online", rng.uniform(0.3, 1) if heated else rng.uniform(0, 0.3))
+    felt(c, world, "heated_debate_online" if heated else "calm_debate_online", min(1.0, heat) if heated else 0.15)
     rec = {"platform": "XTwat", "topic": topic, "side": side, "heated": heated, "replies": replies,
            "tick": world.get("tick", 0)}
     c.setdefault("online_debates", []).append(rec)

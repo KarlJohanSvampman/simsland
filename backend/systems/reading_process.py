@@ -14,6 +14,7 @@ active_process + update_* shape exactly.
 """
 
 import random
+from systems.build_up import builds
 
 READING_PICK_INTERVAL_TICKS = 5 * 60  # 5 sim-minutes
 DEBATE_TRIGGER_PROB = 0.3
@@ -115,7 +116,7 @@ def _announce_item(c, world, item):
     )
     saw(listener, world, item)                            # read out to them
 
-    if random.random() < DEBATE_TRIGGER_PROB:
+    if builds(c, "debates_the_news", DEBATE_TRIGGER_PROB):
         _spawn_debate(c, world, item, listeners)
 
 

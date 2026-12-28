@@ -22,6 +22,7 @@ import random
 import re
 
 from data.fandom_catalog import TREND_POOL
+from systems.build_up import builds
 
 TREND_COUNT = 50
 CHURN = 8
@@ -174,10 +175,10 @@ def sweep(world, entry=None, rng=random):
         if t in ("watch_tv", "watch_movie", "watch_movie_together") and act.get("phase") != "walking":
             if (act.get("program") or {}).get("genre") in ("kids", "cartoons"):
                 continue
-            if rng.random() < TV_CHANCE:
+            if builds(c, "picks_up_from_tv", TV_CHANCE):
                 expose(c, world, "tv", rng=rng)
         elif t in SOCIAL_ACTS or act.get("interaction") in SOCIAL_ACTS:
-            if rng.random() < SOCIAL_CHANCE:
+            if builds(c, "picks_up_from_social", SOCIAL_CHANCE):
                 expose(c, world, "social", rng=rng)
 
 

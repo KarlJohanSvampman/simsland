@@ -22,7 +22,7 @@ c["claustrophobia"] = {
 }
 """
 
-import random
+from systems.build_up import builds
 
 STUCK_CHECK_INTERVAL   = 30     # ticks between position snapshots
 POSITION_EPSILON       = 0.5    # smaller real movement than this counts as "stuck"
@@ -189,7 +189,7 @@ def claustrophobia_for(c, world):
             state["panic"] = max(0.0, state["panic"] - 30.0)
             return
 
-    if state["panic"] >= MAX_PANIC and random.random() < 0.05:
+    if state["panic"] >= MAX_PANIC and builds(c, "panic_attack", 0.05):
         from brain.memory import store_memory
         store_memory(
             c, "Had a full-blown panic attack, trapped with no way out.", 0.85,

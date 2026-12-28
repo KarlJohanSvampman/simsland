@@ -20,7 +20,7 @@ is a distraction, not deafness -- when the specific occupant who might
 otherwise answer is in the middle of one of those.
 """
 
-import random
+from systems.build_up import builds
 
 _HEAR_CHANCE = {
     "ring_doorbell": 0.9,
@@ -79,7 +79,7 @@ def ring_at_door(world, household, target_id=None, method="ring_doorbell"):
             chance *= asleep_mult
         if _is_distracted(occ):
             chance *= _DISTRACTED_MULTIPLIER
-        if random.random() < chance:
+        if builds(occ, "hears_the_door", chance):
             heard_by.append(occ)
 
     target_heard = any(o["id"] == target_id for o in heard_by) if target_id else bool(heard_by)

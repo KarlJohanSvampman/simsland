@@ -78,6 +78,7 @@ says "we should go camping sometime" -- section 31's own canonical rule).
 """
 
 from uuid import uuid4
+from systems.build_up import builds
 
 SCHEMA_VERSION = "1.0"
 
@@ -829,6 +830,7 @@ _PROJECT_TEMPLATES = [
      ["outdoor", "adventure", "travel"], "outdoor", (10, 60), 8,
      "A group outing -- meet at the departure point.", None, None, (25, 65)),
 ]
+_ORGANIZERS = {"outgoing", "extroverted", "organized", "leader", "ambitious", "creative", "charismatic", "community_minded", "friendly", "generous"}
 MAX_WORLD_PROJECTS = 12   # never generate more than this many discoverable world-authored projects at once
 
 
@@ -851,7 +853,11 @@ def generate_world_projects(world):
         ("completed", "failed", "cancelled", "abandoned", "rejected")
     )
     to_create = max(0, MAX_WORLD_PROJECTS - existing)
-    char_ids = list(chars.keys())
+    # somebody who would: grown up, and the sort who gets things going
+    char_ids = [k for k, x in chars.items() if (x.get("age") or 0) >= 18
+                and {*(x.get("traits") or []), *(x.get("personality_traits") or [])} & _ORGANIZERS]
+    if not char_ids:
+        return
     tick = world.get("tick", 0)
 
     for _ in range(to_create):
@@ -886,9 +892,7 @@ def discover_projects(c, world, channel="social_media"):
     same shape/purpose as the retired social_events.py's own function,
     now weighted/filtered on real project fields (popularity, min/max
     age, planned_start_tick vs. current tick) instead of unix timestamps."""
-    import random
-
-    if random.random() > _DISCOVERY_CHANCE:
+    if not builds(c, "comes_across_an_event", _DISCOVERY_CHANCE):
         return []
 
     tick = world.get("tick", 0)
@@ -906,9 +910,7 @@ def discover_projects(c, world, channel="social_media"):
     if not visible:
         return []
 
-    weights = [p.get("popularity", 50) for p in visible]
-    k = min(3, len(visible))
-    shown = random.choices(visible, weights=weights, k=k)
+    shown = sorted(visible, key=lambda p: -(p.get("popularity") or 50))[:3]                 # what most people talk about
     seen_ids = set()
     shown = [p for p in shown if not (p["project_id"] in seen_ids or seen_ids.add(p["project_id"]))]
 

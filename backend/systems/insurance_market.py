@@ -137,7 +137,7 @@ def would_switch(world, c, hh, current, offer, rng=random):
     grudge = (hh.get("insurer_grudges") or {}).get(current.get("provider_company_id"), 0)
     score = save * (2.0 if t & FRUGAL else 1.0) + 0.5 * cover + 1.5 * trust + 0.25 * grudge
     score -= 0.15 * len(t & LOYAL) + 0.1 * len(t & SKEPTIC)
-    return score > 0.1 and rng.random() < min(0.9, 0.3 + score)
+    return score >= 0.2
 
 
 def _adult(world, hh):

@@ -11,12 +11,11 @@ conversation's topic or subject touches one of a participant's linked memories, 
     reminded_of(c, other, world, topic_id, subject) -> {"text", "person", "move"} | None
 """
 
-import random
 import re
 
 from systems import conversation_registry as REG
 
-CHANCE = 0.4
+STRONG = 0.8                     # how close the link must be for it to come to mind
 LOOK_BACK = 160
 _STOP = {"the", "and", "with", "about", "that", "this", "have", "been", "from", "their", "they", "them", "what",
          "when", "your", "some", "more", "just", "talked", "today", "yesterday"}
@@ -33,9 +32,6 @@ def _clause(text, n=100):
 
 
 def reminded_of(c, other, world, topic_id=None, subject=None, rng=None):
-    rng = rng or random.Random(f"{c.get('id')}:{other.get('id')}:{int(world.get('tick', 0)) // 600}:assoc")
-    if rng.random() >= CHANCE:
-        return None
     topic = REG.topics().get(topic_id) or {}
     category = (topic_id or "").split(".")[0]
     hooks = _words(subject) | {w for k in topic.get("keywords") or [] for w in _words(k)}
@@ -71,7 +67,7 @@ def reminded_of(c, other, world, topic_id=None, subject=None, rng=None):
         if score > best_score:
             best_score = score
             best = (m, mutual[0] if mutual else None)
-    if not best or best_score < 0.4:
+    if not best or best_score < STRONG:
         return None
     m, person = best
     return {"text": _clause(m.get("text") or m.get("content")),

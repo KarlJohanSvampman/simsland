@@ -137,7 +137,7 @@ def add_celebrity_idol(c, celebrity_id, world, intensity=None):
         intensity = round(base - (age - 13) * 0.01, 2) if age < 25 else 0.40
         intensity = max(0.20, min(1.0, intensity))
 
-    style_inf = random.random() < 0.60
+    style_inf = age < 25 or intensity >= 0.6          # the young, and the devoted
 
     crush = add_crush(
         c, target_id=None, name=name,

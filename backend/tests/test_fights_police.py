@@ -91,6 +91,8 @@ callers = {}
 random.seed(3)
 for i in range(300):
     wx = make_world()
+    if i % 2:                                  # the victim is fond of the offender: somebody else has to
+        wx["characters"]["l"].setdefault("relationships", {})["k"] = {"friendship": 80}
     inc = emergency.report_assault_incident(wx, wx["characters"]["k"], wx["characters"]["l"], topic="the dishes")
     for _ in range(3):
         emergency.auto_report_incidents(wx)

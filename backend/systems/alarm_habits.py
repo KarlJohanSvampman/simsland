@@ -17,9 +17,9 @@ computed sleep duration is" is the real gate, not a flat nightly coin
 flip.
 """
 
-import random
 
 from systems.scheduling import WEEKDAYS
+from systems.build_up import builds
 
 ALARM_BASE_REMEMBER_CHANCE = 0.85
 
@@ -126,5 +126,5 @@ def maybe_set_alarm_for_tomorrow(c, world):
     if not _require_phone(c):
         return  # no working phone to set an alarm on at all
 
-    if random.random() < _remember_chance(c):
+    if builds(c, "sets_alarm", _remember_chance(c)):
         _set_alarm_for_minute(c, wake_target)
