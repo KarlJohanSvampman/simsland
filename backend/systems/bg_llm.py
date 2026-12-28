@@ -67,6 +67,7 @@ REMOTE_TASKS = {
     "llm.personal_rules:propose": 2,
     "llm.impressions:judge": 1,
     "llm.topic_reader:better_arguments": None,
+    "llm.politics_reader:arguments": None,
     "llm.choices:idea": None,
     "llm.choices:pros_and_cons": None,
     "llm.memory_summary:summarize_blocking": 0,

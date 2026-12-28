@@ -48,6 +48,13 @@ def prompt(p):
     aimed = {"conversation": f"They talked with each other. Judge the whole conversation, and how {them['name']} was towards {me['name']} in it.",
              "about_me": f"{me['name']} overheard this, and it was about {me['name']}.",
              "witnessed": f"{me['name']} only saw or overheard this; it wasn't aimed at them."}[p["how"]]
+    pol, ask_pol, key_pol = p.get("political"), "", ""
+    if pol:
+        meant = f"The conversation was meant to be about: {pol['category']}{(' / ' + pol['topic']) if pol.get('topic') else ''}.\n" if pol.get("category") else ""
+        ask_pol = (f"\n{meant}Apart from that: how likely is it, 0 to 100, that {them['name']} was trying to make a political point? Small talk, chores and "
+                   "family matters are 0. If so, which of these areas matches it, and what it was about, best:\n"
+                   + "\n".join(f"- {k}: {d}" for k, d in pol["areas"].items()) + "\n")
+        key_pol = ',\n  "political": {"likely": <0-100>, "area": <one area id, or null>, "point": <the point in a few words, or null>}'
     return f"""
 {me['name']} ({me['about']}) {p['verb']}.
 Right now {me['name']} is {me['mood']}.
@@ -65,11 +72,11 @@ they treat others, and whether it fits a pattern.
 
 Choose 1 to {MOST} of these, the strongest first, by id. Only ones that really fit; "ordinary" when nothing stands out:
 {choices}
-
+{ask_pol}
 STRICT JSON with exactly these keys:
 {{"impressions": [<1-{MOST} ids from the list>],
   "why": <one short sentence, in {me['name']}'s own words, "I ...">,
-  "pattern": <if this fits a pattern in how {them['name']} is, what {me['name']} expects of them from here on, one short sentence; else null>}}
+  "pattern": <if this fits a pattern in how {them['name']} is, what {me['name']} expects of them from here on, one short sentence; else null>{key_pol}}}
 """
 
 
@@ -91,7 +98,16 @@ def clean(data, choices):
     def text(v):
         v = str(v).strip() if isinstance(v, str) else ""
         return v[:200] if v and v.lower() not in ("null", "none") else None
-    return {"impressions": ids[:MOST], "why": text(data.get("why")), "pattern": text(data.get("pattern"))}
+    out = {"impressions": ids[:MOST], "why": text(data.get("why")), "pattern": text(data.get("pattern"))}
+    pol = data.get("political")
+    if isinstance(pol, dict):
+        try:
+            likely = max(0, min(100, float(str(pol.get("likely") or 0).strip(" %"))))
+        except ValueError:
+            likely = 0
+        if likely and text(pol.get("area")):
+            out["political"] = {"likely": likely, "area": text(pol["area"]).lower().replace(" ", "_"), "point": (text(pol.get("point")) or "")[:90] or None}
+    return out
 
 
 async def _ask(p):

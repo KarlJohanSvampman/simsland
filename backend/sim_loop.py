@@ -98,6 +98,7 @@ import systems.conviction  # noqa: F401 -- how firmly they believe: the daily lo
 import systems.topic_lists  # noqa: F401 -- what they like to talk about: the hourly and daily look at the lists
 import systems.pending_choices  # noqa: F401 -- larger decisions: the weekly look, what comes of researching one
 import systems.news_habit  # noqa: F401 -- the news once a day, as an activity
+import systems.politics_personal  # noqa: F401 -- where they stand politically: arguments read after a conversation
 import systems.making_room  # noqa: F401 -- picking up again what they dropped for a plan
 import systems.household_manager  # noqa: F401 -- the house on record is the one they live in
 import systems.hobby_time  # noqa: F401 -- hobbies meet the weekly needs: someone free goes and does theirs

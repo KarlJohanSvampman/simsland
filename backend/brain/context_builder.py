@@ -1991,6 +1991,12 @@ def _sec_choices(c, world):
     return prompt_line(c, world)
 
 
+def _sec_politics(c, world):
+    # where they stand politically and what they follow (systems/politics_personal.py)
+    from systems.politics_personal import prompt_line
+    return prompt_line(c, world)
+
+
 def _sec_walkout(c, world):
     # walked off mid-conversation / was walked out on / about to (systems/walkout.py)
     from systems.walkout import prompt_line
@@ -2794,6 +2800,7 @@ NARRATIVE_SECTIONS = [
     ("social_script",         "core", _sec_social_script),
     ("clothes",               "core", _sec_clothes),
     ("choices",               "core", _sec_choices),
+    ("politics",              "core", _sec_politics),
     ("walkout",               "core", _sec_walkout),
     ("agreements",            "core", _sec_agreements),
     ("family_address",        "core", _sec_family_address),

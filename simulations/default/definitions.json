@@ -31883,6 +31883,29 @@
       },
       "meters_witnessed": {},
       "for_ai": false
+    },
+    "agree": {
+      "name": "Agree",
+      "description": "said something they agree with, sees it the same way",
+      "meters": {
+        "joy": 4,
+        "loneliness": -6
+      },
+      "meters_witnessed": {
+        "joy": 2
+      }
+    },
+    "disagree": {
+      "name": "Disagree",
+      "description": "said something they disagree with, sees it quite differently",
+      "meters": {
+        "anger": 4,
+        "focus": 3,
+        "boredom": -4
+      },
+      "meters_witnessed": {
+        "anger": 2
+      }
     }
   },
   "event_templates": {
@@ -33037,6 +33060,390 @@
     "research_lift_chance": 50,
     "research_chance": 50
   },
+  "politics_rules": {
+    "most_areas": 2,
+    "min_age": 13,
+    "agreed_points": 4,
+    "attentive_percent": 150,
+    "won_over": 5,
+    "lost": -5,
+    "held_up": 3,
+    "news_percent": 100,
+    "political_point_over": 50,
+    "persona_spread": 12
+  },
+  "political_inclinations": {
+    "conservative": {
+      "name": "Conservative",
+      "description": "Tradition, personal responsibility, lower taxes, law and order, change in small steps.",
+      "color": "#4a7fd6",
+      "traits": {
+        "disciplined": 8,
+        "loyal": 6,
+        "responsible": 6,
+        "frugal": 6,
+        "deeply_religious": 10,
+        "conformist": 6,
+        "conforming": 4,
+        "respectful": 4,
+        "nonconformist": -8
+      },
+      "beliefs": {
+        "christian": 8,
+        "muslim": 8,
+        "jewish": 8,
+        "traditional_gender_hierarchy": 15,
+        "communism": -25
+      }
+    },
+    "moderate": {
+      "name": "Moderate / neutral",
+      "description": "Compromise, what works in practice, no side taken as a matter of course.",
+      "color": "#9aa4b2",
+      "traits": {
+        "diplomatic": 10,
+        "practical": 8,
+        "calm": 6,
+        "fair": 8,
+        "tactful": 6,
+        "apathetic": 8,
+        "indecisive": 6,
+        "extremist": -20,
+        "fanatical": -15
+      },
+      "beliefs": {
+        "democracy": 12,
+        "fascism": -20,
+        "communism": -15,
+        "anarchism": -15
+      }
+    },
+    "progressive": {
+      "name": "Progressive",
+      "description": "Equal rights, new ideas, environment, public services, faster change.",
+      "color": "#3fb98a",
+      "traits": {
+        "open_minded": 10,
+        "curious": 6,
+        "creative": 6,
+        "compassionate": 6,
+        "empathetic": 6,
+        "innovative": 6,
+        "egalitarian": 10,
+        "nonconformist": 8,
+        "conformist": -6,
+        "homophobic": -12
+      },
+      "beliefs": {
+        "atheist": 5,
+        "agnostic": 5,
+        "democracy": 10,
+        "traditional_gender_hierarchy": -20,
+        "fascism": -25
+      }
+    },
+    "socialist": {
+      "name": "Socialist",
+      "description": "Shared ownership, workers' rights, high taxes for strong welfare, less difference between rich and poor.",
+      "color": "#e0564f",
+      "traits": {
+        "generous": 8,
+        "selfless": 8,
+        "cooperative": 6,
+        "fair": 6,
+        "compassionate": 4,
+        "materialistic": -8,
+        "greedy": -10,
+        "career_ambitious": -4
+      },
+      "beliefs": {
+        "communism": 35,
+        "oligarchy": -25,
+        "democracy": 4
+      }
+    },
+    "authoritarian": {
+      "name": "Anti-democracy (authoritarian)",
+      "description": "A strong leader over elections and parliaments, order above individual freedoms.",
+      "color": "#9b6bd3",
+      "traits": {
+        "controlling": 8,
+        "power_gatekeeper": 10,
+        "authority_abuser": 10,
+        "extremist": 12,
+        "fanatical": 10,
+        "fair": -8,
+        "open_minded": -10,
+        "independent": -6
+      },
+      "beliefs": {
+        "fascism": 35,
+        "oligarchy": 20,
+        "cultist": 12,
+        "democracy": -35,
+        "anarchism": -20
+      }
+    }
+  },
+  "political_areas": {
+    "economy": {
+      "name": "Economy",
+      "description": "Incentives, taxes, fines, deductions, subsidies, prices, business and social security.",
+      "traits": [
+        "frugal",
+        "materialistic",
+        "career_ambitious",
+        "financial_dominator",
+        "greedy"
+      ],
+      "jobs": [
+        "account",
+        "financ",
+        "bank",
+        "business",
+        "manager",
+        "sales",
+        "econom",
+        "insurance"
+      ],
+      "tags": [
+        "economy",
+        "tax",
+        "taxes",
+        "cost_of_living",
+        "welfare",
+        "business",
+        "market",
+        "prices",
+        "housing"
+      ],
+      "bad_news": {
+        "conservative": 1,
+        "socialist": 1
+      }
+    },
+    "national_security": {
+      "name": "National security",
+      "description": "Defense, borders and threats against the country.",
+      "traits": [
+        "protective",
+        "paranoid",
+        "suspicious",
+        "loyal"
+      ],
+      "jobs": [
+        "security",
+        "military",
+        "soldier",
+        "guard"
+      ],
+      "tags": [
+        "security",
+        "military",
+        "terror",
+        "border",
+        "immigration"
+      ],
+      "bad_news": {
+        "conservative": 1,
+        "authoritarian": 1
+      }
+    },
+    "national_interests": {
+      "name": "National interests",
+      "description": "What the country should look after, at home and abroad.",
+      "traits": [
+        "loyal",
+        "ambitious"
+      ],
+      "jobs": [
+        "government",
+        "politic"
+      ],
+      "tags": [
+        "trade",
+        "energy",
+        "national"
+      ],
+      "bad_news": {}
+    },
+    "diplomacy": {
+      "name": "Diplomacy",
+      "description": "Relations with other countries, treaties, aid.",
+      "traits": [
+        "diplomatic",
+        "tactful",
+        "adventurous",
+        "open_minded"
+      ],
+      "jobs": [
+        "translator",
+        "tour",
+        "travel",
+        "diplomat"
+      ],
+      "tags": [
+        "diplomacy",
+        "international",
+        "war",
+        "foreign"
+      ],
+      "bad_news": {}
+    },
+    "unemployment": {
+      "name": "Unemployment",
+      "description": "Jobs, layoffs, help for those out of work.",
+      "traits": [
+        "compassionate",
+        "diligent"
+      ],
+      "jobs": [
+        "recruit",
+        "hr",
+        "human_resources"
+      ],
+      "tags": [
+        "unemployment",
+        "jobs",
+        "layoffs",
+        "labor"
+      ],
+      "bad_news": {
+        "socialist": 1,
+        "progressive": 1
+      }
+    },
+    "crime": {
+      "name": "Crime",
+      "description": "Police, punishment, prevention, prisons.",
+      "traits": [
+        "protective",
+        "distrustful",
+        "judgmental",
+        "courageous"
+      ],
+      "jobs": [
+        "police",
+        "law",
+        "detective",
+        "guard",
+        "prison"
+      ],
+      "tags": [
+        "crime",
+        "police",
+        "assault",
+        "safety",
+        "theft",
+        "justice"
+      ],
+      "bad_news": {
+        "conservative": 1,
+        "authoritarian": 1
+      }
+    },
+    "tourism": {
+      "name": "Tourism",
+      "description": "Visitors, travel, what they bring and what they cost a town.",
+      "traits": [
+        "adventurous",
+        "charismatic"
+      ],
+      "jobs": [
+        "tour",
+        "hotel",
+        "travel",
+        "waiter",
+        "restaurant",
+        "chef",
+        "pilot",
+        "driver"
+      ],
+      "tags": [
+        "tourism",
+        "travel",
+        "culture"
+      ],
+      "bad_news": {}
+    },
+    "education": {
+      "name": "Education",
+      "description": "Schools, universities, what children should learn and who pays.",
+      "traits": [
+        "curious",
+        "wise",
+        "patient"
+      ],
+      "jobs": [
+        "teacher",
+        "professor",
+        "school",
+        "educat",
+        "librar"
+      ],
+      "tags": [
+        "education",
+        "school",
+        "university"
+      ],
+      "bad_news": {
+        "progressive": 1
+      }
+    },
+    "civil_rights": {
+      "name": "Civil rights",
+      "description": "Equal treatment, freedom of speech and belief, privacy, protest.",
+      "traits": [
+        "egalitarian",
+        "empathetic",
+        "nonconformist",
+        "independent",
+        "fair"
+      ],
+      "jobs": [
+        "lawyer",
+        "social_worker",
+        "journalist",
+        "nurse"
+      ],
+      "tags": [
+        "rights",
+        "protest",
+        "immigration",
+        "homelessness",
+        "privacy",
+        "equality"
+      ],
+      "bad_news": {
+        "progressive": 1
+      }
+    },
+    "political_process": {
+      "name": "Politics itself",
+      "description": "The process, the parties and the politicians.",
+      "traits": [
+        "ambitious",
+        "manipulative",
+        "power_gatekeeper",
+        "extremist",
+        "fanatical"
+      ],
+      "jobs": [
+        "politic",
+        "journalist",
+        "government"
+      ],
+      "tags": [
+        "election",
+        "government",
+        "party",
+        "policy",
+        "politics",
+        "corruption"
+      ],
+      "bad_news": {}
+    }
+  },
   "conversation_rules": {
     "list_size": 10,
     "eager_until": 4,
@@ -33523,15 +33930,6 @@
           ],
           "needs_facts": true
         },
-        "politics_news": {
-          "name": "Politics in the news",
-          "description": "A decision or a politician in the news.",
-          "facts": [
-            "politics"
-          ],
-          "act": "debate",
-          "min_age": 16
-        },
         "trend": {
           "name": "What everyone talks about",
           "description": "A trend you keep coming across.",
@@ -33544,7 +33942,7 @@
     },
     "art": {
       "name": "Art and ideas",
-      "description": "Music, movies, politics and ideas.",
+      "description": "Music, movies and ideas.",
       "topics": {
         "music": {
           "name": "Music",
@@ -33559,15 +33957,6 @@
           "facts": [
             "my_taste"
           ]
-        },
-        "politics": {
-          "name": "Political ideas",
-          "description": "How society ought to work.",
-          "facts": [
-            "my_politics"
-          ],
-          "act": "debate",
-          "min_age": 16
         },
         "ideas": {
           "name": "Ideas",
@@ -33651,6 +34040,63 @@
           ],
           "needs_facts": true,
           "act": "share"
+        }
+      }
+    },
+    "politics": {
+      "name": "Politics",
+      "description": "What should be done in the country and the town, and who should do it.",
+      "min_age": 13,
+      "topics": {
+        "economy": {
+          "name": "Economy",
+          "description": "Incentives, taxes, fines, deductions, subsidies, prices, business and social security.",
+          "act": "debate"
+        },
+        "national_security": {
+          "name": "National security",
+          "description": "Defense, borders and threats against the country.",
+          "act": "debate"
+        },
+        "national_interests": {
+          "name": "National interests",
+          "description": "What the country should look after, at home and abroad.",
+          "act": "debate"
+        },
+        "diplomacy": {
+          "name": "Diplomacy",
+          "description": "Relations with other countries, treaties, aid.",
+          "act": "debate"
+        },
+        "unemployment": {
+          "name": "Unemployment",
+          "description": "Jobs, layoffs, help for those out of work.",
+          "act": "debate"
+        },
+        "crime": {
+          "name": "Crime",
+          "description": "Police, punishment, prevention, prisons.",
+          "act": "debate"
+        },
+        "tourism": {
+          "name": "Tourism",
+          "description": "Visitors, travel, what they bring and what they cost a town.",
+          "act": "debate"
+        },
+        "education": {
+          "name": "Education",
+          "description": "Schools, universities, what children should learn and who pays.",
+          "act": "debate"
+        },
+        "civil_rights": {
+          "name": "Civil rights",
+          "description": "Equal treatment, freedom of speech and belief, privacy, protest.",
+          "act": "debate"
+        },
+        "political_process": {
+          "name": "Politics itself",
+          "description": "The process, the parties and the politicians.",
+          "act": "debate"
         }
       }
     }
@@ -35876,7 +36322,7 @@
       "conditions": [],
       "liked_topics": [
         "beliefs",
-        "art/politics"
+        "politics"
       ]
     },
     "envious": {
@@ -36922,7 +37368,7 @@
         "media/trend"
       ],
       "excluded_topics": [
-        "art/politics"
+        "politics"
       ]
     },
     "distrustful": {
@@ -38317,7 +38763,7 @@
         "media/trend"
       ],
       "excluded_topics": [
-        "art/politics"
+        "politics"
       ]
     },
     "nonconformist": {
@@ -38356,7 +38802,7 @@
       ],
       "conditions": [],
       "liked_topics": [
-        "art/politics",
+        "politics",
         "beliefs"
       ],
       "excluded_topics": [

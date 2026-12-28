@@ -147,6 +147,9 @@ def _new(cat, tick):
 
 def _weight(c, world):
     liked, w = {x.split("/")[0] for x in _from_traits(c, world, "liked_topics")}, rules(world)["liked_weight"]
+    from systems.politics_personal import of as politics
+    if politics(c, world).get("areas"):                   # follows some of it closely
+        liked.add("politics")
     return lambda k: w if k in liked else 1
 
 
@@ -206,6 +209,8 @@ def talked(c, other, world, cat, brought_up_by_other=False):
 
 def turned_down(c, listener, world, cat):
     """c wanted to talk about it, listener didn't."""
+    if cat == "politics":
+        (c.get("_take_up") or {}).pop(listener["id"], None)
     x = _to(of(c, listener, world), cat, False)
     if x:
         x["rejects"], x["tried"] = x["rejects"] + 1, world.get("tick", 0)
@@ -251,6 +256,8 @@ def hour(c, world):
         if o is not c and c.get("household_id") and o.get("household_id") == c["household_id"] and able(o):
             of(c, o, world)
     excluded(c, world)
+    from systems.politics_personal import of as politics
+    politics(c, world)
     for L in (c.get("topic_lists") or {}).values():
         L["topics"][1:] = sorted(L["topics"][1:], key=lambda x: max(x.get("last") or 0, x.get("tried") or 0, x.get("since") or 0))
 
@@ -298,13 +305,29 @@ def _options(c, other, world, cat):
     for s in topics_for(c, other, world, cat):
         t = T[s]
         got = facts(t.get("facts"), c, other, world)
+        if cat == "politics":
+            from systems.politics_personal import news_on
+            got = news_on(c, world, s)
         if got or not t.get("needs_facts"):
             out.append({"id": s, "name": t.get("name", s), "description": t.get("description", ""), "act": t.get("act"), "facts": got})
+    if cat == "politics":                                 # what they follow first, then what they've read about
+        from systems.politics_personal import of as politics
+        follows = politics(c, world).get("areas") or []
+        random.shuffle(out)
+        out.sort(key=lambda o: (o["id"] not in follows, not o["facts"]))
     return out
 
 
 def plan(c, other, world, only=None):
-    """What c would bring up with other: the first on the list there is something to say on."""
+    """What c would bring up with other: the first on the list there is something to say on. A political point other made in passing
+    (systems/politics_personal.py::made_a_point) goes before the list."""
+    from systems.politics_personal import take_up
+    t = None if only else take_up(c, (other or {}).get("id"), world)
+    if t:
+        opts = [o for o in _options(c, other, world, "politics") if o["id"] == t["area"]]
+        if opts:
+            said = f"{str(other.get('name')).split(' ')[0]} was making a point about it" + (f": {t['point']}" if t.get("point") else "")
+            return {"category": "politics", "position": 0, "options": [dict(opts[0], facts=[said] + opts[0]["facts"])], "take_up": True}
     for n, x in enumerate(of(c, other, world), 1):
         if only and x["id"] != only:
             continue
@@ -317,7 +340,10 @@ def plan(c, other, world, only=None):
 def prompt_line(p, who, world):
     opts = "; ".join(f"{o['id']} ({o['description'].rstrip('.')}" + (f" -- {' / '.join(o['facts'])}" if o["facts"] else "") + ")"
                      for o in p["options"][:5])
-    return (f"What you'd like to talk about with {who}: {name(world, p['category']).lower()}. Pick one of these and make up what exactly you "
+    lead = ""
+    if p.get("take_up"):
+        lead = f"You want to take up the political point {who} made, and argue it. "
+    return lead + (f"What you'd like to talk about with {who}: {name(world, p['category']).lower()}. Pick one of these and make up what exactly you "
             f"want to say about it: {opts}. Begin with that, and put \"{p['category']}/\" and the one you picked in speech.topic. "
             f"(Something that has to be dealt with right now goes first.)")
 
@@ -458,6 +484,9 @@ def brief(a, b, world, talk):
                 + ". Before the first line, write one line: TOPIC: the one you picked | the subject in a few words")
     if talk.get("declined"):
         out.append(f"{bf} isn't interested in this and says so politely after a line or two; {af} takes it well, and it ends soon after.")
+    if cat == "politics" and not talk.get("declined"):
+        from systems.politics_personal import brief as politics
+        out += politics(a, b, world)
     if cat == "beliefs" and talk.get("belief") and not talk.get("declined"):
         w = (_section(world, "belief_templates").get(talk["belief"]) or {}).get("name") or talk["belief"]
         out.append(f"{af} and {bf} both believe this ({w}): they talk about what it means to them and strengthen each other in it." if talk.get("shared") else
@@ -500,6 +529,9 @@ def finished(world, conv, participants, lines):
     talked(b, a, world, talk["category"], brought_up_by_other=True)
     if talk.get("belief"):
         _beliefs(world, conv, a, b, lines, talk)
+    if talk["category"] == "politics":
+        from systems.politics_personal import finished as politics
+        politics(world, conv, a, b, lines, talk)
 
 
 def _beliefs(world, conv, a, b, lines, talk):

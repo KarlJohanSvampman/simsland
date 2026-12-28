@@ -36,6 +36,8 @@ def saw(c, world, item):
     if not i or i in (c.get("_news_seen") or []):
         return
     c["_news_seen"] = (c.get("_news_seen") or [])[-(KEPT - 1):] + [i]
+    from systems.politics_personal import heard_news
+    heard_news(c, world, item)
     c["_news_fresh"] = (c.get("_news_fresh") or [])[-(KEPT - 1):] + [i]
 
 
