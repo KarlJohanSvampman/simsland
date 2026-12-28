@@ -74,8 +74,8 @@ check("nothing waiting: the duty has no work", not bg_work.active(w))
 from brain.opinions import sync_polarization
 c = {"id": "p", "opinions": {"tax": [{"stance": 0.5, "confidence": 1.0}], "war": [{"stance": 0.1, "confidence": 1.0}]}}
 sync_polarization(c, 0)
-sync_polarization(c, 150)                    # 10 periods of 15 ticks
-check("polarization drifts a strong stance outward per 15-tick period, in one go",
+sync_polarization(c, 10 * 86400)              # ten days
+check("polarization drifts a strong stance outward a day at a time, in one go",
       abs(c["opinions"]["tax"][-1]["stance"] - 0.55) < 1e-9 and c["opinions"]["war"][-1]["stance"] == 0.1, c["opinions"])
 from systems.grievances import sync_social_decay, social_checks_for, DECAY_RATE, CONFRONT_THRESHOLD
 c = {"id": "g", "grievances": [{"caused_by": "x", "weight": 40.0}]}

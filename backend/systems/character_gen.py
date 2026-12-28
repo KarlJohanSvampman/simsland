@@ -5,7 +5,7 @@ Entry point: generate_character(defs, overrides={}) -> dict
 import random
 import uuid
 
-TICKS_PER_YEAR = 365 * 24  # ~8760 ticks per simulated year
+TICKS_PER_YEAR = 365 * 86400  # a real year (1 tick = 1 second), as systems/jobs.py
 
 # ── Education rank (ascending) ────────────────────────────────────────────────
 # Single source of truth now lives in job_complexity.py (this used to be a

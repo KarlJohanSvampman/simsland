@@ -191,9 +191,25 @@ def synthesize_expectation(c, expectation_id, cadence, category, of_self,
 # CALENDAR PERIOD KEYS
 # =========================================================
 
-def _current_period_key(cadence, calendar):
+def _yearly_due(template_id, world, calendar):
+    """The next time a yearly one with a day of its own is due ("due_date": "04-15" in its template), or None."""
+    due = ((world.get("definitions") or {}).get("expectation_templates") or {}).get(template_id, {}).get("due_date")
+    if not due:
+        return None
+    today = date(calendar["year"], calendar["month"], calendar["day"])
+    try:
+        month, day = (int(x) for x in str(due).split("-"))
+        this_year = date(today.year, month, day)
+        return this_year if today <= this_year else date(today.year + 1, month, day)
+    except ValueError:                               # not a date (29 February, a typo): the end of the year
+        return None
+
+
+def _current_period_key(cadence, calendar, due=None):
     if not calendar:
         return None
+    if due:
+        return f"{due.year:04d}"
     if cadence == "daily":
         return f"{calendar['year']:04d}-{calendar['month']:02d}-{calendar['day']:02d}"
     if cadence == "weekly":
@@ -251,7 +267,7 @@ def _calendar_moment_to_tick(world, calendar, target_date, hour=0, minute=0):
     return world.get("tick", 0) + days_delta * 86400 + (target_minutes - now_minutes) * 60
 
 
-def _fallback_window(cadence, calendar, world):
+def _fallback_window(cadence, calendar, world, due=None):
     """Real, calendar-derived window for any cadence with no specific
     schedule-block anchor -- per the user's explicit ask, EVERY
     expectation gets a real start/end, capped at 7 real days even for a
@@ -278,7 +294,7 @@ def _fallback_window(cadence, calendar, world):
         return start, end
 
     if cadence == "yearly":
-        year_end = date(today.year + 1, 1, 1)
+        year_end = due + timedelta(days=1) if due else date(today.year + 1, 1, 1)
         window_start_date = year_end - timedelta(days=7)
         start = _calendar_moment_to_tick(world, calendar, window_start_date, 0, 0)
         end = _calendar_moment_to_tick(world, calendar, year_end, 0, 0)
@@ -346,7 +362,7 @@ def _compute_window(c, world, template_id, calendar, cadence=None):
             start = _hhmm_to_tick(block["start"], calendar, world)
             end = _hhmm_to_tick(block["end"], calendar, world)
             return start, end
-    return _fallback_window(cadence, calendar, world)
+    return _fallback_window(cadence, calendar, world, _yearly_due(template_id, world, calendar) if cadence == "yearly" else None)
 
 
 def _has_school_run_today(c, world):
@@ -406,7 +422,8 @@ def update_expectations(c, world):
         if nd["status"] == "missed" and window_end is not None and tick < window_end:
             nd["status"] = "pending"
 
-        period = _current_period_key(nd["cadence"], calendar)
+        period = _current_period_key(nd["cadence"], calendar,
+                                     _yearly_due(nd["template_id"], world, calendar) if nd["cadence"] == "yearly" else None)
         if period is None:
             # "once" cadence -- no real recurring calendar period, but
             # still gets a real, regenerating 7-day window per the

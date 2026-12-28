@@ -20,7 +20,7 @@ from brain.memory import store_memory
 from core.event_bus import emit
 
 # How many ticks represent one simulated year (for experience calculation)
-TICKS_PER_YEAR = 365 * 24   # assumes ~24 ticks/day
+TICKS_PER_YEAR = 365 * 86400   # a real year (1 tick = 1 second)
 
 # Real tick-per-day convention (1 tick = 1 second, see core/tick_schedule.py
 # TICK_RATE_SECONDS / health.py's identical TICKS_PER_DAY) -- deliberately
@@ -29,6 +29,7 @@ TICKS_PER_YEAR = 365 * 24   # assumes ~24 ticks/day
 # this round, left as-is rather than risk breaking its existing scoring).
 # This one is for real elapsed wait-time in the application pipeline below.
 TICKS_PER_DAY = 86400
+LISTING_DAYS = (14, 42)       # how long an ad stands
 
 
 def _days_to_ticks(lo_days, hi_days):
@@ -191,7 +192,7 @@ def generate_job_listings(world):
             for _ in range(open_count):
                 listing = _make_listing(ckey, job_id, jt, env)
                 listing["posted_tick"] = world.get("tick", 0)
-                listing["expires_tick"] = world.get("tick", 0) + random.randint(200, 600)
+                listing["expires_tick"] = world.get("tick", 0) + _days_to_ticks(*LISTING_DAYS)
                 listings.append(listing)
 
 
@@ -201,7 +202,7 @@ def generate_job_listings(world):
 
 def tick_job_market(world):
     """
-    Called once per simulated day.
+    Once a day, however often it is called.
     - Expires stale listings
     - Applies turnover: opens new positions based on company turnover_rate
     - Scales opening rate by unemployment (high unemployment → fewer new posts)
@@ -210,6 +211,11 @@ def tick_job_market(world):
     if not job_tmpl or not company_tmpl:
         return
 
+    day_key = _day_key(world.get("calendar"))
+    if day_key and world.get("_job_market_day") == day_key:
+        return
+    world["_job_market_day"] = day_key
+
     init_company_slots(world)
     slots     = world["company_slots"]
     env       = world.get("environment", {})
@@ -217,7 +223,11 @@ def tick_job_market(world):
     unemp     = env.get("unemployment_rate", 5.5) / 100  # convert % to fraction
     listings  = world.setdefault("job_listings", [])
 
-    # 1. Expire old listings
+    # 1. Expire old listings: somebody else got the job
+    for l in listings:
+        slot = (slots.get(l.get("company_id")) or {}).get(l.get("job_template_id"))
+        if slot and l.get("open") and 0 <= l.get("expires_tick", -1) <= tick and slot["filled"] < slot["capacity"]:
+            slot["filled"] += 1
     listings[:] = [l for l in listings if l.get("expires_tick", -1) < 0 or l["expires_tick"] > tick]
 
     # 2. Turnover: some filled slots open up
@@ -229,7 +239,8 @@ def tick_job_market(world):
                 continue
             # Scale by inverse unemployment — in hot market, more openings
             effective_rate = turnover * (1 - unemp * 0.5)
-            if random.random() < effective_rate:
+            # turnover_rate: the share of staff that leaves in a month
+            if random.random() < 1 - (1 - effective_rate / 30) ** slot["filled"]:
                 slot["filled"] = max(0, slot["filled"] - 1)
 
     # 3. Post new listings for unfilled slots
@@ -250,7 +261,7 @@ def tick_job_market(world):
                 continue
             listing = _make_listing(ckey, job_id, jt, env)
             listing["posted_tick"]  = tick
-            listing["expires_tick"] = tick + random.randint(150, 450)
+            listing["expires_tick"] = tick + _days_to_ticks(*LISTING_DAYS)
             listings.append(listing)
 
     # 4. Keep list bounded

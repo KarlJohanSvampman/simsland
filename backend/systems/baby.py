@@ -33,7 +33,7 @@ Tick cadence
 import random
 import uuid
 
-TICKS_PER_HOUR   = 60
+TICKS_PER_HOUR   = 3600
 TICKS_PER_DAY    = TICKS_PER_HOUR * 24
 TICKS_PER_WEEK   = TICKS_PER_DAY  * 7
 TICKS_PER_MONTH  = TICKS_PER_DAY  * 30

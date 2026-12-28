@@ -204,11 +204,11 @@ def political_similarity(a, b):
     return max(0.0, 1 - (sum(abs(aa.get(k, 0) - bb.get(k, 0)) for k in keys) / len(keys) / 2))
 
 
-POLARIZE_EVERY_TICKS = 15     # the drift steps on the 15-second grid it always ran on
+POLARIZE_EVERY_TICKS = 86400  # a step a day: over a year from leaning one way to all the way, on their own
 
 
 def sync_polarization(c, tick):
-    """Polarization as a lazy value (step 5a): the outward drift of every 15-tick period since the last sync, applied in
+    """Polarization as a lazy value (step 5a): the outward drift of every day since the last sync, applied in
     one go -- the same amount each period until a stance reaches +-1, so the result is the same as stepping it. Then
     the political lean is recomputed if anything moved."""
     last = c.get("_polarized_tick")

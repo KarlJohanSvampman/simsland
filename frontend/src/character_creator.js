@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { momentText, parseMoment, syncClock, toHuman } from "./time.js";
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
+
+syncClock();
 
 // =====================================================
 // STATE
@@ -1372,10 +1375,11 @@ function renderObjectListEditor(container, list, fieldDefs, addLabel) {
           field = document.createElement('input');
           field.type = def.type === 'number' ? 'number' : 'text';
           field.placeholder = def.placeholder || def.label;
-          field.value = entry[def.key] ?? '';
+          field.value = def.type === 'moment' ? momentText(entry[def.key]) : entry[def.key] ?? '';
           field.style.width = def.type === 'number' ? '80px' : '150px';
         }
         field.addEventListener(def.type === 'select' ? 'change' : 'input', () => {
+          if (def.type === 'moment') { const t = parseMoment(field.value); if (t != null) entry[def.key] = t; return; }
           entry[def.key] = def.type === 'number' ? (parseInt(field.value) || 0) : field.value;
         });
         row.appendChild(field);
@@ -1511,17 +1515,17 @@ const fldJailUntil = document.getElementById('fldJailUntil');
 function renderLegalTab() {
   if (!working) return;
   fldLegalStatus.value = working.legal.status;
-  fldJailUntil.value = working.legal.jail_until ?? '';
+  fldJailUntil.value = momentText(working.legal.jail_until);
 
   renderObjectListEditor(document.getElementById('legalRecordList'), working.legal.record, [
     { key: 'crime', label: 'Crime', type: 'text', placeholder: 'Crime' },
-    { key: 'tick', label: 'Tick', type: 'number' },
+    { key: 'tick', label: 'When', type: 'moment', placeholder: '28 Dec 2026, 14:30' },
   ], 'Add record entry');
 }
 
 fldLegalStatus.addEventListener('change', () => { working.legal.status = fldLegalStatus.value; });
 fldJailUntil.addEventListener('input', () => {
-  working.legal.jail_until = fldJailUntil.value === '' ? null : parseInt(fldJailUntil.value) || 0;
+  working.legal.jail_until = fldJailUntil.value.trim() === '' ? null : parseMoment(fldJailUntil.value) ?? working.legal.jail_until;
 });
 
 // =====================================================
@@ -1788,7 +1792,7 @@ function debugField(title, content, cls) {
   h.textContent = title;
   const pre = document.createElement('pre');
   if (cls) pre.className = cls;
-  pre.textContent = typeof content === 'string' ? content : JSON.stringify(content, null, 2);
+  pre.textContent = typeof content === 'string' ? content : JSON.stringify(toHuman(content), null, 2);
   wrap.append(h, pre);
   return wrap;
 }

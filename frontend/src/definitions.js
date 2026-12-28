@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fromHuman, toHuman } from "./time.js";
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
@@ -88,6 +89,10 @@ let currentTemplateId = null;
 const tabsEl          = document.getElementById('tabs');
 const templateListEl  = document.getElementById('templateList');
 const jsonEditor      = document.getElementById('jsonEditor');
+
+// Lengths of time are shown and typed in words ("duration_time": "2 hours"), and saved as the seconds the game counts in (src/time.js).
+const shownText = (template) => JSON.stringify(toHuman(template, { round: true }), null, 2);
+const readText = (text) => fromHuman(JSON.parse(text));
 const editorTitle     = document.getElementById('editorTitle');
 const animationList   = document.getElementById('animationList');
 const statusBar       = document.getElementById('statusBar');
@@ -287,7 +292,7 @@ function renderBoneSlotEditor() {
 
   let template;
   try {
-    template = JSON.parse(jsonEditor.value);
+    template = readText(jsonEditor.value);
   } catch {
     return;
   }
@@ -325,7 +330,7 @@ function renderBoneSlotEditor() {
 
     select.onchange = () => {
       template.bone_slots[slot] = select.value;
-      jsonEditor.value = JSON.stringify(template, null, 2);
+      jsonEditor.value = shownText(template);
     };
 
     row.appendChild(label);
@@ -424,7 +429,7 @@ function renderTraitRandomizerEditor() {
   generateBtn.onclick = () => {
     let template;
     try {
-      template = JSON.parse(jsonEditor.value);
+      template = readText(jsonEditor.value);
     } catch {
       return;
     }
@@ -441,7 +446,7 @@ function renderTraitRandomizerEditor() {
       posCheckbox.checked, negCheckbox.checked
     );
 
-    jsonEditor.value = JSON.stringify(template, null, 2);
+    jsonEditor.value = shownText(template);
   };
   container.appendChild(generateBtn);
 }
@@ -460,14 +465,14 @@ function renderTraitRandomizerEditor() {
 
 function _currentPropTemplate() {
   try {
-    return JSON.parse(jsonEditor.value);
+    return readText(jsonEditor.value);
   } catch {
     return null;
   }
 }
 
 function _writeBackTemplate(template) {
-  jsonEditor.value = JSON.stringify(template, null, 2);
+  jsonEditor.value = shownText(template);
 }
 
 function clearSurfaceMarkers() {
@@ -828,7 +833,7 @@ function openTemplate(id) {
 
   const data = definitions[currentTab][id];
 
-  jsonEditor.value = JSON.stringify(data, null, 2);
+  jsonEditor.value = shownText(data);
   editorTitle.textContent = `${currentTab} / ${id}`;
 
   // Show current model label
@@ -1123,9 +1128,9 @@ function selectMeshbankAsset(assetId) {
 
   // Insert meshbank ID (not path) into the template
   try {
-    const data = JSON.parse(jsonEditor.value || '{}');
+    const data = readText(jsonEditor.value || '{}');
     data.model = assetId;
-    jsonEditor.value = JSON.stringify(data, null, 2);
+    jsonEditor.value = shownText(data);
   } catch {
     // editor might be empty, that's ok
   }
@@ -1582,7 +1587,7 @@ window.saveDefinitions = async function(){
     try {
 
       definitions[currentTab][currentTemplateId] =
-        JSON.parse(jsonEditor.value);
+        readText(jsonEditor.value);
 
     } catch(err){
 

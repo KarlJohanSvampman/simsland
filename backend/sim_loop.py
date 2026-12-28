@@ -99,6 +99,7 @@ import systems.topic_lists  # noqa: F401 -- what they like to talk about: the ho
 import systems.pending_choices  # noqa: F401 -- larger decisions: the weekly look, what comes of researching one
 import systems.news_habit  # noqa: F401 -- the news once a day, as an activity
 import systems.politics_personal  # noqa: F401 -- where they stand politically: arguments read after a conversation
+import systems.real_time  # noqa: F401 -- puts right, once, what ran far too fast before
 import systems.making_room  # noqa: F401 -- picking up again what they dropped for a plan
 import systems.household_manager  # noqa: F401 -- the house on record is the one they live in
 import systems.hobby_time  # noqa: F401 -- hobbies meet the weekly needs: someone free goes and does theirs
@@ -130,7 +131,6 @@ from systems.reading_process import update_reading_process
 from systems.task_process import update_household_processes
 from systems.market     import update_market, produce, consume_households
 from systems.stock_market  import update_stocks, init_stocks
-from systems.investments   import update_investment_behavior
 from systems.deliveries import update_deliveries
 from systems.service_worker_runtime import update_service_workers
 from systems.household_monitoring   import update_household_monitoring
@@ -1203,9 +1203,15 @@ def _job_household_monitoring(world, entry):
 def _job_market(world, entry):
     """Scheduled job `market` (was an every() block in tick()); see core/scheduler.py."""
     update_market(world)
-    update_stocks(world)
     produce(world)
     consume_households(world)
+
+
+def _job_stocks(world, entry):
+    """Scheduled job `stocks`: hourly, on weekdays from 9 to 17."""
+    cal = world.get("calendar") or {}
+    if str(cal.get("weekday") or "").lower() not in ("saturday", "sunday") and 9 <= (cal.get("hour") or 0) <= 17:
+        update_stocks(world)
 
 
 def _job_job_market(world, entry):
@@ -1319,13 +1325,6 @@ def _job_social_projects(world, entry):
 def _job_social_availability(world, entry):
     """Scheduled job `social_availability` (was an every() block in tick()); see core/scheduler.py."""
     interrupt_socializing_with_unavailable_targets(world)
-
-
-def _job_job_market_2(world, entry):
-    """Scheduled job `job_market#2` (was an every() block in tick()); see core/scheduler.py."""
-    characters = [c for c in world.get("characters", {}).values() if not c.get("is_workplace_npc")]
-    for c in characters:
-        update_investment_behavior(c, world)
 
 
 def _job_evictions(world, entry):

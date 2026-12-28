@@ -6599,7 +6599,7 @@
       "consumable": false,
       "placeable": true,
       "initial_states": {},
-      "charges_per_tick": 0.8,
+      "charges_per_minute": 0.8,
       "icon": "electronics"
     },
     "laptop_charger": {
@@ -6612,7 +6612,7 @@
       "consumable": false,
       "placeable": true,
       "initial_states": {},
-      "charges_per_tick": 0.5,
+      "charges_per_minute": 0.5,
       "icon": "electronics"
     },
     "brush": {
@@ -7685,11 +7685,51 @@
       "consumable": false,
       "icon": "sports_equipment"
     },
-    "toy_car": {"name": "Toy Car", "category": "toys", "size": 1, "base_price": 12, "stackable": false, "consumable": false, "icon": "games"},
-    "doll": {"name": "Doll", "category": "toys", "size": 1, "base_price": 18, "stackable": false, "consumable": false, "icon": "games"},
-    "building_blocks": {"name": "Building Blocks", "category": "toys", "size": 1, "base_price": 25, "stackable": false, "consumable": false, "icon": "games"},
-    "stuffed_animal": {"name": "Stuffed Animal", "category": "toys", "size": 1, "base_price": 15, "stackable": false, "consumable": false, "icon": "games"},
-    "toy_ball": {"name": "Ball", "category": "toys", "size": 1, "base_price": 8, "stackable": false, "consumable": false, "icon": "games"},
+    "toy_car": {
+      "name": "Toy Car",
+      "category": "toys",
+      "size": 1,
+      "base_price": 12,
+      "stackable": false,
+      "consumable": false,
+      "icon": "games"
+    },
+    "doll": {
+      "name": "Doll",
+      "category": "toys",
+      "size": 1,
+      "base_price": 18,
+      "stackable": false,
+      "consumable": false,
+      "icon": "games"
+    },
+    "building_blocks": {
+      "name": "Building Blocks",
+      "category": "toys",
+      "size": 1,
+      "base_price": 25,
+      "stackable": false,
+      "consumable": false,
+      "icon": "games"
+    },
+    "stuffed_animal": {
+      "name": "Stuffed Animal",
+      "category": "toys",
+      "size": 1,
+      "base_price": 15,
+      "stackable": false,
+      "consumable": false,
+      "icon": "games"
+    },
+    "toy_ball": {
+      "name": "Ball",
+      "category": "toys",
+      "size": 1,
+      "base_price": 8,
+      "stackable": false,
+      "consumable": false,
+      "icon": "games"
+    },
     "board_game": {
       "name": "Board Game",
       "category": "games",
@@ -12135,7 +12175,7 @@
       "name": "Undercut",
       "category": "hair",
       "slot": "hair",
-      "description": "Short sides, longer top \u2014 can be styled various ways.",
+      "description": "Short sides, longer top — can be styled various ways.",
       "length": "medium",
       "sex_common": "neutral",
       "apply_via": "give_haircut",
@@ -13260,7 +13300,7 @@
       "name": "Sit Down",
       "description": "Sit in a seat or chair",
       "category": "basic",
-      "duration_ticks": 2,
+      "duration_minutes": 2,
       "requires_prop_tags": [
         "seat"
       ],
@@ -13286,7 +13326,7 @@
       "name": "Stand Up",
       "description": "Stand up from a seated or lying position",
       "category": "basic",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "requires_prop_tags": [],
       "body_effects": {},
       "handler": "stand_up",
@@ -13302,7 +13342,7 @@
       "name": "Lie Down",
       "description": "Lie down on a bed or sofa",
       "category": "basic",
-      "duration_ticks": 2,
+      "duration_minutes": 2,
       "requires_prop_tags": [
         "sleepable"
       ],
@@ -13327,7 +13367,7 @@
       "name": "Eat a Meal",
       "description": "Eat a meal from a table or surface",
       "category": "food",
-      "duration_ticks": 30,
+      "duration_minutes": 30,
       "requires_prop_tags": [
         "table",
         "counter"
@@ -13357,7 +13397,7 @@
       "name": "Sleep",
       "description": "Sleep in a bed",
       "category": "rest",
-      "duration_ticks": 480,
+      "duration_minutes": 480,
       "requires_prop_tags": [
         "bed"
       ],
@@ -13384,7 +13424,7 @@
       "name": "Use Toilet",
       "description": "Relieve bladder and/or bowels",
       "category": "hygiene",
-      "duration_ticks": 8,
+      "duration_minutes": 8,
       "requires_prop_tags": [
         "toilet"
       ],
@@ -13412,7 +13452,7 @@
     "flush_toilet": {
       "name": "Flush Toilet",
       "description": "Flushes the toilet after use.",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "required_props": [
         "toilet"
       ],
@@ -13425,7 +13465,7 @@
       "name": "Drive Car",
       "description": "Drive to a destination. Goes offgrid for the journey.",
       "category": "transport",
-      "duration_ticks": 120,
+      "duration_minutes": 120,
       "requires_prop_tags": [
         "car"
       ],
@@ -13453,7 +13493,7 @@
       "name": "Make a Phone Call",
       "description": "Call someone. Requires a charged phone in pocket.",
       "category": "phone",
-      "duration_ticks": 20,
+      "duration_minutes": 20,
       "requires_item_object_type": "phone",
       "requires_item_state": {
         "battery": {
@@ -13481,7 +13521,7 @@
       "name": "Answer Phone Call",
       "description": "Answer an incoming call",
       "category": "phone",
-      "duration_ticks": 20,
+      "duration_minutes": 20,
       "requires_item_object_type": "phone",
       "requires_item_state": {
         "battery": {
@@ -13505,7 +13545,7 @@
       "name": "Send a Text",
       "description": "Send a text message to someone",
       "category": "phone",
-      "duration_ticks": 5,
+      "duration_minutes": 5,
       "requires_item_object_type": "phone",
       "requires_item_state": {
         "battery": {
@@ -13532,7 +13572,7 @@
       "name": "Check Phone",
       "description": "Check missed calls and messages",
       "category": "phone",
-      "duration_ticks": 3,
+      "duration_minutes": 3,
       "requires_item_object_type": "phone",
       "requires_item_state": {
         "battery": {
@@ -13552,7 +13592,7 @@
       "name": "Read a Text",
       "description": "Read a received text message",
       "category": "phone",
-      "duration_ticks": 3,
+      "duration_minutes": 3,
       "requires_item_object_type": "phone",
       "requires_item_state": {
         "battery": {
@@ -13575,7 +13615,7 @@
       "name": "Charge Device",
       "description": "Charge a phone or laptop. Requires charger item and wall socket prop.",
       "category": "electronics",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [
         "wall_socket",
         "electrical"
@@ -13595,7 +13635,7 @@
       "name": "Use Computer",
       "description": "General computer use",
       "category": "computer",
-      "duration_ticks": 30,
+      "duration_minutes": 30,
       "requires_prop_tags": [
         "computer"
       ],
@@ -13615,9 +13655,9 @@
     },
     "computer_social_media": {
       "name": "Browse Social Media",
-      "description": "Scroll social feeds \u2014 mild fun boost, some stress relief",
+      "description": "Scroll social feeds — mild fun boost, some stress relief",
       "category": "computer",
-      "duration_ticks": 20,
+      "duration_minutes": 20,
       "requires_prop_tags": [
         "computer"
       ],
@@ -13645,7 +13685,7 @@
       "name": "Watch Videos",
       "description": "Watch videos online",
       "category": "computer",
-      "duration_ticks": 40,
+      "duration_minutes": 40,
       "requires_prop_tags": [
         "computer"
       ],
@@ -13670,7 +13710,7 @@
       "name": "Play a Computer Game",
       "description": "Play a video game",
       "category": "computer",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [
         "computer"
       ],
@@ -13696,7 +13736,7 @@
       "name": "Research on Wikipedia",
       "description": "Look up information. Makes a live Wikipedia API call.",
       "category": "computer",
-      "duration_ticks": 20,
+      "duration_minutes": 20,
       "requires_prop_tags": [
         "computer"
       ],
@@ -13724,7 +13764,7 @@
       "name": "Browse Online Stores",
       "description": "Window-shop online",
       "category": "computer",
-      "duration_ticks": 25,
+      "duration_minutes": 25,
       "requires_prop_tags": [
         "computer"
       ],
@@ -13747,7 +13787,7 @@
       "name": "Browse Dating App",
       "description": "Browse profiles on a dating app",
       "category": "computer",
-      "duration_ticks": 30,
+      "duration_minutes": 30,
       "requires_prop_tags": [
         "computer"
       ],
@@ -13772,7 +13812,7 @@
       "name": "Search for Jobs",
       "description": "Browse current job listings",
       "category": "computer",
-      "duration_ticks": 30,
+      "duration_minutes": 30,
       "requires_prop_tags": [
         "computer"
       ],
@@ -13796,7 +13836,7 @@
       "name": "Apply for a Job",
       "description": "Submit a job application",
       "category": "computer",
-      "duration_ticks": 40,
+      "duration_minutes": 40,
       "requires_prop_tags": [
         "computer"
       ],
@@ -13823,7 +13863,7 @@
       "name": "Send Email",
       "description": "Compose and send an email",
       "category": "computer",
-      "duration_ticks": 15,
+      "duration_minutes": 15,
       "requires_prop_tags": [
         "computer"
       ],
@@ -13852,7 +13892,7 @@
       "name": "Respond to Email",
       "description": "Reply to a received email",
       "category": "computer",
-      "duration_ticks": 12,
+      "duration_minutes": 12,
       "requires_prop_tags": [
         "computer"
       ],
@@ -13876,7 +13916,7 @@
       "name": "Check Email",
       "description": "Read new emails",
       "category": "computer",
-      "duration_ticks": 8,
+      "duration_minutes": 8,
       "requires_prop_tags": [
         "computer"
       ],
@@ -13897,7 +13937,7 @@
       "name": "Check Stock Portfolio",
       "description": "View current stock prices and portfolio",
       "category": "computer",
-      "duration_ticks": 6,
+      "duration_minutes": 6,
       "requires_prop_tags": [
         "computer"
       ],
@@ -13918,7 +13958,7 @@
       "name": "Buy Stock",
       "description": "Purchase shares of a company",
       "category": "computer",
-      "duration_ticks": 5,
+      "duration_minutes": 5,
       "requires_prop_tags": [
         "computer"
       ],
@@ -13943,7 +13983,7 @@
       "name": "Sell Stock",
       "description": "Sell shares of a company",
       "category": "computer",
-      "duration_ticks": 5,
+      "duration_minutes": 5,
       "requires_prop_tags": [
         "computer"
       ],
@@ -13968,7 +14008,7 @@
       "name": "Check Stock Value",
       "description": "Look up current price of a specific stock",
       "category": "computer",
-      "duration_ticks": 3,
+      "duration_minutes": 3,
       "requires_prop_tags": [
         "computer"
       ],
@@ -13990,9 +14030,9 @@
     },
     "computer_order_item": {
       "name": "Order Item Online",
-      "description": "Purchase an item from the online store \u2014 delivered to home",
+      "description": "Purchase an item from the online store — delivered to home",
       "category": "computer",
-      "duration_ticks": 8,
+      "duration_minutes": 8,
       "requires_prop_tags": [
         "computer"
       ],
@@ -14017,7 +14057,7 @@
       "name": "Book a Service",
       "description": "Hire a service worker",
       "category": "computer",
-      "duration_ticks": 10,
+      "duration_minutes": 10,
       "requires_prop_tags": [
         "computer"
       ],
@@ -14041,7 +14081,7 @@
       "name": "Browse Service Listings",
       "description": "View available hired services, optionally filtered by type. Types: reconstruction, remodelling, escort, gardener, plumber, movers, electrician, lawyer, babysitter, dogwalker, private_healthcare, private_detective, threat (illegal), maid",
       "category": "computer",
-      "duration_ticks": 5,
+      "duration_minutes": 5,
       "requires_prop_tags": [
         "computer"
       ],
@@ -14065,7 +14105,7 @@
       "name": "Browse Social Events",
       "description": "Scroll through upcoming events posted by your network",
       "category": "social",
-      "duration_ticks": 6,
+      "duration_minutes": 6,
       "requires_prop_tags": [],
       "requires_item_object_type": null,
       "satisfies_lt_needs": [
@@ -14090,7 +14130,7 @@
       "name": "RSVP to Event",
       "description": "Respond to an event invitation with yes, no, or maybe",
       "category": "social",
-      "duration_ticks": 2,
+      "duration_minutes": 2,
       "requires_prop_tags": [],
       "requires_item_object_type": null,
       "args": {
@@ -14114,7 +14154,7 @@
       "name": "Comment on Event",
       "description": "Leave a comment, like or dislike on a social event post",
       "category": "social",
-      "duration_ticks": 3,
+      "duration_minutes": 3,
       "requires_prop_tags": [],
       "requires_item_object_type": null,
       "args": {
@@ -14139,7 +14179,7 @@
       "name": "Attend Social Event",
       "description": "Go off-grid to attend a social event",
       "category": "social",
-      "duration_ticks": 180,
+      "duration_minutes": 180,
       "requires_prop_tags": [],
       "requires_item_object_type": null,
       "args": {
@@ -14171,7 +14211,7 @@
       "name": "Plan a Social Event",
       "description": "Organise and publish a social event",
       "category": "social",
-      "duration_ticks": 10,
+      "duration_minutes": 10,
       "requires_prop_tags": [],
       "requires_item_object_type": null,
       "args": {
@@ -14212,7 +14252,7 @@
       "name": "Paint",
       "description": "Paint on a canvas at an easel",
       "category": "art",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [
         "easel"
       ],
@@ -14243,7 +14283,7 @@
       "name": "Sketch / Draw",
       "description": "Sketch or draw at a desk or easel",
       "category": "art",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [
         "desk",
         "easel"
@@ -14273,7 +14313,7 @@
       "name": "Take Photo",
       "description": "Take photos with a camera",
       "category": "art",
-      "duration_ticks": 20,
+      "duration_minutes": 20,
       "requires_prop_tags": [],
       "requires_item_category": "camera",
       "body_effects": {
@@ -14302,7 +14342,7 @@
       "name": "Edit Photos",
       "description": "Edit photos on a computer",
       "category": "art",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [
         "computer"
       ],
@@ -14332,7 +14372,7 @@
       "name": "Sculpt",
       "description": "Work on a sculpture at a workbench",
       "category": "art",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [
         "workbench"
       ],
@@ -14363,7 +14403,7 @@
       "name": "Spray Paint",
       "description": "Create street art with spray paint",
       "category": "art",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [
         "wall"
       ],
@@ -14394,7 +14434,7 @@
       "name": "Play Guitar",
       "description": "Play the guitar",
       "category": "music",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [
         "guitar"
       ],
@@ -14424,7 +14464,7 @@
       "name": "Play Piano",
       "description": "Play the piano",
       "category": "music",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [
         "piano"
       ],
@@ -14454,7 +14494,7 @@
       "name": "Play Violin",
       "description": "Play the violin",
       "category": "music",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [
         "violin"
       ],
@@ -14484,7 +14524,7 @@
       "name": "Play Drums",
       "description": "Play the drum kit",
       "category": "music",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [
         "drums"
       ],
@@ -14515,7 +14555,7 @@
       "name": "Play Bass Guitar",
       "description": "Play the bass guitar",
       "category": "music",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [
         "bass_guitar"
       ],
@@ -14545,7 +14585,7 @@
       "name": "Play Ukulele",
       "description": "Play the ukulele",
       "category": "music",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [
         "ukulele"
       ],
@@ -14575,7 +14615,7 @@
       "name": "Play Trumpet",
       "description": "Play the trumpet",
       "category": "music",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [
         "trumpet"
       ],
@@ -14605,7 +14645,7 @@
       "name": "Play Saxophone",
       "description": "Play the saxophone",
       "category": "music",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [
         "saxophone"
       ],
@@ -14635,7 +14675,7 @@
       "name": "Play Flute",
       "description": "Play the flute",
       "category": "music",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [
         "flute"
       ],
@@ -14665,7 +14705,7 @@
       "name": "Sing",
       "description": "Sing alone or in a group",
       "category": "music",
-      "duration_ticks": 30,
+      "duration_minutes": 30,
       "requires_prop_tags": [],
       "body_effects": {
         "fatigue": 3
@@ -14693,7 +14733,7 @@
       "name": "Sing Karaoke",
       "description": "Sing karaoke at a machine",
       "category": "music",
-      "duration_ticks": 30,
+      "duration_minutes": 30,
       "requires_prop_tags": [
         "karaoke_machine"
       ],
@@ -14724,7 +14764,7 @@
       "name": "Tune Instrument",
       "description": "Tune a musical instrument",
       "category": "music",
-      "duration_ticks": 5,
+      "duration_minutes": 5,
       "requires_prop_tags": [
         "instrument"
       ],
@@ -14748,7 +14788,7 @@
       "name": "Rehearse Lines",
       "description": "Rehearse lines for a performance",
       "category": "performing_arts",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [],
       "body_effects": {
         "fatigue": 4
@@ -14776,7 +14816,7 @@
       "name": "Dance",
       "description": "Dance in an open space",
       "category": "performing_arts",
-      "duration_ticks": 30,
+      "duration_minutes": 30,
       "requires_prop_tags": [],
       "body_effects": {
         "fatigue": 15
@@ -14806,7 +14846,7 @@
       "name": "Perform on Stage",
       "description": "Perform live on a stage",
       "category": "performing_arts",
-      "duration_ticks": 90,
+      "duration_minutes": 90,
       "requires_prop_tags": [
         "stage"
       ],
@@ -14838,7 +14878,7 @@
       "name": "Watch Screen",
       "description": "Watch a movie or show on a TV or cinema screen",
       "category": "entertainment",
-      "duration_ticks": 120,
+      "duration_minutes": 120,
       "requires_prop_tags": [
         "screen",
         "tv"
@@ -14869,7 +14909,7 @@
       "name": "Record Podcast",
       "description": "Record a podcast episode at a microphone",
       "category": "media",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [
         "microphone"
       ],
@@ -14900,7 +14940,7 @@
       "name": "Edit Video",
       "description": "Edit video footage on a computer",
       "category": "media",
-      "duration_ticks": 90,
+      "duration_minutes": 90,
       "requires_prop_tags": [
         "computer"
       ],
@@ -14930,7 +14970,7 @@
       "name": "Film Scene",
       "description": "Film a scene or video with a camera",
       "category": "media",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [],
       "requires_item_category": "camera",
       "body_effects": {
@@ -14959,7 +14999,7 @@
       "name": "Hike",
       "description": "Hike outdoors on trails",
       "category": "nature",
-      "duration_ticks": 120,
+      "duration_minutes": 120,
       "requires_prop_tags": [],
       "off_grid": true,
       "body_effects": {
@@ -14990,7 +15030,7 @@
       "name": "Cast Fishing Rod",
       "description": "Cast and wait for a catch",
       "category": "nature",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [],
       "requires_item_category": "fishing_gear",
       "off_grid": true,
@@ -15020,7 +15060,7 @@
       "name": "Reel In Fish",
       "description": "Reel in a caught fish",
       "category": "nature",
-      "duration_ticks": 5,
+      "duration_minutes": 5,
       "requires_prop_tags": [],
       "requires_item_category": "fishing_gear",
       "off_grid": true,
@@ -15049,7 +15089,7 @@
       "name": "Observe Birds",
       "description": "Watch and identify birds in nature",
       "category": "nature",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [],
       "off_grid": true,
       "body_effects": {
@@ -15079,7 +15119,7 @@
       "name": "Plant Seeds",
       "description": "Plant seeds in a garden bed or planter",
       "category": "nature",
-      "duration_ticks": 20,
+      "duration_minutes": 20,
       "requires_prop_tags": [
         "garden_bed",
         "planter"
@@ -15111,7 +15151,7 @@
       "name": "Water Plants",
       "description": "Water plants in a garden or planter",
       "category": "nature",
-      "duration_ticks": 15,
+      "duration_minutes": 15,
       "requires_prop_tags": [
         "garden_bed",
         "planter"
@@ -15141,7 +15181,7 @@
       "name": "Harvest Crops",
       "description": "Harvest grown crops from a garden",
       "category": "nature",
-      "duration_ticks": 20,
+      "duration_minutes": 20,
       "requires_prop_tags": [
         "garden_bed"
       ],
@@ -15172,7 +15212,7 @@
       "name": "Use Telescope",
       "description": "Observe stars and planets through a telescope",
       "category": "nature",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [
         "telescope"
       ],
@@ -15203,7 +15243,7 @@
       "name": "Rock Climb",
       "description": "Climb a rock face or climbing wall",
       "category": "nature",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [
         "climbing_wall"
       ],
@@ -15235,7 +15275,7 @@
       "name": "Run on Treadmill",
       "description": "Run on a treadmill",
       "category": "exercise",
-      "duration_ticks": 30,
+      "duration_minutes": 30,
       "requires_prop_tags": [
         "treadmill"
       ],
@@ -15264,7 +15304,7 @@
       "name": "Run Outdoors",
       "description": "Go for a run outside",
       "category": "exercise",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [],
       "off_grid": true,
       "body_effects": {
@@ -15294,7 +15334,7 @@
       "name": "Do Yoga",
       "description": "Practice yoga on a mat",
       "category": "exercise",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [
         "yoga_mat"
       ],
@@ -15326,7 +15366,7 @@
       "name": "Lift Weights",
       "description": "Lift weights at a rack or bench",
       "category": "exercise",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [
         "weight_rack",
         "weight_bench"
@@ -15357,7 +15397,7 @@
       "name": "Swim",
       "description": "Swim laps in a pool or open water",
       "category": "exercise",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [
         "pool"
       ],
@@ -15387,7 +15427,7 @@
       "name": "Cycle Stationary",
       "description": "Ride a stationary exercise bike",
       "category": "exercise",
-      "duration_ticks": 30,
+      "duration_minutes": 30,
       "requires_prop_tags": [
         "exercise_bike"
       ],
@@ -15416,7 +15456,7 @@
       "name": "Cycle Outdoors",
       "description": "Ride a bicycle outdoors",
       "category": "exercise",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [],
       "off_grid": true,
       "body_effects": {
@@ -15446,7 +15486,7 @@
       "name": "Practice Martial Arts",
       "description": "Train martial arts moves",
       "category": "exercise",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [
         "punching_bag",
         "mat"
@@ -15479,7 +15519,7 @@
       "name": "Hit Punching Bag",
       "description": "Train on a punching bag",
       "category": "exercise",
-      "duration_ticks": 20,
+      "duration_minutes": 20,
       "requires_prop_tags": [
         "punching_bag"
       ],
@@ -15509,7 +15549,7 @@
       "name": "Do Pull-Ups",
       "description": "Do pull-ups on a bar",
       "category": "exercise",
-      "duration_ticks": 10,
+      "duration_minutes": 10,
       "requires_prop_tags": [
         "pull_up_bar"
       ],
@@ -15539,7 +15579,7 @@
       "name": "Row",
       "description": "Use a rowing machine",
       "category": "exercise",
-      "duration_ticks": 30,
+      "duration_minutes": 30,
       "requires_prop_tags": [
         "rowing_machine"
       ],
@@ -15568,7 +15608,7 @@
       "name": "Examine Collectible",
       "description": "Carefully examine and appraise a collectible item",
       "category": "collections",
-      "duration_ticks": 15,
+      "duration_minutes": 15,
       "requires_prop_tags": [
         "desk",
         "table"
@@ -15599,7 +15639,7 @@
       "name": "Catalog Collection",
       "description": "Document and organise a collection",
       "category": "collections",
-      "duration_ticks": 30,
+      "duration_minutes": 30,
       "requires_prop_tags": [
         "desk"
       ],
@@ -15630,7 +15670,7 @@
       "name": "Play Vinyl Record",
       "description": "Play a vinyl record on a turntable",
       "category": "collections",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [
         "turntable"
       ],
@@ -15660,7 +15700,7 @@
       "name": "Shoot Arrow",
       "description": "Aim and shoot an arrow at a target",
       "category": "sports",
-      "duration_ticks": 5,
+      "duration_minutes": 5,
       "requires_prop_tags": [
         "archery_target"
       ],
@@ -15691,7 +15731,7 @@
       "name": "Play Sport",
       "description": "Play a team or solo sport at an off-grid venue",
       "category": "sports",
-      "duration_ticks": 90,
+      "duration_minutes": 90,
       "requires_prop_tags": [],
       "off_grid": true,
       "body_effects": {
@@ -15721,7 +15761,7 @@
       "name": "Browse Exhibit",
       "description": "Walk through a museum or gallery exhibit",
       "category": "history",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [],
       "off_grid": true,
       "body_effects": {
@@ -15751,7 +15791,7 @@
       "name": "Research History",
       "description": "Research historical topics at a desk or computer",
       "category": "history",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [
         "computer",
         "desk"
@@ -15782,7 +15822,7 @@
       "name": "Play Card Game",
       "description": "Play poker, blackjack or another card game at a table",
       "category": "gambling",
-      "duration_ticks": 90,
+      "duration_minutes": 90,
       "requires_prop_tags": [
         "card_table",
         "table"
@@ -15814,7 +15854,7 @@
       "name": "Place Bet",
       "description": "Place a bet at a terminal or with a bookmaker",
       "category": "gambling",
-      "duration_ticks": 10,
+      "duration_minutes": 10,
       "requires_prop_tags": [],
       "off_grid": true,
       "body_effects": {},
@@ -15840,7 +15880,7 @@
       "name": "Play Board Game",
       "description": "Play a board game at a table",
       "category": "games",
-      "duration_ticks": 90,
+      "duration_minutes": 90,
       "requires_prop_tags": [
         "table"
       ],
@@ -15873,7 +15913,7 @@
       "name": "Play Chess",
       "description": "Play chess at a table",
       "category": "games",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [
         "table"
       ],
@@ -15906,7 +15946,7 @@
       "name": "Play Video Game",
       "description": "Play a video game on a console or PC",
       "category": "games",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [
         "gaming_setup",
         "tv",
@@ -15939,7 +15979,7 @@
       "name": "Play Tabletop RPG",
       "description": "Play a tabletop role-playing game with a group",
       "category": "games",
-      "duration_ticks": 180,
+      "duration_minutes": 180,
       "requires_prop_tags": [
         "table"
       ],
@@ -15973,7 +16013,7 @@
       "name": "Chop Ingredients",
       "description": "Prep and chop ingredients on a counter",
       "category": "culinary",
-      "duration_ticks": 15,
+      "duration_minutes": 15,
       "requires_prop_tags": [
         "counter"
       ],
@@ -16002,7 +16042,7 @@
       "name": "Cook on Stove",
       "description": "Cook food on a stovetop",
       "category": "culinary",
-      "duration_ticks": 30,
+      "duration_minutes": 30,
       "requires_prop_tags": [
         "stove"
       ],
@@ -16032,7 +16072,7 @@
       "name": "Mix Batter",
       "description": "Mix batter or dough for baking",
       "category": "culinary",
-      "duration_ticks": 15,
+      "duration_minutes": 15,
       "requires_prop_tags": [
         "counter"
       ],
@@ -16062,7 +16102,7 @@
       "name": "Bake in Oven",
       "description": "Put items in the oven to bake",
       "category": "culinary",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [
         "oven"
       ],
@@ -16091,7 +16131,7 @@
       "name": "Brew Coffee",
       "description": "Make coffee with a coffee machine",
       "category": "culinary",
-      "duration_ticks": 5,
+      "duration_minutes": 5,
       "requires_prop_tags": [
         "coffee_machine"
       ],
@@ -16119,7 +16159,7 @@
       "name": "Taste Wine",
       "description": "Taste and evaluate a glass of wine",
       "category": "culinary",
-      "duration_ticks": 15,
+      "duration_minutes": 15,
       "requires_prop_tags": [
         "table"
       ],
@@ -16151,7 +16191,7 @@
       "name": "Write",
       "description": "Write fiction, journals, articles or poetry",
       "category": "literary",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [
         "desk",
         "computer"
@@ -16184,7 +16224,7 @@
       "name": "Read",
       "description": "Read a book, magazine or other text",
       "category": "literary",
-      "duration_ticks": 60,
+      "duration_minutes": 60,
       "requires_prop_tags": [],
       "requires_item_category": "books_media",
       "body_effects": {
@@ -16214,7 +16254,7 @@
       "name": "Discuss Book",
       "description": "Discuss a book with other characters",
       "category": "literary",
-      "duration_ticks": 45,
+      "duration_minutes": 45,
       "requires_prop_tags": [
         "table",
         "sofa"
@@ -16248,7 +16288,7 @@
       "category": "social_hostile",
       "target": "character",
       "target_region": "face",
-      "duration_ticks": 4,
+      "duration_minutes": 4,
       "variables": {
         "intensity": {
           "type": "select",
@@ -16418,7 +16458,7 @@
       "category": "combat",
       "target": "character",
       "target_region": "head",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "variables": {
         "aim": {
           "type": "select",
@@ -16493,7 +16533,7 @@
       "category": "combat",
       "target": "character",
       "target_region": "lower_body",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "variables": {
         "aim": {
           "type": "select",
@@ -16558,7 +16598,7 @@
       "category": "combat",
       "target": "character",
       "target_region": "chest",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "variables": {
         "force": {
           "type": "select",
@@ -16622,7 +16662,7 @@
       "category": "combat",
       "target": "character",
       "target_region": "torso",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "variables": {
         "aim": {
           "type": "select",
@@ -16686,7 +16726,7 @@
       "category": "combat",
       "target": "character",
       "target_region": "head",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "variables": {
         "aim": {
           "type": "select",
@@ -16759,7 +16799,7 @@
         "appliance",
         "electronic"
       ],
-      "duration_ticks": 2,
+      "duration_minutes": 2,
       "variables": {
         "method": {
           "type": "select",
@@ -16828,7 +16868,7 @@
       "description": "Deliberately destroy a held item (throw, snap, crush).",
       "category": "destructive",
       "requires_item_category": "any",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "variables": {
         "method": {
           "type": "select",
@@ -16856,7 +16896,7 @@
     "watch_porn": {
       "name": "Watch Pornography",
       "description": "Character views pornographic content.",
-      "duration_ticks": 30,
+      "duration_minutes": 30,
       "required_props": [],
       "required_items": [],
       "compatible_devices": [
@@ -16883,7 +16923,7 @@
     "masturbate": {
       "name": "Masturbate",
       "description": "Character stimulates themselves to orgasm.",
-      "duration_ticks": 20,
+      "duration_minutes": 20,
       "required_props": [],
       "compatible_props": [
         "bed",
@@ -16931,7 +16971,7 @@
     "wash_hands": {
       "name": "Wash Hands",
       "description": "Character washes hands at a sink. Removes germs and dirty hand state.",
-      "duration_ticks": 3,
+      "duration_minutes": 3,
       "required_props": [
         "sink"
       ],
@@ -16946,7 +16986,7 @@
     "use_hand_sanitizer": {
       "name": "Use Hand Sanitizer",
       "description": "Apply alcohol-based hand gel. Faster than washing but requires the item.",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "required_props": [],
       "required_items": [
         "hand_sanitizer"
@@ -16962,13 +17002,13 @@
     "drag_object": {
       "name": "Drag",
       "description": "Pull a heavy prop, item, or incapacitated character behind oneself while walking.",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "target_types": [
         "prop",
         "item",
         "character"
       ],
-      "stamina_cost_per_tick": 0.02,
+      "stamina_cost_per_second": 0.02,
       "speed_multiplier": 0.4,
       "requires_free_hands": true,
       "need_effects": {
@@ -16980,7 +17020,7 @@
     "push_object": {
       "name": "Push",
       "description": "Push a large heavy prop or piece of furniture across the floor.",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "target_types": [
         "prop"
       ],
@@ -16989,7 +17029,7 @@
         "furniture",
         "large"
       ],
-      "stamina_cost_per_tick": 0.03,
+      "stamina_cost_per_second": 0.03,
       "speed_multiplier": 0.35,
       "requires_free_hands": true,
       "need_effects": {
@@ -17001,7 +17041,7 @@
     "carry_object": {
       "name": "Carry",
       "description": "Lift and carry a box, container or small prop with both hands while walking.",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "target_types": [
         "prop",
         "item"
@@ -17012,7 +17052,7 @@
         "container",
         "small"
       ],
-      "stamina_cost_per_tick": 0.015,
+      "stamina_cost_per_second": 0.015,
       "speed_multiplier": 0.65,
       "requires_both_hands": true,
       "need_effects": {
@@ -17024,7 +17064,7 @@
     "combine_items": {
       "name": "Combine",
       "description": "Combine this item with a compatible target item to produce a new combined item.",
-      "duration_ticks": 5,
+      "duration_minutes": 5,
       "target_types": [
         "item"
       ],
@@ -17036,7 +17076,7 @@
     "split_item": {
       "name": "Split Apart",
       "description": "Separate a combined item back into its components.",
-      "duration_ticks": 4,
+      "duration_minutes": 4,
       "target_types": [
         "item"
       ],
@@ -17052,7 +17092,7 @@
       "has_target": false,
       "target_types": [],
       "initiation_type": "forced",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "need_effects": {},
       "mood_effects": {
         "happy": 0.02
@@ -17069,7 +17109,7 @@
         "character"
       ],
       "initiation_type": "forced",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "need_effects": {},
       "mood_effects": {},
       "sets_posture": "standing",
@@ -17084,7 +17124,7 @@
         "character"
       ],
       "initiation_type": "forced",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "need_effects": {},
       "mood_effects": {
         "disapproval": 0.05
@@ -17101,7 +17141,7 @@
         "character"
       ],
       "initiation_type": "forced",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "need_effects": {},
       "mood_effects": {
         "happy": 0.03
@@ -17118,7 +17158,7 @@
         "character"
       ],
       "initiation_type": "forced",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "need_effects": {},
       "mood_effects": {
         "angry": 0.1
@@ -17141,7 +17181,7 @@
         "location"
       ],
       "initiation_type": "forced",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "need_effects": {},
       "mood_effects": {},
       "sets_posture": "standing",
@@ -17156,7 +17196,7 @@
         "character"
       ],
       "initiation_type": "suggestion_proposal",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "need_effects": {},
       "mood_effects": {},
       "sets_posture": "standing",
@@ -17169,7 +17209,7 @@
       "has_target": false,
       "target_types": [],
       "initiation_type": "forced",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "need_effects": {},
       "mood_effects": {},
       "sets_posture": "standing",
@@ -17182,7 +17222,7 @@
       "has_target": false,
       "target_types": [],
       "initiation_type": "forced",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "need_effects": {},
       "mood_effects": {
         "embarrassed": 0.05
@@ -17199,7 +17239,7 @@
         "character"
       ],
       "initiation_type": "forced",
-      "duration_ticks": 3,
+      "duration_minutes": 3,
       "need_effects": {},
       "mood_effects": {
         "happy": 0.04
@@ -17210,7 +17250,7 @@
     "kiss_peck": {
       "name": "Kiss (Peck)",
       "category": "romantic_physical",
-      "description": "Quick, light kiss \u2014 greeting or affection.",
+      "description": "Quick, light kiss — greeting or affection.",
       "has_target": true,
       "target_types": [
         "character"
@@ -17381,7 +17421,7 @@
     "caress": {
       "name": "Caress",
       "category": "romantic_physical",
-      "description": "Gentle, tender touch \u2014 face, hair or body.",
+      "description": "Gentle, tender touch — face, hair or body.",
       "has_target": true,
       "target_types": [
         "character"
@@ -17686,11 +17726,11 @@
     "perform_cpr": {
       "name": "Perform CPR",
       "category": "medical_emergency",
-      "description": "Administer cardiopulmonary resuscitation. Forced \u2014 performed on unconscious/cardiac-arrest targets.",
+      "description": "Administer cardiopulmonary resuscitation. Forced — performed on unconscious/cardiac-arrest targets.",
       "target": "character",
       "target_region": "torso",
       "initiation_type": "forced",
-      "duration_ticks": 20,
+      "duration_minutes": 20,
       "requires_state": [
         "unconscious",
         "cardiac_arrest"
@@ -17733,7 +17773,7 @@
       "target": "character",
       "target_region": "neck",
       "initiation_type": "forced",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "variables": {
         "grip": {
           "type": "select",
@@ -17784,7 +17824,7 @@
       "target": "character",
       "target_region": "body",
       "initiation_type": "forced",
-      "duration_ticks": 999,
+      "duration_minutes": 999,
       "variables": {
         "method": {
           "type": "select",
@@ -17827,7 +17867,7 @@
       "target": "character",
       "target_region": "body",
       "initiation_type": "forced",
-      "duration_ticks": 5,
+      "duration_minutes": 5,
       "variables": {
         "grip": {
           "type": "select",
@@ -17864,11 +17904,11 @@
     "spit_on": {
       "name": "Spit On",
       "category": "social_hostile",
-      "description": "Spit on another character \u2014 deeply offensive and humiliating. Forced.",
+      "description": "Spit on another character — deeply offensive and humiliating. Forced.",
       "target": "character",
       "target_region": "face",
       "initiation_type": "forced",
-      "duration_ticks": 1,
+      "duration_minutes": 1,
       "social_impact": {
         "relationship": -0.3,
         "reputation": -0.2
@@ -17900,7 +17940,7 @@
       "target": "character",
       "target_region": "face",
       "initiation_type": "forced",
-      "duration_ticks": 3,
+      "duration_minutes": 3,
       "variables": {
         "intensity": {
           "type": "select",
@@ -17959,7 +17999,7 @@
       "target": "character",
       "target_region": "body",
       "initiation_type": "forced",
-      "duration_ticks": 2,
+      "duration_minutes": 2,
       "requires_held_item": true,
       "variables": {
         "aim": {
@@ -18005,7 +18045,7 @@
       "target": "character",
       "target_region": "face",
       "initiation_type": "forced",
-      "duration_ticks": 5,
+      "duration_minutes": 5,
       "variables": {
         "style": {
           "type": "select",
@@ -18051,7 +18091,7 @@
       "target": "character",
       "target_region": "body",
       "initiation_type": "forced",
-      "duration_ticks": 4,
+      "duration_minutes": 4,
       "variables": {
         "type": {
           "type": "select",
@@ -18105,7 +18145,7 @@
       "target": "character",
       "target_region": "face",
       "initiation_type": "forced",
-      "duration_ticks": 8,
+      "duration_minutes": 8,
       "variables": {
         "type": {
           "type": "select",
@@ -18153,7 +18193,7 @@
       "target": "character",
       "target_region": "body",
       "initiation_type": "forced",
-      "duration_ticks": 10,
+      "duration_minutes": 10,
       "requires_item": [
         "rope",
         "duct_tape",
@@ -18202,7 +18242,7 @@
       "target": "character",
       "target_region": "body",
       "initiation_type": "forced",
-      "duration_ticks": 3,
+      "duration_minutes": 3,
       "variables": {
         "method": {
           "type": "select",
@@ -18252,7 +18292,7 @@
       "target": "character",
       "target_region": "body",
       "initiation_type": "forced",
-      "duration_ticks": 999,
+      "duration_minutes": 999,
       "variables": {
         "position": {
           "type": "select",
@@ -18294,7 +18334,7 @@
       "target": "character",
       "target_region": "body",
       "initiation_type": "forced",
-      "duration_ticks": 30,
+      "duration_minutes": 30,
       "adult_only": true,
       "legal_consequence_risk": true,
       "social_impact": {
@@ -18332,7 +18372,7 @@
       "target": "character",
       "target_region": "face",
       "initiation_type": "forced",
-      "duration_ticks": 2,
+      "duration_minutes": 2,
       "variables": {
         "topic": {
           "type": "select",
@@ -18379,7 +18419,7 @@
       "target": "character",
       "target_region": "face",
       "initiation_type": "forced",
-      "duration_ticks": 4,
+      "duration_minutes": 4,
       "variables": {
         "sincerity": {
           "type": "select",
@@ -18414,7 +18454,7 @@
       "target": "character",
       "target_region": "face",
       "initiation_type": "forced",
-      "duration_ticks": 3,
+      "duration_minutes": 3,
       "variables": {
         "topic": {
           "type": "select",
@@ -18513,7 +18553,7 @@
       "target": "character",
       "target_region": "head",
       "initiation_type": "suggestion_proposal",
-      "duration_ticks": 20,
+      "duration_minutes": 20,
       "compatible_props": [
         "barber_chair",
         "salon_chair",
@@ -18596,7 +18636,7 @@
           "infant"
         ]
       },
-      "duration_ticks": 30,
+      "duration_minutes": 30,
       "animation": "breastfeed",
       "private": true,
       "tags": [
@@ -18622,7 +18662,7 @@
           "toddler"
         ]
       },
-      "duration_ticks": 25,
+      "duration_minutes": 25,
       "animation": "bottle_feed",
       "tags": [
         "childcare",
@@ -18642,7 +18682,7 @@
           "crawler"
         ]
       },
-      "duration_ticks": 20,
+      "duration_minutes": 20,
       "animation": "hold_baby",
       "tags": [
         "childcare",
@@ -18655,7 +18695,7 @@
       "category": "childcare",
       "requires_target": true,
       "requires_prop": "baby_carriage_a",
-      "duration_ticks": 5,
+      "duration_minutes": 5,
       "animation": "put_in_carriage",
       "tags": [
         "childcare",
@@ -58980,7 +59020,7 @@
         "nurse",
         "surgeon"
       ],
-      "avg_visit_duration_ticks": 60,
+      "avg_visit_minutes": 60,
       "cost_range": [
         200,
         5000
@@ -59023,7 +59063,7 @@
       "staff_roles": [
         "doctor"
       ],
-      "avg_visit_duration_ticks": 20,
+      "avg_visit_minutes": 20,
       "cost_range": [
         50,
         300
@@ -59064,7 +59104,7 @@
       "staff_roles": [
         "pharmacist"
       ],
-      "avg_visit_duration_ticks": 8,
+      "avg_visit_minutes": 8,
       "cost_range": [
         5,
         200
@@ -59096,7 +59136,7 @@
       "staff_roles": [
         "driving_instructor"
       ],
-      "avg_visit_duration_ticks": 60,
+      "avg_visit_minutes": 60,
       "cost_range": [
         40,
         80
@@ -59129,7 +59169,7 @@
       "staff_roles": [
         "dmv_clerk"
       ],
-      "avg_visit_duration_ticks": 45,
+      "avg_visit_minutes": 45,
       "cost_range": [
         15,
         40
@@ -59162,7 +59202,7 @@
       "staff_roles": [
         "lawyer"
       ],
-      "avg_visit_duration_ticks": 30,
+      "avg_visit_minutes": 30,
       "cost_range": [
         200,
         2000
@@ -59200,7 +59240,7 @@
       "staff_roles": [
         "accountant"
       ],
-      "avg_visit_duration_ticks": 25,
+      "avg_visit_minutes": 25,
       "cost_range": [
         100,
         800
@@ -59238,7 +59278,7 @@
       "staff_roles": [
         "bank_teller"
       ],
-      "avg_visit_duration_ticks": 10,
+      "avg_visit_minutes": 10,
       "cost_range": [
         0,
         0
@@ -59276,7 +59316,7 @@
       "staff_roles": [
         "bank_teller"
       ],
-      "avg_visit_duration_ticks": 10,
+      "avg_visit_minutes": 10,
       "cost_range": [
         0,
         0
@@ -59321,7 +59361,7 @@
       "staff_roles": [
         "bank_teller"
       ],
-      "avg_visit_duration_ticks": 10,
+      "avg_visit_minutes": 10,
       "cost_range": [
         0,
         0
@@ -59366,7 +59406,7 @@
       "staff_roles": [
         "bank_teller"
       ],
-      "avg_visit_duration_ticks": 10,
+      "avg_visit_minutes": 10,
       "cost_range": [
         0,
         0
@@ -59411,7 +59451,7 @@
       "staff_roles": [
         "bank_teller"
       ],
-      "avg_visit_duration_ticks": 10,
+      "avg_visit_minutes": 10,
       "cost_range": [
         0,
         0
@@ -59456,7 +59496,7 @@
       "staff_roles": [
         "bank_teller"
       ],
-      "avg_visit_duration_ticks": 10,
+      "avg_visit_minutes": 10,
       "cost_range": [
         0,
         0
@@ -59499,7 +59539,7 @@
         "close": 17
       },
       "staff_roles": [],
-      "avg_visit_duration_ticks": 15,
+      "avg_visit_minutes": 15,
       "cost_range": [
         0,
         0
@@ -59528,7 +59568,7 @@
       "staff_roles": [
         "loan_officer"
       ],
-      "avg_visit_duration_ticks": 10,
+      "avg_visit_minutes": 10,
       "cost_range": [
         0,
         0
@@ -59565,7 +59605,7 @@
       "staff_roles": [
         "loan_officer"
       ],
-      "avg_visit_duration_ticks": 10,
+      "avg_visit_minutes": 10,
       "cost_range": [
         0,
         0
@@ -59602,7 +59642,7 @@
       "staff_roles": [
         "cashier"
       ],
-      "avg_visit_duration_ticks": 15,
+      "avg_visit_minutes": 15,
       "cost_range": [
         2,
         20
@@ -59630,7 +59670,7 @@
       "staff_roles": [
         "shop_assistant"
       ],
-      "avg_visit_duration_ticks": 20,
+      "avg_visit_minutes": 20,
       "cost_range": [
         20,
         500
@@ -59668,7 +59708,7 @@
       "staff_roles": [
         "shop_assistant"
       ],
-      "avg_visit_duration_ticks": 15,
+      "avg_visit_minutes": 15,
       "cost_range": [
         30,
         400
@@ -59701,7 +59741,7 @@
       "staff_roles": [
         "shop_assistant"
       ],
-      "avg_visit_duration_ticks": 35,
+      "avg_visit_minutes": 35,
       "cost_range": [
         10,
         2000
@@ -59739,7 +59779,7 @@
       "staff_roles": [
         "shop_assistant"
       ],
-      "avg_visit_duration_ticks": 25,
+      "avg_visit_minutes": 25,
       "cost_range": [
         2,
         60
@@ -59771,7 +59811,7 @@
       "staff_roles": [
         "shop_assistant"
       ],
-      "avg_visit_duration_ticks": 20,
+      "avg_visit_minutes": 20,
       "cost_range": [
         5,
         500
@@ -59804,7 +59844,7 @@
       "staff_roles": [
         "cashier"
       ],
-      "avg_visit_duration_ticks": 15,
+      "avg_visit_minutes": 15,
       "cost_range": [
         5,
         200
@@ -59838,7 +59878,7 @@
       "staff_roles": [
         "shop_assistant"
       ],
-      "avg_visit_duration_ticks": 25,
+      "avg_visit_minutes": 25,
       "cost_range": [
         20,
         3000
@@ -59872,7 +59912,7 @@
       "staff_roles": [
         "shop_assistant"
       ],
-      "avg_visit_duration_ticks": 45,
+      "avg_visit_minutes": 45,
       "cost_range": [
         50,
         5000
@@ -59894,7 +59934,7 @@
       }
     },
     "cafe": {
-      "name": "Caf\u00e9",
+      "name": "Café",
       "industry": "food_and_drink",
       "off_grid": true,
       "service_category": "food",
@@ -59905,7 +59945,7 @@
       "staff_roles": [
         "barista"
       ],
-      "avg_visit_duration_ticks": 15,
+      "avg_visit_minutes": 15,
       "cost_range": [
         3,
         25
@@ -59948,7 +59988,7 @@
         "waiter",
         "chef"
       ],
-      "avg_visit_duration_ticks": 40,
+      "avg_visit_minutes": 40,
       "cost_range": [
         15,
         150
@@ -59993,7 +60033,7 @@
       "staff_roles": [
         "bartender"
       ],
-      "avg_visit_duration_ticks": 60,
+      "avg_visit_minutes": 60,
       "cost_range": [
         5,
         80
@@ -60039,7 +60079,7 @@
         "DJ",
         "bouncer"
       ],
-      "avg_visit_duration_ticks": 120,
+      "avg_visit_minutes": 120,
       "cost_range": [
         10,
         100
@@ -60083,7 +60123,7 @@
         "product_manager",
         "designer"
       ],
-      "description": "Employer \u2014 sims with tech jobs work here off-screen.",
+      "description": "Employer — sims with tech jobs work here off-screen.",
       "typical_roles": [
         "software_engineer",
         "senior_software_engineer",
@@ -60128,7 +60168,7 @@
         "teacher",
         "professor"
       ],
-      "avg_visit_duration_ticks": 80,
+      "avg_visit_minutes": 80,
       "cost_range": [
         0,
         500
@@ -60162,7 +60202,7 @@
       "staff_roles": [
         "personal_trainer"
       ],
-      "avg_visit_duration_ticks": 50,
+      "avg_visit_minutes": 50,
       "cost_range": [
         10,
         60
@@ -60204,7 +60244,7 @@
         "therapist",
         "masseur"
       ],
-      "avg_visit_duration_ticks": 60,
+      "avg_visit_minutes": 60,
       "cost_range": [
         50,
         300
@@ -60312,7 +60352,13 @@
       "turnover_rate": 0.03
     },
     "meridian_insurance": {
-      "insurance_terms": {"claim_pay_pct": 0.85, "deny_pct": 0.08, "half_pct": 0.12, "deductible": 100, "sales_per_week": 0.4},
+      "insurance_terms": {
+        "claim_pay_pct": 0.85,
+        "deny_pct": 0.08,
+        "half_pct": 0.12,
+        "deductible": 100,
+        "sales_per_week": 0.4
+      },
       "name": "Meridian Mutual Insurance",
       "industry": "insurance",
       "off_grid": true,
@@ -60320,7 +60366,13 @@
       "description": "Sells home, vehicle, and life insurance -- see service_templates."
     },
     "northstar_insurance": {
-      "insurance_terms": {"claim_pay_pct": 0.7, "deny_pct": 0.18, "half_pct": 0.2, "deductible": 50, "sales_per_week": 0.7},
+      "insurance_terms": {
+        "claim_pay_pct": 0.7,
+        "deny_pct": 0.18,
+        "half_pct": 0.2,
+        "deductible": 50,
+        "sales_per_week": 0.7
+      },
       "name": "Northstar Assurance",
       "industry": "insurance",
       "off_grid": true,
@@ -60390,7 +60442,7 @@
       "staff_roles": [
         "barber"
       ],
-      "avg_visit_duration_ticks": 25,
+      "avg_visit_minutes": 25,
       "cost_range": [
         20,
         80
@@ -60432,7 +60484,7 @@
       "staff_roles": [
         "hairdresser"
       ],
-      "avg_visit_duration_ticks": 40,
+      "avg_visit_minutes": 40,
       "cost_range": [
         40,
         200
@@ -60570,7 +60622,7 @@
         "midwife",
         "nurse"
       ],
-      "avg_visit_duration_ticks": 60,
+      "avg_visit_minutes": 60,
       "visit_cost": 180,
       "description": "Specialist prenatal care: routine check-ups, ultrasounds, and delivery planning.",
       "tags": [
@@ -60604,7 +60656,7 @@
         "midwife",
         "nurse"
       ],
-      "avg_visit_duration_ticks": 1440,
+      "avg_visit_minutes": 1440,
       "visit_cost": 4500,
       "description": "In-patient childbirth and post-natal recovery unit.",
       "tags": [
@@ -60636,13 +60688,13 @@
         "kindergarten_teacher",
         "childcare_worker"
       ],
-      "avg_visit_duration_ticks": 480,
+      "avg_visit_minutes": 480,
       "monthly_fee": 600,
       "age_range": [
         1,
         3
       ],
-      "description": "Daycare and early education for children age 1\u20133 before preschool.",
+      "description": "Daycare and early education for children age 1–3 before preschool.",
       "tags": [
         "childcare",
         "early_education",
@@ -60678,7 +60730,7 @@
       "staff_roles": [
         "therapist"
       ],
-      "avg_visit_duration_ticks": 45,
+      "avg_visit_minutes": 45,
       "cost_range": [
         80,
         250
@@ -63127,9 +63179,9 @@
       "consequences": {
         "short": "Reduced concentration, irritability, sensitivity to light and sound",
         "medium_long": "Chronic headaches can indicate hypertension, eye strain, or neurological deterioration",
-        "long": "Severe untreated headaches may signal a stroke, aneurysm, or brain tumour \u2014 risk of permanent neurological damage"
+        "long": "Severe untreated headaches may signal a stroke, aneurysm, or brain tumour — risk of permanent neurological damage"
       },
-      "duration_ticks": 180,
+      "duration_ticks": 10800,
       "interval_ticks": 0,
       "locality": "head",
       "hazard_template": "headache_dizziness"
@@ -63194,7 +63246,7 @@
         "medium_long": "Muscle atrophy, immune suppression, depression worsens",
         "long": "Complete functional decline; organ systems begin to fail from chronic under-oxygenation"
       },
-      "duration_ticks": 300,
+      "duration_ticks": 18000,
       "interval_ticks": 0,
       "locality": "systemic",
       "hazard_template": "tiredness"
@@ -63217,7 +63269,7 @@
     },
     "mood_swings": {
       "name": "Mood Swings",
-      "description": "Rapid unpredictable shifts between emotional states \u2014 anger, sadness, elation",
+      "description": "Rapid unpredictable shifts between emotional states — anger, sadness, elation",
       "visual": true,
       "affects_mood": true,
       "need_penalties": {
@@ -63232,7 +63284,7 @@
     },
     "fever": {
       "name": "Fever",
-      "description": "Elevated body temperature (above 38\u00b0C/100.4\u00b0F), chills, sweating",
+      "description": "Elevated body temperature (above 38°C/100.4°F), chills, sweating",
       "visual": true,
       "affects_mood": true,
       "need_penalties": {
@@ -63243,9 +63295,9 @@
       "consequences": {
         "short": "Bed confinement, dehydration, inability to work",
         "medium_long": "Febrile seizures possible; sustained high fever causes protein denaturation",
-        "long": "Brain damage from extreme fever (>41\u00b0C); septic shock if infection is the root cause"
+        "long": "Brain damage from extreme fever (>41°C); septic shock if infection is the root cause"
       },
-      "duration_ticks": 300,
+      "duration_ticks": 18000,
       "interval_ticks": 0,
       "locality": "systemic",
       "hazard_template": "tiredness"
@@ -63264,7 +63316,7 @@
         "medium_long": "Damaged airway lining, increased infection risk, vocal cord strain",
         "long": "Chronic obstructive pulmonary disease if unresolved; haemoptysis (coughing blood) indicates serious lung condition"
       },
-      "duration_ticks": 200,
+      "duration_ticks": 12000,
       "interval_ticks": 0,
       "locality": "chest",
       "hazard_template": "cough_mild"
@@ -63283,7 +63335,7 @@
         "medium_long": "Sinus infection if bacteria enter inflamed sinuses",
         "long": "Chronic sinusitis causing persistent pain and reduced quality of life"
       },
-      "duration_ticks": 250,
+      "duration_ticks": 15000,
       "interval_ticks": 0,
       "locality": "head",
       "hazard_template": "snot"
@@ -63302,7 +63354,7 @@
         "medium_long": "Immune suppression, hormonal disruption",
         "long": "Progression to chronic fatigue syndrome; cardiovascular stress from sustained overexertion"
       },
-      "duration_ticks": 150,
+      "duration_ticks": 9000,
       "interval_ticks": 0,
       "locality": "systemic",
       "hazard_template": "tiredness"
@@ -63351,7 +63403,7 @@
         "medium_long": "Cartilage degradation, muscle atrophy around affected joints",
         "long": "Permanent joint deformity; if from Borrelia or autoimmune source, systemic organ involvement"
       },
-      "duration_ticks": 200,
+      "duration_ticks": 12000,
       "interval_ticks": 0,
       "locality": "systemic",
       "hazard_template": "tiredness"
@@ -63389,7 +63441,7 @@
     },
     "rash": {
       "name": "Skin Rash",
-      "description": "Red, itchy, or painful skin eruption \u2014 may be localised or widespread",
+      "description": "Red, itchy, or painful skin eruption — may be localised or widespread",
       "visual": true,
       "affects_mood": false,
       "need_penalties": {
@@ -63405,7 +63457,7 @@
     },
     "internal_bleeding": {
       "name": "Internal Bleeding",
-      "description": "Blood accumulating inside the body cavity \u2014 not visible externally",
+      "description": "Blood accumulating inside the body cavity — not visible externally",
       "visual": false,
       "affects_mood": true,
       "need_penalties": {
@@ -63417,7 +63469,7 @@
         "medium_long": "Organ compression and failure from haematoma expansion",
         "long": "Death from haemorrhagic shock if not surgically treated within hours"
       },
-      "duration_ticks": 500,
+      "duration_ticks": 30000,
       "interval_ticks": 15,
       "locality": "abdomen",
       "hazard_template": "internal_bleeding"
@@ -63433,7 +63485,7 @@
       "consequences": {
         "short": "Loss of fine motor control, increased injury risk (cannot feel pain signals)",
         "medium_long": "Muscle wasting in affected area from disuse; nerve pathway degradation",
-        "long": "Permanent paralysis of affected limb if nerve supply is severed or chronically compressed; if facial \u2014 stroke indicator"
+        "long": "Permanent paralysis of affected limb if nerve supply is severed or chronically compressed; if facial — stroke indicator"
       }
     },
     "speech_difficulty": {
@@ -64753,8 +64805,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 25,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "hospital"
       ]
@@ -64766,8 +64818,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 18,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "first_aid",
         "hospital"
@@ -64780,8 +64832,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 15,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "hospital"
       ]
@@ -64793,8 +64845,8 @@
       "interval_ticks": 20,
       "superficial": false,
       "pain_flat": 10,
-      "pain_per_tick": 3,
-      "escalation_per_tick": 1.5,
+      "pain_each_interval": 3,
+      "escalation_each_interval": 1.5,
       "treatable_by": [
         "first_aid",
         "hospital"
@@ -64807,8 +64859,8 @@
       "interval_ticks": 15,
       "superficial": false,
       "pain_flat": 15,
-      "pain_per_tick": 5,
-      "escalation_per_tick": 4,
+      "pain_each_interval": 5,
+      "escalation_each_interval": 4,
       "treatable_by": [
         "hospital"
       ]
@@ -64820,8 +64872,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 8,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "first_aid",
         "hospital"
@@ -64834,8 +64886,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 4,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "medicine"
       ],
@@ -64859,8 +64911,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 6,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "medicine"
       ],
@@ -64883,8 +64935,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 3,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "medicine"
       ],
@@ -64925,8 +64977,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 2,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "medicine"
       ],
@@ -64964,8 +65016,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 4,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "medicine"
       ],
@@ -65005,8 +65057,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 2,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "medicine"
       ],
@@ -65046,8 +65098,8 @@
       "interval_ticks": 60,
       "superficial": true,
       "pain_flat": 5,
-      "pain_per_tick": 1,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 1,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "medicine"
       ],
@@ -65089,8 +65141,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 1,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "medicine"
       ],
@@ -65129,8 +65181,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 0,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "medicine"
       ],
@@ -65167,8 +65219,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 3,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "medicine"
       ],
@@ -65205,8 +65257,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 0,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "medicine"
       ],
@@ -65247,8 +65299,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 0,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "medicine"
       ],
@@ -65286,8 +65338,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 0,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "medicine"
       ],
@@ -65325,8 +65377,8 @@
       "interval_ticks": 40,
       "superficial": false,
       "pain_flat": 5,
-      "pain_per_tick": 2,
-      "escalation_per_tick": 0.8,
+      "pain_each_interval": 2,
+      "escalation_each_interval": 0.8,
       "treatable_by": [
         "medicine",
         "hospital"
@@ -65387,8 +65439,8 @@
       "interval_ticks": 0,
       "superficial": true,
       "pain_flat": 4,
-      "pain_per_tick": 0,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 0,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "medicine"
       ],
@@ -65431,8 +65483,8 @@
       "interval_ticks": 30,
       "superficial": false,
       "pain_flat": 0,
-      "pain_per_tick": 1,
-      "escalation_per_tick": 1.2,
+      "pain_each_interval": 1,
+      "escalation_each_interval": 1.2,
       "treatable_by": [
         "hospital",
         "ambulance"
@@ -65490,8 +65542,8 @@
       "interval_ticks": 30,
       "superficial": true,
       "pain_flat": 3,
-      "pain_per_tick": 1,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 1,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "medicine"
       ],
@@ -65530,8 +65582,8 @@
       "interval_ticks": 45,
       "superficial": true,
       "pain_flat": 4,
-      "pain_per_tick": 1,
-      "escalation_per_tick": 0,
+      "pain_each_interval": 1,
+      "escalation_each_interval": 0,
       "treatable_by": [
         "medicine"
       ],
@@ -69899,7 +69951,7 @@
       "name": "Internal Bleeding",
       "label": "SEVERE MEDICAL EMERGENCY",
       "description": "Blood accumulating in body cavity from ruptured vessel or organ damage.",
-      "blood_loss_per_tick": 0.05,
+      "blood_loss_per_second": 0.05,
       "death_threshold": 1,
       "surgical_required": true,
       "visual_symptoms": [
@@ -70243,7 +70295,7 @@
       "description": "Fast movement, generates noise and exhaustion.",
       "makes_noise": true,
       "detectable_range_tiles": 8,
-      "stamina_cost_per_tick": 0.03
+      "stamina_cost_per_second": 0.03
     },
     "sneak": {
       "name": "Sneak",
@@ -70258,7 +70310,7 @@
       "makes_noise": false,
       "detectable_range_tiles": 0.25,
       "visibility_reduction": 0.75,
-      "stamina_cost_per_tick": 0.01,
+      "stamina_cost_per_second": 0.01,
       "can_fit_under_clearance": 0.6
     },
     "limp_walk": {
@@ -73723,6 +73775,7 @@
     "file_taxes": {
       "label": "File your taxes",
       "cadence": "yearly",
+      "due_date": "04-15",
       "value_category": "work",
       "of_self": true,
       "requires_others": false,
@@ -74039,7 +74092,7 @@
       "conditioning_response": "shame_anxiety",
       "shame_delta": 0.3,
       "resentment_delta": 15,
-      "description": "Scolded in front of others \u2014 humiliating."
+      "description": "Scolded in front of others — humiliating."
     },
     "early_curfew": {
       "name": "Earlier Curfew",
@@ -74082,7 +74135,7 @@
       ],
       "creates_contract": "grounding",
       "contract_params": {
-        "duration_ticks": 1440
+        "duration_ticks": 259200
       },
       "conditioning_stimulus": "confinement",
       "conditioning_response": "resentment_authority",

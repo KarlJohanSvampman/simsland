@@ -24,7 +24,7 @@ Contagious runtime state on character
     "is_contagious": bool,
     "transmission_mode": ["airborne", "contact", ...],
     "contagious_radius_tiles": 3.0,         # shrinks as disease resolves
-    "airborne_linger_ticks": 12,
+    "airborne_linger_ticks": 1800,
     "particle_cloud": {tile_key: expire_tick},  # tiles with lingering particles
     "contagious_since_tick": int,
     "contagious_until_tick": int             # estimated, based on condition duration
@@ -43,23 +43,24 @@ RADIUS_CLOSE  = 1.0    # 0–1 tile   → highest infection risk
 RADIUS_MEDIUM = 2.5    # 1–2.5 tile → medium risk
 RADIUS_FAR    = 5.0    # 2.5–5 tile → low risk (airborne only)
 
-# Per-interval (per-tick) infection probability at each ring for airborne
+# Infection probability at each ring for airborne, each time it is looked at (every 15 seconds): right beside someone for an hour
+# about 40%, in the same room 5%. (It was 8% every 15 seconds: certain within minutes.)
 AIRBORNE_RISK = {
-    "close":  0.08,
-    "medium": 0.03,
-    "far":    0.01,
+    "close":  0.002,
+    "medium": 0.0007,
+    "far":    0.0002,
 }
 # Multiplier applied for contact/sexual modes (contact range only)
 CONTACT_RISK_MULTIPLIER  = 2.5
-SEXUAL_RISK_MULTIPLIER   = 5.0
+SEXUAL_RISK              = 0.4
 
 # Ticks particles linger after infected person leaves a tile (airborne)
-AIRBORNE_LINGER_TICKS = 12   # ~30 min at 1 tick = ~2.5 min
+AIRBORNE_LINGER_TICKS = 1800  # half an hour
 
 # Hand-wash compliance after toilet
 HANDWASH_AFTER_DEFECATION_CHANCE = 0.90
 HANDWASH_AFTER_URINATION_CHANCE  = 0.60
-SURFACE_GERM_LINGER_TICKS        = 30   # ticks until touch-surface is safe
+SURFACE_GERM_LINGER_TICKS        = 3 * 3600   # until a touched surface is safe
 
 # Food safety
 FOOD_BACTERIAL_THRESHOLD = 0.60   # 0-1; above this: risk of gut infection
@@ -67,11 +68,11 @@ FOOD_BACTERIAL_THRESHOLD = 0.60   # 0-1; above this: risk of gut infection
 # Which conditions are transmissible and how
 TRANSMISSIBLE_CONDITIONS = {
     "common_cold":             {"modes": ["airborne", "contact"],
-                                "linger_ticks": 12, "base_contagious_days": 5},
+                                "linger_ticks": 1800, "base_contagious_days": 5},
     "influenza":               {"modes": ["airborne", "contact"],
-                                "linger_ticks": 18, "base_contagious_days": 6},
+                                "linger_ticks": 2700, "base_contagious_days": 6},
     "coronavirus":             {"modes": ["airborne", "contact"],
-                                "linger_ticks": 24, "base_contagious_days": 10},
+                                "linger_ticks": 3600, "base_contagious_days": 10},
     "aggressive_gut_bacteria": {"modes": ["fecal_oral", "contact"],
                                 "linger_ticks": 0,  "base_contagious_days": 7},
     "std_chlamydia":           {"modes": ["sexual"],
@@ -146,7 +147,7 @@ def update_contagious_state(char, tick, defs=None):
                 radius = RADIUS_FAR * fraction
                 max_radius = max(max_radius, radius)
                 max_linger = max(max_linger, tcfg.get("linger_ticks", AIRBORNE_LINGER_TICKS))
-                until_tick = tick + (contagious_days - days_elapsed) * 24
+                until_tick = tick + (contagious_days - days_elapsed) * 86400
                 if contagious_until is None or until_tick < contagious_until:
                     contagious_until = until_tick
             else:
@@ -243,7 +244,7 @@ def get_sexual_risk(infected_char):
         return 0.0
     modes = cs.get("transmission_modes", [])
     if "sexual" in modes:
-        return AIRBORNE_RISK["close"] * SEXUAL_RISK_MULTIPLIER
+        return SEXUAL_RISK
     return 0.0
 
 

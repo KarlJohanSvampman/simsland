@@ -71,8 +71,8 @@ function typeOptions(t) {
   const o = t.options ||= {};
   const csv = (a) => (a || []).join(", ");
   if (t.type === "table") return `
-    <div class="field"><label>Columns</label><input data-o="columns" data-csv value="${esc(csv(o.columns))}" placeholder="auto (or: tick, added, why)"></div>
-    <div class="field"><label>Time field</label><input data-o="time_key" value="${esc(o.time_key || "")}" placeholder="auto (tick, time, when, ...)"></div>
+    <div class="field"><label>Columns</label><input data-o="columns" data-csv value="${esc(csv(o.columns))}" placeholder="auto (or: when, added, why)"></div>
+    <div class="field"><label>Time field</label><input data-o="time_key" value="${esc(o.time_key || "")}" placeholder="auto (time, when, ...)"></div>
     <div class="field"><label>Order</label><select data-o="order">${opt("newest", "Newest first", o.order)}${opt("oldest", "Oldest first", o.order)}${opt("as_is", "As stored", o.order)}</select></div>
     <div class="field"><label>Sort by field</label><input data-o="sort_key" value="${esc(o.sort_key || "")}" placeholder="(none)"></div>
     <div class="field"><label>Rows per page</label><input data-o="page_size" type="number" min="1" max="100" value="${esc(o.page_size || 8)}"></div>

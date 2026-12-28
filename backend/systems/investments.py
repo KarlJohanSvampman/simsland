@@ -30,7 +30,7 @@ TAKE_PROFIT_THRESHOLD  = 0.25
 STOP_LOSS_THRESHOLD    = -0.18
 # News-triggered re-check probability per bad news item
 NEWS_RECHECK_PROB      = 0.40
-# Base prob of checking portfolio each SLOW tick (if they own stocks)
+# Base chance a day of checking their portfolio (if they own stocks)
 BASE_CHECK_PROB        = 0.30
 # Max stocks in a watched list
 MAX_WATCHED            = 6
@@ -340,7 +340,7 @@ def _consider_buying(c, world):
 
 def update_investment_behavior(c, world):
     """
-    Called on SLOW cadence. Sims with a computer or phone may:
+    Once a day, each at a time of their own (core/flow.py). Sims with a computer or phone may:
     - Discover stocks from news
     - Check portfolio value
     - Sell positions that hit profit/loss thresholds
@@ -376,3 +376,8 @@ def update_investment_behavior(c, world):
     # Step 3: Maybe buy something
     if random.random() < 0.5:
         _consider_buying(c, world)
+
+
+from core import spread as _spread                       # noqa: E402
+
+spread_daily = _spread.daily("investments", update_investment_behavior, hours=(9, 20))

@@ -4,7 +4,7 @@ systems/power.py
 Generic battery engine, reusable by any item with states.battery -- not
 phone-specific. Reads decay/charge rates off the item's OWN template
 fields (battery_drain_idle/battery_drain_in_use on the device,
-charges_per_tick on the charger) rather than hardcoded per-device-type
+charges_per_minute on the charger) rather than hardcoded per-device-type
 constants, so a new battery-powered item/charger pair works with zero
 new code, just content.
 
@@ -19,12 +19,17 @@ DEFAULT_IDLE_DRAIN   = 0.05   # per tick, device sitting idle
 DEFAULT_IN_USE_DRAIN = 0.30   # per tick, device actively being used
 DEFAULT_CHARGE_RATE  = 0.80   # per tick while charging
 MIN_USABLE           = 5.0    # battery floor below which a device is unusable
-# The authored rates (battery_drain_idle / battery_drain_in_use on a device, charges_per_tick on a charger, and the
+# The authored rates (battery_drain_idle / battery_drain_in_use on a device, charges_per_minute on a charger, and the
 # defaults above) are per sim MINUTE: 0.05 idle is ~33 h, 0.3 in use ~5.5 h, 0.8 charging ~2 h. They were applied per
 # tick (a sim second) -- a phone went flat in 33 minutes; live (2026-12-15) every phone in the sim sat at 0 %, so no
 # call was ever answered.
 RATE_UNIT_TICKS      = 60.0
 HOME_TOP_UP_BELOW    = 30.0   # at home, awake, phone not in use: it goes on the charger below this, and stays till full
+
+
+def charge_rate(charger):
+    c = charger or {}
+    return c.get("charges_per_minute", c.get("charges_per_tick", DEFAULT_CHARGE_RATE))      # the old name: chargers made before 2026-12-28
 
 
 def _per_tick(rate):
@@ -79,7 +84,7 @@ def drain_battery(item, in_use=False):
 
 def charge_battery(item, charger):
     """Restore one item's battery by one tick, reading the charger's own
-    charges_per_tick. Returns True if charging (even once full), False
+    charges_per_minute. Returns True if charging (even once full), False
     if the item isn't battery-powered."""
     if not is_battery_powered(item):
         return False
@@ -87,7 +92,7 @@ def charge_battery(item, charger):
     battery = float(states.get("battery", 100))
     if battery >= 100:
         return True
-    rate = _per_tick((charger or {}).get("charges_per_tick", DEFAULT_CHARGE_RATE))
+    rate = _per_tick(charge_rate(charger))
     battery = min(100.0, battery + rate)
     states["battery"] = round(battery, 2)
     if battery >= MIN_USABLE:
@@ -185,7 +190,7 @@ def battery_regime(c):
 def _charger(c, device, regime):
     charger = find_charger_for(c, device) if device else None
     if charger is None and len(regime) > 2 and regime[2] == "home":
-        charger = {"charges_per_tick": DEFAULT_CHARGE_RATE}      # the charger by the bed / in the kitchen
+        charger = {"charges_per_minute": DEFAULT_CHARGE_RATE}      # the charger by the bed / in the kitchen
     return charger
 
 
@@ -197,7 +202,7 @@ def _apply_regime(c, regime, ticks):
         if not device or not charger or not is_battery_powered(device):
             return                      # (as before: a charge activity drains nothing, and charges only with a charger)
         states = device.setdefault("states", {})
-        battery = min(100.0, float(states.get("battery", 100)) + _per_tick(charger.get("charges_per_tick", DEFAULT_CHARGE_RATE)) * ticks)
+        battery = min(100.0, float(states.get("battery", 100)) + _per_tick(charge_rate(charger)) * ticks)
         if battery >= 100:
             c.setdefault("_battery", {}).pop("plugged", None)
         states["battery"] = round(battery, 2)
@@ -239,7 +244,7 @@ def _arm_battery_timer(c, world, regime):
         charger = _charger(c, device, regime)
         if device and charger and is_battery_powered(device):
             b = float(device.get("states", {}).get("battery", 100))
-            rate = _per_tick(charger.get("charges_per_tick", DEFAULT_CHARGE_RATE))
+            rate = _per_tick(charge_rate(charger))
             if rate > 0:
                 for target in (MIN_USABLE, 100.0):
                     if b < target:

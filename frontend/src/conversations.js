@@ -1,3 +1,5 @@
+import { moment, syncClock } from "./time.js";
+syncClock();
 // Conversation registries admin (frontend/conversations.html, backend/api/conversation_admin.py).
 //
 // Edit the intentions, topics, opener patterns and moves the conversation system runs on, see what's wrong with
@@ -428,7 +430,7 @@ function renderLive() {
       </div></div>`;
   }).join("");
   $("#live").innerHTML = `
-    <div class="toolbar"><button class="btn" id="liveRefresh">Refresh</button><span class="hint">A snapshot of the world at tick ${L.tick ?? "?"} -- it doesn't update by itself.</span></div>
+    <div class="toolbar"><button class="btn" id="liveRefresh">Refresh</button><span class="hint">A snapshot of the world${moment(L.tick) ? ` on ${moment(L.tick)}` : ""} -- it doesn't update by itself.</span></div>
     <h3>What they want from whom</h3>
     ${chars.length ? `<table><tr><th>Character</th><th>#</th><th>Intention</th><th>Toward</th><th>Strength</th><th>Why</th></tr>${intentRows}</table>` : `<p class="hint">Nobody has an intention right now.</p>`}
     <h3>Threads</h3>

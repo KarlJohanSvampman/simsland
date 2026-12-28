@@ -1248,7 +1248,7 @@ def apply_injury(char, world, injury_template_key, cause, tick=None):
         if hkey in ("bleeding_wound", "internal_bleeding"):
             em = hs.setdefault("active_emergencies", {})
             existing = em.get("bleeding", {})
-            rate = hazard_tmpl.get("pain_per_tick", 2) * 0.02
+            rate = hazard_tmpl.get("pain_each_interval", 2) * 0.02
             if hkey == "internal_bleeding":
                 rate *= 2  # more serious than any other hazard, regardless of body part
             total_rate = existing.get("blood_loss_rate", 0.0) + rate
@@ -1342,7 +1342,7 @@ def tick_health_hazards(char, world):
     death"). Static hazards (interval_ticks==0) never re-tick and never
     self-heal -- they just sit until treated. Ticking, non-superficial
     hazards step their body part's severity_level up a tier each time
-    escalation_per_tick accumulates past 100 (treated hazards escalate
+    escalation_each_interval accumulates past 100 (treated hazards escalate
     slower, not not at all); once the aggregate tier reaches critical,
     rolls the same class of death-risk check heart_attack/coma already
     use (generalized, not duplicated)."""
@@ -1365,7 +1365,7 @@ def tick_health_hazards(char, world):
             if tmpl.get("superficial", True):
                 continue
             relief_mult = 0.4 if hazard.get("treated") else 1.0
-            escalation = tmpl.get("escalation_per_tick", 0) * relief_mult
+            escalation = tmpl.get("escalation_each_interval", 0) * relief_mult
             if not escalation:
                 continue
             hazard["escalation_accum"] = hazard.get("escalation_accum", 0.0) + escalation

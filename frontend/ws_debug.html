@@ -40,7 +40,7 @@ pre { white-space:pre-wrap; word-break:break-all; color:#cde; font-size:11px; ba
   <h1>Live feed</h1>
   <button class="btn" id="reconnect">Reconnect</button>
   <button class="btn" id="clear">Clear log</button>
-  <button class="btn" id="details" title="Ask the server once for every connected page and the tick timings">Server details</button>
+  <button class="btn" id="details" title="Ask the server once for every connected page and the timings">Server details</button>
   <label><input type="checkbox" id="hideHb" checked> hide heartbeats</label>
   <label><input type="checkbox" id="pause"> pause log</label>
   <span class="muted">Its own connection, the same as the game page's. Everything here comes over it -- the server adds its own numbers every 5 s; "Server details" asks for more, once.</span>
@@ -51,7 +51,7 @@ pre { white-space:pre-wrap; word-break:break-all; color:#cde; font-size:11px; ba
     <div id="cards">
       <div class="card"><div class="k">Connection</div><div class="v" id="cConn">—</div><div class="s" id="cConnS"></div></div>
       <div class="card"><div class="k">Last message</div><div class="v" id="cLast">—</div><div class="s" id="cLastS"></div></div>
-      <div class="card"><div class="k">Tick on this feed</div><div class="v" id="cTick">—</div><div class="s" id="cTickS"></div></div>
+      <div class="card"><div class="k">Time on this feed</div><div class="v" id="cTick">—</div><div class="s" id="cTickS"></div></div>
       <div class="card"><div class="k">Messages / data</div><div class="v" id="cRate">—</div><div class="s" id="cRateS"></div></div>
       <div class="card"><div class="k">Sim speed</div><div class="v" id="cTps">—</div><div class="s" id="cTpsS"></div></div>
       <div class="card"><div class="k">Broadcasting takes (avg / max)</div><div class="v" id="cTickMs">—</div><div class="s" id="cTickMsS"></div></div>
@@ -59,11 +59,11 @@ pre { white-space:pre-wrap; word-break:break-all; color:#cde; font-size:11px; ba
       <div class="card"><div class="k">First snapshot</div><div class="v" id="cSnap">—</div><div class="s" id="cSnapS"></div></div>
     </div>
     <div id="listWrap"><table><thead><tr>
-      <th>time</th><th>dir</th><th>type</th><th class="num">tick</th><th class="num">size</th><th class="num">gap</th><th>what</th>
+      <th>time</th><th>dir</th><th>type</th><th class="num">game time</th><th class="num">size</th><th class="num">gap</th><th>what</th>
     </tr></thead><tbody id="rows"></tbody></table></div>
   </div>
   <div id="right">
-    <div id="server"><h2>Server</h2><div id="serverBody" class="muted">Click "Server details" for every page connected to this gateway and where the sim's tick time goes.</div></div>
+    <div id="server"><h2>Server</h2><div id="serverBody" class="muted">Click "Server details" for every page connected to this gateway and where the sim's time goes.</div></div>
     <div id="detail"><h2>Message</h2><div class="muted">Click a row to see it (big messages are cut to 20 000 characters).</div></div>
   </div>
 </div>
@@ -72,6 +72,9 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const kb = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? (n / 1024).toFixed(1) + " KB" : n + " B";
 const ago = (ms) => ms == null ? "—" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+let clock = null;             // what time it is in the game, to show times instead of the count of seconds behind them
+fetch("/api/clock").then(r => r.json()).then(r => { const c = r.calendar; clock = { tick: r.tick, at: new Date(c.year, c.month - 1, c.day, c.hour, c.minute, c.second || 0).getTime() }; }).catch(() => {});
+const at = (t) => t == null || !clock ? "" : new Date(clock.at + (t - clock.tick) * 1000).toLocaleTimeString();
 const log = [];               // {t, dir, type, tick, size, gap, what, raw}
 let ws = null, openedAt = null, lastAt = null, lastTick = null, coreTick = null, msgs = 0, bytes = 0, snapAt = null;
 let reconnects = 0, selected = null, health = null, healthAt = null;
@@ -132,7 +135,7 @@ function add(row) {
   const tr = document.createElement("tr");
   tr.className = "row " + (row.out ? "out " : "") + (row.event ? "event " : "") + (row.type || "");
   tr.innerHTML = `<td>${row.t.toLocaleTimeString()}</td><td>${row.dir}</td><td>${esc(row.type)}</td>
-    <td class="num">${row.tick ?? ""}</td><td class="num">${row.size ? kb(row.size) : ""}</td>
+    <td class="num">${at(row.tick)}</td><td class="num">${row.size ? kb(row.size) : ""}</td>
     <td class="num">${row.gap != null ? ago(row.gap) : ""}</td><td>${esc(row.what)}</td>`;
   tr.onclick = () => { document.querySelectorAll("tr.sel").forEach(x => x.classList.remove("sel")); tr.classList.add("sel"); show(row); };
   const body = $("rows");
@@ -144,7 +147,7 @@ function show(row) {
   let txt = row.raw || "";
   try { txt = JSON.stringify(JSON.parse(txt), null, 1); } catch {}
   if (txt.length > 20000) txt = txt.slice(0, 20000) + "\n… (cut)";
-  $("detail").innerHTML = `<h2>${esc(row.dir)} ${esc(row.type)} ${row.tick != null ? "· tick " + row.tick : ""} ${row.size ? "· " + kb(row.size) : ""}</h2><pre>${esc(txt)}</pre>`;
+  $("detail").innerHTML = `<h2>${esc(row.dir)} ${esc(row.type)} ${row.tick != null ? "· " + at(row.tick) : ""} ${row.size ? "· " + kb(row.size) : ""}</h2><pre>${esc(txt)}</pre>`;
 }
 
 function card(id, v, s) { $(id).textContent = v; $(id + "S").textContent = s || ""; }
@@ -169,14 +172,14 @@ async function serverDetails() {
     const sm = loop.json.summary || {};
     const parts = ["wait_s", "prepare_s", "step_s", "publish_s", "persist_s", "sleep_s"]
       .filter(k => sm[k]).map(k => `${k.replace("_s", "")} ${Math.round(sm[k].avg * 1000)} ms`);
-    html += `<div>Sim: ${sm.ticks_per_s ?? "?"} ticks/s; a tick takes ${sm.run_s ? Math.round(sm.run_s.avg * 1000) + " ms avg, " + Math.round(sm.run_s.max * 1000) + " max" : "?"} -- ${parts.join(" · ")}</div>`;
-  } else html += `<div class="bad" style="display:inline-block;padding:2px 6px">tick timings: ${esc(loop.status)} after ${loop.ms} ms</div>`;
+    html += `<div>Sim: running at ${sm.ticks_per_s ?? "?"}× real time; each second of it takes ${sm.run_s ? Math.round(sm.run_s.avg * 1000) + " ms avg, " + Math.round(sm.run_s.max * 1000) + " max" : "?"} -- ${parts.join(" · ")}</div>`;
+  } else html += `<div class="bad" style="display:inline-block;padding:2px 6px">timings: ${esc(loop.status)} after ${loop.ms} ms</div>`;
   if (st.ok && st.json) {
     const s = st.json;
     html += `<div class="muted" style="margin:4px 0">Gateway ${esc(s.gateway)} (answered in ${st.ms} ms). Pages on the other gateway aren't listed.</div>`;
-    html += `<table><thead><tr><th>page</th><th>connected</th><th>last sent</th><th>type</th><th class="num">tick</th><th class="num">msgs</th><th class="num">sent</th><th class="num">snapshots</th><th>needs full</th><th>selected</th></tr></thead><tbody>` +
+    html += `<table><thead><tr><th>page</th><th>connected</th><th>last sent</th><th>type</th><th class="num">game time</th><th class="num">msgs</th><th class="num">sent</th><th class="num">snapshots</th><th>needs full</th><th>selected</th></tr></thead><tbody>` +
       s.clients.map(c => `<tr><td>#${c.id}</td><td>${c.connected_s} s</td><td>${c.last_sent_ago_s ?? "—"} s ago</td><td>${esc(c.last_type)}</td>
-        <td class="num">${c.last_tick ?? ""}</td><td class="num">${c.msgs}</td><td class="num">${kb(c.bytes)}</td><td class="num">${c.snapshots}</td>
+        <td class="num">${at(c.last_tick)}</td><td class="num">${c.msgs}</td><td class="num">${kb(c.bytes)}</td><td class="num">${c.snapshots}</td>
         <td>${c.needs_full ? "yes" : ""}</td><td>${esc(c.selected_id || "")}</td></tr>`).join("") + `</tbody></table>`;
   } else html += `<div class="bad" style="display:inline-block;padding:2px 6px;margin-top:4px">pages: ${esc(st.status)} after ${st.ms} ms</div>`;
   $("serverBody").innerHTML = html;
@@ -192,9 +195,9 @@ function render() {
   card("cLast", ago(age), age == null ? "nothing yet" : age > 6000 ? "the game page reconnects after 6 s of silence" : "");
   const h = health || {};
   const stale = h.replica_age_s != null && h.replica_age_s > 5;
-  card("cTick", `${lastTick ?? "—"}`, stale ? `the sim hasn't sent the server anything for ${h.replica_age_s} s` : (h.replica_age_s != null ? "the server's copy is fresh" : ""));
-  card("cTps", h.tps != null ? `${h.tps} / s` : "—", "ticks a second (1.0 = real time)");
-  card("cTickMs", h.broadcast_ms ? `${h.broadcast_ms.avg} / ${h.broadcast_ms.max} ms` : "—", "sending each tick to every page");
+  card("cTick", at(lastTick) || "—", stale ? `the sim hasn't sent the server anything for ${h.replica_age_s} s` : (h.replica_age_s != null ? "the server's copy is fresh" : ""));
+  card("cTps", h.tps != null ? `${h.tps}×` : "—", "of real time");
+  card("cTickMs", h.broadcast_ms ? `${h.broadcast_ms.avg} / ${h.broadcast_ms.max} ms` : "—", "sending each update to every page");
   card("cRep", h.gateway || "—", `${h.clients ?? "?"} page(s) connected${healthAt ? " · numbers " + ago(Math.round(now - healthAt)) + " old" : ""}`);
   card("cRate", `${(recent.length / 10).toFixed(1)} / s`, `${kb(recent.reduce((a, r) => a + r[1], 0) / 10)}/s now · ${msgs} msgs, ${kb(bytes)} in all`);
   card("cSnap", snapAt != null ? ago(Math.round(snapAt)) : "—", "from connecting to the first full map");

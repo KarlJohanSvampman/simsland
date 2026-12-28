@@ -39,7 +39,7 @@ with the subject's portrait_url + caption text. Expires after BUBBLE_DURATION ti
 
 import random
 
-TICKS_PER_HOUR  = 60
+TICKS_PER_HOUR  = 3600
 TICKS_PER_DAY   = TICKS_PER_HOUR * 24
 
 # Blushing
@@ -65,7 +65,7 @@ TOPIC_BLUSH = {
 FANTASY_COOLDOWN = TICKS_PER_HOUR * 3
 
 # Thought bubble duration
-BUBBLE_DURATION = TICKS_PER_HOUR // 2    # 30 game-minutes
+BUBBLE_DURATION = 30                     # seconds the thought bubble shows
 
 # Daydream chance per tick for characters with crushes (base)
 DAYDREAM_CHANCE_PER_TICK = 0.0002        # ≈ once every ~83 hours at base

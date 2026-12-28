@@ -995,9 +995,9 @@ def _tenant_from_company(world, key, rng):
     owner = rng.choice(reg.get("family_names") or ["Smith"])
     return {"company_template": key, "name": f"{owner}'s {biz.get('name', key.replace('_', ' ').title())}",
             "opening_hours": biz.get("opening_hours") or {"open": 9, "close": 18},
-            "avg_visit_minutes": biz.get("avg_visit_duration_ticks") or 20,
+            "avg_visit_minutes": biz.get("avg_visit_minutes") or 20,
             "services": [{"id": "visit", "name": str(biz.get("service_category") or "a visit").replace("_", " "),
-                          "price": price, "duration_minutes": biz.get("avg_visit_duration_ticks") or 20}],
+                          "price": price, "duration_minutes": biz.get("avg_visit_minutes") or 20}],
             "model": {"mesh": None, "color": rng.choice(["#16a085", "#d35400", "#2980b9", "#8e44ad", "#27ae60"]),
                       "height": 3},
             "staff": _staff(world, 2, f"{key}:{owner}"), "since_tick": world.get("tick", 0)}
