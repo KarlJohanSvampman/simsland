@@ -82,6 +82,25 @@ def test_furious_comes_from_what_was_just_done_to_them_and_passes(wc):
     assert c["grievances"]
 
 
+def test_a_broken_promise_irritates_even_a_big_one(wc):
+    from systems.grievances import add_grievance
+    w, c, _ = wc
+    add_grievance(c, "robert", "broke_promise", w)
+    assert "furious" not in _in(c, w) and ST.mind(c) == "irritable" and ST.why(c) == "Robert: a broken promise"
+    add_grievance(c, "robert", "contract_violated", w)           # these weigh 2.5 times as much
+    assert "furious" not in _in(c, w)
+    w["tick"] += 3 * 3600
+    assert "irritable" not in _in(c, w)
+    add_grievance(c, "robert", "threatened", w)
+    assert "furious" in _in(c, w)
+
+
+def test_left_mess_does_nothing_much(wc):
+    w, c, _ = wc
+    c["grievances"] = [{"caused_by": "robert", "weight": 3, "severity": 3, "event_type": "left_mess", "tick": T}]
+    assert not {"furious", "irritable"} & _in(c, w)
+
+
 def test_a_small_thing_does_not_and_pent_up_anger_does(wc):
     w, c, _ = wc
     c["grievances"] = [{"caused_by": "robert", "weight": 3, "severity": 3, "event_type": "left_mess", "tick": T}]

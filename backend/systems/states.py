@@ -36,6 +36,10 @@ RETIRED = {"self_destructive", "apathetic", "defeatist", "moody", "nervous"}
 WHY_RETIRED = "this comes and goes with how they feel now (a state), so it isn't part of who they are"
 GOOD_FADES_S, SHAME_FADES_S, LOSS_FADES_S, PROVOKED_FADES_S = 3 * 3600, 2 * 3600, 14 * DAY, 2 * 3600
 SLOW_STRESS_TAU_S = 6 * 3600
+# Bad enough to make someone furious on its own. Anything else makes them irritable (live 2026-12-28: two sims were
+# furious over a broken promise) -- unless it piles up: that is anger pressure (systems/impulse.py).
+GRAVE = {"betrayed", "threatened", "stole", "flirting_with_partner", "partner_jealousy", "partner_harassed", "sexual_harassment",
+         "ignored_rejection", "absence_lie_caught", "identity_shame", "fight_loss_humiliation", "gang_violence", "gang_war"}
 GONE = ("emotion", "emotional_temperature", "emotion_causes", "_emotion_seen_ts", "_emotion_relax_ts", "_mood_cooldown_until_ts", "_mood_cooldown_until")
 SHAME = {"embarrassed", "humiliation", "ridiculed"}
 LOSS = {"death", "bereavement", "funeral"}
@@ -105,14 +109,15 @@ def _partner_near(c, world):
     return float(bool(pid and c.get("room_id") and p.get("room_id") == c["room_id"] and not p.get("off_grid") and not c.get("off_grid")))
 
 
-def _provoked(c, world):
-    """(how much, the grievance): the worst thing done to them just now, fading over PROVOKED_FADES_S."""
+def _provoked(c, world, grave=False):
+    """(how much, the grievance): the worst thing done to them just now (grave: of the GRAVE ones), fading over
+    PROVOKED_FADES_S."""
     now_, best, what = world.get("tick", 0), 0.0, None
     for g in c.get("grievances") or []:
-        if g.get("resolved"):
+        if g.get("resolved") or (grave and g.get("event_type") not in GRAVE):
             continue
         left = 1 - (now_ - (g.get("tick") or 0)) / PROVOKED_FADES_S
-        v = min(1.0, left) * min(1.0, _n(g.get("severity") or g.get("weight")) / 10)
+        v = min(1.0, left) * min(1.0, _n(g.get("severity") or g.get("weight")) / 8)
         if v > best:
             best, what = v, g
     return best, what
@@ -145,6 +150,7 @@ FACTORS = {
     "calm": lambda c, w: 1 - _n(c.get("stress")) / 100,
     "anger": lambda c, w: _n((c.get("impulse_state") or {}).get("anger_pressure")),       # boils over at 0.75
     "provoked": lambda c, w: _provoked(c, w)[0],
+    "wronged": lambda c, w: _provoked(c, w, grave=True)[0],
     "worries": lambda c, w: sum(x.get("status") == "active" for x in (c.get("worry_cases") or {}).values()) / 3,
     "illness": lambda c, w: float("depression" in (c.get("mental_health") or [])),
     "unmet_needs": _worst_needs,
@@ -231,7 +237,7 @@ def _show(c, world, sid, specs):
 def _why(c, world, sid):
     """In a few words, for the ones worth explaining: "Rebecca: a broken promise"."""
     if sid in ("furious", "irritable"):
-        g = _provoked(c, world)[1]
+        g = _provoked(c, world, grave=sid == "furious")[1]
         if g:
             from systems.fights import ISSUE_PHRASES
             who = str(((world.get("characters") or {}).get(g.get("caused_by")) or {}).get("name") or "someone").split(" ")[0]
