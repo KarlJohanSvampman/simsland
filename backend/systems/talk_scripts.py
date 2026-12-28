@@ -72,8 +72,8 @@ def _scripts(world):
 
 
 def _stats(world):
-    return world.setdefault("_talk_stats", {"started": 0, "written": 0, "lines": 0, "finished": 0, "cut_short": 0,
-                                            "fell_back": 0, "declined": 0})
+    from core.records import record
+    return record(world, "_talk_stats", started=0, written=0, lines=0, finished=0, cut_short=0, fell_back=0, declined=0)
 
 
 def _first(c):

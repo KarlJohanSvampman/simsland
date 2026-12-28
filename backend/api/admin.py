@@ -309,7 +309,7 @@ _ALL_ABOUT_CHARACTERS = (
     "activity_clashes", "arguments", "conditional_demands", "confrontations", "conversation_archive", "conversation_reach_log",
     "cpl_dedupe", "cpl_requests", "darknet_listings", "deliveries", "emails", "fight_log", "formal_suggestions", "game_sessions", "grapples",
     "household_processes", "intercourse_sessions", "leisure_events", "leisure_groups", "marketplace_listings", "message_queue",
-    "messages", "micro_request_queue", "mind_shared", "notes", "pending_contract_proposals", "pending_effects", "pending_payouts",
+    "messages", "micro_request_queue", "notes", "pending_contract_proposals", "pending_effects", "pending_payouts",
     "pending_scripts", "pi_assignments", "police_reports", "projects", "romances", "room_passes", "scripted_conversations",
     "social_issues", "speech_queue", "surveillance_feeds", "talk_scripts", "threads", "trade_appointments", "trades", "used_condoms",
     "walkouts",

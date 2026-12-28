@@ -103,12 +103,14 @@ def step_aside(c, other, world):
         c["animation_state"] = "walk"
         start_moving(c, world)
         c["_stepped_aside_at"] = world.get("tick", 0)
-        st = world.setdefault("_personal_space", {"steps": 0, "stuck": 0})
+        from core.records import record
+        st = record(world, "_personal_space", steps=0, stuck=0)
         st["steps"] += 1
         return True
     for k, v in saved.items():
         c[k] = v
-    world.setdefault("_personal_space", {"steps": 0, "stuck": 0})["stuck"] += 1
+    from core.records import record
+    record(world, "_personal_space", steps=0, stuck=0)["stuck"] += 1
     return False
 
 

@@ -76,7 +76,8 @@ _WORLD = {}
 
 
 def shared(world):
-    return world.setdefault("mind_shared", {"mind_blocks": [], "mind_bias": {}, "lessons": []})
+    from core.records import record
+    return record(world, "mind_shared", mind_blocks=[], mind_bias={}, lessons=[])
 
 
 def use_world(world):

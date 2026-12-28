@@ -39,6 +39,7 @@ def test_nothing_points_at_them_and_it_can_be_undone(world, tmp_path):
     who = next(iter(world["characters"]))
     ids = [*world["characters"], *world["households"]]
     world["conversations"] = {"c1": {"id": "c1", "participants": [who]}}
+    world["mind_shared"] = {"lessons": ["taught to all"]}        # the director's own: not about who lives here
     for k in admin._ALL_ABOUT_CHARACTERS:
         world[k] = {"x": who} if k != "fight_log" else [{"parties": [who]}]
     world["timers"] = [{"owner": "states", "key": "recurring", "due": 1}, {"owner": "insurance_sales", "key": f"call:{ids[-1]}", "due": 1},
@@ -49,6 +50,12 @@ def test_nothing_points_at_them_and_it_can_be_undone(world, tmp_path):
     assert out["ok"] and world["characters"] == {} and world["households"] == {}
     left = {k for k, v in world.items() if k not in ("definitions", "_owners") and any(i in json.dumps(v, default=str) for i in ids)}
     assert left <= {"props", "buildings"}, left
+    # what the systems count in is whole again the moment they reach it (live 2026-12-28: no written conversation said a line)
+    from systems import conversation_health, conversation_loops, mind_review, talk_scripts
+    talk_scripts._stats(world)["written"] += 1
+    conversation_loops._stats(world)["echoes"] += 1
+    assert mind_review.shared(world)["lessons"] == ["taught to all"]
+    assert world["_conv_health"] == {} and callable(conversation_health.note)
     assert [t["owner"] for t in world["timers"]] == ["states"] and world["fight_log"] == []
     with gzip.open(tmp_path / "default" / "backups" / out["backup"], "rt") as f:
         assert set(json.load(f)["characters"]) == set(before["characters"])
