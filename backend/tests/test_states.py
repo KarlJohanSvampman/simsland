@@ -11,7 +11,7 @@ import pytest                                                  # noqa: E402
 from test_self_pity import DEFS, SP, ST, T, wc                 # noqa: E402,F401
 from brain import intentions as BI              # noqa: E402
 from brain.memory import store_memory                          # noqa: E402
-from systems import coping, personality_profile as PP          # noqa: E402
+from systems import coping, meters as M, personality_profile as PP          # noqa: E402
 
 
 def _in(c, w, **pity):
@@ -22,13 +22,53 @@ def _in(c, w, **pity):
 
 
 def test_every_state_is_made_of_things_that_exist():
-    d = ST.data()
-    traits = set(d["trait_effects"]) | set(d["trait_means"]) | set(DEFS["trait_templates"])
+    from systems import meters as M
+    d, T_ = ST.data(), DEFS["trait_templates"]
+    assert sum(bool(s.get("default")) for s in d["states"].values()) == 1 and ST.default(d["states"]) == "neutral"
+    sev = [s["severity"] for s in d["states"].values()]
+    assert len(set(sev)) == len(sev) == 16
     for sid, s in d["states"].items():
-        assert set(s["from"]) <= set(ST.FACTORS), sid
-        assert s["leave"] < s["enter"] <= sum(p for p in s["from"].values() if p > 0), sid
-        assert set(s["dynamic_traits"]) <= traits and all(t in d["trait_means"] for t in s["dynamic_traits"]), sid
-    assert not ST.RETIRED & set(DEFS["trait_templates"])
+        assert set(s["from"]) <= M.names(), sid
+        assert s.get("default") or s["leave"] < s["enter"] <= sum(p for p in s["from"].values() if p > 0), sid
+        assert all(T_[t]["kind"] in ("dynamic", "both") and t in d["trait_means"] for t in s["dynamic_traits"]), sid
+    assert all(t["kind"] in ("permanent", "dynamic", "both") and set(t["meter_modifiers"]) <= set(M.meters()) for t in T_.values())
+    assert all(set(t["meters"]) <= set(M.meters()) for t in DEFS["tag_templates"].values())
+
+
+def test_one_state_at_a_time_and_only_a_more_severe_one_takes_over(wc):
+    w, c, _ = wc
+    assert _in(c, w, level=70) == {"sad"}
+    c["impulse_state"] = {"anger_pressure": 0.5}                 # enough for irritable, which is less severe
+    assert _in(c, w) == {"sad"}
+    c["impulse_state"]["anger_pressure"] = 0.7
+    assert _in(c, w) == {"furious"}
+    c["impulse_state"]["anger_pressure"] = 0.5                   # over it, but it hasn't ended
+    assert _in(c, w) == {"furious"}
+    c["impulse_state"]["anger_pressure"] = 0.1                   # it has: all of them are looked at again
+    assert _in(c, w) == {"sad"}
+    c["states"] = {"content": {"since": 1}, "sad": {"since": 5}}     # an older save, with two
+    assert _in(c, w) == {"sad"} and c["states"]["sad"]["since"] == 5
+
+
+def test_nothing_applies_is_neutral(wc):
+    w, c, _ = wc
+    c["stress"] = c["_stress_slow"] = 30
+    c["_stress_slow_ts"], c["body"] = T, {"fatigue": 60, "sleep_debt": 0}
+    c["meters"] = {"boredom": {"level": 50, "tick": T, "log": []}}
+    assert _in(c, w) == {"neutral"} and ST.mind(c) == "neutral" and c["mood"]["name"] == "Neutral" and c["dynamic_traits"] == []
+
+
+def test_a_state_cannot_lend_a_permanent_trait_nor_a_person_keep_a_dynamic_one(wc):
+    import copy
+    w, c, _ = wc
+    w["definitions"]["trait_templates"] = copy.deepcopy(DEFS["trait_templates"])
+    assert "withdrawn" in (_in(c, w, level=70) and c["dynamic_traits"])
+    w["definitions"]["trait_templates"]["withdrawn"]["kind"] = "permanent"
+    _in(c, w)
+    assert "withdrawn" not in c["dynamic_traits"] and "apathetic" in c["dynamic_traits"]
+    from systems.character_gen import _random_traits
+    for _ in range(40):
+        assert not {t for t in _random_traits(w["definitions"]) if ST.kind(t, w) == "dynamic"}
 
 
 def test_sad_starts_high_ends_lower_and_takes_its_traits_with_it(wc):
@@ -46,13 +86,14 @@ def test_depressed_is_a_stronger_sad_made_of_more(wc):
     w, c, _ = wc
     _in(c, w, level=80)
     sad = {k: ST.lean(c, k) for k in ("substances", "chores", "quarrel")}
-    c["_stress_slow"] = 80
+    c["_stress_slow"], c["_stress_slow_ts"], c["stress"] = 80, T, 80
     c["lt_needs"] = {k: {"frustration": 0.9} for k in ("creative", "nature", "learning")}
     held = _in(c, w)
     assert "depressed" in held and "sad" not in held and c["mood"]["id"] == "depressed"
     assert ST.lean(c, "substances") > sad["substances"] > 1 > sad["chores"] > ST.lean(c, "chores") and ST.lean(c, "quarrel") > sad["quarrel"]
     SP.of(c)["level"] = 0
     c["states"], c["mental_health"] = {}, ["depression"]
+    w["definitions"]["mental_health_templates"] = DEFS["mental_health_templates"]
     assert "depressed" in _in(c, w)                             # the illness, without any self-pity
     c["mental_health"] = []
     assert "depressed" not in _in(c, w, level=0)                # unmet needs and stress alone don't make it
@@ -72,7 +113,7 @@ def test_furious_comes_from_what_was_just_done_to_them_and_passes(wc):
     from systems.grievances import add_grievance
     w, c, _ = wc
     _in(c, w)
-    assert ST.mind(c) in ("energized", "focused", "content")
+    assert ST.mind(c) in ("energized", "focused", "content", "neutral")
     add_grievance(c, "robert", "betrayed", w, severity=12)
     assert 0 < c["stress"] <= 6                                 # it costs them, in stress
     assert "furious" in _in(c, w) and ST.mind(c) == "furious" and ST.why(c) == "Robert: a betrayal"
@@ -85,8 +126,10 @@ def test_furious_comes_from_what_was_just_done_to_them_and_passes(wc):
 def test_a_broken_promise_irritates_even_a_big_one(wc):
     from systems.grievances import add_grievance
     w, c, _ = wc
+    c["stress"], c["body"] = 15, {"fatigue": 45, "sleep_debt": 20}
     add_grievance(c, "robert", "broke_promise", w)
     assert "furious" not in _in(c, w) and ST.mind(c) == "irritable" and ST.why(c) == "Robert: a broken promise"
+    c["states"] = {}
     add_grievance(c, "robert", "contract_violated", w)           # these weigh 2.5 times as much
     assert "furious" not in _in(c, w)
     w["tick"] += 3 * 3600
@@ -137,15 +180,18 @@ def test_kind_and_nasty_texts_move_stress(wc):
 def test_the_moods_that_never_happened(wc):
     w, c, r = wc
     store_memory(c, "I got the promotion!", importance=0.8, tags=["promotion"], tick=T)
+    M.refresh(c, w)
     assert "cheerful" in _in(c, w)
-    w["tick"] = T + 4 * 3600
+    w["tick"] = T + 16 * 3600
     assert "cheerful" not in _in(c, w)
     store_memory(c, "I fell over in front of everyone", importance=0.5, tags=["embarrassed"], tick=w["tick"])
+    M.refresh(c, w)
     assert "embarrassed" in _in(c, w)
     c["relationships"] = {"robert": {"kinship": "sibling"}}
-    store_memory(c, "Robert died", importance=0.9, tags=["death"], people=["robert"], tick=w["tick"])
+    from systems.meters import on_death
+    on_death(r, w)
     assert "grieving" in _in(c, w) and c["mood"]["id"] == "grieving"
-    w["tick"] += 13 * 86400
+    w["tick"] += 30 * 86400
     assert "grieving" not in _in(c, w)
 
 
@@ -160,9 +206,9 @@ def test_what_matters_shifts_with_the_state(wc):
         return c["active_intentions"][0]["priority"]
     c["states"], c["dynamic_traits"] = {}, []
     assert prio("social") == prio("leisure") == 50
-    c["lt_needs"] = {"socialize": {"frustration": 0.95}}
+    c["meters"] = {"loneliness": {"level": 80, "tick": T, "log": []}}
     assert "lonely" in _in(c, w) and prio("social") == 60
-    c["lt_needs"] = {}
+    c["meters"] = {}
     _in(c, w, level=80)
     assert prio("social") < 50 and prio("survival") == 50 and prio("social", "apologize") == 50
 
@@ -187,4 +233,4 @@ def test_the_directors_own_traits_for_a_state_and_what_the_ai_is_told(wc):
     said = "\n".join(PP.prompt_lines(c) + talk_script.person(c, w, r))
     assert "sarcastic" in said and "a drink too many" in said and "self_destructive" not in said and "self destructive" not in said
     v = {s["id"]: s for s in PP.read(c, w)["states"]}
-    assert v["sad"]["in"] and v["sad"]["made_of"][0]["what"] == "self pity" and not v["furious"]["in"]
+    assert v["sad"]["in"] and v["sad"]["severity"] == 60 and v["sad"]["made_of"][0]["what"] == "self pity" and not v["furious"]["in"]

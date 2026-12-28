@@ -481,6 +481,8 @@ def _apply_offscreen_mood(world, sport, scope, fx):
         delta = OFFSCREEN_WIN_STRESS if my_score > opp_score else OFFSCREEN_LOSS_STRESS if my_score < opp_score else 0.0
         if delta:
             c["stress"] = max(0.0, min(100.0, c.get("stress", 0.0) + delta))
+            from systems.meters import tagged
+            tagged(c, world, "team_won" if my_score > opp_score else "team_lost", f"{my_team}: {my_score}-{opp_score}")
 
 
 def _maybe_rival_conflict(world, sport, scope, fx):

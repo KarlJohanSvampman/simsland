@@ -8,17 +8,16 @@ depressed. The more of it, the likelier they are to look for help, and the likel
 
     c["self_pity"] = {"level": 0-100, "at": tick, "log": [{tick, by, why}], ...}
 
-  up       new bad memories (BAD), being shamed, a new grievance; hours of high stress. x prone(c), less for the same
-           kind of thing again within SAME_S.
-  down     good memories, kind words, a real talk about it (talked), a therapist (on_returned); half of it every
-           HALF_LIFE_H hours, slower for the prone.
+  up       what happened to them (the tags in definitions.json that move the self_pity meter, systems/meters.py), being
+           shamed, a new grievance; hours of high stress. x prone(c), less for the same kind of thing again within SAME_S.
+  down     good memories, kind words, a real talk about it (talked), a therapist (on_returned); some of it every
+           hour (meter_templates.self_pity.decay_per_hour in definitions.json), slower for the prone.
   what it does
            systems/states.py          most of what makes someone sad, and part of what makes them depressed: those states
                                       lend them traits (self-destructive, apathetic, defensive...) for as long as they
                                       last, which is what makes drink likelier, chores slip and quarrels start
            systems/coping.py          distress
            systems/demeanour.py       what others see
-           the illness depression, after DEEP_DAYS days above DEEP
   help     wanting it is one wish that can go two ways: a therapist (a booked appointment, an off-grid trip), or asking
            someone to hear them out ("seek_counsel"). Someone who notices may offer ("offer_counsel").
 
@@ -32,37 +31,23 @@ from core import scheduler as _scheduler
 from core.event_bus import subscribe
 
 OWNER = "self_pity"
-SWEEP_S = 600
+AT = 18 * 3600                  # once a day, when people are home
 DAY = 86400
 LOW, HIGH, DEEP = 35, 55, 75
-HALF_LIFE_H = 30
 MAX = 100
-GAIN = 14                       # x importance (0-1) x prone
-EASE = 10                       # a good memory, x importance
 SAME_S = 6 * 3600
 STRESSED, STRESS_PER_H = 60, 0.6
-DEEP_DAYS = 3
-DEPRESSION_PER_DAY = 0.12       # x prone, once DEEP_DAYS have passed
 TALK_RELIEF, TALK_EVERY_S, TALK_LINES = 12, 3 * 3600, 4
 THERAPY_RELIEF = 25
 THERAPY = {"individual_therapy", "crisis_session"}
 THERAPIST_AGE = 13
 SEEK_PER_DAY = 0.5              # at MAX: how likely a day brings "I need to talk to someone about this"
-NOTICE_PER_SWEEP = 0.08         # at MAX, someone of ordinary empathy in the same room
+NOTICE_PER_DAY = 0.5            # at MAX, someone of ordinary empathy they live with or are with
 OFFER_EVERY_S = DAY
 OFFER_AGE = 13
 
-MORE = {"pessimistic": .4, "cynical": .25, "dramatic": .4, "low_self_esteem": .4, "envious": .2, "entitled": .3,
-        "sensitive": .25, "melancholic": .4, "passive": .15, "validation_seeking": .2,
-        "distrustful": .1}
-LESS = {"optimistic": .4, "naive": .2, "self_ironic": .4, "resilient": .4, "cheerful": .3, "humble": .15, "playful": .15,
-        "calm": .2, "confident": .2, "forgiving": .15, "determined": .15}
 PRIVATE = {"secretive", "independent", "stubborn", "arrogant", "distrustful"}      # slower to ask
 OPEN = {"honest", "thoughtful", "open_minded", "cognition_selfaware", "codependent", "validation_seeking", "dramatic"}
-
-GOOD = {"leisure", "leisure_event", "achievement", "promotion", "hired", "won", "good_news", "learned", "hobby", "positive"}
-BAD = {"missed", "rejected", "fired", "argument", "insult", "setback", "failed", "sick", "injury", "loss", "humiliation",
-       "embarrassed", "money_trouble", "ridiculed"}
 
 
 def _traits(c):
@@ -80,13 +65,11 @@ def level(c):
     return float((c.get("self_pity") or {}).get("level") or 0)
 
 
-def prone(c):
-    """0.3-2.2: how much of a bad experience turns into feeling sorry for themselves."""
-    t = _traits(c)
-    p = 1.0 + sum(v for k, v in MORE.items() if k in t) - sum(v for k, v in LESS.items() if k in t)
-    if "depression" in (c.get("mental_health") or []):
-        p += 0.3
-    return max(0.3, min(2.2, p))
+def prone(c, world=None):
+    """0.3-2.2: how much of a bad experience turns into feeling sorry for themselves -- what their traits do to this meter
+    (definitions.json trait_templates: meter_modifiers)."""
+    from systems.meters import modifier
+    return max(0.3, min(2.2, modifier(c, "self_pity", world) + (0.3 if "depression" in (c.get("mental_health") or []) else 0)))
 
 
 def _first(c):
@@ -97,7 +80,7 @@ def add(c, world, by, why, kind=None):
     """by > 0: what happened, before how prone they are; < 0: what eased it. The same `kind` again soon counts half."""
     st, tick = of(c), world.get("tick", 0)
     if by > 0:
-        by *= prone(c)
+        by *= prone(c, world)
         again = sum(1 for e in st["log"] if kind and e.get("kind") == kind and tick - e["tick"] < SAME_S)
         by *= 0.5 ** again * (1 - st["level"] / (MAX * 1.2))
     was = st["level"]
@@ -115,23 +98,6 @@ def _about(c, n=1):
 
 # ── what goes in and out ──────────────────────────────────────────────────────────────────────────────────────────────
 
-def _from_memories(c, world, since):
-    from systems.conversation_motivation import NOT_NEWS_TAGS
-    for m in c.get("memories") or []:
-        if not isinstance(m, dict) or (m.get("tick") or 0) <= since or "self_pity" in (m.get("tags") or []):
-            continue
-        tags, imp = set(m.get("tags") or []), float(m.get("importance") or 0)
-        if tags & NOT_NEWS_TAGS or imp < 0.25:
-            continue
-        impact = m.get("emotional_impact")
-        impact = impact if isinstance(impact, (int, float)) else 0
-        bad = sorted(tags & BAD)
-        if bad or impact < -0.1:
-            add(c, world, GAIN * imp, m.get("text"), (bad or ["felt_bad"])[0])
-        elif tags & GOOD:
-            add(c, world, -EASE * imp, m.get("text"))
-
-
 def _from_grievances(c, world, since):
     chars = world.get("characters") or {}
     for g in c.get("grievances") or []:
@@ -146,17 +112,16 @@ def live(c, world):
     since = st.get("at")
     st["at"] = tick
     if since is None or since > tick:                     # first look: their past isn't news
+        c.pop("_memory_tags", None)
         return
     hours = min(tick - since, DAY) / 3600
-    st["level"] = round(st["level"] * 0.5 ** (hours / (HALF_LIFE_H * math.sqrt(prone(c)))), 2)
+    from systems.meters import decay, take_in
+    st["level"] = round(max(0.0, st["level"] - decay("self_pity", world) * hours / math.sqrt(prone(c, world))), 2)
     if float(c.get("_stress_slow", c.get("stress")) or 0) >= STRESSED:
-        st["level"] = round(min(MAX, st["level"] + STRESS_PER_H * hours * prone(c)), 2)
-    _from_memories(c, world, since)
+        st["level"] = round(min(MAX, st["level"] + STRESS_PER_H * hours * prone(c, world)), 2)
+    take_in(c, world)
     _from_grievances(c, world, since)
-    if st["level"] < DEEP:
-        st["deep_since"] = None
-    elif st.get("deep_since") is None:
-        st["deep_since"] = tick
+    st.pop("deep_since", None)
 
 
 def on_speech(data, world):
@@ -179,15 +144,6 @@ def distress(c):
     """For systems/coping.py: nothing below LOW, then the level itself."""
     lv = level(c)
     return lv / MAX if lv >= LOW else 0.0
-
-
-def _maybe_depression(c, world, rng):
-    st = of(c)
-    if (c.get("age") or 0) < 13 or st.get("deep_since") is None or "depression" in (c.get("mental_health") or []):
-        return
-    if world.get("tick", 0) - st["deep_since"] >= DEEP_DAYS * DAY and rng.random() < DEPRESSION_PER_DAY * prone(c) * SWEEP_S / DAY:
-        c.setdefault("mental_health", []).append("depression")
-        _remember(c, world, "I've felt sorry for myself for days, and it doesn't lift any more. Nothing seems worth doing.", 0.75)
 
 
 def _remember(c, world, text, importance, people=None):
@@ -305,7 +261,7 @@ def _maybe_seek(c, world, rng):
         return
     st, tick = of(c), world.get("tick", 0)
     p = SEEK_PER_DAY * (lv - LOW + 10) / (MAX - LOW + 10) * _asks(c)
-    if tick - st.get("sought", -DAY) >= DAY / 2 and rng.random() < p * SWEEP_S / DAY * 1.5:
+    if tick - st.get("sought", -DAY) >= DAY / 2 and rng.random() < p:
         st["sought"] = tick
         seek(c, world, rng)
 
@@ -318,20 +274,22 @@ def _can_offer(o, c, world):
 
 
 def _seen_by(c, world, rng):
-    """Those in the room: the more it shows, and the more they care, the likelier they notice and want to help."""
+    """Those they live with, and those around them: the more it shows, and the more they care, the likelier they notice and want to help."""
     s = _shown(c)
-    if s < LOW or (c.get("activity") or {}).get("type") == "sleep":
+    if s < LOW or c.get("off_grid"):
         return
     from systems.circumstances import _here
     from systems.conversation_acts import empathy
     from systems.conversation_motivation import raise_intention
     chars, tick = world.get("characters") or {}, world.get("tick", 0)
-    for oid in _here(c, world):
+    home = {o["id"] for o in chars.values() if o is not c and c.get("household_id") and o.get("household_id") == c["household_id"]
+            and not o.get("off_grid") and o.get("alive") is not False}
+    for oid in sorted(home | set(_here(c, world))):
         o = chars[oid]
         seen = o.setdefault("_noticed_low", {}) if _can_offer(o, c, world) else None
-        if seen is None or tick - seen.get(c["id"], -DAY) < OFFER_EVERY_S:
+        if seen is None or tick - seen.get(c["id"], -DAY) < OFFER_EVERY_S - 3600:
             continue
-        if rng.random() < NOTICE_PER_SWEEP * min(s, MAX) / MAX * (1 + empathy(o)):
+        if rng.random() < NOTICE_PER_DAY * min(s, MAX) / MAX * (1 + empathy(o)):
             seen[c["id"]] = tick
             raise_intention(o, world, "offer_counsel", c["id"], min(1.0, 0.4 + s / 200),
                             f"{_first(c)} seems low -- {shows(c)}", topic="people.relationships")
@@ -385,27 +343,27 @@ def on_returned(data, world):
         book_therapist(c, world, days=(6, 8))
 
 
-# ── every ten minutes ─────────────────────────────────────────────────────────────────────────────────────────────────
+# ── once a day (the level itself is kept up with the state of mind, systems/states.py) ───────────────────────────────
 
-def sweep(world, entry=None, rng=random):
+def daily(world, entry=None, rng=random):
     for c in list((world.get("characters") or {}).values()):
         if c.get("alive") is False or c.get("is_workplace_npc") or (c.get("age") or 0) < 5:
             continue
         try:
             live(c, world)
-            _maybe_depression(c, world, rng)
             _maybe_seek(c, world, rng)
             _seen_by(c, world, rng)
         except Exception as exc:                          # noqa: BLE001
             print(f"[self_pity] {c.get('id')}: {exc!r}")
 
 
-def view(c):
+def view(c, world=None):
     """For the Persona tab."""
-    t, st = _traits(c), of(c)
+    from systems.meters import by_trait
+    t, st = by_trait(c, "self_pity", world), of(c)
     lv = level(c)
-    return {"level": round(lv), "prone": round(prone(c), 2), "low": LOW, "high": HIGH, "deep": DEEP,
-            "more": [k for k in MORE if k in t], "less": [k for k in LESS if k in t],
+    return {"level": round(lv), "prone": round(prone(c, world), 2), "low": LOW, "high": HIGH, "deep": DEEP,
+            "more": [k for k, p in t.items() if p > 100], "less": [k for k, p in t.items() if p < 100],
             "says": say(c), "shows": shows(c),
             "log": [{"by": e["by"], "why": e["why"], "tick": e["tick"]} for e in reversed(st["log"][-8:]) if abs(e["by"]) >= 0.5],
             "therapist": next((a["tick"] for a in c.get("appointments") or [] if a.get("business") == "therapist" and not a.get("fulfilled")), None)}
@@ -413,4 +371,4 @@ def view(c):
 
 subscribe("speech_spoken", on_speech)
 subscribe("character.returned", on_returned)
-_scheduler.register_recurring(OWNER, sweep, SWEEP_S, 45)
+_scheduler.register_daily(OWNER, daily, at=AT)

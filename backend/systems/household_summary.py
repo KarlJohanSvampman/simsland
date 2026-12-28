@@ -1,7 +1,7 @@
 """
 systems/household_summary.py
 
-Hourly/daily/weekly household activity recording and narration -- an
+Daily/weekly household activity recording and narration -- an
 explicit sibling to systems/offgrid_narrative.py's off-grid trip
 narration, but for the at-home side. While anyone is physically inside
 a household's home building, every activity start/complete/interrupt
@@ -14,8 +14,7 @@ logged under the host household.
 
 Cascade (each tier resets/deletes the tier below it once it rolls up --
 see sim_loop.py for the calendar-boundary-gated wiring):
-  event_log (<=1 hour of raw events)
-    -> hourly_summaries (<=24, cleared once a day rolls up)
+  event_log (a day of raw events)
       -> daily_summaries (<=7, cleared once a week rolls up)
         -> weekly_summaries (kept, capped ~20) -- narrated in the
            house's own first-person voice, per the user's explicit ask
@@ -25,9 +24,15 @@ the real event_bus events (activity_started/completed/interrupted,
 speech_spoken) that feed the logger.
 """
 
+import random
+
+from core import scheduler as _scheduler
 from systems.home_presence import is_character_home
 
-MAX_HOURLY_SUMMARIES = 24
+MAX_LOGGED = 900                  # events kept for the day
+LINKED_EVENT_CHANCE = 0.75        # once a day per member: a real exchange with someone, at some time of the day
+LINKED_FROM, LINKED_TO = 9 * 3600, 21 * 3600
+OWNER = "household_day"
 MAX_DAILY_SUMMARIES = 7
 MAX_WEEKLY_SUMMARIES = 20
 NARRATION_INPUT_CAP = 30
@@ -41,12 +46,12 @@ def service_narrations(world):
     households = world.get("households", {})
     for hid in bg_work.targets(world, "hhsum"):
         household = households.get(hid)
-        if not household or not any(e.get("pending") for t in ("hourly_summaries", "daily_summaries", "weekly_summaries")
+        if not household or not any(e.get("pending") for t in ("daily_summaries", "weekly_summaries")
                                     for e in household.get(t) or []):
             bg_work.done(world, "hhsum", hid)
             continue
         label = household.get("name") or "the household"
-        for tier in ("hourly_summaries", "daily_summaries", "weekly_summaries"):
+        for tier in ("daily_summaries", "weekly_summaries"):
             for entry in household.get(tier) or []:
                 pending = entry.get("pending")
                 if not pending:
@@ -113,7 +118,9 @@ def _log_event(character_id, world, event_type, **fields):
         "room_label": room_label,
         **fields,
     }
-    household.setdefault("event_log", []).append(entry)
+    if event_type != "activity_started":                 # what was finished or broken off says it
+        household.setdefault("event_log", []).append(entry)
+        del household["event_log"][:-MAX_LOGGED]
     return household
 
 
@@ -181,70 +188,53 @@ def on_speech_spoken(data, world):
 
 
 # =========================================================
-# HOURLY -- condense event_log, reset it
-# =========================================================
-
-def update_household_hourly_summaries(world):
-    from llm.household_summary_narration import hourly_lines, fallback_text
-    from systems.events import maybe_generate_summary_linked_event
-    tick = world.get("tick", 0)
-    characters = world.get("characters", {})
-    for household in world.get("households", {}).values():
-        # Real chance any present member had a genuine exchange with
-        # someone this hour -- same pipeline as the off-grid trip-return
-        # trigger (systems/offgrid.py::process_return), just rolled once
-        # per present member per hourly window instead of once per trip.
-        for member_id in household.get("members", []):
-            c = characters.get(member_id)
-            if c and is_character_home(c, world):
-                maybe_generate_summary_linked_event(c, world)
-
-        events = household.get("event_log") or []
-        if not events:
-            continue
-        lines = hourly_lines(events, characters)
-        household.setdefault("hourly_summaries", []).append({
-            "id": f"h{tick}",
-            "period_start_tick": events[0]["tick"],
-            "period_end_tick": tick,
-            "text": fallback_text("hourly", lines),      # replaced when the narration lands
-            "tick_generated": tick,
-            "pending": {"kind": "hourly", "lines": lines},
-        })
-        del household["hourly_summaries"][:-MAX_HOURLY_SUMMARIES]
-        from systems import bg_work
-        bg_work.note(world, "hhsum", household.get("id"))      # its narration is waiting
-        household["event_log"] = []
-        household["_active_event_starts"] = {}
-
-
-# =========================================================
-# DAILY -- condense hourly_summaries, delete them
+# DAILY -- condense event_log, reset it
 # =========================================================
 
 def update_household_daily_summaries(world):
-    from llm.household_summary_narration import fallback_text
+    from llm.household_summary_narration import day_lines, fallback_text
     tick = world.get("tick", 0)
     cal = world.get("calendar", {})
     day_key = f"{cal.get('year')}-{cal.get('month')}-{cal.get('day')}"
+    characters = world.get("characters", {})
     for household in world.get("households", {}).values():
-        hourlies = household.get("hourly_summaries") or []
-        if not hourlies:
+        _plan_linked_events(world, household)
+        # hourly summaries from a save made before 2026-12-28
+        lines = [h["text"] for h in household.pop("hourly_summaries", None) or [] if isinstance(h.get("text"), str)]
+        lines += day_lines(household.get("event_log") or [], characters)
+        household["event_log"] = []
+        household["_active_event_starts"] = {}
+        if not lines:
             continue
-        # Entries written before the generators validated their result can hold an
-        # {"error": "timeout..."} dict as "text" -- skip them rather than crash the roll-up.
-        hourly_texts = [h["text"] for h in hourlies if isinstance(h.get("text"), str)]
         household.setdefault("daily_summaries", []).append({
             "id": f"d{tick}",
             "day_key": day_key,
-            "text": fallback_text("daily", hourly_texts),
+            "text": fallback_text("daily", lines),
             "tick_generated": tick,
-            "pending": {"kind": "daily", "lines": hourly_texts[-NARRATION_INPUT_CAP:]},
+            "pending": {"kind": "daily", "lines": lines[-NARRATION_INPUT_CAP:]},
         })
         del household["daily_summaries"][:-MAX_DAILY_SUMMARIES]
         from systems import bg_work
         bg_work.note(world, "hhsum", household.get("id"))      # its narration is waiting
-        household["hourly_summaries"] = []
+
+
+def _plan_linked_events(world, household):
+    """Decided once a day for each of them: a real exchange with someone (systems/events.py), at a random time."""
+    from core import scheduler
+    for cid in household.get("members", []):
+        c = world.get("characters", {}).get(cid)
+        if c and c.get("alive") is not False and random.random() < LINKED_EVENT_CHANCE:
+            scheduler.schedule_in(world, OWNER, cid, random.randint(LINKED_FROM, LINKED_TO))
+
+
+def _linked_event(world, entry):
+    from systems.events import maybe_generate_summary_linked_event
+    c = world.get("characters", {}).get(entry.get("key"))
+    if c and c.get("alive") is not False and is_character_home(c, world) and (c.get("activity") or {}).get("type") != "sleep":
+        maybe_generate_summary_linked_event(c, world, chance=1.0)
+
+
+_scheduler.register(OWNER, _linked_event)
 
 
 # =========================================================

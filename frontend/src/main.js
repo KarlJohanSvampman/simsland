@@ -5614,6 +5614,15 @@ function renderCharacterInspector(id){
   // one state of mind (backend/systems/states.py): what adds up to it is in the Persona tab
   rows.push(`State of mind: <b>${_escapeHTML(String(c.mood?.name || "Neutral"))}</b>` +
             (c.mood?.why ? ` <span style="opacity:.75">(${_escapeHTML(String(c.mood.why))})</span>` : ""));
+  // every meter, 0-100 (backend/systems/meters.py); what moves them is in the Persona tab
+  const meters = Object.entries(c.meter_levels || {});
+  if(meters.length){
+    const good = new Set(["joy", "romance", "focus"]);
+    rows.push(`<div style="display:grid;grid-template-columns:auto 1fr auto;gap:1px 6px;align-items:center;font-size:11px">` + meters.map(([m, v]) =>
+      `<span>${_escapeHTML(m[0].toUpperCase() + m.slice(1).replace(/_/g, "-"))}</span>`
+      + `<span style="height:5px;background:#444;border-radius:3px"><span style="display:block;height:5px;border-radius:3px;width:${Math.max(0, Math.min(100, Number(v) || 0))}%;background:${good.has(m) ? "#6c6" : "#da4"}"></span></span>`
+      + `<span>${_escapeHTML(String(v))}</span>`).join("") + `</div>`);
+  }
   // Agreements: what they agreed to, what others agreed to do for them, rules agreed on (backend/systems/agreements.py)
   if((c.agreements || []).length){
     const nameOf = id => (_charName(id) || "").split(" ")[0];      // names for people out of view too

@@ -365,10 +365,8 @@ def update_body_needs(c, dt=1.0, world=None, asleep=None, stimulant=None, check_
         b["fatigue"] = max(0, b["fatigue"] - SLEEP_FATIGUE_RECOVERY_PER_TICK * dt)
     else:
         fatigue_rate = AWAKE_FATIGUE_RATE_PER_TICK
-        if "lazy" in tr or "apathetic" in tr:
-            fatigue_rate *= 0.8
-        if "disciplined" in tr or "determined" in tr:
-            fatigue_rate *= 0.9
+        from systems.meters import modifier               # definitions.json trait_templates: meter_modifiers, tiredness
+        fatigue_rate *= modifier(c, "tiredness", world)
         # Overweight (systems/body_composition.py's dynamic obese trait) tires
         # faster -- the "become lazier" consequence of weight gain.
         if "obese" in c.get("physical_traits", []):
@@ -505,14 +503,17 @@ def _apply_sleep_debt_effects(c):
 # "stress fades with time, given no new stressors" baseline every other
 # body meter effectively already has (hunger/fatigue/etc. all move both
 # ways); stress was the one exception.
-_STRESS_PASSIVE_DECAY_PER_TICK = 0.2   # at CADENCE["health"] cadence -- ~100->0 over ~4h with nothing re-adding it
+def _stress_decay_step():
+    """Per STRESS_DECAY_EVERY_TICKS: definitions.json meter_templates.stress.decay_per_hour (24: 100 -> 0 in about 4 h)."""
+    from systems.meters import decay
+    return decay("stress") * STRESS_DECAY_EVERY_TICKS / 3600
 
 
 STRESS_DECAY_EVERY_TICKS = 30
 
 
 def sync_stress_decay(c, tick):
-    """Passive stress recovery as a lazy value (step 5a): _STRESS_PASSIVE_DECAY_PER_TICK for every 30-tick period since
+    """Passive stress recovery as a lazy value (step 5a): _stress_decay_step() for every 30-tick period since
     the last sync (the grid the 'health' sweep ran on), applied at once in the character's own update."""
     last = c.get("_stress_decay_tick")
     c["_stress_decay_tick"] = tick
@@ -520,7 +521,7 @@ def sync_stress_decay(c, tick):
         return
     n = tick // STRESS_DECAY_EVERY_TICKS - last // STRESS_DECAY_EVERY_TICKS
     if n > 0 and c.get("stress", 0) > 0:
-        c["stress"] = max(0, c["stress"] - _STRESS_PASSIVE_DECAY_PER_TICK * n)
+        c["stress"] = max(0, c["stress"] - _stress_decay_step() * n)
 
 
 def decay_stress(c, world=None):
@@ -533,7 +534,7 @@ def decay_stress(c, world=None):
     stress = c.get("stress", 0)
     if stress <= 0:
         return
-    c["stress"] = max(0, stress - _STRESS_PASSIVE_DECAY_PER_TICK)
+    c["stress"] = max(0, stress - _stress_decay_step())
 
 
 def _settle_daily_sleep_debt(c):
@@ -549,7 +550,8 @@ def _settle_daily_sleep_debt(c):
     slept = b.get("_sleep_hours_today", 0.0)
     deficit = OPTIMAL_SLEEP_HOURS_PER_NIGHT - slept
     if deficit > 0:
-        b["sleep_debt"] = min(100, b.get("sleep_debt", 0) + deficit * SLEEP_DEBT_PER_MISSING_HOUR)
+        from systems.meters import modifier
+        b["sleep_debt"] = min(100, b.get("sleep_debt", 0) + deficit * SLEEP_DEBT_PER_MISSING_HOUR * modifier(c, "tiredness"))
     else:
         b["sleep_debt"] = max(0, b.get("sleep_debt", 0) - (-deficit) * SLEEP_DEBT_RECOVERY_PER_SURPLUS_HOUR)
     log = b.setdefault("sleep_hours_log", [])

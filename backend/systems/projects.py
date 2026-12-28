@@ -150,6 +150,9 @@ def _set_state(world, p, state, why=""):
             c = _chars(world).get(cid)
             if c:
                 _remember(world, c, f"The project \"{p['title']}\" came to an end ({why or 'it is over'}).", 0.5)
+                if any(w in str(why).lower() for w in ("done", "finish", "complete", "reached", "success")):
+                    from systems.meters import tagged
+                    tagged(c, world, "project_done", f"finished: {p['title']}")
     _sync_hobbies(world, p)
 
 

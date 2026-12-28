@@ -764,6 +764,8 @@ def update_agent(
     # over everyone on every step.
     from systems.schema_defaults import ensure_character_defaults
     ensure_character_defaults(c, world=world)
+    from systems.meters import refresh as _meters          # joy, boredom, loneliness...: up to date (systems/meters.py)
+    _meters(c, world)
     # which model profile this character's calls go to (llm/provider.py) -- their own choice, the profiles file, the default
     from llm.provider import resolve_character as _llm_profile
     _llm_profile(c)

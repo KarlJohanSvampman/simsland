@@ -6,8 +6,7 @@ tick-modulo checks, now driven by the clock and the scheduler instead
 (docs/distributed_architecture_plan.md, step 2):
 
   time.week   weekly schedule regeneration, bills, pensions, premiums, ...
-  time.hour   household activity log -> narrated hourly summary
-  time.day    household hourly summaries -> daily summary
+  time.day    household activity log -> narrated daily summary
   time.month  adult/elderly belief adoption, taxes, debt, card cycle, government budget
   scheduled   popularity decay (every 60 ticks), post engagement (every 3600),
               the orphaned-carried-prop sweep (every 30), and the background-job
@@ -20,7 +19,6 @@ from the scheduler) and rebuild the character list themselves.
 """
 
 from core.event_bus import subscribe
-from core import scheduler
 
 
 def _characters(world):
@@ -72,12 +70,7 @@ def on_week(data, world):
     update_household_weekly_summaries(world)
 
 
-# ── hourly / daily ────────────────────────────────────────────────────────────
-
-def on_hour(data, world):
-    from systems.household_summary import update_household_hourly_summaries
-    update_household_hourly_summaries(world)
-
+# ── daily ─────────────────────────────────────────────────────────────────────
 
 def on_day(data, world):
     from systems.household_summary import update_household_daily_summaries
@@ -114,7 +107,6 @@ def on_month(data, world):
 
 
 subscribe("time.week", on_week)
-subscribe("time.hour", on_hour)
 subscribe("time.day", on_day)
 subscribe("time.month", on_month)
 

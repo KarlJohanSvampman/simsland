@@ -19,7 +19,7 @@ THE REAL ARGUMENT -- a row between them about anything (money, chores) is primed
   money -- it's about this.
 
 AN AFFAIR -- strained, resentful (a standing grievance against the partner) and someone else they're drawn to (an adult,
-  not family, with some attraction already): a small chance each sweep that it becomes a forbidden attraction (they
+  not family, with some attraction already): a small chance each day that it becomes a forbidden attraction (they
   find excuses to see that person -- a flirt conversation intention); if it's returned (their romantic interest back),
   an affair: both labelled "affair", which the existing machinery keeps secret from the partner (secret_keeping.py,
   excuses.py, offgrid.py's secret meetings, absence_suspicion.py / detective_work.py when the partner starts
@@ -31,11 +31,11 @@ import random
 from core import scheduler as _scheduler
 
 OWNER = "relationship_strain"
-SWEEP_S = 3 * 3600
+AT = 21 * 3600                    # once a day
 STRAIN_AT = 0.4
-GRIEVANCE_EVERY_S = 86400
+GRIEVANCE_EVERY_S = 20 * 3600
 AFFAIR_STRAIN = 0.6
-AFFAIR_RATE = 0.03                # x strain x temptability, per sweep (8 a day)
+AFFAIR_RATE = 0.2                 # x strain x temptability, once a day
 ATTRACTION_FLOOR = 25             # some attraction to the other person already
 RETURNED_AT = 35                  # their romantic interest back, for it to become an affair
 PARTNER_LABELS = ("partner", "spouse", "married", "husband", "wife")
@@ -257,4 +257,4 @@ def sweep(world, entry=None):
             print(f"[relationship_strain] {c.get('id')}: {exc!r}")
 
 
-_scheduler.register_recurring(OWNER, sweep, SWEEP_S, offset=11)
+_scheduler.register_daily(OWNER, sweep, at=AT)

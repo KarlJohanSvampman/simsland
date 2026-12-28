@@ -158,7 +158,9 @@ def add_grievance(c, caused_by_id, event_type, world, severity=None, details=Non
         "tick":        world["tick"],
         "details":     details or {},
     })
-    strain(c, min(6.0, base_severity * 0.4))          # and it's what makes them furious (systems/states.py: provoked)
+    strain(c, min(6.0, base_severity * 0.4))
+    from systems.meters import wronged
+    wronged(c, world, event_type, base_severity)      # anger, by how bad it was
     # The incident is evidence on the issue between them (social/issues.py: the persistent problem, which a
     # later conversation picks up), and it feeds c's frustration about that issue -- not their standing directly.
     _to_issue(c, caused_by_id, event_type, base_severity, gid, details or {}, world)

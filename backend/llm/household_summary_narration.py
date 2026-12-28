@@ -208,6 +208,30 @@ def hourly_lines(events, characters):
     return [_format_event_line(e, characters) for e in events[-NARRATION_LINE_CAP:]]
 
 
+SAID_KEPT = 14
+
+
+def day_lines(events, characters):
+    """A day at home in a few lines: what each of them did and for how long, and some of what was said, spread over the day."""
+    did, said = {}, []
+    for e in events:
+        who = (characters.get(e.get("character_id")) or {}).get("name", "someone")
+        if e.get("type") == "speech":
+            if e.get("utterance"):
+                said.append(f'{who} said, in {e.get("room_label") or "the house"}: "{str(e["utterance"])[:160]}"')
+        elif e.get("type") in ("activity_completed", "activity_interrupted") and e.get("activity_type"):
+            mine = did.setdefault(who, {})
+            what = str(e["activity_type"]).replace("_", " ")
+            n, mins = mine.get(what, (0, 0))
+            mine[what] = (n + 1, mins + (e.get("duration_ticks") or 0) / 60)
+    out = []
+    for who, acts in did.items():
+        top = sorted(acts.items(), key=lambda kv: -kv[1][1])[:8]
+        out.append(f"{who}: " + ", ".join(f"{what} ({f'{n} times, ' if n > 1 else ''}{round(m)} min)" for what, (n, m) in top) + ".")
+    step = max(1, len(said) / SAID_KEPT)
+    return out + [said[int(i * step)] for i in range(min(SAID_KEPT, len(said)))]
+
+
 def fallback_text(kind, lines):
     if kind == "hourly":
         return " ".join(lines[:6]) if lines else "A quiet hour at home."
@@ -235,8 +259,8 @@ Respond with ONLY the summary, no quotes, no extra text.
 """)
     if kind == "daily":
         return ("You condense a household's hourly activity logs into one daily summary for a life-simulation game.", f"""
-Here are the hour-by-hour summaries of what happened at
-{label}'s home today, in order:
+Here is what happened at {label}'s home today: what each of
+them did and for how long, and some of what was said, in order:
 
 {joined}
 

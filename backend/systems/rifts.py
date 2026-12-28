@@ -192,7 +192,7 @@ def _mediator_in(world, conflict):
 
 
 def scan(world, entry=None):
-    """Hourly: anyone whose standing with someone they live with has sunk below the line gets a rift, fight or not;
+    """Once a day: anyone whose standing with someone they live with has sunk below the line gets a rift, fight or not;
     a rift whose standing has recovered on its own (time heals) closes."""
     for c in (world.get("characters") or {}).values():
         if c.get("alive") is False or c.get("is_workplace_npc") or _is_child(c):

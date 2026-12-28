@@ -245,26 +245,24 @@ def test_being_heard_helps_small_talk_does_not(wc):
     assert SP.level(c) == 60
 
 
-def test_days_of_it_can_end_in_depression_not_a_bad_evening(wc):
+def test_it_gives_nobody_an_illness_by_chance(wc):
     w, c, _ = wc
     SP.live(c, w)
     SP.of(c)["level"] = 90
-    _step(w, c)
-    SP._maybe_depression(c, w, Always())
-    assert c["mental_health"] == []
-    w["tick"] += 3 * 86400
-    SP._maybe_depression(c, w, Always())
-    assert c["mental_health"] == ["depression"]
+    for _ in range(10):
+        SP.daily(w, rng=Always())
+        w["tick"] += 86400
+    assert c["mental_health"] == [] and not hasattr(SP, "_maybe_depression")
 
 
 def test_a_sweep_and_the_persona_view(wc):
     from systems.personality_profile import read as view
     w, c, r = wc
     c["traits"] = ["pessimistic"]
-    SP.sweep(w)
+    SP.daily(w)
     w["tick"] += 1
     _bad(c, w)
     w["tick"] += 600
-    SP.sweep(w)
+    SP.daily(w)
     v = view(c, w)["self_pity"]
     assert v["level"] > 0 and v["more"] == ["pessimistic"] and v["log"][0]["by"] > 0 and v["therapist"] is None

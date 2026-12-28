@@ -117,7 +117,7 @@ def _illegal_cravings(c, world):
 
 
 def maybe_find_contact(c, world, rng=None):
-    """Hourly (addictions.py): someone with an illegal habit and no way to get it comes across a dealer."""
+    """Once a day (addictions.py): someone with an illegal habit and no way to get it comes across a dealer."""
     r = _rng(rng)
     habits = _illegal_cravings(c, world)
     if not habits or c.get("age", 30) < 13:
@@ -127,7 +127,7 @@ def maybe_find_contact(c, world, rng=None):
         return None
     worst = max(s for _, s in habits)
     have = len([k for k in known(c) if not str(k.get("id")).startswith("venue:")])
-    p = {0: 0.002, 1: 0.012, 2: 0.025, 3: 0.04}.get(worst, 0.01) / (1 + have * 2)
+    p = {0: 0.05, 1: 0.25, 2: 0.45, 3: 0.6}.get(worst, 0.2) / (1 + have * 2)
     if r.random() >= p:
         return None
     d = r.choice(off)

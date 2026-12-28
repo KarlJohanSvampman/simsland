@@ -256,9 +256,12 @@ def mark_message_read(
 
 def social_need_score(c):
 
-    # Social drive = frustration of the "socialize" long-term need (0-1)
+    # Social drive = frustration of the "socialize" long-term need, or being lonely (0-1), by what their state of mind
+    # makes of company (definitions.json state_templates: need_priority)
+    from systems.states import need_pct
     frustration = c.get("lt_needs", {}).get("socialize", {}).get("frustration", 0.0)
-    return frustration
+    lonely = float((c.get("meter_levels") or {}).get("loneliness") or 0) / 100
+    return min(1.0, max(frustration, lonely) * need_pct(c, "socialize") / 100)
 
 
 # =========================================================

@@ -10,14 +10,12 @@ replaced the original consume-and-reset single-shot API with a proper
 daily rollover into a rolling history: two independent systems both
 wanting "today's fraction" can't both destructively consume it.
 
-Sampled roughly once per sim-hour (see sim_loop.py's CADENCE
-["home_presence"]) rather than continuously -- a single "are they home
-right now" check per hour, not a genuine start-of-hour/end-of-hour pair;
-close enough for a life-sim, and every other periodic check in this
-codebase already works this way (chores, plants, ...).
+Counted from when they come and go (character.building_changed, away and back), not by looking every hour: time off-grid
+counts neither way, as before.
 """
 
-HOME_PRESENCE_TICKS_PER_HOUR = 3600  # 1 tick = 1 nominal game-second (sim_loop.py::advance_calendar())
+from core.event_bus import subscribe
+
 HOME_FRACTION_HISTORY_DAYS = 14
 
 
@@ -29,25 +27,48 @@ def is_character_home(c, world):
     return home_building_id is not None and c.get("building_id") == home_building_id
 
 
-def tick_home_presence_sample(c, world):
-    """Called ~once per sim-hour. Accumulates two running counters on the
-    character (how many hourly samples were taken today, how many of
-    those found them home) -- rolled into history once a day by
-    roll_over_home_presence_day() below, not read directly."""
-    c["_home_hours_total_today"] = c.get("_home_hours_total_today", 0) + 1
-    if is_character_home(c, world):
-        c["_home_hours_today"] = c.get("_home_hours_today", 0) + 1
+def _where(c, world, building=False):
+    if c.get("off_grid"):
+        return "off"
+    if building is False:
+        return "home" if is_character_home(c, world) else "out"
+    home = (world.get("households", {}).get(c.get("household_id")) or {}).get("home_id")
+    return "home" if home is not None and building == home else "out"
 
 
-def roll_over_home_presence_day(c):
+def count(c, world, building=False):
+    """The time since the last look, by where they were. building: where they are now, when the event says so."""
+    from core.clock import now_ts
+    now, mark = now_ts(world), c.get("_home_mark")
+    if isinstance(mark, dict) and 0 <= now - mark["ts"] <= 2 * 86400 and mark["where"] != "off":
+        hours = (now - mark["ts"]) / 3600
+        c["_home_hours_total_today"] = round(c.get("_home_hours_total_today", 0) + hours, 4)
+        if mark["where"] == "home":
+            c["_home_hours_today"] = round(c.get("_home_hours_today", 0) + hours, 4)
+    c["_home_mark"] = {"ts": now, "where": _where(c, world, building)}
+
+
+def _on_move(d, world):
+    c = (world.get("characters") or {}).get((d or {}).get("character_id"))
+    if c and c.get("household_id") and not c.get("is_workplace_npc"):
+        count(c, world, d["building_id"] if "building_id" in d else False)
+
+
+for _e in ("character.building_changed", "character.offgrid", "character.returned"):
+    subscribe(_e, _on_move)
+
+
+def roll_over_home_presence_day(c, world=None):
     """Called once per real calendar day (see sim_loop.py -- the SAME
     daily cadence systems/telecom.py's data tick and systems/
     subscriptions.py's peer-desire check already run on). Computes the
     day that just completed, appends it to a rolling, capped history,
-    resets the hourly counters, and returns the fraction -- the ONE
+    resets the counters, and returns the fraction -- the ONE
     place responsible for the daily reset, so multiple consumers can
     each read the history afterward without stepping on each other via
     a destructive read (the original design's mistake -- fixed here)."""
+    if world is not None:
+        count(c, world)
     total = c.get("_home_hours_total_today", 0)
     home = c.get("_home_hours_today", 0)
     fraction = (home / total) if total else 0.0

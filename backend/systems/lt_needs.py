@@ -12,8 +12,8 @@ Each character has c["lt_needs"]:
   A need with 0 points is ignored.
 - "last_satisfied_tick" is updated when a satisfying activity completes.
 - "week_count" resets each game week; tracks how many times satisfied this week.
-- "frustration" (0-1) accumulates as the need goes unmet. At high frustration it
-  raises stress.
+- "frustration" (0-1) accumulates as the need goes unmet. What being met or unmet does to
+  their meters is in definitions.json need_templates (systems/meters.py).
 
 Called from sim_loop on a slow cadence (e.g., every 30 sim-minutes).
 """
@@ -163,8 +163,6 @@ def update_lt_needs(c, world):
     lt   = c.get("lt_needs", {})
     tick = world.get("tick", 0)
 
-    total_frustration = 0.0
-
     for need_id, nd in lt.items():
         pts = nd.get("points", 0)
         if pts == 0:
@@ -199,18 +197,6 @@ def update_lt_needs(c, world):
         current = nd.get("frustration", 0.0)
         nd["frustration"] = current + (target_frustration - current) * 0.05
 
-        total_frustration += nd["frustration"] * (pts / 100)
-
-    # Push frustration into stress
-    _apply_lt_frustration(c, total_frustration)
-
-
-def _apply_lt_frustration(c, total_frustration):
-    """total_frustration is 0-1 weighted average. Raises stress."""
-    if total_frustration < 0.1:
-        return
-    stress_bump = total_frustration * 20          # up to +20 stress
-    c["stress"] = min(100, c.get("stress", 0) + stress_bump * 0.005)  # gentle drift
 
 
 # ── SATISFY A NEED ────────────────────────────────────────────────────────────
@@ -242,8 +228,8 @@ def satisfy_lt_need(c, need_id, world, hobby_id=None, has_companion=False, via=N
     nd["week_count"] = nd.get("week_count", 0) + 1
     nd["frustration"] = max(0.0, nd["frustration"] - FRUSTRATION_DECAY_ON_SATISFY)
 
-    # Reduce stress slightly
-    c["stress"] = max(0, c.get("stress", 0) - 5)
+    from systems.meters import need_met                   # what it does to their meters (definitions.json need_templates)
+    need_met(c, world, need_id)
 
     # The want it raised is seen to: ticked off (brain/intention_history.py) and taken off the list. Live (2026-12-04):
     # nothing ever marked these, so every exercise / creative_outlet / outdoor_time / seek_solitude in the history was
@@ -324,6 +310,10 @@ def generate_lt_need_intentions(c, world):
             remove_intention(c, cfg["type"])
             continue
 
+        from systems.states import need_pct
+        if need_pct(c, need_id, world) <= 0:             # in this state of mind they don't care for it
+            remove_intention(c, cfg["type"])
+            continue
         priority = int(30 + frustration * 45)
         ints = c.get("active_intentions") or []
         if len(ints) >= MAX_INTENTIONS and not any(i.get("type") == cfg["type"] for i in ints):

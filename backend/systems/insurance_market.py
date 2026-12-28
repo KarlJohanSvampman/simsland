@@ -17,7 +17,7 @@ Company terms -- definitions company_templates[<insurer>]["insurance_terms"] (th
 
   offers(world, category)             every insurer's policies in a category, with premium, cover and terms
   claim(world, c, loss, what, ref)    file a claim on the household's home policy; returns the claim record
-  sales_sweep                         now and then an insurer calls a household with someone else's policy -- they
+  sales_day                           once a day: whom an insurer calls, some time in office hours -- a household with someone else's policy -- they
                                       switch if it's a better deal for them (price, cover, how their claims went)
 """
 
@@ -28,7 +28,8 @@ from core import scheduler
 
 DEFAULT_TERMS = {"claim_pay_pct": 0.8, "deny_pct": 0.1, "half_pct": 0.15, "deductible": 50, "sales_per_week": 0.5}
 OWNER = "insurance_sales"
-SALES_SWEEP_S = 6 * 3600
+DECIDE_AT = 8 * 3600                  # who gets a sales call today is decided once, on weekdays
+OFFICE_HOURS = (9 * 3600, 17 * 3600)  # ... and it comes at a random time in these
 CLAIMS_KEPT = 50
 
 
@@ -194,7 +195,12 @@ def sales_call(world, hh, offer, rng=random):
     return outcome
 
 
-def sales_sweep(world, entry=None, rng=random):
+def sales_day(world, entry=None, rng=random):
+    """Once a day: who gets a sales call, and when. The call itself is a timer of its own."""
+    if entry and str(entry.get("key", "")).startswith("call:"):
+        return _ring(world, entry.get("payload") or {}, rng)
+    if str((world.get("calendar") or {}).get("weekday") or "").lower() in ("saturday", "sunday"):
+        return
     from systems.subscriptions import household_subscription
     for hh in list((world.get("households") or {}).values()):
         current = household_subscription(hh, "insurance_home")
@@ -203,10 +209,16 @@ def sales_sweep(world, entry=None, rng=random):
         for o in offers(world, "insurance_home"):
             if o["company_id"] == current.get("provider_company_id"):
                 continue
-            per_sweep = o["terms"]["sales_per_week"] * SALES_SWEEP_S / (7 * 86400)
-            if rng.random() < per_sweep:
-                sales_call(world, hh, o, rng)
+            if rng.random() < o["terms"]["sales_per_week"] / 5:        # five weekdays
+                at = rng.randint(*OFFICE_HOURS) - DECIDE_AT
+                scheduler.schedule_in(world, OWNER, f"call:{hh.get('id')}", at, {"household": hh.get("id"), "service_id": o["service_id"]})
                 break
 
 
-scheduler.register_recurring(OWNER, sales_sweep, SALES_SWEEP_S, 300)
+def _ring(world, call, rng):
+    hh = (world.get("households") or {}).get(call.get("household"))
+    o = next((o for o in offers(world, "insurance_home") if o["service_id"] == call.get("service_id")), None)
+    return sales_call(world, hh, o, rng) if hh and o else None
+
+
+scheduler.register_daily(OWNER, sales_day, at=DECIDE_AT)

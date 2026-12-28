@@ -93,6 +93,9 @@ def from_moves(world, conv, a, b, said):
     if moves[a_id].count("joke") and moves[b_id].count("joke"):
         modify_relationship(a, b_id, "friendship", 0.5)
         modify_relationship(b, a_id, "friendship", 0.5)
+        from systems.meters import tagged
+        tagged(a, world, "laughed_together", f"laughed with {_first(b)}")
+        tagged(b, world, "laughed_together", f"laughed with {_first(a)}")
         _note(out, None, "they laughed together")
     if acts[a_id].count("flirt") and acts[b_id].count("flirt") and _may_flirt(a, b):
         for x, y in ((a, b), (b, a)):

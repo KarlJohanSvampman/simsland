@@ -171,6 +171,7 @@ def read(c, world):
         "inspiration": _inspiration(c),
         "self_pity": _self_pity(c, world),
         "states": _states(c, world),
+        "meters": _meters(c, world),
         **_llm_profile_fields(c),
     }
 
@@ -190,6 +191,11 @@ def _inspiration(c):
     return view(c)
 
 
+def _meters(c, world):
+    from systems.meters import view
+    return view(c, world)
+
+
 def _states(c, world):
     from systems.states import view
     return view(c, world)
@@ -197,7 +203,7 @@ def _states(c, world):
 
 def _self_pity(c, world):
     from systems.self_pity import view
-    out, now = view(c), world.get("tick", 0)
+    out, now = view(c, world), world.get("tick", 0)
     for e in out["log"]:
         e["hours_ago"] = round(max(0, now - e.pop("tick")) / 3600, 1)
     if out["therapist"] is not None:

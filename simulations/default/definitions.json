@@ -29384,9 +29384,1027 @@
       "id": "convenience_store_a"
     }
   },
+  "meter_templates": {
+    "stress": {
+      "name": "Stress",
+      "good": false,
+      "description": "Pressure, from everything that gets to them.",
+      "decay_per_hour": 24
+    },
+    "tiredness": {
+      "name": "Tiredness",
+      "good": false,
+      "description": "Fatigue and lost sleep, whichever is worse. Sleep brings it down.",
+      "decay_per_hour": 0
+    },
+    "self_pity": {
+      "name": "Self-pity",
+      "good": false,
+      "description": "How sorry they feel for themselves. Fades slower for those prone to it.",
+      "decay_per_hour": 1
+    },
+    "anger": {
+      "name": "Anger",
+      "good": false,
+      "description": "Being wronged, pestered, worn out. Cools over a couple of hours; past boiling point they lash out. (Twice and a half as fast for the hot-tempered.)",
+      "decay_per_hour": 28.8
+    },
+    "joy": {
+      "name": "Joy",
+      "good": true,
+      "description": "Good things that happened.",
+      "decay_per_hour": 5
+    },
+    "embarrassment": {
+      "name": "Embarrassment",
+      "good": false,
+      "description": "Made a fool of, or seen when they shouldn't be.",
+      "decay_per_hour": 20
+    },
+    "grief": {
+      "name": "Grief",
+      "good": false,
+      "description": "Having lost someone, by how close they were.",
+      "decay_per_hour": 0.2
+    },
+    "romance": {
+      "name": "Romance",
+      "good": true,
+      "description": "Flirting, kisses, dates.",
+      "decay_per_hour": 10
+    },
+    "loneliness": {
+      "name": "Loneliness",
+      "good": false,
+      "description": "Time without a real talk with someone close.",
+      "decay_per_hour": 0,
+      "per_hour": {
+        "awake": 3,
+        "asleep": 0,
+        "away": 1.5
+      }
+    },
+    "boredom": {
+      "name": "Boredom",
+      "good": false,
+      "description": "Nothing to do, or the same thing for too long.",
+      "decay_per_hour": 0,
+      "per_hour": {
+        "idle": 12,
+        "busy": 4,
+        "fun": -24,
+        "fun_too_long": 6,
+        "talking": -8,
+        "asleep": -6,
+        "away": 0
+      },
+      "too_long_h": 2
+    },
+    "focus": {
+      "name": "Focus",
+      "good": true,
+      "description": "How much attention they have to spare: what worries, tiredness and anger leave of it. Decides how well they concentrate and how much they notice."
+    },
+    "calm": {
+      "name": "Calm",
+      "description": "The opposite of stress: 100 minus it.",
+      "opposite_of": "stress"
+    },
+    "rested": {
+      "name": "Rested",
+      "description": "The opposite of tiredness: 100 minus it.",
+      "opposite_of": "tiredness"
+    },
+    "fun": {
+      "name": "Entertained",
+      "description": "The opposite of boredom: 100 minus it.",
+      "opposite_of": "boredom"
+    }
+  },
+  "tag_templates": {
+    "hired": {
+      "description": "Got a job",
+      "meters": {
+        "joy": 55
+      }
+    },
+    "promotion": {
+      "description": "Got promoted",
+      "meters": {
+        "joy": 60,
+        "self_pity": -6
+      }
+    },
+    "fired": {
+      "description": "Lost their job",
+      "meters": {
+        "joy": -40,
+        "embarrassment": 25,
+        "anger": 15,
+        "self_pity": 10
+      }
+    },
+    "job_rejected": {
+      "description": "Turned down for a job",
+      "meters": {
+        "joy": -10,
+        "embarrassment": 20
+      }
+    },
+    "project_done": {
+      "description": "A project they were in is finished",
+      "meters": {
+        "joy": 35
+      }
+    },
+    "child_born": {
+      "description": "Had a child",
+      "meters": {
+        "joy": 80
+      }
+    },
+    "child_milestone": {
+      "description": "A child at home learned something new",
+      "meters": {
+        "joy": 20
+      }
+    },
+    "team_won": {
+      "description": "Their team won",
+      "meters": {
+        "joy": 25
+      }
+    },
+    "team_lost": {
+      "description": "Their team lost",
+      "meters": {
+        "joy": -10
+      }
+    },
+    "something_new": {
+      "description": "Did something fun they haven't done for two weeks",
+      "meters": {
+        "joy": 8,
+        "boredom": -20
+      }
+    },
+    "romance_milestone": {
+      "description": "A first date, a first kiss, got engaged, married...",
+      "meters": {
+        "romance": 60,
+        "joy": 35,
+        "loneliness": -20
+      }
+    },
+    "breakup": {
+      "description": "Broke up, separated or divorced",
+      "meters": {
+        "joy": -50,
+        "romance": -60,
+        "grief": 35,
+        "loneliness": 30
+      }
+    },
+    "walked_in_on": {
+      "description": "Someone walked in on them",
+      "meters": {
+        "embarrassment": 65
+      }
+    },
+    "walked_in": {
+      "description": "Walked in on someone",
+      "meters": {
+        "embarrassment": 35
+      }
+    },
+    "seen_naked": {
+      "description": "Was seen undressed (not by their partner)",
+      "meters": {
+        "embarrassment": 50
+      }
+    },
+    "saw_naked": {
+      "description": "Saw someone undressed",
+      "meters": {
+        "embarrassment": 20
+      }
+    },
+    "blushed": {
+      "description": "Blushed",
+      "meters": {
+        "embarrassment": 15
+      }
+    },
+    "real_talk": {
+      "description": "A real talk with someone close (six lines or more, not small talk)",
+      "meters": {
+        "loneliness": -55
+      }
+    },
+    "small_talk": {
+      "description": "A short or shallow talk",
+      "meters": {
+        "loneliness": -8
+      }
+    },
+    "got_apologize": {
+      "description": "Someone apologized to them",
+      "meters": {
+        "anger": -20
+      }
+    },
+    "death_close": {
+      "description": "A partner, relative or housemate died",
+      "meters": {
+        "grief": 100,
+        "joy": -80
+      }
+    },
+    "death_friend": {
+      "description": "A friend died",
+      "meters": {
+        "grief": 65,
+        "joy": -40
+      }
+    },
+    "death_known": {
+      "description": "Someone they knew died",
+      "meters": {
+        "grief": 25,
+        "joy": -10
+      }
+    },
+    "achievement": {
+      "description": "Finished something big, such as a long-term plan",
+      "meters": {
+        "joy": 50,
+        "boredom": -30,
+        "self_pity": -6
+      }
+    },
+    "leisure": {
+      "description": "Did a leisure activity",
+      "meters": {
+        "self_pity": -4
+      }
+    },
+    "leisure_event": {
+      "description": "A match, show or outing",
+      "meters": {
+        "self_pity": -4,
+        "joy": 8
+      }
+    },
+    "learned": {
+      "description": "Learned something",
+      "meters": {
+        "self_pity": -4,
+        "joy": 4
+      }
+    },
+    "hobby": {
+      "description": "Spent time on a hobby",
+      "meters": {
+        "self_pity": -4,
+        "joy": 5
+      }
+    },
+    "won": {
+      "description": "Won something",
+      "meters": {
+        "self_pity": -4,
+        "joy": 30
+      }
+    },
+    "good_news": {
+      "description": "Got good news",
+      "meters": {
+        "self_pity": -4,
+        "joy": 30
+      }
+    },
+    "positive": {
+      "description": "Something nice while away",
+      "meters": {
+        "self_pity": -4,
+        "joy": 12
+      }
+    },
+    "win": {
+      "description": "Won a game or a match",
+      "meters": {
+        "joy": 25,
+        "self_pity": -4
+      }
+    },
+    "missed": {
+      "description": "Missed something they planned",
+      "meters": {
+        "self_pity": 8
+      }
+    },
+    "rejected": {
+      "description": "Was turned down",
+      "meters": {
+        "self_pity": 8,
+        "embarrassment": 25,
+        "joy": -10
+      }
+    },
+    "argument": {
+      "description": "Had an argument",
+      "meters": {
+        "self_pity": 8,
+        "joy": -8
+      }
+    },
+    "insult": {
+      "description": "Was insulted",
+      "meters": {
+        "self_pity": 8
+      }
+    },
+    "setback": {
+      "description": "A setback",
+      "meters": {
+        "self_pity": 8,
+        "joy": -8
+      }
+    },
+    "failed": {
+      "description": "Failed at something",
+      "meters": {
+        "self_pity": 8,
+        "joy": -8
+      }
+    },
+    "sick": {
+      "description": "Fell ill",
+      "meters": {
+        "self_pity": 8
+      }
+    },
+    "injury": {
+      "description": "Got hurt",
+      "meters": {
+        "self_pity": 8,
+        "joy": -10
+      }
+    },
+    "loss": {
+      "description": "Lost something or someone",
+      "meters": {
+        "self_pity": 8
+      }
+    },
+    "humiliation": {
+      "description": "Was humiliated",
+      "meters": {
+        "self_pity": 8,
+        "embarrassment": 60,
+        "joy": -15
+      }
+    },
+    "embarrassed": {
+      "description": "Was embarrassed",
+      "meters": {
+        "self_pity": 8,
+        "embarrassment": 50
+      }
+    },
+    "money_trouble": {
+      "description": "Money trouble",
+      "meters": {
+        "self_pity": 8
+      }
+    },
+    "ridiculed": {
+      "description": "Was laughed at",
+      "meters": {
+        "self_pity": 8,
+        "embarrassment": 60,
+        "joy": -15
+      }
+    },
+    "felt_bad": {
+      "description": "A memory that felt bad, with none of the tags above",
+      "meters": {
+        "self_pity": 6
+      }
+    },
+    "teased": {
+      "description": "Was teased",
+      "meters": {
+        "embarrassment": 12
+      }
+    },
+    "caught": {
+      "description": "Was caught doing something",
+      "meters": {
+        "embarrassment": 30
+      }
+    },
+    "shame": {
+      "description": "Was ashamed",
+      "meters": {
+        "embarrassment": 25
+      }
+    },
+    "let_down": {
+      "description": "Was let down",
+      "meters": {
+        "joy": -8,
+        "anger": 5
+      }
+    },
+    "ignored": {
+      "description": "Was ignored",
+      "meters": {
+        "loneliness": 6,
+        "anger": 4
+      }
+    },
+    "slight": {
+      "description": "A small slight",
+      "meters": {
+        "anger": 5
+      }
+    },
+    "theft": {
+      "description": "Something was stolen",
+      "meters": {
+        "stress": 8,
+        "anger": 10,
+        "joy": -10
+      }
+    },
+    "intimacy": {
+      "description": "Was intimate with someone",
+      "meters": {
+        "romance": 35,
+        "joy": 12,
+        "loneliness": -15
+      }
+    },
+    "sex": {
+      "description": "Slept with someone",
+      "meters": {
+        "romance": 35,
+        "joy": 12,
+        "loneliness": -15
+      }
+    },
+    "got_compliment": {
+      "description": "Someone complimented or praised them",
+      "meters": {
+        "joy": 15,
+        "embarrassment": -5
+      }
+    },
+    "got_joke": {
+      "description": "Someone joked with them",
+      "meters": {
+        "joy": 6,
+        "boredom": -4
+      }
+    },
+    "got_flirt": {
+      "description": "Someone flirted with them (both are adults and it is welcome)",
+      "meters": {
+        "romance": 20,
+        "joy": 5
+      }
+    },
+    "gave_flirt": {
+      "description": "Flirted with someone",
+      "meters": {
+        "romance": 12
+      }
+    },
+    "got_comfort": {
+      "description": "Someone comforted them",
+      "meters": {
+        "joy": 5,
+        "loneliness": -10
+      }
+    },
+    "got_supportive": {
+      "description": "Someone was supportive",
+      "meters": {
+        "joy": 5,
+        "loneliness": -6
+      }
+    },
+    "got_insult": {
+      "description": "Someone insulted them",
+      "meters": {
+        "anger": 10,
+        "embarrassment": 15,
+        "joy": -10
+      }
+    },
+    "got_accuse": {
+      "description": "Someone accused them",
+      "meters": {
+        "anger": 6,
+        "joy": -4
+      }
+    },
+    "got_threaten": {
+      "description": "Someone threatened them",
+      "meters": {
+        "anger": 10,
+        "stress": 8,
+        "joy": -10
+      }
+    },
+    "shamed": {
+      "description": "Someone shamed them",
+      "meters": {
+        "embarrassment": 30,
+        "joy": -10,
+        "anger": 6
+      }
+    },
+    "laughed_together": {
+      "description": "Laughed together with someone",
+      "meters": {
+        "joy": 15,
+        "boredom": -10
+      }
+    },
+    "wronged_rejected_advance": {
+      "description": "Their advance was turned down",
+      "meters": {
+        "embarrassment": 45,
+        "romance": -30,
+        "joy": -10
+      }
+    },
+    "wronged_fight_loss_humiliation": {
+      "description": "Lost a fight in front of others",
+      "meters": {
+        "embarrassment": 60,
+        "anger": 45,
+        "joy": -20
+      }
+    },
+    "exercise": {
+      "description": "Finished a workout",
+      "meters": {
+        "stress": -3,
+        "joy": 4
+      }
+    },
+    "take_bath": {
+      "description": "Took a bath",
+      "meters": {
+        "stress": -5
+      }
+    },
+    "nature": {
+      "description": "Did something outdoors in nature",
+      "meters": {
+        "stress": -3,
+        "joy": 3
+      }
+    }
+  },
+  "state_templates": {
+    "furious": {
+      "name": "Furious",
+      "description": "Boiling over at someone.",
+      "polarity": "negative",
+      "severity": 100,
+      "from": {
+        "anger": 100
+      },
+      "enter": 60,
+      "leave": 35,
+      "dynamic_traits": [
+        "aggressive",
+        "impulsive",
+        "short_tempered"
+      ],
+      "strength": 1.0,
+      "need_modifiers": {
+        "social": -0.2
+      },
+      "need_priority": {
+        "food": 60,
+        "sleep": 60,
+        "socialize": 50,
+        "romance": 20,
+        "intimacy": 20,
+        "learning": 40,
+        "creative": 60,
+        "exercise": 130,
+        "solitude": 150
+      }
+    },
+    "grieving": {
+      "name": "Grieving",
+      "description": "Has lost someone close.",
+      "polarity": "negative",
+      "severity": 90,
+      "from": {
+        "grief": 100
+      },
+      "enter": 50,
+      "leave": 25,
+      "dynamic_traits": [
+        "apathetic",
+        "withdrawn"
+      ],
+      "strength": 0.7,
+      "need_modifiers": {
+        "fun": -0.3
+      },
+      "need_priority": {
+        "food": 50,
+        "sleep": 130,
+        "socialize": 60,
+        "romance": 0,
+        "intimacy": 20,
+        "play": 0,
+        "adventure": 0,
+        "learning": 30,
+        "creative": 60,
+        "exercise": 40,
+        "solitude": 150,
+        "spirituality": 150
+      }
+    },
+    "depressed": {
+      "name": "Depressed",
+      "description": "Like sad, but heavier and longer: nothing seems worth doing.",
+      "polarity": "negative",
+      "severity": 80,
+      "from": {
+        "illness": 120,
+        "self_pity": 50,
+        "lasting_stress": 25,
+        "loneliness": 20,
+        "unmet_needs": 15,
+        "substances": 30,
+        "family_pressure": 45,
+        "joy": -25
+      },
+      "enter": 72,
+      "leave": 56,
+      "dynamic_traits": [
+        "self_destructive",
+        "apathetic",
+        "withdrawn",
+        "defeatist",
+        "irresponsible",
+        "defensive"
+      ],
+      "strength": 1.0,
+      "need_modifiers": {
+        "social": -0.2,
+        "fun": -0.25
+      },
+      "need_priority": {
+        "food": 60,
+        "sleep": 150,
+        "socialize": 40,
+        "romance": 30,
+        "intimacy": 40,
+        "play": 30,
+        "adventure": 10,
+        "learning": 20,
+        "creative": 40,
+        "nature": 50,
+        "exercise": 20,
+        "purpose": 40,
+        "solitude": 140
+      }
+    },
+    "sad": {
+      "name": "Sad",
+      "description": "Low, and feeling sorry for themselves.",
+      "polarity": "negative",
+      "severity": 60,
+      "from": {
+        "self_pity": 70,
+        "grief": 40,
+        "loneliness": 20,
+        "lasting_stress": 10,
+        "unmet_needs": 10,
+        "joy": -25
+      },
+      "enter": 45,
+      "leave": 35,
+      "dynamic_traits": [
+        "self_destructive",
+        "apathetic",
+        "withdrawn",
+        "defensive"
+      ],
+      "strength": 0.5,
+      "need_modifiers": {
+        "social": -0.1,
+        "fun": -0.15
+      },
+      "need_priority": {
+        "food": 80,
+        "sleep": 120,
+        "play": 60,
+        "adventure": 50,
+        "exercise": 60,
+        "learning": 60,
+        "romance": 70,
+        "solitude": 120
+      }
+    },
+    "anxious": {
+      "name": "Anxious",
+      "description": "Worried, on edge.",
+      "polarity": "negative",
+      "severity": 50,
+      "from": {
+        "lasting_stress": 70,
+        "worries": 25,
+        "stimulants": 35
+      },
+      "enter": 50,
+      "leave": 38,
+      "dynamic_traits": [
+        "nervous",
+        "indecisive"
+      ],
+      "strength": 1.0,
+      "need_modifiers": {
+        "social": -0.1
+      },
+      "need_priority": {
+        "food": 75,
+        "sleep": 70,
+        "learning": 60,
+        "adventure": 40,
+        "nature": 120,
+        "exercise": 120,
+        "spirituality": 130
+      }
+    },
+    "irritable": {
+      "name": "Irritable",
+      "description": "Short-tempered. Small annoyances feel big.",
+      "polarity": "negative",
+      "severity": 45,
+      "from": {
+        "anger": 130,
+        "stress": 45,
+        "tiredness": 30
+      },
+      "enter": 55,
+      "leave": 40,
+      "dynamic_traits": [
+        "short_tempered",
+        "impatient",
+        "moody"
+      ],
+      "strength": 1.0,
+      "need_modifiers": {
+        "social": -0.1
+      },
+      "need_priority": {
+        "sleep": 120,
+        "socialize": 60,
+        "romance": 60,
+        "intimacy": 70,
+        "solitude": 150
+      }
+    },
+    "embarrassed": {
+      "name": "Embarrassed",
+      "description": "Made a fool of themselves a moment ago.",
+      "polarity": "negative",
+      "severity": 40,
+      "from": {
+        "embarrassment": 100
+      },
+      "enter": 45,
+      "leave": 15,
+      "dynamic_traits": [
+        "nervous",
+        "easily_embarrassed"
+      ],
+      "strength": 1.0,
+      "need_priority": {
+        "socialize": 20,
+        "romance": 40,
+        "solitude": 160
+      }
+    },
+    "lonely": {
+      "name": "Lonely",
+      "description": "Craving company.",
+      "polarity": "negative",
+      "severity": 35,
+      "from": {
+        "loneliness": 100
+      },
+      "enter": 60,
+      "leave": 35,
+      "dynamic_traits": [
+        "clingy"
+      ],
+      "strength": 1.0,
+      "need_priority": {
+        "food": 90,
+        "socialize": 170,
+        "romance": 150,
+        "intimacy": 130,
+        "solitude": 0
+      }
+    },
+    "restless": {
+      "name": "Restless",
+      "description": "Cooped up and bored.",
+      "polarity": "neutral",
+      "severity": 25,
+      "from": {
+        "boredom": 100,
+        "tiredness": -20
+      },
+      "enter": 60,
+      "leave": 40,
+      "dynamic_traits": [
+        "impulsive",
+        "adventurous"
+      ],
+      "strength": 1.0,
+      "need_priority": {
+        "sleep": 80,
+        "adventure": 170,
+        "nature": 150,
+        "play": 140,
+        "exercise": 140,
+        "solitude": 50
+      }
+    },
+    "romantic": {
+      "name": "Romantic",
+      "description": "Affectionate, close to the one they love.",
+      "polarity": "positive",
+      "severity": 20,
+      "from": {
+        "romance": 100
+      },
+      "enter": 45,
+      "leave": 20,
+      "dynamic_traits": [
+        "affectionate"
+      ],
+      "strength": 1.0,
+      "min_age": 16,
+      "need_priority": {
+        "food": 80,
+        "sleep": 80,
+        "romance": 170,
+        "intimacy": 170,
+        "solitude": 30
+      }
+    },
+    "cheerful": {
+      "name": "Cheerful",
+      "description": "Something good happened.",
+      "polarity": "positive",
+      "severity": 18,
+      "from": {
+        "joy": 100,
+        "stress": -30,
+        "self_pity": -30
+      },
+      "enter": 40,
+      "leave": 20,
+      "dynamic_traits": [
+        "cheerful",
+        "generous"
+      ],
+      "strength": 1.0,
+      "need_modifiers": {
+        "social": 0.1,
+        "fun": 0.1
+      },
+      "need_priority": {
+        "socialize": 130,
+        "play": 120
+      }
+    },
+    "playful": {
+      "name": "Playful",
+      "description": "Up for fun.",
+      "polarity": "positive",
+      "severity": 16,
+      "from": {
+        "joy": 50,
+        "fun": 35,
+        "calm": 15,
+        "tiredness": -30,
+        "self_pity": -30
+      },
+      "enter": 52,
+      "leave": 40,
+      "dynamic_traits": [
+        "playful"
+      ],
+      "strength": 1.0,
+      "need_priority": {
+        "play": 170,
+        "socialize": 120,
+        "adventure": 120,
+        "sleep": 90
+      }
+    },
+    "energized": {
+      "name": "Energized",
+      "description": "Well rested and ready to go.",
+      "polarity": "positive",
+      "severity": 14,
+      "from": {
+        "rested": 80,
+        "calm": 20,
+        "self_pity": -30
+      },
+      "enter": 88,
+      "leave": 75,
+      "dynamic_traits": [
+        "diligent"
+      ],
+      "strength": 1.0,
+      "need_priority": {
+        "sleep": 70,
+        "exercise": 150,
+        "adventure": 120,
+        "nature": 120
+      }
+    },
+    "focused": {
+      "name": "Focused",
+      "description": "Calm and clear-headed.",
+      "polarity": "positive",
+      "severity": 12,
+      "from": {
+        "focus": 70,
+        "calm": 10,
+        "rested": 20,
+        "self_pity": -30
+      },
+      "enter": 93,
+      "leave": 82,
+      "dynamic_traits": [
+        "diligent",
+        "observant"
+      ],
+      "strength": 1.0,
+      "need_priority": {
+        "food": 80,
+        "sleep": 85,
+        "learning": 150,
+        "creative": 150,
+        "purpose": 140,
+        "socialize": 70
+      }
+    },
+    "content": {
+      "name": "Content",
+      "description": "At ease.",
+      "polarity": "positive",
+      "severity": 10,
+      "from": {
+        "calm": 60,
+        "rested": 20,
+        "fun": 20,
+        "self_pity": -40,
+        "anger": -30
+      },
+      "enter": 82,
+      "leave": 70,
+      "dynamic_traits": [
+        "calm",
+        "cooperative"
+      ],
+      "strength": 1.0,
+      "need_priority": {}
+    },
+    "neutral": {
+      "name": "Neutral",
+      "description": "Nothing in particular.",
+      "polarity": "neutral",
+      "severity": 0,
+      "default": true,
+      "from": {},
+      "dynamic_traits": [],
+      "need_priority": {}
+    }
+  },
   "trait_templates": {
     "dramatic": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 140, "joy": 125, "embarrassment": 125},
       "name": "Dramatic",
       "polarity": "negative",
       "description": "Makes a big thing of small setbacks and wants others to see how hard it is.",
@@ -29411,6 +30429,7 @@
     },
     "self_ironic": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 60, "embarrassment": 60},
       "name": "Self-ironic",
       "polarity": "positive",
       "description": "Laughs at their own misfortunes instead of dwelling on them.",
@@ -29435,6 +30454,7 @@
     },
     "fashion_conscious": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Fashion-Conscious",
       "polarity": "neutral",
       "description": "Has a keen eye for clothes and style: dresses with care for the occasion, notices what others wear, and minds being seen in the same thing again.",
@@ -29446,6 +30466,7 @@
     },
     "cognition_logical": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Logical Cognition",
       "polarity": "neutral",
       "is_cognition_core": true,
@@ -29460,6 +30481,7 @@
     },
     "cognition_balanced": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Balanced Cognition",
       "polarity": "neutral",
       "is_cognition_core": true,
@@ -29472,6 +30494,7 @@
     },
     "cognition_selfaware": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Self-Aware Cognition",
       "polarity": "neutral",
       "is_cognition_core": true,
@@ -29486,6 +30509,7 @@
     },
     "honest": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Honest",
       "polarity": "positive",
       "description": "Tells the truth even when it is uncomfortable; avoids deception.",
@@ -29524,6 +30548,7 @@
     },
     "loyal": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Loyal",
       "polarity": "positive",
       "description": "Stays committed to friends and family; unlikely to betray trust.",
@@ -29555,6 +30580,7 @@
     },
     "compassionate": {
       "kind": "permanent",
+      "meter_modifiers": {"grief": 130},
       "name": "Compassionate",
       "polarity": "positive",
       "description": "Deeply affected by others' suffering; quick to offer help.",
@@ -29594,6 +30620,8 @@
     },
     "generous": {
       "kind": "both",
+      "meter_modifiers": {},
+      "put_to_ai": "generous",
       "name": "Generous",
       "polarity": "positive",
       "description": "Freely shares money, time, and resources with others.",
@@ -29625,6 +30653,7 @@
     },
     "patient": {
       "kind": "permanent",
+      "meter_modifiers": {"anger": 70, "boredom": 70},
       "name": "Patient",
       "polarity": "positive",
       "description": "Tolerates delays and frustration without becoming agitated.",
@@ -29653,6 +30682,7 @@
     },
     "courageous": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Courageous",
       "polarity": "positive",
       "description": "Acts despite fear; willing to take risks for the right reasons.",
@@ -29679,6 +30709,7 @@
     },
     "curious": {
       "kind": "permanent",
+      "meter_modifiers": {"boredom": 125},
       "name": "Curious",
       "polarity": "positive",
       "description": "Driven to explore and learn; asks questions and investigates.",
@@ -29713,6 +30744,7 @@
     },
     "creative": {
       "kind": "permanent",
+      "meter_modifiers": {"boredom": 80},
       "name": "Creative",
       "polarity": "positive",
       "description": "Generates novel ideas and finds unconventional solutions.",
@@ -29742,6 +30774,9 @@
     },
     "diligent": {
       "kind": "both",
+      "meter_modifiers": {"boredom": 80},
+      "makes_likelier": {"chores": 1.2},
+      "put_to_ai": "gets things done",
       "name": "Diligent",
       "polarity": "positive",
       "description": "Works steadily and carefully; completes tasks without cutting corners.",
@@ -29776,6 +30811,7 @@
     },
     "optimistic": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 60, "joy": 130, "stress": 85},
       "name": "Optimistic",
       "polarity": "positive",
       "description": "Expects positive outcomes; maintains high spirits in adversity.",
@@ -29813,6 +30849,7 @@
     },
     "humble": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 85},
       "name": "Humble",
       "polarity": "positive",
       "description": "Does not boast or seek status; acknowledges own limitations.",
@@ -29837,6 +30874,7 @@
     },
     "forgiving": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 85, "anger": 75},
       "name": "Forgiving",
       "polarity": "positive",
       "description": "Lets go of grudges and gives others second chances.",
@@ -29863,6 +30901,7 @@
     },
     "disciplined": {
       "kind": "permanent",
+      "meter_modifiers": {"tiredness": 90, "focus": 115},
       "name": "Disciplined",
       "polarity": "positive",
       "description": "Follows routines and resists impulses to stay on track.",
@@ -29897,6 +30936,7 @@
     },
     "responsible": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Responsible",
       "polarity": "positive",
       "description": "Takes ownership of duties; reliably handles household obligations.",
@@ -29921,6 +30961,7 @@
     },
     "reliable": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Reliable",
       "polarity": "positive",
       "description": "Consistently follows through on commitments and promises.",
@@ -29945,6 +30986,7 @@
     },
     "adaptable": {
       "kind": "permanent",
+      "meter_modifiers": {"stress": 85},
       "name": "Adaptable",
       "polarity": "positive",
       "description": "Adjusts quickly to new situations and changing circumstances.",
@@ -29976,6 +31018,7 @@
     },
     "resourceful": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Resourceful",
       "polarity": "positive",
       "description": "Finds clever solutions using whatever is available; improvises well.",
@@ -30003,6 +31046,7 @@
     },
     "perceptive": {
       "kind": "permanent",
+      "meter_modifiers": {"focus": 115},
       "name": "Perceptive",
       "polarity": "positive",
       "description": "Notices details others miss; reads situations and people accurately.",
@@ -30034,6 +31078,7 @@
     },
     "ambitious": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Ambitious",
       "polarity": "positive",
       "description": "Sets high goals and works hard to advance career and wealth.",
@@ -30065,6 +31110,7 @@
     },
     "confident": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 80, "embarrassment": 60, "stress": 90},
       "name": "Confident",
       "polarity": "positive",
       "description": "Believes in own abilities; acts decisively without excessive doubt.",
@@ -30093,6 +31139,7 @@
     },
     "charismatic": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Charismatic",
       "polarity": "positive",
       "description": "Naturally draws people in; persuasive and socially magnetic.",
@@ -30121,6 +31168,7 @@
     },
     "polite": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Polite",
       "polarity": "positive",
       "description": "Uses courteous language and manners in all interactions.",
@@ -30149,6 +31197,7 @@
     },
     "tactful": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Tactful",
       "polarity": "positive",
       "description": "Delivers difficult truths with care to avoid unnecessary offense.",
@@ -30175,6 +31224,8 @@
     },
     "cooperative": {
       "kind": "both",
+      "meter_modifiers": {},
+      "put_to_ai": "easy to get along with",
       "name": "Cooperative",
       "polarity": "positive",
       "description": "Works well with others; prioritises group success over personal gain.",
@@ -30201,6 +31252,7 @@
     },
     "protective": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Protective",
       "polarity": "positive",
       "description": "Prioritises the safety of family and loved ones above other concerns.",
@@ -30227,6 +31279,7 @@
     },
     "independent": {
       "kind": "permanent",
+      "meter_modifiers": {"loneliness": 50},
       "name": "Independent",
       "polarity": "positive",
       "description": "Prefers self-reliance; does not need others' approval to act.",
@@ -30253,6 +31306,7 @@
     },
     "rational": {
       "kind": "permanent",
+      "meter_modifiers": {"anger": 85},
       "name": "Rational",
       "polarity": "positive",
       "description": "Bases decisions on logic and evidence rather than emotion.",
@@ -30286,6 +31340,7 @@
     },
     "practical": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Practical",
       "polarity": "positive",
       "description": "Focuses on what works; avoids over-complicating simple problems.",
@@ -30310,6 +31365,8 @@
     },
     "calm": {
       "kind": "both",
+      "meter_modifiers": {"self_pity": 80, "anger": 70, "stress": 70},
+      "put_to_ai": "calm",
       "name": "Calm",
       "polarity": "positive",
       "description": "Remains composed under pressure; rarely loses temper.",
@@ -30341,6 +31398,7 @@
     },
     "resilient": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 60, "stress": 70, "grief": 80},
       "name": "Resilient",
       "polarity": "positive",
       "description": "Bounces back quickly from setbacks and hardship.",
@@ -30373,6 +31431,7 @@
     },
     "selfless": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Selfless",
       "polarity": "positive",
       "description": "Puts others' needs before own; sacrifices personal comfort to help.",
@@ -30405,6 +31464,7 @@
     },
     "fair": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Fair",
       "polarity": "positive",
       "description": "Treats everyone by the same standard; resists favouritism.",
@@ -30434,6 +31494,7 @@
     },
     "respectful": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Respectful",
       "polarity": "positive",
       "description": "Acknowledges others' dignity and personal boundaries.",
@@ -30460,6 +31521,7 @@
     },
     "organized": {
       "kind": "permanent",
+      "meter_modifiers": {"stress": 85},
       "name": "Organized",
       "polarity": "positive",
       "description": "Keeps living spaces tidy and schedules structured.",
@@ -30486,6 +31548,7 @@
     },
     "decisive": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Decisive",
       "polarity": "positive",
       "description": "Makes choices quickly and commits to them without second-guessing.",
@@ -30510,6 +31573,7 @@
     },
     "determined": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 85, "tiredness": 90},
       "name": "Determined",
       "polarity": "positive",
       "description": "Pursues goals with unwavering focus even when obstacles arise.",
@@ -30538,6 +31602,7 @@
     },
     "open_minded": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Open-minded",
       "polarity": "positive",
       "description": "Considers opposing views seriously and updates beliefs when warranted.",
@@ -30564,6 +31629,7 @@
     },
     "thoughtful": {
       "kind": "permanent",
+      "meter_modifiers": {"focus": 110},
       "name": "Thoughtful",
       "polarity": "positive",
       "description": "Considers consequences carefully before acting or speaking.",
@@ -30588,6 +31654,9 @@
     },
     "cheerful": {
       "kind": "both",
+      "meter_modifiers": {"self_pity": 70, "joy": 130},
+      "makes_likelier": {"company": 1.2, "fun": 1.1},
+      "put_to_ai": "cheerful",
       "name": "Cheerful",
       "polarity": "positive",
       "description": "Maintains a bright, upbeat mood that lifts those around them.",
@@ -30617,6 +31686,7 @@
     },
     "empathetic": {
       "kind": "permanent",
+      "meter_modifiers": {"grief": 130},
       "name": "Empathetic",
       "polarity": "positive",
       "description": "Accurately senses what others feel and responds with care.",
@@ -30646,6 +31716,7 @@
     },
     "trustworthy": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Trustworthy",
       "polarity": "positive",
       "description": "Keeps confidences and never breaks promises without good reason.",
@@ -30670,6 +31741,7 @@
     },
     "supportive": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Supportive",
       "polarity": "positive",
       "description": "Encourages and assists others through difficult moments.",
@@ -30696,6 +31768,7 @@
     },
     "innovative": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Innovative",
       "polarity": "positive",
       "description": "Seeks new and better ways to do things; embraces change.",
@@ -30725,6 +31798,7 @@
     },
     "frugal": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Frugal",
       "polarity": "positive",
       "description": "Spends money carefully; avoids waste and seeks the best value.",
@@ -30754,6 +31828,9 @@
     },
     "adventurous": {
       "kind": "both",
+      "meter_modifiers": {"boredom": 125},
+      "makes_likelier": {"fun": 1.3},
+      "put_to_ai": "up for anything",
       "name": "Adventurous",
       "polarity": "positive",
       "description": "Seeks new experiences; willing to leave comfort zones.",
@@ -30791,6 +31868,9 @@
     },
     "playful": {
       "kind": "both",
+      "meter_modifiers": {"self_pity": 85, "joy": 120},
+      "makes_likelier": {"fun": 1.3, "company": 1.1},
+      "put_to_ai": "playful",
       "name": "Playful",
       "polarity": "positive",
       "description": "Brings levity and humour; enjoys games and light-hearted interaction.",
@@ -30818,6 +31898,7 @@
     },
     "persistent": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Persistent",
       "polarity": "positive",
       "description": "Keeps trying despite repeated failure or resistance.",
@@ -30844,6 +31925,8 @@
     },
     "observant": {
       "kind": "both",
+      "meter_modifiers": {"focus": 120},
+      "put_to_ai": "notices things",
       "name": "Observant",
       "polarity": "positive",
       "description": "Notices unusual details in the environment and in people's behaviour.",
@@ -30870,6 +31953,7 @@
     },
     "diplomatic": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Diplomatic",
       "polarity": "positive",
       "description": "Navigates conflicts and disagreements to reach peaceful resolutions.",
@@ -30896,6 +31980,7 @@
     },
     "wise": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Wise",
       "polarity": "positive",
       "description": "Applies experience and judgement to make sound long-term decisions.",
@@ -30932,6 +32017,7 @@
     },
     "dishonest": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Dishonest",
       "polarity": "negative",
       "description": "Lies or conceals truth to serve self-interest.",
@@ -30966,6 +32052,7 @@
     },
     "selfish": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Selfish",
       "polarity": "negative",
       "description": "Prioritises personal gain over others' needs or feelings.",
@@ -30997,6 +32084,7 @@
     },
     "arrogant": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Arrogant",
       "polarity": "negative",
       "description": "Overestimates own abilities and dismisses others' input.",
@@ -31023,6 +32111,9 @@
     },
     "impulsive": {
       "kind": "both",
+      "meter_modifiers": {"boredom": 120, "anger": 115},
+      "makes_likelier": {"substances": 1.3, "fun": 1.1},
+      "put_to_ai": "acts before thinking",
       "name": "Impulsive",
       "polarity": "negative",
       "description": "Acts without thinking; makes snap decisions that cause problems.",
@@ -31049,6 +32140,7 @@
     },
     "lazy": {
       "kind": "permanent",
+      "meter_modifiers": {"tiredness": 80, "boredom": 80},
       "name": "Lazy",
       "polarity": "negative",
       "description": "Avoids effort; skips tasks and prefers rest over responsibility.",
@@ -31082,6 +32174,7 @@
     },
     "cowardly": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Cowardly",
       "polarity": "negative",
       "description": "Avoids risk and confrontation even when action is clearly needed.",
@@ -31108,6 +32201,7 @@
     },
     "jealous": {
       "kind": "permanent",
+      "meter_modifiers": {"anger": 120, "loneliness": 115},
       "name": "Jealous",
       "polarity": "negative",
       "description": "Resents others' success or attention; prone to envy-driven conflict.",
@@ -31135,6 +32229,7 @@
     },
     "greedy": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Greedy",
       "polarity": "negative",
       "description": "Accumulates wealth and resources far beyond personal need.",
@@ -31164,6 +32259,7 @@
     },
     "vindictive": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Vindictive",
       "polarity": "negative",
       "description": "Seeks revenge and holds grudges long after an offence.",
@@ -31190,6 +32286,7 @@
     },
     "competitive": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Competitive",
       "polarity": "neutral",
       "description": "Measures itself against others and is driven to come out ahead.",
@@ -31216,6 +32313,7 @@
     },
     "fundamentalist": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Fundamentalist",
       "polarity": "neutral",
       "description": "Holds their core convictions as absolute, literal, and non-negotiable.",
@@ -31242,6 +32340,7 @@
     },
     "extremist": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Extremist",
       "polarity": "negative",
       "description": "Pulled toward the most radical, uncompromising version of whatever they believe.",
@@ -31268,6 +32367,7 @@
     },
     "envious": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 120},
       "name": "Envious",
       "polarity": "negative",
       "description": "Feels the pull of what others have and struggles to be content without it.",
@@ -31300,6 +32400,7 @@
     },
     "cruel": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Cruel",
       "polarity": "negative",
       "description": "Derives satisfaction from others' pain; acts with deliberate harshness.",
@@ -31331,6 +32432,7 @@
     },
     "manipulative": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Manipulative",
       "polarity": "negative",
       "description": "Uses deception and psychological pressure to control others.",
@@ -31357,6 +32459,7 @@
     },
     "cynical": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 125, "joy": 70},
       "name": "Cynical",
       "polarity": "negative",
       "description": "Assumes selfish motives behind every action; distrusts goodwill.",
@@ -31392,6 +32495,7 @@
     },
     "forgetful": {
       "kind": "permanent",
+      "meter_modifiers": {"focus": 80},
       "name": "Forgetful",
       "polarity": "negative",
       "description": "Frequently forgets small tasks, plans, or things they meant to do.",
@@ -31416,6 +32520,7 @@
     },
     "disorganized": {
       "kind": "permanent",
+      "meter_modifiers": {"focus": 80, "stress": 115},
       "name": "Disorganized",
       "polarity": "negative",
       "description": "Struggles to keep routines, plans, and belongings in order.",
@@ -31440,6 +32545,7 @@
     },
     "pessimistic": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 140, "joy": 70, "stress": 120},
       "name": "Pessimistic",
       "polarity": "negative",
       "description": "Expects the worst; defaults to negative interpretations of events.",
@@ -31472,6 +32578,7 @@
     },
     "stubborn": {
       "kind": "permanent",
+      "meter_modifiers": {"anger": 115},
       "name": "Stubborn",
       "polarity": "negative",
       "description": "Refuses to change position even when evidence demands it.",
@@ -31503,6 +32610,7 @@
     },
     "reckless": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Reckless",
       "polarity": "negative",
       "description": "Takes unnecessary risks with little regard for consequences.",
@@ -31534,6 +32642,7 @@
     },
     "naive": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 80, "joy": 120},
       "name": "Naive",
       "polarity": "negative",
       "description": "Trusts others too easily and misses obvious red flags.",
@@ -31569,6 +32678,7 @@
     },
     "paranoid": {
       "kind": "permanent",
+      "meter_modifiers": {"stress": 140},
       "name": "Paranoid",
       "polarity": "negative",
       "description": "Assumes hidden threats and malicious intent without evidence.",
@@ -31601,6 +32711,7 @@
     },
     "suspicious": {
       "kind": "permanent",
+      "meter_modifiers": {"stress": 115},
       "name": "Suspicious",
       "polarity": "negative",
       "description": "Slow to trust; questions others' motives before accepting help.",
@@ -31632,6 +32743,7 @@
     },
     "deceitful": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Deceitful",
       "polarity": "negative",
       "description": "Actively creates false impressions to gain advantage.",
@@ -31657,6 +32769,7 @@
     },
     "rude": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Rude",
       "polarity": "negative",
       "description": "Disregards social norms; speaks bluntly and offensively.",
@@ -31685,6 +32798,9 @@
     },
     "aggressive": {
       "kind": "both",
+      "meter_modifiers": {"anger": 125},
+      "makes_likelier": {"quarrel": 1.4},
+      "put_to_ai": "looking for a fight",
       "name": "Aggressive",
       "polarity": "negative",
       "description": "Defaults to confrontation and hostility when challenged.",
@@ -31711,6 +32827,7 @@
     },
     "controlling": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Controlling",
       "polarity": "negative",
       "description": "Micromanages others and resents loss of authority.",
@@ -31737,6 +32854,7 @@
     },
     "possessive": {
       "kind": "permanent",
+      "meter_modifiers": {"loneliness": 125},
       "name": "Possessive",
       "polarity": "negative",
       "description": "Treats relationships as ownership; smothers partners or friends.",
@@ -31764,6 +32882,7 @@
     },
     "judgmental": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Judgmental",
       "polarity": "negative",
       "description": "Forms negative opinions about others quickly and voices them freely.",
@@ -31790,6 +32909,9 @@
     },
     "impatient": {
       "kind": "both",
+      "meter_modifiers": {"anger": 130, "boredom": 140},
+      "makes_likelier": {"quarrel": 1.2},
+      "put_to_ai": "no patience",
       "name": "Impatient",
       "polarity": "negative",
       "description": "Cannot tolerate delay; becomes frustrated when things take time.",
@@ -31818,6 +32940,8 @@
     },
     "indecisive": {
       "kind": "both",
+      "meter_modifiers": {"stress": 120},
+      "put_to_ai": "can't decide",
       "name": "Indecisive",
       "polarity": "negative",
       "description": "Struggles to commit to choices; constantly second-guesses decisions.",
@@ -31846,6 +32970,7 @@
     },
     "careless": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Careless",
       "polarity": "negative",
       "description": "Neglects quality and detail; causes accidents through inattention.",
@@ -31870,6 +32995,9 @@
     },
     "irresponsible": {
       "kind": "both",
+      "meter_modifiers": {},
+      "makes_likelier": {"chores": 0.6},
+      "put_to_ai": "lets others pick up after them",
       "name": "Irresponsible",
       "polarity": "negative",
       "description": "Fails to fulfil duties; avoids accountability for own actions.",
@@ -31894,6 +33022,7 @@
     },
     "inconsiderate": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Inconsiderate",
       "polarity": "negative",
       "description": "Acts without regard for how actions affect those around them.",
@@ -31920,6 +33049,7 @@
     },
     "obnoxious": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Obnoxious",
       "polarity": "negative",
       "description": "Loud, intrusive behaviour that irritates and alienates others.",
@@ -31949,6 +33079,7 @@
     },
     "vain": {
       "kind": "permanent",
+      "meter_modifiers": {"embarrassment": 140},
       "name": "Vain",
       "polarity": "negative",
       "description": "Excessively concerned with own appearance and social image.",
@@ -31977,6 +33108,7 @@
     },
     "gullible": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Gullible",
       "polarity": "negative",
       "description": "Accepts claims at face value; easily manipulated or deceived.",
@@ -32004,6 +33136,7 @@
     },
     "secretive": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Secretive",
       "polarity": "negative",
       "description": "Withholds information unnecessarily; hard to read or trust.",
@@ -32030,6 +33163,7 @@
     },
     "overcritical": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Overcritical",
       "polarity": "negative",
       "description": "Finds fault in everything and everyone; rarely satisfied.",
@@ -32056,6 +33190,9 @@
     },
     "short_tempered": {
       "kind": "both",
+      "meter_modifiers": {"anger": 140},
+      "makes_likelier": {"quarrel": 1.4},
+      "put_to_ai": "snaps easily",
       "name": "Short-tempered",
       "polarity": "negative",
       "description": "Loses composure rapidly; small irritations trigger outsized reactions.",
@@ -32083,6 +33220,7 @@
     },
     "materialistic": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Materialistic",
       "polarity": "negative",
       "description": "Values wealth and possessions above relationships or principles.",
@@ -32116,6 +33254,7 @@
     },
     "conforming": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Conforming",
       "polarity": "negative",
       "description": "Follows the crowd; avoids standing out or challenging norms.",
@@ -32153,6 +33292,7 @@
     },
     "distrustful": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 110},
       "name": "Distrustful",
       "polarity": "negative",
       "description": "Rarely trusts others' intentions; withholds cooperation.",
@@ -32180,6 +33320,7 @@
     },
     "fanatical": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Fanatical",
       "polarity": "negative",
       "description": "Pursues beliefs or causes regardless of rational objection or cost.",
@@ -32206,6 +33347,7 @@
     },
     "deceptive": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Deceptive",
       "polarity": "negative",
       "description": "Constructs false narratives to mislead others for personal gain.",
@@ -32231,6 +33373,7 @@
     },
     "entitled": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 130, "anger": 120},
       "name": "Entitled",
       "polarity": "negative",
       "description": "Expects special treatment and resents being held to normal standards.",
@@ -32260,6 +33403,7 @@
     },
     "ruthless": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Ruthless",
       "polarity": "negative",
       "description": "Pursues goals without moral restraint; disregards collateral harm.",
@@ -32287,6 +33431,7 @@
     },
     "spiteful": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Spiteful",
       "polarity": "negative",
       "description": "Acts to harm others even at personal cost just to cause pain.",
@@ -32314,6 +33459,7 @@
     },
     "obsessive": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Obsessive",
       "polarity": "negative",
       "description": "Fixates on people or ideas to the detriment of balance and wellbeing.",
@@ -32341,6 +33487,7 @@
     },
     "passive": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 115, "anger": 75},
       "name": "Passive",
       "polarity": "negative",
       "description": "Avoids asserting needs or opinions; lets others dictate outcomes.",
@@ -32367,6 +33514,7 @@
     },
     "egotistical": {
       "kind": "permanent",
+      "meter_modifiers": {"embarrassment": 70},
       "name": "Egotistical",
       "polarity": "negative",
       "description": "Everything revolves around self; cannot genuinely consider others.",
@@ -32397,6 +33545,7 @@
     },
     "high_libido": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "High Libido",
       "description": "Naturally high sexual drive; lower arousal thresholds and initiates more frequently.",
       "category": "sexuality",
@@ -32421,6 +33570,7 @@
     },
     "low_libido": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Low Libido",
       "description": "Low sexual drive; higher arousal thresholds and rarely initiates.",
       "category": "sexuality",
@@ -32445,6 +33595,7 @@
     },
     "promiscuous": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Promiscuous",
       "description": "Comfortable with casual intimacy; fewer emotional prerequisites, open to multiple partners.",
       "category": "sexuality",
@@ -32469,6 +33620,7 @@
     },
     "flirtatious": {
       "kind": "permanent",
+      "meter_modifiers": {"romance": 130},
       "label": "Flirtatious",
       "description": "Enjoys flirting and light sexual tension; doesn't always intend follow-through.",
       "category": "sexuality",
@@ -32492,6 +33644,7 @@
     },
     "sexually_confident": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Sexually Confident",
       "description": "Comfortable with their sexuality; expresses desires clearly, no performance anxiety.",
       "category": "sexuality",
@@ -32516,6 +33669,7 @@
     },
     "sexually_insecure": {
       "kind": "permanent",
+      "meter_modifiers": {"embarrassment": 130},
       "label": "Sexually Insecure",
       "description": "Anxious about intimacy; may deflect advances even when interested, fears rejection.",
       "category": "sexuality",
@@ -32540,6 +33694,7 @@
     },
     "demisexual": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Demisexual",
       "description": "Sexual attraction only activates after forming a strong emotional bond.",
       "category": "sexuality",
@@ -32564,6 +33719,7 @@
     },
     "romantic": {
       "kind": "permanent",
+      "meter_modifiers": {"romance": 140, "loneliness": 120},
       "label": "Romantic",
       "description": "Values emotional intimacy and romantic connection deeply; prefers meaningful encounters.",
       "category": "sexuality",
@@ -32593,6 +33749,7 @@
     },
     "exercise_overdoer": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Overdoer",
       "description": "Goes all-out every session \u2014 rapid gains but high injury risk and long recovery gaps.",
       "category": "lifestyle",
@@ -32617,6 +33774,7 @@
     },
     "exercise_consistent": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Consistent Trainer",
       "description": "Builds sustainable routines, rarely skips, rarely gets hurt. Slow and steady wins.",
       "category": "lifestyle",
@@ -32641,6 +33799,7 @@
     },
     "exercise_social_only": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Social Exerciser",
       "description": "Goes reluctantly alone; needs a workout buddy. Full benefit only with a companion.",
       "category": "lifestyle",
@@ -32665,6 +33824,7 @@
     },
     "high_self_control": {
       "kind": "permanent",
+      "meter_modifiers": {"anger": 60},
       "label": "High Self-Control",
       "description": "Rarely acts on impulse; can endure significant frustration before lashing out.",
       "category": "personality",
@@ -32688,6 +33848,7 @@
     },
     "low_self_control": {
       "kind": "permanent",
+      "meter_modifiers": {"boredom": 125},
       "label": "Low Self-Control",
       "description": "Struggles to suppress impulses; minor provocations can spiral quickly.",
       "category": "personality",
@@ -32711,6 +33872,7 @@
     },
     "hot_tempered": {
       "kind": "permanent",
+      "meter_modifiers": {"anger": 150},
       "label": "Hot-Tempered",
       "description": "Short fuse \u2014 anger spikes fast but may also cool quickly.",
       "category": "personality",
@@ -32740,6 +33902,7 @@
     },
     "sexist": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Sexist",
       "description": "Holds derogatory attitudes toward women; more likely to direct aggression at female targets.",
       "category": "personality",
@@ -32768,6 +33931,7 @@
     },
     "egalitarian": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Egalitarian",
       "description": "Treats all genders equitably; sexism_level near zero.",
       "category": "personality",
@@ -32795,6 +33959,7 @@
     },
     "controlling_partner": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Controlling Partner",
       "description": "Uses psychological pressure, jealousy, and isolation to dominate intimate partners.",
       "category": "personality",
@@ -32818,6 +33983,7 @@
     },
     "domestic_abuser": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Domestic Abuser",
       "description": "Directs violence preferentially at intimate partners; uses shame, threats, and physical force to maintain control.",
       "category": "personality",
@@ -32842,6 +34008,7 @@
     },
     "low_self_esteem": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 140, "embarrassment": 140},
       "label": "Low Self-Esteem",
       "description": "Prone to self-doubt; more vulnerable to negging and psychological manipulation.",
       "category": "personality",
@@ -32865,6 +34032,7 @@
     },
     "codependent": {
       "kind": "permanent",
+      "meter_modifiers": {"loneliness": 175},
       "label": "Codependent",
       "description": "Ties self-worth to the relationship; tolerates mistreatment to avoid abandonment.",
       "category": "personality",
@@ -32888,6 +34056,7 @@
     },
     "authority_abuser": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Authority Abuser",
       "description": "Exploits institutional position (police, boss, doctor) to control and conceal abuse. Reports are less believed; victim faces retaliatory consequences.",
       "category": "personality",
@@ -32912,6 +34081,7 @@
     },
     "power_gatekeeper": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Power Gatekeeper",
       "description": "Controls career opportunities, contacts, or resources others depend on. Uses this leverage for coercive quid-pro-quo arrangements.",
       "category": "personality",
@@ -32935,6 +34105,7 @@
     },
     "career_ambitious": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Career Ambitious",
       "description": "Strongly motivated by professional advancement; vulnerable to quid-pro-quo pressure from gatekeepers.",
       "category": "personality",
@@ -32958,6 +34129,7 @@
     },
     "emotionally_controlling": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Emotionally Controlling",
       "description": "Uses psychological tactics \u2014 emasculation, ridicule, abandonment threats, affair humiliation \u2014 to dominate and diminish a partner.",
       "category": "personality",
@@ -32981,6 +34153,7 @@
     },
     "financial_dominator": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Financial Dominator",
       "description": "Ensures they always out-earn the partner; uses financial superiority as leverage.",
       "category": "personality",
@@ -33004,6 +34177,7 @@
     },
     "emasculator": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "label": "Emasculator",
       "description": "Systematically attacks a male partner's sense of masculinity, competence, and attractiveness.",
       "category": "personality",
@@ -33027,6 +34201,7 @@
     },
     "deeply_religious": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Deeply Religious",
       "polarity": "neutral",
       "description": "Strong religious faith shapes worldview, morality, and relationships.",
@@ -33049,6 +34224,7 @@
     },
     "sex_negative": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Sex-Negative",
       "polarity": "negative",
       "description": "Believes sex is shameful or only acceptable for reproduction within marriage.",
@@ -33071,6 +34247,7 @@
     },
     "homophobic": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Homophobic",
       "polarity": "negative",
       "description": "Holds strongly negative views toward homosexuality and LGBT+ identities.",
@@ -33093,6 +34270,7 @@
     },
     "sexually_repressed": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Sexually Repressed",
       "polarity": "negative",
       "description": "Sexual desires suppressed by shame or religious upbringing; affects intimacy.",
@@ -33118,6 +34296,7 @@
     },
     "sexual_shame": {
       "kind": "permanent",
+      "meter_modifiers": {"embarrassment": 150},
       "name": "Sexual Shame",
       "polarity": "negative",
       "description": "Experiences intense guilt or shame around sexuality and intimate desires.",
@@ -33140,6 +34319,7 @@
     },
     "addiction_prone": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Addiction-Prone",
       "polarity": "negative",
       "description": "Susceptible to dependency on substances or compulsive behaviours under stress.",
@@ -33162,6 +34342,7 @@
     },
     "identity_crisis_prone": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Identity Crisis-Prone",
       "polarity": "negative",
       "description": "Struggles with a coherent sense of self; vulnerable to existential destabilisation.",
@@ -33184,6 +34365,7 @@
     },
     "sexually_shy": {
       "kind": "permanent",
+      "meter_modifiers": {"embarrassment": 140},
       "description": "Becomes flustered and avoidant when sexuality or romance is raised; blushes easily and struggles to reciprocate flirting.",
       "category": "sexuality",
       "effects": {
@@ -33207,6 +34389,8 @@
     },
     "easily_embarrassed": {
       "kind": "both",
+      "meter_modifiers": {"embarrassment": 200},
+      "put_to_ai": "easily embarrassed",
       "description": "Flushes and becomes visibly flustered at mildly awkward or suggestive topics, even non-sexual ones.",
       "category": "temperament",
       "effects": {
@@ -33229,6 +34413,7 @@
     },
     "asexual_tendency": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "description": "Little or no spontaneous sexual attraction; may engage for emotional closeness but rarely initiates. Distinct from low_libido \u2014 the motivation is absent, not just the drive.",
       "category": "sexuality",
       "effects": {
@@ -33252,6 +34437,7 @@
     },
     "sexually_brazen": {
       "kind": "permanent",
+      "meter_modifiers": {"embarrassment": 40},
       "description": "Openly discusses and pursues sex without embarrassment; rarely blushes, comfortable making explicit suggestions.",
       "category": "sexuality",
       "effects": {
@@ -33275,6 +34461,7 @@
     },
     "daydreamer": {
       "kind": "permanent",
+      "meter_modifiers": {"boredom": 60, "focus": 80},
       "description": "Frequently lost in fantasy and imagination; prone to vivid romantic or sexual daydreams about specific people.",
       "category": "temperament",
       "effects": {
@@ -33296,6 +34483,7 @@
     },
     "infatuation_prone": {
       "kind": "permanent",
+      "meter_modifiers": {"romance": 150},
       "description": "Develops intense crushes quickly; fixates on a person and fantasizes about them at length, often out of proportion to actual closeness.",
       "category": "sexuality",
       "effects": {
@@ -33318,6 +34506,7 @@
     },
     "conformist": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Conformist",
       "polarity": "neutral",
       "description": "Lives by what you're supposed to do and be; dreads shame and being left out, and uses shame to keep others in line. Practical and logical rather than creative or philosophical.",
@@ -33357,6 +34546,7 @@
     },
     "nonconformist": {
       "kind": "permanent",
+      "meter_modifiers": {},
       "name": "Non-conformist",
       "polarity": "neutral",
       "description": "Goes their own way; thinks shaming people into line is wrong and blames institutions for boxing people in. Being judged makes them more determined, not less.",
@@ -33392,6 +34582,7 @@
     },
     "validation_seeking": {
       "kind": "permanent",
+      "meter_modifiers": {"self_pity": 120, "loneliness": 130, "joy": 120},
       "name": "Validation-seeking",
       "polarity": "negative",
       "description": "Needs praise and appreciation; plans to go beyond what their parents expect, even at the cost of what they want themselves.",
@@ -33418,6 +34609,9 @@
     },
     "self_destructive": {
       "kind": "dynamic",
+      "meter_modifiers": {},
+      "makes_likelier": {"substances": 2.0, "quarrel": 1.4, "chores": 0.8},
+      "put_to_ai": "drawn to what isn't good for them: a drink too many, picking a fight, letting things slide",
       "name": "Self-Destructive",
       "polarity": "negative",
       "description": "Drawn to what isn't good for them: a drink too many, picking a fight, letting things slide.",
@@ -33432,6 +34626,9 @@
     },
     "apathetic": {
       "kind": "dynamic",
+      "meter_modifiers": {"joy": 50, "focus": 85},
+      "makes_likelier": {"chores": 0.6, "fun": 0.8, "screen": 1.6},
+      "put_to_ai": "can't be bothered",
       "name": "Apathetic",
       "polarity": "negative",
       "description": "Can't be bothered.",
@@ -33446,6 +34643,9 @@
     },
     "defeatist": {
       "kind": "dynamic",
+      "meter_modifiers": {"self_pity": 125, "joy": 60},
+      "makes_likelier": {"chores": 0.8, "fun": 0.8},
+      "put_to_ai": "sure it won't work out anyway",
       "name": "Defeatist",
       "polarity": "negative",
       "description": "Sure it won't work out anyway.",
@@ -33460,6 +34660,9 @@
     },
     "moody": {
       "kind": "dynamic",
+      "meter_modifiers": {"anger": 120},
+      "makes_likelier": {"quarrel": 1.2},
+      "put_to_ai": "moody",
       "name": "Moody",
       "polarity": "negative",
       "description": "Moody.",
@@ -33474,6 +34677,8 @@
     },
     "nervous": {
       "kind": "dynamic",
+      "meter_modifiers": {"stress": 125, "embarrassment": 125, "focus": 90},
+      "put_to_ai": "nervous",
       "name": "Nervous",
       "polarity": "negative",
       "description": "Nervous.",
@@ -33488,6 +34693,9 @@
     },
     "withdrawn": {
       "kind": "both",
+      "meter_modifiers": {"joy": 80},
+      "makes_likelier": {"company": 0.7, "screen": 1.3},
+      "put_to_ai": "keeps to themselves",
       "name": "Withdrawn",
       "polarity": "negative",
       "description": "Keeps to themselves.",
@@ -33502,6 +34710,9 @@
     },
     "defensive": {
       "kind": "both",
+      "meter_modifiers": {"anger": 125},
+      "makes_likelier": {"quarrel": 1.6},
+      "put_to_ai": "takes what others say as blame",
       "name": "Defensive",
       "polarity": "negative",
       "description": "Takes what others say as blame.",
@@ -33516,6 +34727,9 @@
     },
     "clingy": {
       "kind": "both",
+      "meter_modifiers": {"loneliness": 150},
+      "makes_likelier": {"company": 1.4},
+      "put_to_ai": "wants company, and doesn't want it to end",
       "name": "Clingy",
       "polarity": "neutral",
       "description": "Wants company, and doesn't want it to end.",
@@ -33530,6 +34744,9 @@
     },
     "affectionate": {
       "kind": "both",
+      "meter_modifiers": {"romance": 120},
+      "makes_likelier": {"company": 1.2},
+      "put_to_ai": "affectionate",
       "name": "Affectionate",
       "polarity": "positive",
       "description": "Affectionate.",
@@ -55209,7 +56426,20 @@
         "host_dinner",
         "attend_party"
       ],
-      "decay_per_week": 1
+      "decay_per_week": 1,
+      "when_met": {
+        "joy": 6,
+        "loneliness": -15,
+        "boredom": -10
+      },
+      "while_unmet_per_hour": {
+        "loneliness": 1.5,
+        "stress": 0.5
+      },
+      "unmet_modifiers": {
+        "loneliness": 125
+      },
+      "unmet_at": 60
     },
     "nature": {
       "name": "Time in Nature",
@@ -55222,7 +56452,19 @@
         "jog_outside",
         "sit_in_park"
       ],
-      "decay_per_week": 1
+      "decay_per_week": 1,
+      "when_met": {
+        "stress": -8,
+        "joy": 5
+      },
+      "while_unmet_per_hour": {
+        "stress": 0.5,
+        "boredom": 0.5
+      },
+      "unmet_modifiers": {
+        "stress": 110
+      },
+      "unmet_at": 60
     },
     "exercise": {
       "name": "Physical Exercise",
@@ -55236,7 +56478,19 @@
         "play_sport",
         "yoga"
       ],
-      "decay_per_week": 1
+      "decay_per_week": 1,
+      "when_met": {
+        "stress": -8,
+        "joy": 5
+      },
+      "while_unmet_per_hour": {
+        "stress": 0.5
+      },
+      "unmet_modifiers": {
+        "tiredness": 110,
+        "stress": 110
+      },
+      "unmet_at": 60
     },
     "creative": {
       "name": "Creative Outlet",
@@ -55250,7 +56504,20 @@
         "cook_elaborate_meal",
         "craft"
       ],
-      "decay_per_week": 1
+      "decay_per_week": 1,
+      "when_met": {
+        "joy": 10,
+        "boredom": -20,
+        "stress": -5
+      },
+      "while_unmet_per_hour": {
+        "boredom": 1.5,
+        "stress": 0.5
+      },
+      "unmet_modifiers": {
+        "boredom": 125
+      },
+      "unmet_at": 60
     },
     "romance": {
       "name": "Romance",
@@ -55263,7 +56530,21 @@
         "use_dating_app",
         "flirt"
       ],
-      "decay_per_week": 1
+      "decay_per_week": 1,
+      "when_met": {
+        "joy": 12,
+        "loneliness": -15,
+        "romance": 15
+      },
+      "while_unmet_per_hour": {
+        "loneliness": 1.5,
+        "self_pity": 0.3
+      },
+      "unmet_modifiers": {
+        "loneliness": 125,
+        "self_pity": 115
+      },
+      "unmet_at": 60
     },
     "intimacy": {
       "name": "Intimacy",
@@ -55275,7 +56556,21 @@
         "cuddle",
         "romantic_evening"
       ],
-      "decay_per_week": 1
+      "decay_per_week": 1,
+      "when_met": {
+        "joy": 12,
+        "stress": -10,
+        "romance": 15
+      },
+      "while_unmet_per_hour": {
+        "stress": 0.7,
+        "self_pity": 0.3
+      },
+      "unmet_modifiers": {
+        "anger": 115,
+        "self_pity": 110
+      },
+      "unmet_at": 60
     },
     "learning": {
       "name": "Learning",
@@ -55288,7 +56583,18 @@
         "research",
         "watch_documentary"
       ],
-      "decay_per_week": 1
+      "decay_per_week": 1,
+      "when_met": {
+        "joy": 5,
+        "boredom": -10
+      },
+      "while_unmet_per_hour": {
+        "boredom": 1
+      },
+      "unmet_modifiers": {
+        "boredom": 115
+      },
+      "unmet_at": 60
     },
     "solitude": {
       "name": "Solitude",
@@ -55301,7 +56607,18 @@
         "take_long_bath",
         "journal"
       ],
-      "decay_per_week": 1
+      "decay_per_week": 1,
+      "when_met": {
+        "stress": -10
+      },
+      "while_unmet_per_hour": {
+        "stress": 1
+      },
+      "unmet_modifiers": {
+        "stress": 120,
+        "anger": 115
+      },
+      "unmet_at": 60
     },
     "spirituality": {
       "name": "Spirituality",
@@ -55314,7 +56631,18 @@
         "attend_service",
         "journal"
       ],
-      "decay_per_week": 1
+      "decay_per_week": 1,
+      "when_met": {
+        "stress": -6,
+        "joy": 4
+      },
+      "while_unmet_per_hour": {
+        "self_pity": 0.2
+      },
+      "unmet_modifiers": {
+        "grief": 110
+      },
+      "unmet_at": 60
     },
     "purpose": {
       "name": "Sense of Purpose",
@@ -55327,7 +56655,20 @@
         "mentor_someone",
         "career_milestone"
       ],
-      "decay_per_week": 1
+      "decay_per_week": 1,
+      "when_met": {
+        "joy": 10,
+        "self_pity": -6
+      },
+      "while_unmet_per_hour": {
+        "self_pity": 0.4,
+        "stress": 0.3
+      },
+      "unmet_modifiers": {
+        "self_pity": 120,
+        "joy": 85
+      },
+      "unmet_at": 60
     },
     "adventure": {
       "name": "Adventure",
@@ -55340,7 +56681,18 @@
         "spontaneous_outing",
         "explore_area"
       ],
-      "decay_per_week": 1
+      "decay_per_week": 1,
+      "when_met": {
+        "joy": 12,
+        "boredom": -30
+      },
+      "while_unmet_per_hour": {
+        "boredom": 1.5
+      },
+      "unmet_modifiers": {
+        "boredom": 130
+      },
+      "unmet_at": 60
     },
     "play": {
       "name": "Play",
@@ -55353,7 +56705,61 @@
         "watch_movie",
         "play_sport"
       ],
-      "decay_per_week": 1
+      "decay_per_week": 1,
+      "when_met": {
+        "joy": 8,
+        "boredom": -20,
+        "stress": -5
+      },
+      "while_unmet_per_hour": {
+        "boredom": 1.5,
+        "stress": 0.4
+      },
+      "unmet_modifiers": {
+        "joy": 85,
+        "stress": 110
+      },
+      "unmet_at": 60
+    },
+    "food": {
+      "name": "Food",
+      "description": "Eating. Unmet when they are very hungry.",
+      "category": "daily",
+      "daily": true,
+      "when_met": {
+        "joy": 3,
+        "stress": -3
+      },
+      "while_unmet_per_hour": {
+        "stress": 4
+      },
+      "unmet_modifiers": {
+        "anger": 140,
+        "focus": 80,
+        "joy": 80
+      },
+      "unmet_at": 75
+    },
+    "sleep": {
+      "name": "Sleep",
+      "description": "Sleeping. Unmet when they are worn out or badly behind on sleep.",
+      "category": "daily",
+      "daily": true,
+      "when_met": {
+        "joy": 4,
+        "stress": -10,
+        "anger": -10
+      },
+      "while_unmet_per_hour": {
+        "stress": 2
+      },
+      "unmet_modifiers": {
+        "anger": 130,
+        "stress": 120,
+        "self_pity": 120,
+        "focus": 85
+      },
+      "unmet_at": 75
     }
   },
   "mood_templates": {

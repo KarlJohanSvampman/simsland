@@ -350,14 +350,14 @@ def _on_incident(data, world):
         wake_near(world, inc.get("x"), inc.get("y"), inc.get("building_id"), reason="incident")
 
 
-def _hourly(world, entry=None):
-    """Top of the hour (a CLOCK job, so at the start of the step): everyone's update runs -- the hour-grained things
-    (habit hours, daily plans and reminders, a day's first look at the bills) are seen at the boundary itself."""
+def _daily(world, entry=None):
+    """Midnight (a CLOCK job, so at the start of the step): everyone's update runs. Otherwise their own timers and the
+    heartbeat (HEARTBEAT_SECONDS) see to it."""
     if MODE == "off":
         return
     for c in (world.get("characters") or {}).values():
         if not c.get("is_workplace_npc"):
-            wake(c, world, "hour")
+            wake(c, world, "day")
 
 
 def install():

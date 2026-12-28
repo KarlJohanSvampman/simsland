@@ -1614,7 +1614,8 @@ def process_return(c, world):
             cost = 0.35 if reason == "school" else 1.0          # a school day tires a child far less than a shift does
             if elapsed > FATIGUE_FREE_AFTER_AWAY_SECONDS:
                 cost = 0.0                                      # days away (at a relative's...) were spent resting, not working
-            body["fatigue"] = min(100.0, body.get("fatigue", 20.0) + cost * elapsed * (90.0 / (8 * 3600)))
+            from systems.meters import modifier
+            body["fatigue"] = min(100.0, body.get("fatigue", 20.0) + cost * modifier(c, "tiredness", world) * elapsed * (90.0 / (8 * 3600)))
             body["energy"]  = max(0.0,   body.get("energy", 70.0)  - cost * elapsed * (60.0 / (8 * 3600)))
             # A long stay away (a school day, a work shift, days at a relative's) includes meals and drinks: they do not come
             # back from a seven-hour school day or an eight-hour shift having eaten nothing since breakfast.

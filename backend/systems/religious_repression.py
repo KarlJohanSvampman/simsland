@@ -296,25 +296,13 @@ def _propagate_effects(c, world):
 
     # Identity conflict → identity_crisis mental health flag
     if rs.get("identity_conflict") and score >= IDENTITY_CONFLICT_THRESH:
-        mh = c.setdefault("mental_health", {})
-        if "identity_crisis" not in mh:
-            mh["identity_crisis"] = {
-                "active":    True,
-                "severity":  min(1.0, score),
-                "onset_tick": world.get("tick", 0),
-            }
+        if not rs.get("identity_crisis"):                 # (it used to be written into the list of illnesses as if that were a dict)
+            rs["identity_crisis"] = {"severity": min(1.0, score), "onset_tick": world.get("tick", 0)}
             _add_shame_trauma(c, "identity_crisis_onset", 0.15, world)
 
     # Depression risk: update existing depression entry or seed new one
-    if score >= DEPRESSION_THRESH:
-        mh = c.setdefault("mental_health", {})
-        dep = mh.setdefault("depression", {"active": False, "severity": 0.0})
-        if not dep.get("active") and random.random() < (score - DEPRESSION_THRESH) * 0.10:
-            dep["active"]   = True
-            dep["severity"] = round(score * 0.60, 2)
-            dep["onset_tick"] = world.get("tick", 0)
+    # How much it weighs on them is a meter (family_pressure) that counts towards being depressed (systems/states.py).
 
-    # Stamp intimacy_avoidance onto character root so intimacy.py can read it
     c["intimacy_avoidance"] = rs["intimacy_avoidance"]
 
     # Addiction pressure feeds impulse system

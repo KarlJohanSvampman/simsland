@@ -248,7 +248,9 @@ def adjust(c, world, clarity, volume="medium", source_id=None, alarm=0.0):
     signal = LEVEL.get(volume, LEVEL["medium"])
     masked = MASKING * max(0.0, min(1.0, noise / max(signal, 0.05)))
     through = 1 - max(0.0, min(1.0, alarm))
-    out = (clarity * (1 - prof["hearing"] * through) * (1 - FOCUS_DULLS * prof["focus"] * through)
+    from systems.meters import level                      # someone worried, worn out or absent-minded takes in less
+    notices = 1 - UNFOCUSED_DULLS * (1 - level(c, "focus", world) / 100) * through
+    out = (clarity * notices * (1 - prof["hearing"] * through) * (1 - FOCUS_DULLS * prof["focus"] * through)
            * (1 - min(0.95, masked) * (1 - 0.5 * alarm)))
     why = None
     if out < clarity * 0.6:
@@ -266,6 +268,7 @@ def adjust(c, world, clarity, volume="medium", source_id=None, alarm=0.0):
 # ask AI to consider it". A line or sound carrying "consider": True (a TV news item, a loud crash) that someone actually
 # hears clearly enough -- and isn't too absorbed to take in -- wakes their AI to think about it, once per item.
 
+UNFOCUSED_DULLS = 0.3            # with no focus at all, this much less of what is heard gets through
 CONSIDER_CLARITY = 0.35
 CONSIDER_MAX_FOCUS = 0.65
 ALARMING = 0.5                    # an alarming sound or line is always worth thinking about, if heard

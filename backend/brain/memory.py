@@ -276,6 +276,8 @@ def store_memory(
         []
     ).append(mem)
 
+    from systems.meters import remember          # its tags move their meters
+    remember(c, mem)
     prune_memories(c)
 
     # The character's running story (systems/story.py) follows their newest memories -- kept up when one is stored,

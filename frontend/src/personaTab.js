@@ -143,11 +143,15 @@ function render() {
       return `<button data-inspire="${esc(id)}" aria-pressed="${on}" ${on ? 'style="background:#1f6feb;color:#fff"' : ""} ${!on && d.inspiration.sources.length >= d.inspiration.most ? "disabled" : ""}>${esc(t)}</button>`;
     }).join("")}</div>
 
+    <h4>Meters</h4>
+    <p class="hint">What happens to them moves these, by the tags in Definitions (tag_templates). Their traits, and the needs that go unmet, decide how much of what is added counts.</p>
+    ${(d.meters || []).map(meterRow).join("")}
+
     <h4>Self-pity</h4>
     ${selfPity(d.self_pity)}
 
     <h4>State of mind</h4>
-    <p class="hint">What they're in now follows from what's going on in their life. While a state lasts, it lends them the traits listed; add your own per state for this sim.</p>
+    <p class="hint">One at a time, looked at every hour: while theirs holds, only a more severe one can take over. While it lasts, it lends them the traits listed; add your own per state for this sim.</p>
     ${(d.states || []).filter((s) => s.in).map((s) => stateRow(s, d)).join("") || '<p class="hint">Neutral: in no particular state right now.</p>'}
     <details ${state.statesOpen ? "open" : ""} data-states><summary>All other states</summary>${(d.states || []).filter((s) => !s.in).map((s) => stateRow(s, d)).join("")}</details>
 
@@ -156,12 +160,22 @@ function render() {
   </div>`;
 }
 
+function meterRow(m) {
+  const list = (o, pre) => Object.entries(o || {}).map(([t, p]) => `${pre}${esc(t.replaceAll("_", " "))} ${esc(p)}%`);
+  const pct = [...list(m.traits, ""), ...list(m.needs, "unmet need: ")].join(", ");
+  const log = (m.log || []).map((e) => `${e.by > 0 ? "+" : ""}${esc(e.by)} ${esc(e.why)}`).join("; ");
+  return `<div class="moodrow" title="${esc(m.description || "")}">
+    <div class="name">${esc(m.name)}: ${esc(m.level)}${m.decay ? ` <span class="hint">loses ${esc(m.decay)} an hour</span>` : ""}</div>
+    <div style="height:6px;background:#30363d;border-radius:3px"><div style="height:6px;border-radius:3px;width:${Math.max(0, Math.min(100, Number(m.level) || 0))}%;background:${m.good ? "#3fb950" : "#d29922"}"></div></div>
+    ${pct ? `<p class="hint">Counts ${esc(m.modifier)}% for them: ${pct}</p>` : ""}${log ? `<p class="hint">Lately: ${log}</p>` : ""}</div>`;
+}
+
 function stateRow(s, d) {
   const tone = s.polarity === "positive" ? "pos" : s.polarity === "negative" ? "neg" : "";
   const made = s.made_of.map((m) => `${esc(m.what)} ${m.points > 0 ? "+" : ""}${esc(m.points)}`).join(", ");
   return `<div class="moodrow ${s.in ? "now" : ""}">
-    <div class="name"><span class="${tone}">●</span> ${esc(s.name)}${s.in ? " (now)" : ""}</div>
-    <p class="hint">${esc(s.description)} ${s.in ? `At ${esc(s.score)}, ends below ${esc(s.leave)}` : `At ${esc(s.score)}, starts at ${esc(s.enter)}`}${made ? `: ${made}` : ""}.</p>
+    <div class="name"><span class="${tone}">●</span> ${esc(s.name)}${s.in ? " (now)" : ""} <span class="hint">severity ${esc(s.severity ?? 0)}</span></div>
+    <p class="hint">${esc(s.description)} ${s.default ? "Their state when no other applies" : s.in ? `At ${esc(s.score)}, ends below ${esc(s.leave)}` : `At ${esc(s.score)}, starts at ${esc(s.enter)}`}${made ? `: ${made}` : ""}.</p>
     ${s.traits.length ? `<p class="hint">Lends them: ${esc(s.traits.map((t) => t.replaceAll("_", " ")).join(", "))}</p>` : ""}
     ${chipEditor("mood:" + s.id, (d.mood_traits || {})[s.id], "add a trait…")}</div>`;
 }

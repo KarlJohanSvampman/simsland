@@ -1439,6 +1439,8 @@ def _trigger_death(char, world, cause):
               ["death", cause], "health", world.get("tick", 0))
     from systems.worry_producers import on_death_witnessed
     on_death_witnessed(char, world)
+    from systems.meters import on_death
+    on_death(char, world)
 
 
 # ---------------------------------------------------------------------------

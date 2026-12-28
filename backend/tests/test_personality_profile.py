@@ -88,7 +88,7 @@ check("irritable: the model is told he is also snappy and sarcastic", "irritable
 check("... and his effective traits include them", "snappy" in pp.effective_traits(j) and "honest" in pp.effective_traits(j))
 data = pp.read(j, w)
 check("the editor gets every mood there is, with the current one marked",
-      len(data["moods"]) == len(w["definitions"].get("mood_templates") or {}) > 10 and data["current_mood"] == "irritable")
+      len(data["moods"]) == len(w["definitions"].get("state_templates") or {}) > 10 and data["current_mood"] == "irritable")
 
 # ---- templates -------------------------------------------------------------------------------------------------------
 c = {"id": "new"}

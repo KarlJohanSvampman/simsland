@@ -32,7 +32,7 @@ def _rebuild(world, reg):
         if any(p.get("theory_pending") for ps in (c.get("behavior_patterns") or {}).values() for p in ps):
             reg["theory"].append(cid)
     for hid, h in dict.items(world.get("households") or {}):
-        if any(e.get("pending") for t in ("hourly_summaries", "daily_summaries", "weekly_summaries") for e in h.get(t) or []):
+        if any(e.get("pending") for t in ("daily_summaries", "weekly_summaries") for e in h.get(t) or []):
             reg["hhsum"].append(hid)
 
 
