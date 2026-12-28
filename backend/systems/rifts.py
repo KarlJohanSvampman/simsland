@@ -66,6 +66,16 @@ _TRADERS = {"pragmatic", "rational", "calculating", "materialistic", "ambitious"
 # STANDING
 # =========================================================
 
+def _first_try():
+    return int(FIRST_TRY_TICKS + random.uniform(60, 3600))
+
+
+def _next_try(world):
+    """Tomorrow, some time while people are up."""
+    from core.spread import some_day
+    return some_day(world, (1, 1), (8, 20)) - world.get("tick", 0)
+
+
 def standing(c, other_id):
     """How c regards other (social/standing.py)."""
     from social.standing import score
@@ -128,7 +138,7 @@ def open_rift(c, world, other_id, topic=None, physical=False):
         return rift
     rift = rifts[other_id] = {"with": other_id, "since": tick, "topics": [topic or _topic_between(world, c, other_id)],
                               "attempts": 0, "tried": [], "status": "open", "physical": physical, "history": []}
-    scheduler.schedule_in(world, _owner(c), f"try:{other_id}", FIRST_TRY_TICKS)
+    scheduler.schedule_in(world, _owner(c), f"try:{other_id}", _first_try())
     return rift
 
 
@@ -597,7 +607,7 @@ def on_timer(world, entry):
             return
         try_once(c, world, other)
         if rift.get("status") == "open":
-            scheduler.schedule_in(world, _owner(c), f"try:{other_id}", DAY)
+            scheduler.schedule_in(world, _owner(c), f"try:{other_id}", _next_try(world))
     elif kind == "leave" and rift.get("status") == "open" and rift.get("notice"):
         if world.get("tick", 0) >= rift["notice"]["leave_tick"]:
             _leave_now(c, world, other, rift)

@@ -80,7 +80,7 @@ def update_convenience(c, world):
             aut["established"] = True
 
 
-def disrupt_convenience(c, category, world, cause=None, event_type=None):
+def disrupt_convenience(c, category, world, cause=None, event_type=None, what=None):
     """Call when a character loses something in `category` they'd
     established. No-ops if it was never established (autonomy defaults
     established=True as a baseline, so it always fires there unless
@@ -99,7 +99,7 @@ def disrupt_convenience(c, category, world, cause=None, event_type=None):
 
     if cause and event_type and cause in world.get("characters", {}):
         from systems.grievances import add_grievance
-        add_grievance(c, cause, event_type, world, details={"convenience": category})
+        add_grievance(c, cause, event_type, world, details={"convenience": category, "what": what})
     elif not cause:
         from systems.persistent_desires import add_desire
         add_desire(c, f"rebuild_{category}", target=category, importance=0.6)

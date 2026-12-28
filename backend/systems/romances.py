@@ -741,22 +741,28 @@ def on_conflict_escalated(data, world):
         cs["affection"] = _clamp(cs["affection"] - 0.5)
 
 
-def daily(world, entry=None):
-    """Fulfilment drifts with time; a little affection for couples who live together and get on."""
+def day(r, world):
+    """Fulfilment drifts with time; a little affection for couples who live together and get on. Once a day, each romance at a
+    time of its own (core/spread.py): it can end in "we need to talk"."""
     from systems import romance_intimacy as RI
-    for r in all_romances(world).values():
-        if r["stage"] not in LIVE:
-            continue
-        for cid in r["partners"]:
-            if cid in _chars(world):
-                _fulfilment(world, r, cid)
-        try:
-            RI.daily(world, r)
-        except Exception as exc:                          # noqa: BLE001
-            print(f"[romances] intimacy daily: {exc!r}")
-    for c in _chars(world).values():                      # the romance's pull on release vs closeness (libido.py)
-        if c.get("romance_ids") and isinstance(c.get("libido_state"), dict):
+    if r["stage"] not in LIVE:
+        return
+    for cid in r["partners"]:
+        if cid in _chars(world):
+            _fulfilment(world, r, cid)
+    try:
+        RI.daily(world, r)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[romances] intimacy daily: {exc!r}")
+    for cid in r["partners"]:                             # the romance's pull on release vs closeness (libido.py)
+        c = _chars(world).get(cid)
+        if c and isinstance(c.get("libido_state"), dict):
             c["libido_state"]["romance_tilt"] = RI.release_tilt(c, world)
+
+
+def daily(world, entry=None):
+    for r in list(all_romances(world).values()):
+        day(r, world)
 
 
 def sweep(world, entry=None):
@@ -1305,4 +1311,5 @@ def prompt_lines(c, world):
 from core.event_bus import subscribe as _subscribe        # noqa: E402
 _subscribe("conflict_escalated", on_conflict_escalated)
 _scheduler.register_recurring(OWNER, sweep, SWEEP_S, offset=11)
-_scheduler.register_daily(OWNER + "_daily", daily, at=4 * 3600 + 900)
+from core import spread as _spread                         # everyone at a time of their own
+_scheduler.register_daily(OWNER + "_daily", _spread.daily(OWNER + "_daily", day, who=all_romances), at=0)

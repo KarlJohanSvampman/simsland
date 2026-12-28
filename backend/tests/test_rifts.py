@@ -32,6 +32,8 @@ from core import scheduler, event_bus
 from systems import rifts
 from social import confrontations as X, standing
 
+rifts._first_try, rifts._next_try = lambda: rifts.FIRST_TRY_TICKS, lambda _w: rifts.DAY   # (a random time of day, live)
+
 
 def setup():
     w = make_world()

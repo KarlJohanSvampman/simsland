@@ -31,7 +31,6 @@ import random
 from core import scheduler as _scheduler
 
 OWNER = "relationship_strain"
-AT = 21 * 3600                    # once a day
 STRAIN_AT = 0.4
 GRIEVANCE_EVERY_S = 20 * 3600
 AFFAIR_STRAIN = 0.6
@@ -245,16 +244,22 @@ def progress(c, world):
     return None
 
 
+def day(c, world):
+    if (c.get("age") or 0) >= 18:
+        press(c, world)
+        tempt(c, world)
+        progress(c, world)
+
+
 def sweep(world, entry=None):
     for c in list((world.get("characters") or {}).values()):
-        if c.get("alive") is False or (c.get("age") or 0) < 18:
+        if c.get("alive") is False:
             continue
         try:
-            press(c, world)
-            tempt(c, world)
-            progress(c, world)
+            day(c, world)
         except Exception as exc:                         # noqa: BLE001
             print(f"[relationship_strain] {c.get('id')}: {exc!r}")
 
 
-_scheduler.register_daily(OWNER, sweep, at=AT)
+from core import spread as _spread                         # everyone at a time of their own
+_scheduler.register_daily(OWNER, _spread.daily(OWNER, day), at=0)

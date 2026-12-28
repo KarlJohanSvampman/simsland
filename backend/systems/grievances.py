@@ -113,6 +113,8 @@ def add_grievance(c, caused_by_id, event_type, world, severity=None, details=Non
     Record a new grievance on character c against caused_by_id.
     severity overrides the default for event_type.
     """
+    if isinstance(details, str):
+        details = {"what": details}
     if world is not None:                       # a child doesn't hold the household against the grown-ups in charge
         from systems.family_roles import kid_may_hold
         if not kid_may_hold(world, c, caused_by_id, event_type, details):
@@ -166,6 +168,22 @@ def add_grievance(c, caused_by_id, event_type, world, severity=None, details=Non
     _to_issue(c, caused_by_id, event_type, base_severity, gid, details or {}, world)
 
 
+def what_happened(world, d):
+    """The behavior behind it, in words, from what the event recorded -- so an issue can be read without a conversation to go by."""
+    if not d:
+        return None
+    zone = str(d.get("zone_key") or "").split(":")[-1].rstrip("0123456789").rstrip("_").replace("_", " ")
+    said = [d.get("what"), d.get("commitment"), d.get("trigger"),
+            f"they don't see eye to eye on {str(d['topic']).replace('_', ' ')}" if d.get("topic") else None,
+            f"in the {zone}" if zone else None,
+            f"the {str(d['item']).replace('_', ' ')}" if d.get("item") else None,
+            f"{str(d['how']).replace('_', ' ')}, {d.get('times')} times" if d.get("how") and d.get("times") else d.get("how"),
+            str(d["expectation_id"]).split("_agreed_")[0].replace("_", " ") if d.get("expectation_id") else None,
+            str(d["clause_effect"]).replace("_", " ") if d.get("clause_effect") else None,
+            str(d["context"]).replace("_", " ") if isinstance(d.get("context"), str) else None]
+    return "; ".join(dict.fromkeys(str(x).strip() for x in said if x))[:160] or None
+
+
 def _to_issue(c, caused_by_id, event_type, severity, gid, details, world):
     chars = world.get("characters", {})
     if caused_by_id not in chars or caused_by_id == c.get("id"):
@@ -176,14 +194,17 @@ def _to_issue(c, caused_by_id, event_type, severity, gid, details, world):
         subject = ISSUE_PHRASES.get(event_type) or str(event_type).replace("_", " ")
     except Exception:
         subject = str(event_type).replace("_", " ")
-    issue, created = I.find_or_open(world, [c["id"], caused_by_id], subject, I.category_for(event_type),
+    category = I.category_for(event_type)
+    if category == "abuse_of_authority":                  # someone who is in charge of them, using it, is at most unfair
+        from systems.family_roles import in_charge_of
+        category = "unfair_treatment" if in_charge_of(world, chars[caused_by_id], c) else category
+    what = what_happened(world, details)
+    issue, created = I.find_or_open(world, [c["id"], caused_by_id], subject, category,
                                     created_by=c["id"], affected=[c["id"]])
-    text = subject + (f" ({details.get('commitment')})" if details.get("commitment") else "")
-    if details.get("trigger"):
-        text += f": {details['trigger']}"            # what brought it up (systems/life_comparison.py::on_reminded)
+    text = subject + (f": {what}" if what else "")
     I.add_evidence(world, issue, "incident", text, by=c["id"], ref=gid)
     if not I.position(issue, c["id"]):
-        I.set_position(world, issue, c["id"], f"{chars[caused_by_id].get('name', 'they')}: {subject}",
+        I.set_position(world, issue, c["id"], f"{chars[caused_by_id].get('name', 'they')}: {text}",
                        stance="opposed", confidence=0.6, investment=min(1.0, severity / 15), basis="observed")
     frustration.raise_(c, caused_by_id, world, min(40.0, severity * 2), issue_id=issue["id"],
                        kind="repeat" if not created else None, cause=f"{subject}")

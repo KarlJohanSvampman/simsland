@@ -25,13 +25,11 @@ project already uses for e.g. mental_health_gen.py's base_rate fields).
 
 import random
 
+from core.spread import some_day
+
 from systems.personal_items import has_valid_license
 
 TICKS_PER_DAY = 86400
-
-
-def _days_to_ticks(lo_days, hi_days):
-    return random.randint(int(lo_days * TICKS_PER_DAY), int(hi_days * TICKS_PER_DAY))
 
 
 LESSON_COOLDOWN_DAYS = (2, 6)
@@ -42,6 +40,9 @@ PRACTICE_COOLDOWN_DAYS = (1, 3)   # between informal practice sessions: they use
 MAX_PRACTICE_PER_LESSON = 1.5     # sessions allowed per formal lesson taken so far (practice supplements lessons, never replaces them)
 
 
+LESSON_HOURS, TEST_HOURS = (8, 19), (9, 16)
+
+
 def _start_pursuit(c, world):
     lessons_target = max(3, round(random.gauss(5.0, 1.3)))
     state = {
@@ -49,7 +50,7 @@ def _start_pursuit(c, world):
         "lessons_target":         lessons_target,
         "practice_sessions":      0,
         "test_attempts":          0,
-        "next_action_tick":       world.get("tick", 0),
+        "next_action_tick":       some_day(world, (0, 6), LESSON_HOURS),
         "pending_action":         None,
         "awaiting_travel_return": False,
     }
@@ -77,21 +78,23 @@ def _pay_from_household(c, world, cost):
         h["wealth"] = max(0, h.get("wealth", 0) - cost)
 
 
-LESSON_HOURS, TEST_HOURS = (8, 19), (9, 16)
-
-
-def _open(world, state, hours):
-    """The driving school and the DMV keep hours (live 2026-12-28: three lessons at 4 in the morning). Else: looked at again in an hour."""
+def _open(c, world, state, hours):
+    """The driving school and the DMV keep hours (live 2026-12-28: three lessons at 4 in the morning): else another random time. And
+    it waits a little for something that matters more (systems/making_room.py)."""
+    from systems.making_room import can_leave
     hour = (world.get("calendar") or {}).get("hour")
-    if hour is None or hours[0] <= hour < hours[1]:
-        return True
-    state["next_action_tick"] = world.get("tick", 0) + 3600
-    return False
+    if hour is not None and not hours[0] <= hour < hours[1]:
+        state["next_action_tick"] = some_day(world, (0, 1), hours)
+        return False
+    if not can_leave(c, world):
+        state["next_action_tick"] = world.get("tick", 0) + random.randint(600, 1800)
+        return False
+    return True
 
 
 def _dispatch_lesson(c, world, state):
     from systems.offgrid import send_offgrid
-    if not _open(world, state, LESSON_HOURS):
+    if not _open(c, world, state, LESSON_HOURS):
         return
     if send_offgrid(c, world, "driving_lesson", random.randint(45, 75)):
         state["pending_action"] = "lesson"
@@ -104,7 +107,7 @@ def _on_lesson_return(c, world, state):
     state["lessons_taken"] += 1
     state["awaiting_travel_return"] = False
     state["pending_action"] = None
-    state["next_action_tick"] = world["tick"] + _days_to_ticks(*LESSON_COOLDOWN_DAYS)
+    state["next_action_tick"] = some_day(world, LESSON_COOLDOWN_DAYS, LESSON_HOURS)
     lo, hi = _driving_school_cost_range(world)
     _pay_from_household(c, world, random.uniform(lo, hi))
 
@@ -118,7 +121,7 @@ def _test_pass_chance(state):
 
 def _dispatch_test(c, world, state):
     from systems.offgrid import send_offgrid
-    if not _open(world, state, TEST_HOURS):
+    if not _open(c, world, state, TEST_HOURS):
         return
     if send_offgrid(c, world, "driving_test", 45):
         state["pending_action"] = "test"
@@ -154,7 +157,7 @@ def _on_test_return(c, world, state):
     if random.random() < _test_pass_chance(state):
         _grant_license(c, world)
     else:
-        state["next_action_tick"] = world["tick"] + _days_to_ticks(*TEST_RETRY_COOLDOWN_DAYS)
+        state["next_action_tick"] = some_day(world, TEST_RETRY_COOLDOWN_DAYS, TEST_HOURS)
 
 
 def on_driver_license_return(c, world, reason):
@@ -171,7 +174,7 @@ def on_driver_license_return(c, world, reason):
         state["awaiting_travel_return"] = False
         state["pending_action"] = None
         state["practice_sessions"] += 1
-        state["next_practice_tick"] = world["tick"] + _days_to_ticks(*PRACTICE_COOLDOWN_DAYS)
+        state["next_practice_tick"] = some_day(world, PRACTICE_COOLDOWN_DAYS, LESSON_HOURS)
 
 
 def advance_driver_license(c, world):
@@ -276,6 +279,8 @@ def maybe_practice_with_companion(c, world):
     if state.get("practice_sessions", 0) >= max(1, int(state.get("lessons_taken", 0) * MAX_PRACTICE_PER_LESSON)):
         return                                           # as much as the lessons so far can use
     companion = _find_practice_companion(c, world)
-    if not companion:
+    from systems.making_room import can_leave
+    hour = (world.get("calendar") or {}).get("hour")
+    if not companion or not can_leave(c, world) or not can_leave(companion, world) or (hour is not None and not LESSON_HOURS[0] <= hour < LESSON_HOURS[1]):
         return
     _send_practice_session(c, companion, world)

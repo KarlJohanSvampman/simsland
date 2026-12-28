@@ -65220,6 +65220,19 @@
       "age_progressive": false
     }
   },
+  "belief_rules": {
+    "start": 0,
+    "candidate_start": -25,
+    "drop_below": -50,
+    "adopt_above": -1,
+    "fundamentalist_above": 50,
+    "drop_chance": 10,
+    "adopt_chance": 10,
+    "confirmed": 3,
+    "unconfirmed": -0.5,
+    "contradicted": -4,
+    "from_others": 40
+  },
   "belief_templates": {
     "atheist": {
       "name": "Atheist",

@@ -14,7 +14,7 @@ def test_no_lesson_at_night(monkeypatch):
     w, st = {"tick": 100, "calendar": {"hour": 4}}, {"next_action_tick": 100}
     DL._dispatch_lesson({}, w, st)
     DL._dispatch_test({}, w, st)
-    assert not sent and st["next_action_tick"] == 3700
+    assert not sent and st["next_action_tick"] > 3700
     w["calendar"]["hour"] = 10
     DL._dispatch_lesson({}, w, st)
     DL._dispatch_test({}, w, st)

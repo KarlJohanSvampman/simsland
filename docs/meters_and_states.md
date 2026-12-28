@@ -57,6 +57,16 @@ The answer moves their meters, is logged under `c["impressions"][other]`, is tol
 - `tags`: any of these must be involved. For a conversation, its tags; the AI that reads conversations is told which ones matter to someone. For something seen, the activity's id, category and `tags`; a match also makes an everyday activity worth noticing.
 - `impressions`: how much likelier, 1-100; negative for less likely. It is put to the AI as a leaning, not rolled.
 
+## Conviction
+
+How firmly each belief is held, -100 to 100 (`backend/systems/conviction.py`; shown on the inspector's Beliefs tab). Numbers in `belief_rules`:
+
+- A belief starts at `start` (0). Above `fundamentalist_above` (50) they are a fundamentalist believer, and spread it twice as fast.
+- Below `drop_below` (-50) there is a daily chance it goes: `drop_chance` percent at the line, 100 at -100. The strongest candidate takes its place.
+- A candidate is a belief picked up from others. It starts at `candidate_start` (-25). Above `adopt_above` (-1) there is a daily chance it becomes theirs, from `adopt_chance` percent. It never pushes out one they are surer of.
+- What moves it: an impression of someone that fits the belief (`confirmed`), fits it less (`unconfirmed`) or goes against it (`contradicted`), and time with people who believe it (`from_others`).
+- It scales how much the belief leans on impressions: nothing at -100, double at 100.
+
 ## Expectations and agreements
 
 Met or failed, no AI is needed: the definitions say which impressions it leaves.
@@ -69,3 +79,7 @@ Met or failed, no AI is needed: the definitions say which impressions it leaves.
 ## Usable in a state besides the meters
 
 `lasting_stress` (a slow average), `unmet_needs`, `worries`, `illness`, `substances`, `stimulants`, `family_pressure`: worked out from things measured elsewhere.
+
+## When checks run
+
+Daily checks that can lead to something run for each person at a random time between 9 and 17, and the hourly state check 1-60 minutes into the hour (`backend/core/spread.py`). A plan waits for sleep, work, meals, the toilet or a conversation; a less important activity is dropped and picked up again afterwards (`backend/systems/making_room.py`).

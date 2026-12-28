@@ -208,8 +208,15 @@ def _roll_hazards(c, world, key, tmpl):
 _DEPRESSION_INDUCING_ADDICTIONS = {"alcohol", "cocaine", "amphetamines", "ketamine", "cannabis"}
 
 
+def day(c, world):
+    templates = world.get("definitions", {}).get("addiction_templates", {})
+    if templates:
+        _addictions_day(c, world, templates, world.get("sim_time", 0.0))
+
+
 def daily(world, entry=None):
-    """Once a day (core/flow.py CLOCK `addictions`): what being hooked does to them."""
+    """What being hooked does to them, once a day: everyone at once (tests); the clock gives each a time of their own
+    (core/flow.py CLOCK `addictions`, spread_daily)."""
     templates = world.get("definitions", {}).get("addiction_templates", {})
     for c in list((world.get("characters") or {}).values()):
         if templates and c.get("alive") is not False:
@@ -260,3 +267,7 @@ def _addictions_day(c, world, templates, sim_time):
 
 from core.event_bus import subscribe as _subscribe       # noqa: E402
 _subscribe("activity_finished", on_activity_finished)
+
+from core import spread as _spread                       # noqa: E402
+
+spread_daily = _spread.daily("addictions", day)
