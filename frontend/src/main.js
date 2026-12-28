@@ -5673,11 +5673,6 @@ function renderCharacterInspector(id){
     });
     rows.push(`Requests:<br>&nbsp;&nbsp;${lines.join("<br>&nbsp;&nbsp;")}`);
   }
-  if(c.vision){
-    const glasses = c.glasses?.owned ? " (with glasses)" : (c.vision === "impaired" ? " (no glasses)" : "");
-    rows.push(`<span style="opacity:.8">Vision: ${c.vision}${glasses}</span>`);
-  }
-
   if(c.off_grid){
     const backIn = _offgridBackIn(c, _worldState.tick);
     const det = c.off_grid_detail;
@@ -5728,27 +5723,14 @@ function renderCharacterInspector(id){
   const emergencies = Object.keys(hs.active_emergencies || {});
   if(emergencies.length) rows.push(`<span style="color:#f66">Emergency: ${emergencies.join(", ")}</span>`);
 
-  // Traits/beliefs -- flavored by the character's cognition-core trait
+  // Beliefs -- flavored by the character's cognition-core trait
   // (Logical/Balanced/Self-Aware, see backend/systems/schema_defaults.py's
   // COGNITION_CORE_TRAITS): each trait_templates/belief_templates entry
   // carries 3 description flavors, one per cognition type.
-  const traitTemplates = definitions.trait_templates || {};
   const beliefTemplates = definitions.belief_templates || {};
   const allTraits = [...(c.traits || []), ...(c.personality_traits || [])];
   const cogInfo = _cognitionInfo(allTraits);
-  const cogTmpl = traitTemplates[cogInfo.id];
-  if(cogTmpl) rows.push(`Cognition: <b>${cogTmpl.name}</b>`);
-
-  const otherTraits = allTraits.filter(t => !COGNITION_CORE_IDS[t]);
-  if(otherTraits.length){
-    const traitLines = otherTraits.map(tid => {
-      const tmpl = traitTemplates[tid];
-      const label = tmpl?.name || tid;
-      const desc = _templateDescription(tmpl, COGNITION_FLAVOR[cogInfo.key]);
-      return desc ? `${label} <span style="opacity:.65">— ${desc}</span>` : label;
-    });
-    rows.push(`Traits:<br>&nbsp;&nbsp;${traitLines.join("<br>&nbsp;&nbsp;")}`);
-  }
+  // (their traits, cognition included, are on the Persona tab)
 
   const heldBeliefs = c.held_beliefs || [];
   if(heldBeliefs.length){
@@ -8343,6 +8325,10 @@ const BUILD_LABELS = {
   stocky: "Stocky", heavy: "Heavy",
 };
 
+const VISIBLE_PHYSICAL_TRAITS = new Set(["obese", "fat", "chubby", "skinny", "slim", "thin", "underweight", "dwarf", "albinism",
+  "extremely_pale", "very_dark_complexion", "very_hairy", "hairless", "large_mole", "large_feet", "small_feet", "extra_teeth",
+  "sixth_finger", "tough", "natural_athlete"]);
+
 function renderAppearanceBlock(c){
   const el = document.getElementById("bodyTabAppearance");
   if(!el) return;
@@ -8361,6 +8347,14 @@ function renderAppearanceBlock(c){
   // today -- nothing in the backend ever assigns them -- so they're
   // deliberately left out rather than always showing "not set".
 
+  if(c.skin_tone) appearanceBits.push(`${c.skin_tone} skin`);
+
+  // Physical traits: what others can see of them, and what only shows from the inside (hearing, stamina, how they sleep...).
+  const physTmpl = definitions.physical_trait_templates || {};
+  const label = t => { const d = physTmpl[t]; return `<span title="${_escapeHTML(d?.description || "")}">${_escapeHTML((d?.name || t.replace(/_/g, " ")).toLowerCase())}</span>`; };
+  const phys = c.physical_traits || [];
+  const seen = phys.filter(t => VISIBLE_PHYSICAL_TRAITS.has(t)), unseen = phys.filter(t => !VISIBLE_PHYSICAL_TRAITS.has(t));
+
   const demographicsBits = [];
   if(c.gender_identity) demographicsBits.push(c.gender_identity.replace(/_/g, " "));
   if(c.sexual_orientation) demographicsBits.push(c.sexual_orientation.replace(/_/g, " "));
@@ -8368,6 +8362,12 @@ function renderAppearanceBlock(c){
 
   const lines = [];
   if(appearanceBits.length) lines.push(`<div class="viewerStatRow">${appearanceBits.join(" · ")}</div>`);
+  lines.push(`<div class="viewerStatRow">Others see: ${seen.map(label).join(", ") || "nothing out of the ordinary"}</div>`);
+  if(unseen.length) lines.push(`<div class="viewerStatRow">Doesn't show: ${unseen.map(label).join(", ")}</div>`);
+  if(c.vision){
+    const glasses = c.glasses?.owned ? " (with glasses)" : (c.vision === "impaired" ? " (no glasses)" : "");
+    lines.push(`<div class="viewerStatRow">Vision: ${_escapeHTML(c.vision)}${glasses}</div>`);
+  }
   if(demographicsBits.length) lines.push(`<div class="viewerStatRow" style="opacity:.8">${demographicsBits.join(" · ")}</div>`);
   el.innerHTML = lines.join("") || "";
 }
