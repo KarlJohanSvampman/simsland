@@ -57,7 +57,8 @@ def note(world, entry):
     s = score(entry)
     if not s:
         return None
-    h = world.setdefault("_conv_health", {"counts": {}, "recent": []})
+    from core.records import record
+    h = record(world, "_conv_health", counts={}, recent=[])
     h["counts"][s["kind"]] = h["counts"].get(s["kind"], 0) + 1
     h["recent"] = (h.get("recent") or [])[-(RECENT_KEPT - 1):] + [s]
     return s

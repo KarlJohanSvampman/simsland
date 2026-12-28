@@ -309,11 +309,22 @@ _ALL_ABOUT_CHARACTERS = (
     "activity_clashes", "arguments", "conditional_demands", "confrontations", "conversation_archive", "conversation_reach_log",
     "cpl_dedupe", "cpl_requests", "darknet_listings", "deliveries", "emails", "fight_log", "formal_suggestions", "game_sessions", "grapples",
     "household_processes", "intercourse_sessions", "leisure_events", "leisure_groups", "marketplace_listings", "message_queue",
-    "messages", "micro_request_queue", "mind_shared", "notes", "pending_contract_proposals", "pending_effects", "pending_payouts",
+    "messages", "micro_request_queue", "notes", "pending_contract_proposals", "pending_effects", "pending_payouts",
     "pending_scripts", "pi_assignments", "police_reports", "projects", "romances", "room_passes", "scripted_conversations",
     "social_issues", "speech_queue", "surveillance_feeds", "talk_scripts", "threads", "trade_appointments", "trades", "used_condoms",
     "walkouts",
 )
+
+
+def _empty(world, key):
+    """Emptied one by one, so the live world notes each as gone (core/world_view.py: its collections can't be made anew by type,
+    and one that is simply replaced leaves the saved copies of its entities behind)."""
+    box = world[key]
+    if isinstance(box, dict):
+        for k in list(dict.keys(box)):
+            del box[k]
+    else:
+        del box[:]
 
 
 def _backup_before_wipe(sim_id, world):
@@ -349,10 +360,10 @@ def _scrub_leftovers_after_wipe(world, removed_ids=()):
     """
     for key, kind in _CHARACTER_KEYED_CONTAINERS.items():
         if key in world:
-            world[key] = kind()
+            _empty(world, key) if isinstance(world[key], kind) else world.__setitem__(key, kind())
     for key in _ALL_ABOUT_CHARACTERS:
         if isinstance(world.get(key), (dict, list)):
-            world[key] = type(world[key])()
+            _empty(world, key)
     for key in [k for k in world if k.startswith("_") and k.endswith("_sessions")]:
         world[key] = {}      # per-character LLM session caches
     # character-owned timers ("body:<id>", ...); the recurring jobs have no ":" in their owner
@@ -432,8 +443,8 @@ def reset_characters(sim_id: str = DEFAULT_SIM_ID):
         world = load_world(sim_id)
         backup = _backup_before_wipe(sim_id, world)        # first: if it can't be written, nothing is wiped
         removed_ids = set(world["characters"].keys()) | set(world["households"].keys())
-        world["characters"] = {}
-        world["households"] = {}
+        _empty(world, "characters")
+        _empty(world, "households")
         for building in world.get("buildings", []):
             building["owner_household_id"] = None
 

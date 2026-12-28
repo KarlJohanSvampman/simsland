@@ -162,7 +162,8 @@ def check_intent(c, speech, world, target_id=None):
     speech.pop("intent", None)
     if speech.get("speech_act") == "insult":
         speech["speech_act"] = "declare"
-    stats = world.setdefault("_intent_check", {"hurt_kept": 0, "hurt_dropped": 0})
+    from core.records import record
+    stats = record(world, "_intent_check", hurt_kept=0, hurt_dropped=0)
     stats["hurt_dropped"] = stats.get("hurt_dropped", 0) + 1
     return True
 

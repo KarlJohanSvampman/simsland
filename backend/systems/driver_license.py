@@ -77,8 +77,22 @@ def _pay_from_household(c, world, cost):
         h["wealth"] = max(0, h.get("wealth", 0) - cost)
 
 
+LESSON_HOURS, TEST_HOURS = (8, 19), (9, 16)
+
+
+def _open(world, state, hours):
+    """The driving school and the DMV keep hours (live 2026-12-28: three lessons at 4 in the morning). Else: looked at again in an hour."""
+    hour = (world.get("calendar") or {}).get("hour")
+    if hour is None or hours[0] <= hour < hours[1]:
+        return True
+    state["next_action_tick"] = world.get("tick", 0) + 3600
+    return False
+
+
 def _dispatch_lesson(c, world, state):
     from systems.offgrid import send_offgrid
+    if not _open(world, state, LESSON_HOURS):
+        return
     if send_offgrid(c, world, "driving_lesson", random.randint(45, 75)):
         state["pending_action"] = "lesson"
         state["awaiting_travel_return"] = True
@@ -104,6 +118,8 @@ def _test_pass_chance(state):
 
 def _dispatch_test(c, world, state):
     from systems.offgrid import send_offgrid
+    if not _open(world, state, TEST_HOURS):
+        return
     if send_offgrid(c, world, "driving_test", 45):
         state["pending_action"] = "test"
         state["awaiting_travel_return"] = True

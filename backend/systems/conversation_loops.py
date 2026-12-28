@@ -106,10 +106,8 @@ def going_in_circles(conv):
 
 
 def _stats(world):
-    st = world.setdefault("_conv_loops", {"echoes": 0, "ended": 0, "settled": 0})
-    for k in ("ended_topic", "ended_agreed"):
-        st.setdefault(k, 0)
-    return st
+    from core.records import record
+    return record(world, "_conv_loops", echoes=0, ended=0, settled=0, ended_topic=0, ended_agreed=0)
 
 
 def _end(world, conv, reason, stat):
