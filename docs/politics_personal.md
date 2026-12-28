@@ -23,4 +23,6 @@ Who comes off best: one point for each argument, half for each question asked an
 
 After a conversation about something else, the AI that judges the impression is told what category and topic it was meant to be about, and says how likely it is (0-100) that the other was making a political point, and in which area. Over `political_point_over`: they take it up the next time they can, within 12 hours, and what was said counts as arguments too.
 
-Elections and parties (`systems/politics.py`) still go by the older opinions.
+## Elections
+
+`systems/politics.py`. Each inclination has a party (`inclination` in `political_party_templates`). Every grown-up with an ID votes for the party of the inclination they are surest of. The game runs in real time: a vote every `election_every_days` (182, half a year), after a campaign of `campaign_days`; the winner carries out the first thing on its agenda; the delayed effects of a policy come after 30 days. Votes on bills go by the party's agenda.

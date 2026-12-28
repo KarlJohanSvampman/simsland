@@ -79,3 +79,15 @@ def test_the_prompt_offers_the_top_of_the_list(flow, monkeypatch):
     assert CA.stamp_speech(c, s, w, r["id"]) == "inquiry" and s["topic"] == "inquiry/their_day"
     c["_topic_no"] = {r["id"]: w["tick"]}
     assert "asking about you" not in "\n".join(CA.prompt_lines(c, w))
+
+
+def test_a_text_thread_doesnt_stand_in_the_way(flow):
+    from systems import conversation_acts as CA
+    w, c, r, go = flow
+    w["conversations"] = {"t": {"id": "t", "active": True, "medium": "text", "participants": [c["id"], r["id"]], "history": []}}
+    assert "need" in CA.pick(c, r, w)
+    TL.of(r, c, w)
+    r["topic_lists"][c["id"]]["topics"] = [TL._new("art", 0)]
+    w["talk_scripts"] = {"t": {"conv_id": "t", "medium": "text", "participants": [c["id"], r["id"]], "a": c["id"], "b": r["id"], "status": "playing"}}
+    AR.apply_speech(c, w, {"target": r["id"], "utterance": "Heard that new band?", "topic": "art/music", "speech_act": "declare"})
+    assert any(e["medium"] == "in_person" for e in w["talk_scripts"].values())

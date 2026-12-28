@@ -8754,8 +8754,10 @@ async function openPoliticsModal(){
       <span style="opacity:.6">Vote ${_dateTimeAt(b.vote_tick)}${b.status !== "pending" ? ` — ${b.votes_for} for / ${b.votes_against} against` : ""}</span>
     </div>`).join("");
   const election = data.election || {};
+  const partyName = (id) => (data.factions || []).find(f => f.id === id)?.name || id;
+  const votes = Object.entries(election.votes || {}).filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([p, n]) => `${partyName(p)} ${n}`).join(", ");
   body.innerHTML = `
-    <div class="eventModalRowSummary">Election: ${election.result ? `last winner "${election.result}"` : "in progress"}, next in ${election.days_until_election ?? "?"} days</div>
+    <div class="eventModalRowSummary">Election: ${election.result ? `${partyName(election.result)} won the last one${votes ? ` (${votes})` : ""}, ` : ""}next in ${election.days_until_election ?? "?"} days${election.campaign_active ? ", campaign on" : ""}</div>
     <div class="eventModalRowSummary">Factions</div>${factionRows}
     <div class="eventModalRowSummary">Legislation</div>
     ${billRows || "<div class=\"eventModalRowSummary\">No bills queued.</div>"}
