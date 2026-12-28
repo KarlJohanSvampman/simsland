@@ -16,7 +16,6 @@ EVENT-DRIVEN (no longer polled — fire only when something actually happened):
   incident pipeline     ← incident_created → call_created → resolved → arrested
   job changes           ← character_fired, interview_scheduled
   evictions             ← bills_overdue  (emitted by _check_households below)
-  migration             ← household_wants_to_move (emitted by check_migration_desires)
 
 See core/event_handlers.py for all subscriptions.
 """
@@ -147,7 +146,6 @@ from systems.service_vehicles   import update_service_vehicles
 from systems.rideshare          import update_rideshare_vehicles
 from systems.appliance_degradation import update_appliance_degradation
 from systems.messaging  import deliver_messages
-from systems.migration  import check_migration_desires
 from systems.eviction   import check_household_for_eviction
 from systems.services   import update_services
 from systems.economy    import apply_expenses
@@ -811,7 +809,7 @@ def _tick_impl(world):
     # for the rest of that activity's real duration.
 
 
-    # Eviction / migration: emit events when thresholds crossed
+    # Eviction: emit events when thresholds crossed
 
 
     _prof.mark("section:conflict_social_drama")
@@ -1327,11 +1325,6 @@ def _job_evictions(world, entry):
     """Scheduled job `evictions` (was an every() block in tick()); see core/scheduler.py."""
     for hh in world.get("households", {}).values():
         check_household_for_eviction(hh, world)  # emits bills_overdue
-
-
-def _job_migration(world, entry):
-    """Scheduled job `migration` (was an every() block in tick()); see core/scheduler.py."""
-    check_migration_desires(world)               # emits household_wants_to_move
 
 
 def _job_conflicts(world, entry):

@@ -14,8 +14,8 @@ household["life_plans"][id] goes through stages:
   advisor     ACTION book_advisor | - | a plan, or "the budget": the financial advisor (accounting firm), a fee, a
               30-minute call; a full estimate in one go and short written advice.
   estimated   the owner tells the others and is nudged to put it to a vote (systems/formal_suggestions.py) --
-              alternatives: save at two speeds, a loan, selling stock, not now (household_budget.plan_alternatives).
-  funding     its savings bucket (household_budget) fills monthly, or a loan / stock sale fills it at once;
+              alternatives: save at two speeds, selling stock, not now (household_budget.plan_alternatives) -- no loan.
+  funding     its savings bucket (household_budget) fills monthly, or a stock sale fills it at once;
               check_funding() moves it to ready.
   ready       a date is booked in every participant's calendar (activity "life_plan_start"), and it's carried out:
               vacation / camping -> the household goes away together (off-grid, the nights planned);
@@ -23,7 +23,11 @@ household["life_plans"][id] goes through stages:
               becomes the household's business (venues.py) -- on top of the owner's job: takings in, rent out
               weekly; renovation / extension -> days of work, then the home's quality and value go up (an
               extension is recorded on the home); education -> the child is enrolled, the first year paid;
-              move -> a vacant home is needed (none on the market: it waits, and they're told).
+              move -> a free, furnished house (none: it waits, and they're told). This is the only way a family moves by choice (the user, 2026-12-28: a move "can only come
+              from their long-term planning"; until then a job put any family in debt on record in any empty house).
+
+Every plan is a long one: it starts PLAN_DAYS after the idea came up at the earliest, and only with its money saved (the
+user, 2026-12-28: "not exactly meant to happen within at least 4 months ... only if they've managed to save enough").
 """
 
 import random
@@ -38,6 +42,7 @@ ADVISOR_MIN = 30
 ADVISOR_FEE = 150
 START_AT = "09:00"
 READY_LEAD_DAYS = 5
+PLAN_DAYS = 120                 # from the idea to its first day, at least: about four months
 IDEA_CHANCE_PER_WEEK = 0.15
 
 
@@ -391,7 +396,7 @@ def advisor_done(c, world, act):
         note = {}
     advice = str(note.get("advice") or "Save steadily, keep an emergency buffer, and only borrow for what lasts.")
     rec = {"tick": world.get("tick", 0), "by": c["id"], "advice": advice,
-           "monthly": note.get("recommended_monthly_saving"), "loan_wise": note.get("loan_wise")}
+           "monthly": note.get("recommended_monthly_saving")}
     (plan if plan else b)["advice"] = rec
     from brain.memory import store_memory
     store_memory(c, f"The financial advisor said: {advice}", importance=0.45, tags=["advice", "money"],
@@ -446,7 +451,9 @@ def book_start(world, h, plan):
         return None
     t = DP.today(world)
     start = DP.minutes_of(START_AT)
-    for i in range(READY_LEAD_DAYS, READY_LEAD_DAYS + 21):
+    age_days = int((world.get("tick", 0) - plan.get("tick", world.get("tick", 0))) // 86400)
+    lead = max(READY_LEAD_DAYS, PLAN_DAYS - age_days)
+    for i in range(lead, lead + 21):
         date = (t + timedelta(days=i)).isoformat()
         if all(DP.is_free(p, world, date, start, start + 60) for p in people):
             for p in people:
@@ -572,13 +579,19 @@ def _enrol(c, world, h, plan):
 
 
 def _move(c, world, h, plan):
-    vacant = [v for v in world.get("vacant_homes") or [] if v]
-    if not vacant:
-        _tell(c, "There's no home for sale or rent right now -- the move waits until one comes up.")
+    from systems.housing import home_to_move_to
+    from systems.household_manager import move_home
+    to = home_to_move_to(world, h)
+    if not to:
+        _tell(c, "There's no home free to move into right now -- the move waits until one comes up.")
         set_stage(world, plan, "ready", "waiting for a home on the market")
+        plan["waiting_for_home"] = True                   # looked at every day (daily)
         _hb().deposit_to_bucket(world, h, plan["id"], plan.get("spent", 0))
         return
-    _finish(world, h, plan, "A new home has been found (moving day is still to come).")
+    move_home(world, h, to)
+    h["home_since_tick"] = world.get("tick", 0)
+    h["housing_stress"] = float(h.get("housing_stress") or 0) * 0.5
+    _finish(world, h, plan, f"We've moved: our home is {to.get('address') or 'the new house'} now.")
 
 
 def _finish(world, h, plan, line):
@@ -603,6 +616,10 @@ def daily(world, entry=None, rng=None):
                     _finish_works(world, h, plan)
                 elif plan["kind"] == "vacation" and tick >= (plan.get("back_tick") or 0):
                     _finish(world, h, plan, f"{plan['title']} is over -- home again.")
+            elif plan["stage"] == "ready" and plan.get("waiting_for_home"):
+                from systems.housing import home_to_move_to
+                if home_to_move_to(world, h) and book_start(world, h, plan):
+                    plan.pop("waiting_for_home", None)
         check_funding(world, h)
         if str(cal.get("weekday", "")).lower() == "monday":
             _business_week(world, h)
@@ -650,6 +667,9 @@ def _seed_idea(world, h, rng):
         t = max(teens, key=hb._age)
         return raise_plan(c, world, f"college for {t.get('name')}", key="education",
                           details={"for_id": t["id"]}, title=f"College for {t.get('name', '').split()[0]}")
+    from systems.housing import home_to_move_to
+    if (h.get("beds_short") or float(h.get("housing_stress") or 0) > 0.6) and home_to_move_to(world, h):
+        return raise_plan(c, world, "move to a new house", key="move", title="Move house")
     if len(vehicles) < len(ads) and rng.random() < 0.4:
         return raise_plan(c, world, "a second car", key="vehicle", details={"variant": "car"}, title="A second car")
     if traits & {"adventurous", "outdoorsy", "active"} and rng.random() < 0.5:

@@ -343,7 +343,8 @@ def budget_alternatives(world, h):
 
 
 def plan_alternatives(world, h, plan):
-    """Ways to fund a plan: save at two speeds, a loan when they'd get one, selling stock when they hold some, not now."""
+    """Ways to fund a plan: save at two speeds, selling stock when they hold some, not now. No loan:
+    a long-term plan waits until it has been saved for."""
     b = budget(world, h)
     est = (plan.get("estimate") or {}).get("total") or 0
     have = buckets(world, h).get(plan["id"], 0)
@@ -356,14 +357,7 @@ def plan_alternatives(world, h, plan):
         out.append({"id": f"save_{monthly}", "label": f"Save ${monthly}/month, be {tier}, ready in {months} months",
                     "effects": {"savings_monthly": max(b["savings"]["monthly"], monthly), "tier": tier,
                                 "plan_funding": {"plan_id": plan["id"], "monthly": monthly}}})
-    from systems.loans import max_loan_amount, _monthly_payment, UNSECURED_ANNUAL_RATE, UNSECURED_TERM_MONTHS
     ads = adults(world, h)
-    if need and ads and max_loan_amount(ads, "unsecured") >= need:
-        pay = _monthly_payment(need, UNSECURED_ANNUAL_RATE, UNSECURED_TERM_MONTHS)
-        interest = pay * UNSECURED_TERM_MONTHS - need
-        out.append({"id": "loan", "label": f"Take a ${need:.0f} loan now (${pay:.0f}/month for "
-                                           f"{UNSECURED_TERM_MONTHS} months, ${interest:.0f} interest)",
-                    "effects": {"loan": {"amount": round(need, 2), "plan_id": plan["id"]}}})
     stock_value = sum(_portfolio_value(world, c) for c in ads)
     if need and stock_value >= need * 0.5:
         amt = round(min(need, stock_value), 2)

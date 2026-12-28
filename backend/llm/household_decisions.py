@@ -83,7 +83,7 @@ ${req["savings"]:.0f} saved, loans {req["loans"]}, stocks worth ${req["stocks"]:
 They ask about: {req["about"]}
 {req.get("plan_line", "")}
 
-Give short, plain, practical advice (3-4 sentences): what they can afford, how long saving would take, whether a loan or
-selling stock makes sense, and one thing to cut back on if needed. Return STRICT JSON only:
-{{"advice": "...", "recommended_monthly_saving": 0, "loan_wise": true}}"""
+Give short, plain, practical advice (3-4 sentences): what they can afford, how long saving would take (a long-term
+plan is saved for, never borrowed for), whether selling stock makes sense, and one thing to cut back on if needed. Return STRICT JSON only:
+{{"advice": "...", "recommended_monthly_saving": 0}}"""
     return await _ask(p)

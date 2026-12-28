@@ -170,7 +170,7 @@ def remove_member_from_household(character, household):
 
 
 def repair_homes(world, entry=None):
-    """The house on record is the one they live in. home_id drifted from building_ids until 2026-12-28 (systems/migration.py)."""
+    """The house on record is the one they live in. home_id drifted from building_ids until 2026-12-28 (a job that moved them on paper only)."""
     buildings = {b.get("id"): b for b in world.get("buildings") or []}
     chars, fixed = world.get("characters") or {}, []
     for hh in (world.get("households") or {}).values():

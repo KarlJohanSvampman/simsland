@@ -78,7 +78,6 @@ CADENCE = {
     "election":            300,
     "faction":             300,
     "hierarchy":           300,
-    "migration":           300,
     "evictions":           120,
     "arrests":              30,
     "trials":               60,

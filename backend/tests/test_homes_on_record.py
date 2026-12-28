@@ -11,7 +11,7 @@ import pytest                                                  # noqa: E402
 
 from house_world import make_world                             # noqa: E402
 from core import scheduler                                     # noqa: E402
-from systems import action_router as AR, guests, household_manager as HM, migration as MG, privacy, projects as P   # noqa: E402
+from systems import action_router as AR, guests, household_manager as HM, life_plans as LP, privacy, projects as P   # noqa: E402
 from systems.room_assignment import refresh_character_room     # noqa: E402
 
 
@@ -62,16 +62,42 @@ def test_the_record_is_put_right_and_they_are_home_again(w):
     assert HM.repair_homes(w) == []
 
 
-def test_no_paper_moves(w):
-    h = w["households"]["lind"]
-    assert not MG._do_migrate(h, w)                               # the empty one is no better, and has no bed
-    assert h["home_id"] == "starter_house_1" and h["_migration_emitted"] is False
-    w["homes"]["house_1"]["quality"] = 1.0
-    assert not MG._do_migrate(h, w)
+def test_a_family_moves_only_when_it_has_planned_to_and_then_really_does(w, monkeypatch):
+    import importlib.util
+    from core import event_bus
+    assert importlib.util.find_spec("systems.migration") is None and not event_bus._subscribers.get("household_wants_to_move")
+    h, j = w["households"]["lind"], w["characters"]["joseph"]
+    h["members"] = ["joseph"]
+    plan = {"id": "m", "kind": "move", "title": "Move house", "stage": "underway", "owner_id": "joseph", "spent": 0, "tick": w["tick"], "details": {}}
+    h["life_plans"] = {"m": plan}
+    monkeypatch.setattr(LP._hb(), "deposit_to_bucket", lambda *a: None)
+    LP._move(j, w, h, plan)                                      # nothing furnished is free
+    assert h["home_id"] == "starter_house_1" and plan["stage"] == "ready" and plan["waiting_for_home"]
     w["props"].append({"id": "b", "building_id": "house_1", "anchors": [{"interaction": "sleep"}, {"interaction": "use_toilet"}]})
-    assert MG._do_migrate(h, w)
-    assert h["home_id"] == "house_1" and h["building_ids"] == ["house_1"] and w["homes"]["starter_house_1"]["vacant"]
+    LP._move(j, w, h, plan)
+    assert plan["stage"] == "done" and h["home_id"] == "house_1" and h["building_ids"] == ["house_1"] and w["homes"]["starter_house_1"]["vacant"]
     assert HM.repair_homes(w) == []
+
+
+def test_a_plan_starts_at_least_four_months_after_the_idea(w):
+    from datetime import date
+    from systems import dated_plans as DP
+    w["calendar"].update(year=2026, month=12, day=28)
+    h = w["households"]["lind"]
+    for kind in ("move", "vehicle", "vacation"):
+        plan = {"id": kind, "kind": kind, "title": kind, "owner_id": "joseph", "tick": w["tick"],
+                "details": {"people": ["joseph"]}}
+        assert (date.fromisoformat(LP.book_start(w, h, plan)) - DP.today(w)).days >= 120, kind
+    old = {"id": "old", "kind": "vehicle", "title": "A car", "owner_id": "joseph", "tick": w["tick"] - 200 * 86400,
+           "details": {}}                                        # saved for longer than that: it can start within days
+    assert (date.fromisoformat(LP.book_start(w, h, old)) - DP.today(w)).days < 30
+
+
+def test_a_plan_is_never_paid_for_with_a_loan(w):
+    from systems import household_budget as HB
+    h = w["households"]["lind"]
+    plan = {"id": "p", "kind": "vehicle", "title": "A car", "estimate": {"total": 5000}}
+    assert not [a for a in HB.plan_alternatives(w, h, plan) if a["id"] == "loan" or "loan" in a["effects"]]
 
 
 def test_a_child_at_the_neighbours_at_night_goes_home(w):
