@@ -33,6 +33,7 @@ from typing import Optional
 from brain.cognition_scheduler import wake_character
 from systems.navigation import plan_character_route
 from systems.props import find_nearest_prop, prop_distance
+from systems.build_up import builds
 
 IDLE_PAUSE_TICKS = (5, 30)            # a beat before acting on idleness at all
 
@@ -74,11 +75,14 @@ def maybe_delay_or_quirk(c, world) -> bool:
         return True
     c.pop("_idle_pause_until", None)
 
+    from systems.lt_needs import bored
+    from systems.self_pity import level
+    uneasy, low = float(c.get("stress") or 0) / 100, level(c) / 50
     started = (
         _maybe_go_looking_for_phone(c, world)
-        or (random.random() < ROAM_CHANCE and _start_roam(c, world))
-        or (random.random() < CHECK_DOOR_CHANCE and _start_check_door(c, world))
-        or (random.random() < LOOK_OUT_WINDOW_CHANCE and _start_look_out_window(c, world))
+        or (builds(c, "paces", ROAM_CHANCE * (0.3 + 2 * bored(c) + uneasy)) and _start_roam(c, world))              # bored or restless
+        or (builds(c, "checks_door", CHECK_DOOR_CHANCE * 3 * uneasy) and _start_check_door(c, world))               # worried
+        or (builds(c, "looks_out", LOOK_OUT_WINDOW_CHANCE * (0.3 + 2 * bored(c) + low)) and _start_look_out_window(c, world))
     )
     if started:
         # Nothing else re-checks should_think() while one of these runs (they
@@ -131,7 +135,7 @@ def advance_idle_quirk(c, world) -> None:
 def _maybe_go_looking_for_phone(c, world) -> bool:
     from systems.phone import ensure_phone_state
     state = ensure_phone_state(c)
-    if not state.get("last_known_location") or random.random() >= PHONE_CHANCE:
+    if not state.get("last_known_location") or not builds(c, "misses_phone", PHONE_CHANCE):
         return False
     from systems.action_router import _route_retrieve_phone
     _route_retrieve_phone(c, world, {"type": "retrieve_phone"})
@@ -193,7 +197,7 @@ def _start_roam(c, world) -> bool:
 
 
 def _finish_roam(c, world) -> None:
-    if random.random() < FORGOT_WHY_CHANCE:
+    if ((c.get("body") or {}).get("fatigue") or 0) >= 60 and builds(c, "forgets_why", FORGOT_WHY_CHANCE * 2):
         from brain.memory import store_memory
         store_memory(c, "You wandered in here and, for a second, couldn't remember why.",
                     importance=0.1, tags=["flavor"], tick=world.get("tick", 0), source="internal")

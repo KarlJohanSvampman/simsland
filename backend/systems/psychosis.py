@@ -22,6 +22,7 @@ continues normally.
 """
 
 import random
+from systems.build_up import builds
 
 # Disabled at the user's live-report request (2026-09-12): even with the
 # extreme-threshold + sustain-duration gating below, an entire household
@@ -171,7 +172,7 @@ def tick_psychosis(c, world):
             state["trigger"] = None
             state["_duration"] = None
             return
-        if random.random() < ERRATIC_BEHAVIOR_CHANCE:
+        if builds(c, "erratic", ERRATIC_BEHAVIOR_CHANCE * (0.5 + state.get("intensity", 0.5))):
             _do_erratic_behavior(c, world)
         return
 
@@ -212,7 +213,7 @@ def tick_psychosis(c, world):
         return
 
     entry_chance = min(0.9, score * 0.3)
-    if random.random() > entry_chance:
+    if not builds(c, "loses_touch", entry_chance):
         return
 
     intensity = min(1.0, score)

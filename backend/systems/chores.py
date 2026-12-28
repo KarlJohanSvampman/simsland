@@ -16,6 +16,7 @@ automatically, no further changes needed here.
 """
 
 import random
+from systems.build_up import builds
 
 CLEANLINESS_MAX = 100.0
 CLEANLINESS_MIN = 0.0
@@ -433,10 +434,10 @@ NAG_COOLDOWN_TICKS = 86400  # ~1 sim day, matches this codebase's usual day-key 
 def _wants_to_nag(c):
     tr = set(c.get("traits", [])) | set(c.get("personality_traits", []))
     if tr & _NAG_LEANING_TRAITS:
-        return random.random() < 0.7
+        return builds(c, "nags", 0.7)
     if tr & _SELF_CLEAN_LEANING_TRAITS:
-        return random.random() < 0.2
-    return random.random() < 0.45
+        return builds(c, "nags", 0.2)
+    return builds(c, "nags", 0.45)
 
 
 def _find_someone_to_blame(world, c):

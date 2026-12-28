@@ -26,6 +26,7 @@ import random
 
 from systems import worry_cases as wc
 from systems.worry_cases import HOUR
+from systems.build_up import builds, taste
 
 MINUTE = 60
 BREAKDOWN_AT = 100 - wc.MAX_LOAD            # focus at the floor: worries at their maximum
@@ -190,12 +191,13 @@ def beat(c, world):
 
     # what they say
     traits = set(c.get("traits") or [])
-    kind = random.choice(["cry", "snap", "mutter", "sigh"])
+    from systems.states import mind
+    kind = "cry" if mind(c) in ("sad", "depressed") else "snap" if mind(c) in ("furious", "irritable") else taste(c, "breaks_down", ["cry", "mutter", "sigh"])
     target = None
-    if people and (traits & LASH_OUT_TRAITS) and random.random() < LASH_OUT_CHANCE:
+    if people and (traits & LASH_OUT_TRAITS) and builds(c, "lashes_out", LASH_OUT_CHANCE + float(c.get("stress") or 0) / 400):
         kind, target = "snap", random.choice(people)["id"]
     text = random.choice(_BEAT_TEXT[kind])
-    if intention and kind in ("mutter", "snap") and random.random() < 0.5:
+    if intention and kind in ("mutter", "snap"):
         topic = str(intention.get("type", "")).split(":")[-1].replace("_", " ").strip()
         if topic:
             text = f"I can't even think about {topic} right now. {text}" if kind == "mutter" else f"Don't talk to me about {topic}!"

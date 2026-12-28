@@ -25,7 +25,6 @@ conversation means acting on one that fits who is around -- drawn by strength, n
 """
 
 from systems.states import mind
-import random
 import re
 
 from core import scheduler as _scheduler
@@ -427,8 +426,8 @@ _NEEDS_CLOSENESS = {"seek_reassurance": 1, "confide": 2, "gossip": 1, "get_atten
                     "seek_companionship": 0}
 
 
-def _draw(cands, rng, c=None):
-    """c: whose -- the director's rankings of what they talk about count (systems/mind_review.py)."""
+def _draw(cands, c=None, credit=None):
+    """The strongest; with `credit` (what they have saved up to say to this one) they take turns, each as often as it is strong. c: whose -- the director's rankings of what they talk about count (systems/mind_review.py)."""
     if not cands:
         return None
     from systems.mind_review import topic_weight
@@ -438,12 +437,15 @@ def _draw(cands, rng, c=None):
     total = sum(weight(i) for i in cands)
     if total <= 0:
         return cands[0]
-    x = rng.random() * total
+    if credit is None:
+        return max(cands, key=weight)
     for i in cands:
-        x -= weight(i)
-        if x <= 0:
-            return i
-    return cands[-1]
+        credit[i["intention"]] = round(credit.get(i["intention"], 0) + weight(i), 4)
+    best = max(cands, key=lambda i: credit[i["intention"]])
+    credit[best["intention"]] = round(credit[best["intention"]] - total, 4)
+    for k in [k for k in credit if k not in {i["intention"] for i in cands}]:
+        del credit[k]
+    return best
 
 
 def for_partner(c, other, world):
@@ -451,21 +453,27 @@ def for_partner(c, other, world):
     default (catch up with people they know, keep company with others). Returns a dict (never None)."""
     oid = (other or {}).get("id")
     decay(c, world)
-    # Not always the top one: a draw weighted by strength among those aimed at them, so a strong grievance comes up
-    # most of the time but they still sometimes just catch up. Stable for ten minutes (one conversation asks it
-    # several times: the act, the script writer's brief, the end).
-    rng = random.Random(f"{c.get('id')}:{oid}:{_tick(world) // 600}:want")
+    # The one they feel most strongly about, but not always that one: what is left unsaid counts more the next time, so a strong
+    # grievance comes up most of the time and they still sometimes just catch up. The same for ten minutes (one conversation asks
+    # it several times: the act, the script writer's brief, the end).
+    said = c.setdefault("_brought_up", {}).get(oid) or {"credit": {}}
+    fresh = "what" in said and _tick(world) - said["tick"] < 600
     from systems.mind_review import blocks_topic, use_world
     use_world(world)
     wants = [i for i in intentions_of(c)                  # none the director has ruled out (systems/mind_review.py)
              if not blocks_topic(c, i["intention"], i.get("target_id"), i.get("subject"), _tick(world), count=False)]
-    best = _draw([i for i in wants if i.get("target_id") == oid], rng, c)
+    best = _draw([i for i in wants if i.get("target_id") == oid and (not fresh or i["intention"] == said["what"])], c, None if fresh else said["credit"])
     if best is None:
         from systems.conversation_topics import closeness_level
         level = closeness_level(c, other or {})
         best = _draw([i for i in wants if i.get("target_id") is None
-                      and level >= _NEEDS_CLOSENESS.get(i["intention"], 1)], rng, c)
+                      and level >= _NEEDS_CLOSENESS.get(i["intention"], 1)], c)
     if best is not None:
+        if not fresh:
+            c["_brought_up"].pop(oid, None)
+            c["_brought_up"][oid] = {"what": best["intention"], "tick": _tick(world), "credit": said["credit"]}
+            for k in list(c["_brought_up"])[:-20]:
+                del c["_brought_up"][k]
         return dict(best)
     known = oid in (c.get("relationships") or {}) or (c.get("household_id") and c.get("household_id") == (other or {}).get("household_id"))
     return {"intention": "catch_up" if known else "seek_companionship", "target_id": oid, "strength": 0.15,

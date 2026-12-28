@@ -201,6 +201,12 @@ def update_lt_needs(c, world):
 
 # ── SATISFY A NEED ────────────────────────────────────────────────────────────
 
+def bored(c):
+    """0-1: how long it is since they have had any fun or anything new to think about."""
+    n = c.get("lt_needs") or {}
+    return max([float((n.get(k) or {}).get("frustration") or 0) for k in ("play", "learning", "creative")] or [0.0])
+
+
 def satisfy_lt_need(c, need_id, world, hobby_id=None, has_companion=False, via=None):
     """
     via: the activity it was met by -- one the director ruled out for them doesn't count (systems/need_ways.py).

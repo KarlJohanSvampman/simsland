@@ -80,6 +80,18 @@ Met or failed, no AI is needed: the definitions say which impressions it leaves.
 
 `lasting_stress` (a slow average), `unmet_needs`, `worries`, `illness`, `substances`, `stimulants`, `family_pressure`: worked out from things measured elsewhere.
 
+## No dice for what they feel or do
+
+`backend/systems/build_up.py`. Dice are for what nobody has a hand in: illness, accidents, luck, how well something succeeds, the weather, the town, people who aren't characters. For characters:
+
+- `builds`: a reason adds up, each time by how strong it is, and at 1 it happens. Without a reason it ebbs away. Falling for someone, starting to drink, being tempted to cheat, turning to crime, getting over a depression, going home after a fight.
+- `leans`: a choice made once goes the way they are more inclined to: staying home sick, taking a bribe, agreeing to leave.
+- `pick` / `taste`: the option there is most reason for; with nothing to choose by, always the same for the same person.
+
+The hourly look at the state of mind (`systems/states.py::hour`) also covers what it leads to: self-pity (wanting help, others seeing it, both from a threshold give or take 5 points) and a new way to cope.
+
+Still by chance, because they were asked for that way: dropping and adopting beliefs, topic lists, and the weekly larger decision.
+
 ## When checks run
 
 Daily checks that can lead to something run for each person at a random time between 9 and 17, and the hourly state check 1-60 minutes into the hour (`backend/core/spread.py`). A plan waits for sleep, work, meals, the toilet or a conversation; a less important activity is dropped and picked up again afterwards (`backend/systems/making_room.py`).

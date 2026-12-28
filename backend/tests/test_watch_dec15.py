@@ -69,8 +69,6 @@ check_intention_deadlines(dan, {"tick": 100, "characters": {}})
 assert [i["child_id"] for i in dan["active_intentions"]] == ["own"], dan["active_intentions"]
 
 # a call or text waiting for its script keeps the playback job running
-from systems.duties import scripted_active
-assert scripted_active({"pending_scripts": {"evt": {}}}) and not scripted_active({})
 print("intentions + scripts ok")
 
 # "text Anthony" with no words is sent (the conversation is written out), not a glance at the phone

@@ -92,7 +92,26 @@ def record_usage(c, key, world):
     # cooldown_hours has passed since the *most recent* use.
     entry["next_decay_sim_time"] = sim_time + tmpl.get("cooldown_hours", 24) * SECONDS_PER_HOUR
     _refresh_severity(c, key, world)
+    seen_using(c, key, world)
     return entry
+
+
+def seen_using(c, key, world):
+    """Whoever they live with and who is there when it happens has seen it (detective_work.py::notice_substance_abuse)."""
+    if key not in _DEPRESSION_INDUCING_ADDICTIONS or c.get("off_grid") or not c.get("building_id"):
+        return
+    for m in ((world.get("households") or {}).get(c.get("household_id")) or {}).get("members") or []:
+        o = (world.get("characters") or {}).get(m)
+        if o and o is not c and (o.get("age") or 0) >= 13 and not o.get("off_grid") and o.get("building_id") == c["building_id"] \
+                and (o.get("activity") or {}).get("type") not in ("sleep", "nap"):
+            n = o.setdefault("_seen_using", {})
+            n[c["id"]] = n.get(c["id"], 0) + 1
+    if severity(c, key, world) >= 2:
+        try:
+            from systems.detective_work import notice_substance_abuse
+            notice_substance_abuse(c, key, world)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[addictions] seen {c.get('id')}: {exc!r}")
 
 
 def pick_up(c, key, world):
@@ -227,11 +246,6 @@ def _addictions_day(c, world, templates, sim_time):
     addictions = c.get("addictions")
     if not addictions:
         return
-    try:                                                  # hooked on something illegal: comes across a dealer
-        from systems.drug_contacts import maybe_find_contact
-        maybe_find_contact(c, world)
-    except Exception as exc:                              # noqa: BLE001
-        print(f"[drug_contacts] {exc!r}")
     for key, entry in addictions.items():
         tmpl = templates.get(key)
         if not tmpl or entry.get("usages", 0) <= 0:
@@ -257,12 +271,6 @@ def _addictions_day(c, world, templates, sim_time):
 
         if entry.get("usages", 0) >= tmpl.get("threshold", 9999):
             _roll_hazards(c, world, key, tmpl)
-            if key in _DEPRESSION_INDUCING_ADDICTIONS:
-                try:
-                    from systems.detective_work import notice_substance_abuse
-                    notice_substance_abuse(c, key, world)
-                except Exception:
-                    pass
 
 
 from core.event_bus import subscribe as _subscribe       # noqa: E402

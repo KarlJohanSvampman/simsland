@@ -23,7 +23,6 @@ See core/event_handlers.py for all subscriptions.
 from datetime import datetime
 import os
 import sys
-import random
 import time
 
 import core.event_handlers  # noqa: F401 — registers all subscriptions on import
@@ -233,7 +232,6 @@ from systems.calendar_events import check_calendar_reminders
 from systems.reminders import check_reminders
 from systems.contract_clauses import tick_contract_clauses, tick_pending_payouts
 from systems.insurance import tick_insurance_renewals
-from systems.events     import maybe_generate_shared_event
 
 
 # =========================================================
@@ -1282,13 +1280,6 @@ def _job_trials(world, entry):
 def _job_news(world, entry):
     """Scheduled job `news` (was an every() block in tick()); see core/scheduler.py."""
     generate_news(world)
-    maybe_generate_shared_event(world)
-
-
-def _job_reading_3(world, entry):
-    """Scheduled job `reading#3` (was an every() block in tick()); see core/scheduler.py."""
-    from systems.scripted_conversations import tick_scripted_conversations
-    tick_scripted_conversations(world)  # plays back a remote call/sms shared_event's script
 
 
 def _job_conversation_cleanup(world, entry):
@@ -1441,7 +1432,8 @@ def _job_police_feed(world, entry):
             contacts = [world["characters"][oid] for oid in c.get("relationships", {})
                         if oid in world["characters"]]
             if contacts:
-                maybe_introduce_false_identity(c, random.choice(contacts), world)
+                for o in contacts:
+                    maybe_introduce_false_identity(c, o, world)
             maybe_discover_persona_mismatch(c, world)
             maybe_plant_drama(c, world)
     tick_baby_daily(world)

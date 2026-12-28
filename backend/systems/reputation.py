@@ -24,7 +24,6 @@ Faction:
     }
 """
 
-import random
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -157,16 +156,15 @@ def apply_faction_reputation_event(faction, event_type, world, magnitude_overrid
 def tick_reputation(world):
     """
     Called once per simulated day.
-    Slowly drifts all reputations back toward 0.5, with tiny random noise.
+    Slowly drifts all reputations back toward 0.5.
     """
     tick = world.get("tick", 0)
     for c in world.get("characters", {}).values():
         rep = c.get("reputation")
         if not rep:
             continue
-        noise = random.uniform(-0.001, 0.001)
-        rep["global"]    = _regress(rep["global"],    noise)
-        rep["community"] = _regress(rep["community"], noise)
+        rep["global"]    = _regress(rep["global"], 0)
+        rep["community"] = _regress(rep["community"], 0)
         # by_faction also regresses
         for fid in list(rep.get("by_faction", {})):
             rep["by_faction"][fid] = _regress(rep["by_faction"][fid], 0)

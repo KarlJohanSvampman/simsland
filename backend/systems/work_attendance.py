@@ -6,8 +6,8 @@ the character is unwell, or someone at home they have to look after is. "Unwell"
 mental illness (each condition has a severity that escalates or eases, below) and addiction (withdrawal, a hangover).
 
 CALLING IN SICK
-  About 12 hours before each shift (or school day) the decision is made once: the chance to stay home rises with how
-  unwell they are, or how unwell a child/partner at home is. Staying home is called in: the shift is excused (the
+  About 12 hours before each shift (or school day) the decision is made once: they stay home when they are unwell
+  enough (stay_home_chance over a half), or a child or partner at home is. Staying home is called in: the shift is excused (the
   go_to_work expectation is waived, they don't set off), the boss is told, it is remembered. A child too sick for school
   stays home and the parents know.
 
@@ -31,6 +31,7 @@ import random
 from datetime import timedelta
 
 from core import scheduler as _scheduler
+from systems.build_up import leans
 
 OWNER = "work_attendance"
 SWEEP_S = 600                      # every 10 sim-minutes
@@ -227,7 +228,7 @@ def decide(c, world, shift, rng=random):
         return None
     done[shift["kind"]] = key
     p, reason, why_kind = stay_home_chance(c, world, shift["kind"])
-    if p <= 0 or rng.random() >= p:
+    if p <= 0 or not leans(p):
         return None
     return call_in(c, world, shift, reason, why_kind)
 

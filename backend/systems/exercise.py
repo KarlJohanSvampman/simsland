@@ -32,6 +32,7 @@ Called from:
 import random
 
 from systems.grievances import add_grievance  # noqa — unused here, kept for consistency
+from systems.build_up import builds
 
 # ── Constants ─────────────────────────────────────────────────────────────
 TICKS_PER_GAME_HOUR  = 60 * 60          # 1 tick = 1 sec
@@ -95,7 +96,7 @@ def complete_exercise_session(c, hobby_id, world, has_companion=False):
 
     # Social-only: skip if alone (unless they really have no choice — low chance they go anyway)
     if is_social_only and not has_companion:
-        if random.random() > 0.25:   # 75% chance they bail when alone
+        if not builds(c, "goes_alone", 0.25):   # they mostly bail when alone
             return {"status": "skipped_solo", "fitness_delta": 0.0}
 
     # Gain multiplier

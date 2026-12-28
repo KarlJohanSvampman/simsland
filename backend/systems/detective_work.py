@@ -38,6 +38,7 @@ import random
 import uuid
 
 from brain.memory import store_memory
+from systems.build_up import builds
 
 # ── Tag taxonomy ──────────────────────────────────────────────────────────
 # Every tag the user named, defined so it's ready to be triggered from
@@ -254,7 +255,7 @@ def share_detective_story(c, listener, story_id, world, forced=False):
         if s.get("origin_id") == story.get("origin_id"):
             return s  # already has their own copy of this same mystery
 
-    if not forced and random.random() >= _adoption_chance(listener, story):
+    if not forced and not builds(listener, f"mystery:{story.get('origin_id') or story_id}", _adoption_chance(listener, story)):
         return None
 
     listener_copy = _copy.deepcopy(story)
@@ -512,14 +513,14 @@ def notice_job_loss(c, world):
                 share_detective_story(c, partner, story["id"], world, forced=True)
 
 
-_SUBSTANCE_ABUSE_NOTICE_CHANCE = 0.20
+SEEN_USING = 4             # times they have been there when it happened, before it sinks in
 
 
 def notice_substance_abuse(c, key, world):
     """Hooked from addictions.py::tick_addictions at the same threshold-
     crossing moment maybe_induce_depression_from_addiction already fires
-    on -- a co-resident household member (not the one using) has a real
-    chance of noticing and worrying about it."""
+    on -- a co-resident household member (not the one using) who has seen it
+    often enough (addictions.py::seen_using) worries about it."""
     household = world.get("households", {}).get(c.get("household_id"))
     if not household:
         return
@@ -532,8 +533,9 @@ def notice_substance_abuse(c, key, world):
             continue
         if _already_has_tagged_story(member, "substance_abuse", c["id"]):
             continue
-        if random.random() >= _SUBSTANCE_ABUSE_NOTICE_CHANCE:
+        if (member.get("_seen_using") or {}).get(c["id"], 0) < SEEN_USING:
             continue
+        member["_seen_using"].pop(c["id"])
         start_detective_story(
             member, world, ["substance_abuse"],
             f"{c.get('name', 'they')} has been drinking/using more than seems okay.",
@@ -764,7 +766,7 @@ def maybe_notice_gambling_problem(world):
         household = world.get("households", {}).get(c.get("household_id"))
         if not household or len(household.get("bills_due", [])) < 3:
             continue
-        if random.random() >= GAMBLING_NOTICE_CHANCE:
+        if not builds(c, "gambling_shows", GAMBLING_NOTICE_CHANCE * len(household["bills_due"])):
             continue
         for oid, rel in c.get("relationships", {}).items():
             if not any(l in rel.get("labels", []) for l in ("partner", "spouse")):
@@ -803,7 +805,7 @@ def tick_aggression_patterns(world):
             other = chars.get(oid)
             if not other:
                 continue
-            if random.random() >= AGGRESSION_NOTICE_CHANCE:
+            if not builds(c, f"scared_of:{oid}", AGGRESSION_NOTICE_CHANCE * hostility / AGGRESSION_HOSTILITY_THRESHOLD):
                 continue
 
             labels = rel.get("labels", [])

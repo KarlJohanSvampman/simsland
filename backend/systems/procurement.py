@@ -15,6 +15,7 @@ from systems.market import browse_catalog, get_price
 from systems.household_storage import add_household_resource
 from systems.resource_runtime import create_resource
 from systems.personal_items import add_item, make_item
+from systems.build_up import taste
 
 
 # =========================================================
@@ -48,9 +49,9 @@ def choose_procurement_method(c, request):
         return "online"
     if energy < 0.25:
         return "online"
-    if "lazy" in traits and random.random() < 0.7:
+    if traits & {"lazy", "introverted", "shy", "tech_savvy", "reclusive"}:
         return "online"
-    return random.choice(["in_person", "online"])
+    return taste(c, f"buys:{category}", ["in_person", "online"])
 
 
 # =========================================================

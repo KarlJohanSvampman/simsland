@@ -279,7 +279,7 @@ def _trigger_outburst(c, imp, threshold, world):
         sl = imp.get("sexism_level", 0.0)
         sexism_mod = sl * 0.30   # up to +0.30 on severity roll
 
-    severity_roll = pressure_over + aggression_mod + sexism_mod + random.gauss(0, 0.05)
+    severity_roll = pressure_over + aggression_mod + sexism_mod
     if severity_roll < 0.15:
         act_type = "threat"          # verbal
     elif severity_roll < 0.40:

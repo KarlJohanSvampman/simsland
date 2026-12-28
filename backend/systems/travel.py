@@ -12,7 +12,6 @@ c["travel_state"] walks one of two paths:
     to_bus_stop -> waiting_for_bus -> ... (picked up by transit.py)
 """
 
-import random
 from collections import deque
 
 from systems.navigation import plan_character_route
@@ -44,7 +43,6 @@ TRAVEL_WALKING_STATES = ("to_garage", "to_bus_stop", "walking_home")
 # A trip's walk that stalls or runs too long is handled by its step timeout (systems/step_timeouts.py): a fresh route
 # first, then _give_up_walk -- an outbound trip happens without the walk, a walk home just ends.
 
-_CAR_PROBABILITY = 0.8
 
 
 # =========================================================
@@ -65,7 +63,7 @@ def choose_travel_mode(c, world):
         # driving_test trips onto the bus, which is exactly right.
         from systems.personal_items import has_valid_license
         car_available = has_valid_license(c)
-    if car_available and random.random() < _CAR_PROBABILITY:
+    if car_available:
         return "car"
     return "bus"
 

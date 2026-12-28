@@ -19,6 +19,7 @@ thieves").
 import random
 
 from core import scheduler
+from systems.build_up import builds
 
 OWNER = "unguarded"
 SWEEP_S = 20
@@ -166,7 +167,7 @@ def _snoop_prompt(world, c, item, owner_id):
     rel = (c.get("relationships") or {}).get(owner_id) or {}
     reason = len(t & SNOOPY) + (1 if float(rel.get("jealousy", 0) or 0) > 30 else 0) \
         + (1 if float(rel.get("trust", 0) or 0) < -20 else 0)
-    if reason <= 0 and random.random() > 0.15:
+    if reason <= 0 and not builds(c, "peeks", 0.15 * float(c.get("curiosity", 50)) / 50):
         return False
     seen = c.setdefault("_snoop_prompted", {})
     now = world.get("tick", 0)
@@ -221,7 +222,7 @@ def sweep(world, entry=None):
             watchers = _watchers(world, c, room)
             if it.get("object_type") == "phone" and _snoop_prompt(world, c, it, owner_id):
                 continue
-            if random.random() < take_chance(world, c, it, owner_id, watchers):
+            if builds(c, f"takes:{it.get('id')}", take_chance(world, c, it, owner_id, watchers)):
                 _steal(world, c, it, owner_id, watchers)
                 return                                    # one thing at a time
 

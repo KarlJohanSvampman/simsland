@@ -35,6 +35,7 @@ L's misconceptions list, and -- when it was prejudice or embarrassment -- a smal
 """
 
 import random
+from systems.build_up import builds
 
 MAX_CHANCE = 0.6
 PREJUDICED = {"judgmental", "paranoid", "prejudiced", "bigoted", "xenophobic", "narrow_minded"}
@@ -93,15 +94,15 @@ def style(listener, speaker, world, intention=None, rng=random):
     except Exception:                                     # noqa: BLE001
         pass
     firm_against = stance and stance.get("op") == ">" and stance.get("sentiment") == "unfavorable"
-    if firm_against or (t & PREJUDICED and rng.random() < 0.6):
+    if firm_against or (t & PREJUDICED and builds(listener, "prejudice", 0.6)):
         what = None
         if firm_against:
             what = f"what {stance.get('concept_label') or 'people like them'} are like" + (
                 f" ({stance['adjective_label']})" if stance.get("adjective_label") else "")
         return "prejudice", what
-    if t & EMBARRASSABLE and rng.random() < 0.4 or intention in ("flirt",) and rng.random() < 0.3:
+    if t & EMBARRASSABLE and (intention in ("flirt",) or builds(listener, "embarrassed", 0.4)):
         return "embarrassing", None
-    if t & GOES_ALONG and rng.random() < 0.6:
+    if t & GOES_ALONG:
         return "goes_along", None
     if t & IMPATIENT:
         return "frustrated", None

@@ -22,6 +22,7 @@ excuses.py::_handle_caught_lying rather than duplicated here.
 """
 
 import random
+from systems.build_up import leans
 
 AWAY_THRESHOLD = 0.35          # a day mostly spent away from home
 NOTICE_DAYS = 4
@@ -189,7 +190,7 @@ def _judge_believability(observer, subject, excuse_result, world):
     trust = observer.get("relationships", {}).get(subject["id"], {}).get("trust", 0)
     base += max(-0.15, min(0.15, trust / 400.0))
 
-    return random.random() < max(0.05, min(0.95, base))
+    return leans(max(0.05, min(0.95, base)))
 
 
 def _has_corroborator(observer, subject, world):

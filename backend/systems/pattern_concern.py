@@ -27,7 +27,7 @@ What follows, per observer and subject (state in observer["_pattern_concern"][id
 If the pattern stops (a couple of sightings of something else), the worry lapses.
 """
 
-import random
+from systems.build_up import builds
 
 NOTED_LOG_SIZE = 5
 LAPSE_AFTER_NORMAL_SIGHTINGS = 2
@@ -199,7 +199,7 @@ def on_speech(speaker, listener, world):
         remove_intention(speaker, "suggest_doctor")
         listener["_concern_raised"] = {"by": speaker["id"], "name": speaker.get("name", "someone"),
                                        "activity": state["activity"], "tick": tick, "doctor": True}
-        if random.random() < _persuasion_chance(speaker, listener):
+        if builds(listener, "talked_into:doctor", _persuasion_chance(speaker, listener)):
             state["stage"] = "urged"
             _send_to_doctor(listener, speaker, world)
 

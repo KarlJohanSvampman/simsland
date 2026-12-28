@@ -37,6 +37,7 @@ import random
 import uuid
 
 from systems.grievances import add_grievance
+from systems.build_up import leans
 
 # ── Thresholds ────────────────────────────────────────────────────────────
 RIVAL_THRESHOLD      = 30    # attraction score (0-100) above which woman is a competitor
@@ -194,7 +195,7 @@ def _escalate_rivalry(rival, revealer, man, world):
     fight_chance += envy_sens * 0.15
     fight_chance = min(0.75, fight_chance)
 
-    if random.random() > fight_chance:
+    if not leans(fight_chance + float(rival.get("stress") or 0) / 400):
         return   # stays verbal
 
     # Physical fight — determine winner

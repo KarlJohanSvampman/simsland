@@ -23,7 +23,7 @@ category intentions (apologize, inquire_about_contract, ...) already
 work.
 """
 
-import random
+from systems.build_up import builds
 
 HIGH_HOME_THRESHOLD = 0.85   # a "mostly stayed home" day
 
@@ -142,7 +142,7 @@ def _escalate_concern(observer, subject, world, days_persisted):
         "persuasion_chance": round(chance, 3),
     })
 
-    if random.random() < chance:
+    if builds(subject, f"talked_into:{state['stage']}", chance):          # each try adds up
         _apply_successful_push(subject, state["stage"], world)
 
 

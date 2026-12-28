@@ -15,6 +15,7 @@ LATEST_END -- a one-off (systems/dated_plans.py), never more than one a day. The
 import random
 
 from systems import dated_plans as DP
+from systems.build_up import builds
 
 EARLIEST = 17 * 60
 MIN_MINUTES, MAX_MINUTES = 60, 120
@@ -62,7 +63,7 @@ def maybe_plan(c, world, reason, rnd=random):
         if age is not None and age < 16:
             return None
         chance, activity, label = wfh_chance(c), "work_from_home", "Work from home"
-    if rnd.random() >= chance:
+    if not builds(c, "takes_work_home", chance):
         return None
     minutes = rnd.choice(range(MIN_MINUTES, MAX_MINUTES + 1, 15))
     earliest = max(EARLIEST, DP.now_minutes(world) + 30)

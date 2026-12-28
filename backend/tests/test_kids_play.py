@@ -44,7 +44,7 @@ def intention(c):
 
 
 random.seed(1)
-kp.PLAY_CHANCE = 1.0
+kp.PLAY_CHANCE = 2.0
 
 # ---- the basic urge ----------------------------------------------------------------------------------------------------------
 lia, mo = kid("lia", 7, "h1"), kid("mo", 8, "h2")
@@ -128,7 +128,7 @@ check("and when they are busy, the next friend", intention(a)["target_id"] == "b
 kp.PLAY_CHANCE = 0.0
 a, b, w = fresh()
 check("the urge doesn't come to every child at every check", not wants(a, b, w))
-kp.PLAY_CHANCE = 1.0
+kp.PLAY_CHANCE = 2.0
 
 print()
 print("FAILED: " + ", ".join(failures) if failures else "ALL OK")

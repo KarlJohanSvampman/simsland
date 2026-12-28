@@ -4,6 +4,7 @@ from core.event_bus import emit
 from core.tick_schedule import TICK_RATE_SECONDS
 from systems import lateness
 from systems.offgrid_narrative import request_offgrid_summary, roll_normalcy, _find_trip_cover_lie
+from systems.build_up import builds, taste
 
 # Every send_offgrid()/_send_offgrid_immediate() "duration" argument across
 # the codebase (maybe_go_offgrid, law.py's jail sentences, emergency.py's
@@ -507,7 +508,8 @@ def _private_story(c, world, reason):
         if tag not in traits:
             continue
         prob = 0.45 if tag in ("heavy_drinker", "drug_user") else 0.30
-        if random.random() > prob:
+        prob *= 0.5 + float(c.get("stress") or 0) / 80           # more on a bad day
+        if not builds(c, f"vice:{activity}", prob):
             continue
         if not _would_fear_discovery(c, world, activity, desc):
             continue
@@ -520,7 +522,7 @@ def _private_story(c, world, reason):
 
     # 2. Reason-contextual events — situational temptations based on trip type
     for (activity, desc, fear_tag, base_prob) in _REASON_VICE_CHANCE.get(reason, []):
-        if random.random() > base_prob:
+        if not builds(c, f"tempted:{activity}", base_prob * (0.5 + float(c.get("stress") or 0) / 80)):
             continue
         if not _would_fear_discovery(c, world, activity, desc):
             continue
@@ -543,7 +545,7 @@ def _private_story(c, world, reason):
         target = world.get("characters", {}).get(target_id)
         if not target:
             continue
-        if random.random() > 0.35:
+        if not builds(c, f"meets:{target_id}", 0.35):
             continue
         events.append({
             "activity":    "secret_meeting",
@@ -556,7 +558,7 @@ def _private_story(c, world, reason):
         break  # one secret meeting per outing
 
     # 4. Forbidden venue visit
-    if reason in ("leisure", "outing") and random.random() < 0.15:
+    if reason in ("leisure", "outing") and builds(c, "goes_where_not_allowed", 0.15 * (2 if traits & {"rebellious", "reckless", "defiant"} else 0.5)):
         for loc_type in c.get("disliked_location_types", []):
             if loc_type in ("bar", "club", "casino"):
                 if not any(e["fear_tag"] in ("partying", "drinking") for e in events):
@@ -864,8 +866,9 @@ def _send_errand(c, world, reason, minutes):
     then swung by a cafe" as one continuous trip instead of two separate
     round trips home in between."""
     stops = [(reason, minutes)]
-    if random.random() < 0.25:
-        extra = random.choice([r for r in _ERRAND_CHAIN_POOL if r != reason])
+    from systems.lt_needs import bored
+    if builds(c, "one_more_stop", 0.5 * bored(c)):
+        extra = taste(c, f"stop:{len(c.get('memories') or [])}", [r for r in _ERRAND_CHAIN_POOL if r != reason])
         stops.append((extra, random.randint(20, 45)))
     send_offgrid_chain(c, world, stops)
 
@@ -1449,7 +1452,6 @@ def _story(c, world, reason):
     }
 
 
-_RETURN_MODE_WEIGHTS = {"bus": 0.65, "taxi": 0.20, "friend": 0.15}
 
 
 def _has_available_ride_contact(c, world):
@@ -1486,18 +1488,12 @@ def _resolve_return_mode(c, world):
     if key in cache:
         return cache[key]
 
-    weights = dict(_RETURN_MODE_WEIGHTS)
-    if not _has_available_ride_contact(c, world):
-        weights["friend"] = 0.0
-    total = sum(weights.values()) or 1.0
-    roll = random.random() * total
-    upto = 0.0
-    mode = "bus"
-    for m, w in weights.items():
-        upto += w
-        if roll <= upto:
-            mode = m
-            break
+    # worn out, late or in bad weather: a taxi for those who can afford it, a friend's car for the others; otherwise the bus
+    hour = (world.get("calendar") or {}).get("hour") or 12
+    outside = str((world.get("weather") or {}).get("condition") or "")
+    hard = ((c.get("body") or {}).get("fatigue") or 0) >= 70 or hour >= 22 or hour < 5 or outside in ("rain", "heavy_rain", "storm", "snow", "blizzard")
+    rich = float(((world.get("households") or {}).get(household_id) or {}).get("wealth") or 0) >= 2000
+    mode = "bus" if not hard else "taxi" if rich else "friend" if _has_available_ride_contact(c, world) else "bus"
 
     cache[key] = mode
     return mode
@@ -1542,7 +1538,7 @@ def _return_via_friend(c, world):
 
     rel = contact.get("relationships", {}).get(c["id"], {})
     willingness = rel.get("friendship", 0) / 100.0 * 0.7 + rel.get("trust", 0) / 100.0 * 0.3
-    if random.random() >= max(0.15, min(0.95, willingness)):
+    if willingness < 0.3:
         return False
 
     from systems.rideshare import request_pickup

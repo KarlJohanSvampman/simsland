@@ -84,7 +84,7 @@ def test_style_from_traits():
     assert M.style(_c("l", traits=["impatient"]), s, W)[0] == "frustrated"
     assert M.style(_c("l", traits=["patient"]), s, W)[0] == "patient"
     assert M.style(_c("l"), s, W)[0] == "asks_again"
-    assert M.style(_c("l", traits=["judgmental"]), s, W, rng=random.Random(1))[0] == "prejudice"
+    assert M.style(dict(_c("l", traits=["judgmental"]), _building={"prejudice": 0.5}), s, W)[0] == "prejudice"
 
 
 def test_plan_parse_and_record(monkeypatch):

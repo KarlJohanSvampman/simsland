@@ -22,11 +22,11 @@ Later phases: the weekly review and honest talk, the model-written encounter, je
 """
 
 from systems.states import mind
-import random
 import re
 import uuid
 
 from core import scheduler as _scheduler
+from systems.build_up import builds, leans
 
 OWNER = "romances"
 SWEEP_S = 30
@@ -490,10 +490,9 @@ def _reason(world, r, c, o, initiator, place):
     recent_fight = any(s["kind"] == "big_fight" and _tick(world) - (s.get("tick") or 0) < 12 * 3600 for s in r["story"])
     if r.get("cheats_on") or (r["stage"] == "exploratory" and _tick(world) - r["created_tick"] < DAY and
                               (c.get("intoxication", 0) or 0) > 0.4):
-        return "lapse" if (c.get("intoxication", 0) or 0) > 0.3 or r.get("cheats_on") and random.random() < 0.3 else "thrill"
+        return "lapse" if (c.get("intoxication", 0) or 0) > 0.3 else "thrill"
     if place and place not in ("bedroom", "bed", "somewhere", "master_bedroom", "guest_bedroom"):
-        if random.random() < 0.6:                         # the kitchen counter, the garden...
-            return "thrill"
+        return "thrill"                                   # the kitchen counter, the garden...
     if recent_fight:
         return "making_up"
     if c["id"] != initiator and t < 0.35:
@@ -561,11 +560,11 @@ def protection_for(world, r, a, b):
     drunk = max(float((a.get("intoxication_state") or {}).get("alcohol_level", 0) or 0),
                 float((b.get("intoxication_state") or {}).get("alcohol_level", 0) or 0))
     p -= 0.4 * drunk
-    if r["stage"] in ("committed", "engaged", "married") and cautious and random.random() < 0.5:
+    if r["stage"] in ("committed", "engaged", "married") and cautious:
         r.setdefault("protection_methods", []).append("pill")      # a steady couple settles on the pill
         log(world, r, "they use the pill now")
         return "pill"
-    return "condom" if random.random() < max(0.05, min(0.95, p)) else "none"
+    return "condom" if leans(p) else "none"
 
 
 def current_protection(world, x, y):
@@ -639,7 +638,7 @@ def record_occasion(world, sess, aborted=False):
         side["contentment"]["sex"] = round(_clamp(0.7 * side["contentment"]["sex"] + 0.3 * side["fulfilment"]), 2)
         if occ["tenderness"] >= 7:
             side["contentment"]["affection"] = _clamp(side["contentment"]["affection"] + 0.2)
-    if not aborted and min(occ["satisfaction"].values()) >= 8.5 and random.random() < 0.3:
+    if not aborted and min(occ["satisfaction"].values()) >= 9 and builds(r, "memorable", 0.5):
         story(world, r, "memorable", f"A night to remember ({place.replace('_', ' ')}).", once=False)
     log(world, r, f"slept together: {pace}, {minutes} min, {place}; "
                   + "; ".join(f"{_first(world, x)} {occ['reasons'][x]} {occ['satisfaction'][x]:.0f}/10" for x in ids))
@@ -656,7 +655,7 @@ def _satisfaction(occ, cid, oid):
             "to_please": 6.0, "making_up": 5 + 0.3 * occ["tenderness"] + (1 if fin else 0),
             "celebration": 6 + (2 if fin else 0), "thrill": 6 + min(2, occ["kinkiness"]) + (1 if fin else 0),
             "lapse": 4 + (2 if fin else 0), "duty": 3.0}.get(reason, 5.0)
-    return round(_clamp(base + random.uniform(-0.8, 0.8)), 1)
+    return round(_clamp(base), 1)
 
 
 def note_refusal(world, asker, refuser):

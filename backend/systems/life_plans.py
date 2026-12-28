@@ -33,6 +33,7 @@ user, 2026-12-28: "not exactly meant to happen within at least 4 months ... only
 import random
 
 from core import scheduler as _scheduler
+from systems.build_up import builds
 
 OWNER = "life_plans"
 STAGES = ("idea", "researching", "estimated", "proposed", "funding", "ready", "underway", "done", "dropped")
@@ -245,8 +246,9 @@ def start_research(c, world, text="", plan=None):
 def _car_or_electric(c, world):
     """An electric one, sooner when it is made cheaper and they are for that."""
     from systems.policies import cost_factor, view
-    chance = 0.15 + (0.25 if cost_factor(world, "vehicle_tax_electric") < 1 else 0) + max(-0.15, view(c, world, "electric_car_subsidy") / 300)
-    return "electric" if random.random() < chance else "car"
+    from systems.politics_personal import active as leans_to
+    for_it = view(c, world, "electric_car_subsidy") + (15 if cost_factor(world, "vehicle_tax_electric") < 1 else 0) + (15 if leans_to(c, world) == "progressive" else 0)
+    return "electric" if for_it >= 40 else "car"
 
 
 def _price(line, quality, det):
@@ -633,7 +635,8 @@ def day(h, world, rng=None):
     check_funding(world, h)
     if str(cal.get("weekday", "")).lower() == "monday":
         _business_week(world, h)
-        if not active(h) and rng.random() < IDEA_CHANCE_PER_WEEK:
+        want = max([x[0] for x in wishes(world, h)] or [0])
+        if not active(h) and (want >= 0.7 or builds(h, "an_idea", want / 4)):
             _seed_idea(world, h, rng)
 
 
@@ -670,29 +673,42 @@ def _business_week(world, h):
 
 def _seed_idea(world, h, rng):
     """Now and then a household without plans gets an idea from one of its adults, fitting their situation."""
-    hb = _hb()
-    ads = hb.adults(world, h)
-    if not ads:
+    got = wishes(world, h)
+    if not got:
         return None
-    c = rng.choice(ads)
-    traits = set(c.get("traits") or [])
-    teens = hb.teens(world, h)
-    vehicles = [p for p in world.get("props") or [] if (p.get("vehicle") or p.get("category") == "vehicle")
-                and p.get("owner_household_id") == h.get("id")]
-    if teens and any(hb._age(t) >= 16 for t in teens):
-        t = max(teens, key=hb._age)
-        return raise_plan(c, world, f"college for {t.get('name')}", key="education",
-                          details={"for_id": t["id"]}, title=f"College for {t.get('name', '').split()[0]}")
+    _, c, args, kw = max(got, key=lambda x: x[0])
+    return raise_plan(c, world, *args, **kw)
+
+
+def wishes(world, h):
+    """[(how much, who, ...)] what the grown-ups of a household have reason to want: beds and room, a child who is of age, getting
+    to work, what they miss, what they dream of."""
     from systems.housing import home_to_move_to
-    if (h.get("beds_short") or float(h.get("housing_stress") or 0) > 0.6) and home_to_move_to(world, h):
-        return raise_plan(c, world, "move to a new house", key="move", title="Move house")
-    if len(vehicles) < len(ads) and rng.random() < 0.4:
-        return raise_plan(c, world, "a second car", key="vehicle", details={"variant": "car"}, title="A second car")
-    if traits & {"adventurous", "outdoorsy", "active"} and rng.random() < 0.5:
-        return raise_plan(c, world, "a camping trip", key="camping", title="A camping trip")
-    if traits & {"ambitious", "entrepreneurial"} and rng.random() < 0.4:
-        return raise_plan(c, world, "open a small business", key="business", title="Open a small business")
-    return raise_plan(c, world, "a week's vacation", key="vacation", title="A week's vacation")
+    hb = _hb()
+    ads, out = hb.adults(world, h), []
+    if not ads:
+        return out
+    miss = lambda c, *ks: max([float(((c.get("lt_needs") or {}).get(k) or {}).get("frustration") or 0) for k in ks])      # noqa: E731
+    worn = lambda c: float(c.get("stress") or 0) / 100                                                                  # noqa: E731
+    grown = [t for t in hb.teens(world, h) if hb._age(t) >= 16]
+    if grown:
+        t = max(grown, key=hb._age)
+        out.append((1.0, max(ads, key=hb._age), (f"college for {t.get('name')}",), dict(key="education", details={"for_id": t["id"]}, title=f"College for {t.get('name', '').split()[0]}")))
+    short = 1.0 if h.get("beds_short") else float(h.get("housing_stress") or 0)
+    if short > 0.6 and home_to_move_to(world, h):
+        out.append((short, max(ads, key=worn), ("move to a new house",), dict(key="move", title="Move house")))
+    vehicles = [p for p in world.get("props") or [] if (p.get("vehicle") or p.get("category") == "vehicle") and p.get("owner_household_id") == h.get("id")]
+    working = [c for c in ads if c.get("employed")]
+    if working and len(vehicles) < len(working):
+        out.append((0.45 + 0.15 * (len(working) - len(vehicles)), working[-1], ("a second car",), dict(key="vehicle", details={"variant": _car_or_electric(working[-1], world)}, title="A second car")))
+    for c in ads:
+        traits = set(c.get("traits") or []) | set(c.get("personality_traits") or [])
+        out.append((0.5 * worn(c) + 0.5 * miss(c, "play", "solitude"), c, ("a week's vacation",), dict(key="vacation", title="A week's vacation")))
+        if traits & {"adventurous", "outdoorsy", "active"}:
+            out.append((0.25 + 0.6 * miss(c, "nature", "adventure"), c, ("a camping trip",), dict(key="camping", title="A camping trip")))
+        if traits & {"ambitious", "entrepreneurial", "career_ambitious"}:
+            out.append((0.3 + 0.3 * miss(c, "purpose", "learning") + (0.2 if not c.get("employed") else 0), c, ("open a small business",), dict(key="business", title="Open a small business")))
+    return out
 
 
 # ── the prompt ───────────────────────────────────────────────────────────────────────────────────────────────────────

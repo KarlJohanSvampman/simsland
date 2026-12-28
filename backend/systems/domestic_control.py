@@ -33,6 +33,7 @@ Called from sim_loop on a medium cadence (every ~20 ticks).
 import random
 
 from systems.grievances import add_grievance
+from systems.build_up import builds, leans
 
 # ── Constants ──────────────────────────────────────────────────────────────
 NEGGING_CHANCE_PER_TICK     = 0.04   # per medium tick, if conditions met
@@ -108,7 +109,7 @@ def get_domestic_target(abuser, chars):
 
     intimate_bias = 0.80 if "domestic_abuser" in traits else 0.50
 
-    if random.random() > intimate_bias:
+    if not builds(abuser, "takes_it_out_on_partner", intimate_bias):
         return None   # sometimes directs at general target
 
     partners = _find_intimate_partners(abuser, chars)
@@ -141,16 +142,17 @@ def _apply_control_tactics(abuser, partner, control_score, world):
     rel_p_to_a = partner.get("relationships", {}).setdefault(aid, {})
 
     # ── Negging ──────────────────────────────────────────────────────────
-    if random.random() < NEGGING_CHANCE_PER_TICK * control_score:
+    worked_up = 0.4 + float(abuser.get("stress") or 0) / 60
+    if builds(abuser, f"negging:{pid}", NEGGING_CHANCE_PER_TICK * control_score * worked_up):
         _apply_negging(abuser, partner, rel_p_to_a, world)
 
     # ── Shame / secret threats ───────────────────────────────────────────
     known_secrets = _get_known_secrets(abuser, partner)
-    if known_secrets and random.random() < SHAME_THREAT_CHANCE * control_score:
+    if known_secrets and builds(abuser, f"threat:{pid}", SHAME_THREAT_CHANCE * control_score * worked_up):
         _apply_shame_threat(abuser, partner, known_secrets[0], rel_p_to_a, world)
 
     # ── Isolation pressure ───────────────────────────────────────────────
-    if random.random() < 0.02 * control_score:
+    if builds(abuser, f"isolates:{pid}", 0.02 * control_score * worked_up):
         _apply_isolation_pressure(abuser, partner, world)
 
     # ── Dependency increase (trauma bonding) ────────────────────────────
@@ -428,7 +430,7 @@ def on_abuse_revealed(abuser_id, victim_id, world):
             if victim_present:
                 fear = victim.get("relationships", {}).get(abuser_id, {}).get("fear", 0)
                 plea_strength = 0.3 + (fear / 150.0)
-                if random.random() < plea_strength:
+                if leans(plea_strength):
                     suppressed = True
                     try:
                         from systems.incidental_speech import fire_incidental
@@ -530,7 +532,7 @@ def check_victim_revenge(victim, world):
     # ── Path 1: Direct violence (impulse-driven) ────────────────────────
     # Low self-control + high anger = snap attack when abuser is vulnerable
     if sc < 0.30 and anger_p > 0.65:
-        if random.random() < (anger_p - 0.50) * 1.5:
+        if builds(victim, "snaps", (anger_p - 0.50) * 1.5):
             _execute_direct_attack(victim, abuser, world)
             return
 
@@ -798,7 +800,7 @@ def on_abuse_revealed(abuser_id, victim_id, world):
     if abuser:
         concealment = _compute_authority_concealment(abuser)
         # Concealment suppresses revelation entirely some fraction of the time
-        if random.random() < concealment * 0.6:
+        if leans(concealment * 0.9):
             # Covered up — victim may face retaliation instead
             victim = chars.get(victim_id)
             if victim:
@@ -852,7 +854,7 @@ def quid_pro_quo_for(c, world):
             continue
         target = chars[oid]
         if _is_professionally_dependent(target, c, chars):
-            if random.random() < QP_BASE_CHANCE:
+            if builds(c, f"leans_on:{oid}", QP_BASE_CHANCE):
                 _apply_qp_pressure(c, target, world)
 
 
@@ -895,7 +897,7 @@ def _apply_qp_pressure(gatekeeper, target, world):
     compliance_p = (career_drive * 0.4 + desperation * 0.4 - self_respect * 0.3 + 0.1)
     compliance_p = max(0.05, min(0.85, compliance_p))
 
-    complies = random.random() < compliance_p
+    complies = leans(compliance_p + 0.15)
 
     if complies:
         # Target gets career benefit but psychological harm
@@ -936,7 +938,7 @@ def _apply_qp_pressure(gatekeeper, target, world):
 
         # May gossip / report — higher chance when self-confidence is higher
         gossip_p = target.get("self_confidence", 0.60) * 0.50
-        if random.random() < gossip_p:
+        if leans(gossip_p + 0.1):
             try:
                 from core.event_bus import emit
                 emit("social_transgression_gossip", {
@@ -1041,23 +1043,24 @@ def _apply_emotional_control_tactics(controller, partner, control_score, world):
     c_traits = set(controller.get("traits", []) + controller.get("personality_traits", []))
 
     # ── Emasculation / ridicule ───────────────────────────────────────────
-    if random.random() < 0.06 * control_score:
+    worked_up = 0.4 + float(controller.get("stress") or 0) / 60
+    if builds(controller, f"ridicules:{pid}", 0.06 * control_score * worked_up):
         _apply_emasculation(controller, partner, rel_p_to_c, world)
 
     # ── Wardrobe control ─────────────────────────────────────────────────
-    if random.random() < 0.03 * control_score:
+    if builds(controller, f"wardrobe:{pid}", 0.03 * control_score * worked_up):
         _apply_wardrobe_control(controller, partner, world)
 
     # ── Abandonment threat ───────────────────────────────────────────────
-    if random.random() < 0.04 * control_score:
+    if builds(controller, f"control4:{pid}", 0.04 * control_score * worked_up):
         _apply_abandonment_threat(controller, partner, rel_p_to_c, world)
 
     # ── Custody threat (if children in household) ─────────────────────────
-    if random.random() < 0.03 * control_score:
+    if builds(controller, f"control3:{pid}", 0.03 * control_score * worked_up):
         _apply_custody_threat(controller, partner, rel_p_to_c, world)
 
     # ── Affair humiliation (low probability, high impact) ────────────────
-    if random.random() < 0.008 * control_score:
+    if builds(controller, f"control8:{pid}", 0.008 * control_score * worked_up):
         _apply_affair_humiliation(controller, partner, world)
 
     # ── Sexual dominance conditioning ────────────────────────────────────
@@ -1310,7 +1313,7 @@ def _maintain_financial_dominance(controller, chars, world):
                 1.0, controller.get("_career_ambition_boost", 0) + 0.05
             )
         # Flag partner's promotions as "blocked" if controller is sabotaging
-        if random.random() < 0.05:
+        if builds(controller, f"holds_back:{pid}", 0.05):
             partner["_promotion_suppressed"] = True
 
 

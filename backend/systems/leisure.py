@@ -35,6 +35,7 @@ import uuid
 from core import scheduler as _scheduler
 from systems import dated_plans as DP
 from systems import offgrid_roster as R
+from systems.build_up import builds
 
 OWNER = "leisure"
 CHILD_JOIN = (0.65, 0.30)          # chance of a first, then a second activity (ages 5-17)
@@ -453,7 +454,7 @@ def invite(performer, world, ev, rnd=random):
         with_adult = any(a in ev["audience"] for a in [x["id"] for x in _household_adults(world, o)]) if minor else True
         free = _fits(o, world, ev["date"], start - travel, end + travel)
         pname = (performer.get("name") or performer["id"]).split(" ")[0]
-        if free and with_adult and rnd.random() < chance:
+        if free and with_adult and builds(o, f"watches:{performer['id']}", chance):
             ev["audience"].append(o["id"])
             DP.add(o, world, {"date": ev["date"], "start": DP.hhmm(start - travel), "end": DP.hhmm(end + travel),
                               "activity": "attend_event", "label": f"Watch {pname}: {ev['title']}", "source": "leisure",

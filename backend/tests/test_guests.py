@@ -95,20 +95,20 @@ check("'you don't have to leave' isn't asking him to go", r["guest_visit"]["stat
 
 # ---- asked to leave: an agreeable guest goes home --------------------------------------------------------------------
 random.seed(1)
-_orig = random.random
-random.random = lambda: 0.0                                  # always does as asked
+_orig = guests._compliance
+guests._compliance = lambda *a, **k: 1.0                                  # always does as asked
 guests.on_line(w, conv("joseph", "robert"), "joseph", "Robert, I'd like you to leave now, please.")
 check("'I'd like you to leave' from someone who lives there: asked to leave", r["guest_visit"]["status"] == "asked_to_leave")
 check("... and he remembers being asked", mems(r, "asked me to leave"))
 step(w, guests.DEPART_DELAY_TICKS + 1)
 check("... a moment later he sets off home", r.get("travel_state") in TRAVEL_WALKING_STATES, str(r.get("travel_state")))
 check("... saying so", "head home" in said(r), said(r))
-random.random = _orig
+guests._compliance = _orig
 
 # ---- asked to leave and won't: it escalates, all the way to the police ---------------------------------------------
 w, j = setup()
 r = visit(w, "robert")
-random.random = lambda: 0.999                               # never does as asked
+guests._compliance = lambda *a, **k: 0.0                               # never does as asked
 guests.on_line(w, conv("joseph", "robert"), "joseph", "Get out of my house!")
 check("'get out of my house': asked to leave", r["guest_visit"]["status"] == "asked_to_leave")
 check("... he's woken, told the host wants him gone", (r["cognition"] or {}).get("wake_reason") == "asked_to_leave")
@@ -129,7 +129,7 @@ step(w, 121)
 check("the police come and escort him out: walking home", r.get("travel_state") in TRAVEL_WALKING_STATES)
 check("... with a warning on his record", (r.get("legal") or {}).get("warnings"))
 check("... and he remembers it", mems(r, "police", "escorted"))
-random.random = _orig
+guests._compliance = _orig
 
 # ---- coming straight back after being sent away isn't welcome --------------------------------------------------------
 r.update(travel_state=None, x=60, y=8, building_id="starter_house_2")
@@ -144,21 +144,21 @@ w, j = setup()
 w["characters"]["robert"]["_let_in"] = {"household_id": "lind", "tick": w["tick"]}
 r = visit(w, "robert")
 check("let in at the door: welcome", r["guest_visit"]["status"] == "welcome" and r["guest_visit"]["how"] == "let in at the door")
-random.random = lambda: 0.0
+guests._compliance = lambda *a, **k: 1.0
 step(w, guests.WELCOME_TICKS["other"] + 2)
 check("after an hour the host says it's time to go", "time to head home" in said(j) or "another time" in said(j), said(j))
 step(w, guests.DEPART_DELAY_TICKS + 1)
 check("... and he goes", r["guest_visit"]["status"] == "asked_to_leave" and r.get("travel_state") in TRAVEL_WALKING_STATES)
-random.random = _orig
+guests._compliance = _orig
 
 # ---- a child guest goes home for dinner -------------------------------------------------------------------------------
 w, j = setup(minute=17 * 60 + 50)
-random.random = lambda: 0.0
+guests._compliance = lambda *a, **k: 1.0
 s = visit(w, "susan")
 step(w, 10 * 60 + guests.DEPART_DELAY_TICKS + 2)
 check("a child visiting before dinner is sent home at 18:00", "dinner time" in said(j), said(j))
 check("... and goes", s.get("travel_state") in TRAVEL_WALKING_STATES, str(s.get("travel_state")))
-random.random = _orig
+guests._compliance = _orig
 
 # ---- everyone who lives there goes to bed: guests leave ---------------------------------------------------------------
 w, j = setup()
@@ -179,13 +179,13 @@ check("Robert saying 'I should get going': he goes", r.get("travel_state") in TR
 # ---- a child who won't leave: the parents are called --------------------------------------------------------------------
 w, j = setup()
 k = visit(w, "kathleen")
-random.random = lambda: 0.999
+guests._compliance = lambda *a, **k: 0.0
 guests.on_line(w, conv("joseph", "kathleen"), "joseph", "Kathleen, you need to go home now.")
 step(w, 3 * (guests.ESCALATE_TICKS + 1))
 check("a child who won't go: her parents get a call", mems(w["characters"]["robert"], "called", "Kathleen"))
 check("... and she's sent home", k.get("travel_state") in TRAVEL_WALKING_STATES)
 check("... no police for a child", not w.get("calls"))
-random.random = _orig
+guests._compliance = _orig
 
 print()
 if failures:

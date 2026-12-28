@@ -34,7 +34,8 @@ def test_left_lying_is_an_item_and_dirties_the_room():
     class R:
         def __init__(self, v): self.v = v
         def random(self): return self.v
-    item = L.on_consumed(k, w, {"template_id": "can_of_soda"}, rng=R(0.5))   # a messy kid (0.7): left lying
+    assert L.on_consumed(k, w, {"template_id": "can_of_soda"}) is None
+    item = L.on_consumed(k, w, {"template_id": "can_of_soda"})   # a messy kid (0.7): the second one is left lying
     assert item and item["id"] in w["placed_items"] and item["object_type"] == "litter_can" and item["left_by"] == "char_k"
     assert L.cleanliness_penalty(w, "h3:kitchen") == L.LITTER_COST
     tidy = dict(a, traits=["organized"])                               # 0.08: put away

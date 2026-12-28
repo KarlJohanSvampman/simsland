@@ -133,7 +133,8 @@ dan = P("dan")
 pam["relationships"]["dan"] = {"is_partner": True}
 w = W(pam, dan)
 random.seed(5)
-outs = [PD.decide(w, P("x", household_id="none"), {"type": "computer_order_item", "template_id": "ring"}) for _ in range(200)]
+undecided = P("x", household_id="none")
+outs = [PD.decide(w, undecided, {"type": "computer_order_item", "template_id": "ring"}) for _ in range(200)]
 assert 0.05 < outs.count("skip") / 200 < 0.3 and "hold" not in outs        # nobody to ask: go or skip
 PD.SKIP = 0.0
 PD.CONSULT = 1.0

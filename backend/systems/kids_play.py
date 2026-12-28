@@ -9,9 +9,10 @@ forced. The same friend isn't suggested again for PLAY_COOLDOWN ticks (`c["_play
 dropped once it has lapsed.
 """
 
-import random
 
 from systems.neighbours import _is_person, _friends, KID_AGES
+from systems.build_up import builds
+from systems.lt_needs import bored
 
 HOUR = 3600
 PLAY_COOLDOWN = 3 * HOUR
@@ -163,7 +164,7 @@ def play_urge_for(c, world):
     from brain.intentions import add_intention
     tick = world.get("tick", 0)
     friend = want_to_play(world, c)
-    if friend is None or random.random() >= PLAY_CHANCE:
+    if friend is None or not builds(c, "wants_to_play", PLAY_CHANCE * (0.6 + bored(c))):
         return
     c.setdefault("_play_log", {})[friend["id"]] = tick
     add_intention(c, {

@@ -148,7 +148,7 @@ def perform_redecoration(c, world):
         and not prop_templates.get(p.get("template"), {}).get("wall_mounted")
     ]
 
-    if candidates and random.random() < 0.5:
+    if candidates:
         prop = random.choice(candidates)
         spot = find_clear_tile_near(world, defs, building_id, prop["template"], prop["x"], prop["y"])
         if spot:

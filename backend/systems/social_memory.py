@@ -21,8 +21,8 @@ existing one, since other systems already read it for other purposes.
 """
 
 from systems.states import mind
-import random
 import re
+from systems.build_up import builds
 
 MEMORY_RECALL_LIMIT = 6
 # world["tick"] advances by exactly 1 per nominal game-second (see
@@ -45,10 +45,10 @@ _STUBBORN_TRAITS = {"stubborn", "impatient"}
 def _wants_to_apologize(c):
     tr = set(c.get("traits", [])) | set(c.get("personality_traits", []))
     if tr & _APOLOGY_LEANING_TRAITS:
-        return random.random() < 0.7
+        return True
     if tr & _STUBBORN_TRAITS:
-        return random.random() < 0.2
-    return random.random() < 0.45
+        return builds(c, "apologizes", 0.2)
+    return builds(c, "apologizes", 0.45)
 
 
 def _fade_text(text, days_old):

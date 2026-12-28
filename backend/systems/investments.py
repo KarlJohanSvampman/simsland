@@ -9,12 +9,12 @@ Portfolio structure on character:
   c["last_stock_check"] = 0                   # world tick of last check
 """
 
-import random
 from systems.stock_market import (
     get_stock_price,
     get_stock_change,
 )
 from systems.company_valuation import INDUSTRY_NEWS_TAGS
+from systems.build_up import builds, taste
 
 # =========================================================
 # CONFIG
@@ -226,9 +226,8 @@ def _discover_stocks_from_news(c, world):
                 ticker for ticker, s in stocks.items()
                 if s.get("sector") == sector and ticker not in watched
             ]
-            if candidates and random.random() < 0.25:
-                pick = random.choice(candidates)
-                watched.append(pick)
+            if candidates and builds(c, f"heard_of:{sector}", 0.25):
+                watched.append(taste(c, sector, candidates))
                 if len(watched) > MAX_WATCHED:
                     watched.pop(0)
 
@@ -267,7 +266,16 @@ def _news_hit_portfolio(c, world):
 # SELL DECISIONS
 # =========================================================
 
+def _nerve(c):
+    """-2..2: careful and nervous, or bold and greedy."""
+    from systems.states import now
+    t = now(c)
+    return max(-2, min(2, len(t & {"reckless", "impulsive", "greedy", "ambitious", "adventurous", "gambler", "confident", "optimistic"})
+                       - len(t & {"cautious", "anxious", "neurotic", "frugal", "thrifty", "pessimistic", "practical", "disciplined"})))
+
+
 def _consider_selling(c, world):
+    nerve = _nerve(c)
     portfolio = c.get("portfolio", {})
     to_sell = []
 
@@ -276,16 +284,16 @@ def _consider_selling(c, world):
         change = get_stock_change(world, ticker)
 
         # Take-profit
-        if pct >= TAKE_PROFIT_THRESHOLD and random.random() < 0.6:
+        if pct >= TAKE_PROFIT_THRESHOLD * (1 + 0.4 * nerve):
             to_sell.append((ticker, None, "take_profit"))
         # Stop-loss
-        elif pct <= STOP_LOSS_THRESHOLD and random.random() < 0.7:
+        elif pct <= STOP_LOSS_THRESHOLD * (1 + 0.3 * nerve):
             to_sell.append((ticker, None, "stop_loss"))
         # Panic sell on big single-tick drop
-        elif change <= -5.0 and random.random() < 0.5:
+        elif change <= -5.0 and nerve < 0:
             to_sell.append((ticker, None, "panic"))
         # Partial profit-taking
-        elif pct >= 0.12 and random.random() < 0.25:
+        elif pct >= 0.12 and nerve <= -1:
             partial = max(1, pos["shares"] // 2)
             to_sell.append((ticker, partial, "partial_profit"))
 
@@ -309,7 +317,8 @@ def _consider_buying(c, world):
     from systems.stock_market import top_movers
     movers = [m["ticker"] for m in top_movers(world, 5)]
     candidates = list(set(watched + movers))
-    random.shuffle(candidates)
+    nerve = _nerve(c)
+    candidates.sort(key=lambda t: -(world.get("stocks", {}).get(t) or {}).get("change_pct", 0))
 
     for ticker in candidates[:3]:
         stock = world.get("stocks", {}).get(ticker)
@@ -322,15 +331,15 @@ def _consider_buying(c, world):
 
         # Buy if trending up or we already hold it and it dipped slightly
         held = ticker in c.get("portfolio", {})
-        if change > 1.5 and random.random() < 0.4:
-            buy_stock(c, world, ticker, budget * random.uniform(0.4, 1.0))
+        if change > 1.5 - 0.5 * nerve and nerve >= 0:
+            buy_stock(c, world, ticker, budget * (0.6 + 0.2 * nerve))
             break
-        elif held and -3 < change < 0 and random.random() < 0.3:
+        elif held and -3 < change < 0 and nerve > 0:
             # Buy the dip
-            buy_stock(c, world, ticker, budget * random.uniform(0.3, 0.6))
+            buy_stock(c, world, ticker, budget * 0.45)
             break
-        elif not held and change > 0.5 and random.random() < 0.2:
-            buy_stock(c, world, ticker, budget * random.uniform(0.3, 0.8))
+        elif not held and change > 0.5 and builds(c, "tries_a_share", 0.2 * (1 + 0.4 * nerve)):
+            buy_stock(c, world, ticker, budget * 0.5)
             break
 
 
@@ -360,13 +369,13 @@ def update_investment_behavior(c, world):
     if has_news_hit:
         check_prob += NEWS_RECHECK_PROB  # news makes them check sooner
 
-    if random.random() > check_prob:
+    if not builds(c, "looks_at_shares", check_prob):
         return
 
     c["last_stock_check"] = world.get("tick", 0)
 
     # Step 1: Discover new stocks from news
-    if random.random() < 0.4:
+    if has_news_hit or portfolio:
         _discover_stocks_from_news(c, world)
 
     # Step 2: Evaluate existing positions
@@ -374,7 +383,7 @@ def update_investment_behavior(c, world):
         _consider_selling(c, world)
 
     # Step 3: Maybe buy something
-    if random.random() < 0.5:
+    if _nerve(c) > -2:
         _consider_buying(c, world)
 
 

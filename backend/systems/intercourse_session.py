@@ -319,7 +319,7 @@ def resolve_go_again(sess, world):
         chance += REROLL_UNFINISHED_BONUS
     chance = min(MAX_REROLL_CHANCE, chance)
 
-    if random.random() < chance:
+    if chance >= 0.5 or unfinished and chance >= 0.35:
         sess["round"] += 1
         sess["phase"] = "main"          # skip foreplay on a repeat round
         sess["main_acts_this_round"] = 0

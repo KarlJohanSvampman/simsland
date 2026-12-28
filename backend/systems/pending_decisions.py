@@ -21,6 +21,8 @@ import random
 import uuid
 
 from core import scheduler
+from systems.build_up import builds
+from systems.states import mind
 
 OWNER = "pending_decisions"
 SWEEP_S = 60
@@ -107,11 +109,11 @@ def decide(world, c, action, rng=random, label=None):
         return "hold"                                     # already waiting on someone's opinion about this
     t = _traits(c)
     skip = SKIP * (1.5 ** len(t & CAREFUL)) * (0.6 ** len(t & RASH))
-    if rng.random() < min(0.6, skip):
+    if builds(c, "second_thoughts", min(0.6, skip * (1.6 if mind(c) in ("sad", "depressed", "anxious") else 0.8))):
         _note(world, c, f"I was about to go ahead with {label}, but decided against it.")
         return "skip"
     o = advisor(world, c)
-    if o and rng.random() < CONSULT * (1.3 if t & CAREFUL else 1.0) * (0.6 if t & RASH else 1.0):
+    if o and builds(c, "asks_first", CONSULT * (1.3 if t & CAREFUL else 1.0) * (0.6 if t & RASH else 1.0)):
         hold(world, c, action, o, label)
         return "hold"
     return "go"
@@ -139,7 +141,7 @@ def hold(world, c, action, o, label):
 def resume(world, c, d, why, rng=random):
     """Carry out a paused decision (or drop it)."""
     d["resumed_tick"] = world.get("tick", 0)
-    if why == "alone" and rng.random() < RESUME_SKIP:
+    if why == "alone" and builds(c, "lets_it_go", RESUME_SKIP):
         d["status"] = "dropped"
         _note(world, c, f"I never got to ask about {d['label']} -- in the end I let it go.")
         return False

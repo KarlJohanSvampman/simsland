@@ -27,7 +27,6 @@ It never leads to anyone hurting themselves: what it does is what's listed here.
 import math
 import random
 
-from core import scheduler as _scheduler
 from core import spread as _spread                         # everyone at a time of their own
 from core.event_bus import subscribe
 
@@ -40,8 +39,9 @@ TALK_RELIEF, TALK_EVERY_S, TALK_LINES = 12, 3 * 3600, 4
 THERAPY_RELIEF = 25
 THERAPY = {"individual_therapy", "crisis_session"}
 THERAPIST_AGE = 13
-SEEK_PER_DAY = 0.5              # at MAX: how likely a day brings "I need to talk to someone about this"
-NOTICE_PER_DAY = 0.5            # at MAX, someone of ordinary empathy they live with or are with
+SEEK_AT = 55                    # from here they want help; sooner for the open, later for the private (_asks)
+NOTICE_AT = 55                  # how much must show before someone of ordinary empathy notices
+WOBBLE = 5                      # points either way: no two days are the same (the user: "here I can allow a little bit random")
 OFFER_EVERY_S = DAY
 OFFER_AGE = 13
 
@@ -225,7 +225,7 @@ def seek(c, world, rng=random):
     """They want help: a therapist, or someone they know to hear them out."""
     from systems.conversation_motivation import _confidant
     who = _confidant(c, world)
-    if (who is None or rng.random() < 0.4) and book_therapist(c, world, rng=rng):
+    if (who is None or level(c) >= DEEP) and book_therapist(c, world, rng=rng):
         _remember(c, world, "I can't get out of this on my own. I've booked a time with a therapist.", 0.5)
         return "therapist"
     if who and _ask(c, world, who, 0.9):
@@ -244,8 +244,7 @@ def _maybe_seek(c, world, rng):
     if lv < LOW:
         return
     st, tick = of(c), world.get("tick", 0)
-    p = SEEK_PER_DAY * (lv - LOW + 10) / (MAX - LOW + 10) * _asks(c)
-    if tick - st.get("sought", -DAY) >= DAY / 2 and rng.random() < p:
+    if tick - st.get("sought", -DAY) >= DAY and lv >= max(LOW, SEEK_AT / _asks(c)) + rng.uniform(-WOBBLE, WOBBLE):
         st["sought"] = tick
         seek(c, world, rng)
 
@@ -273,7 +272,7 @@ def _seen_by(c, world, rng):
         seen = o.setdefault("_noticed_low", {}) if _can_offer(o, c, world) else None
         if seen is None or tick - seen.get(c["id"], -DAY) < OFFER_EVERY_S - 3600:
             continue
-        if rng.random() < NOTICE_PER_DAY * min(s, MAX) / MAX * (1 + empathy(o)):
+        if min(s, MAX) * (1 + 0.5 * empathy(o)) >= NOTICE_AT + rng.uniform(-WOBBLE, WOBBLE):
             seen[c["id"]] = tick
             raise_intention(o, world, "offer_counsel", c["id"], min(1.0, 0.4 + s / 200),
                             f"{_first(c)} seems low -- {shows(c)}", topic="people.relationships")
@@ -329,20 +328,21 @@ def on_returned(data, world):
         book_therapist(c, world, days=(6, 8))
 
 
-# ── once a day (the level itself is kept up with the state of mind, systems/states.py) ───────────────────────────────
+# ── part of the hourly look at their state of mind (systems/states.py::hour) ───────────────────────────────
 
-def day(c, world, rng=random):
+def leads_to(c, world, rng=random):
+    """What being this low leads to: they look for help, and those around them see it."""
     if (c.get("age") or 0) < 5:
         return
-    live(c, world)
     _maybe_seek(c, world, rng)
     _seen_by(c, world, rng)
 
 
 def daily(world, entry=None, rng=random):
-    """Everyone at once (tests); the clock gives each a time of their own (core/spread.py)."""
+    """Everyone at once (tests); otherwise systems/states.py::hour."""
     for c in _spread.people(world).values():
-        day(c, world, rng)
+        live(c, world)
+        leads_to(c, world, rng)
 
 
 def view(c, world=None):
@@ -357,4 +357,3 @@ def view(c, world=None):
             "therapist": next((a["tick"] for a in c.get("appointments") or [] if a.get("business") == "therapist" and not a.get("fulfilled")), None)}
 
 subscribe("character.returned", on_returned)
-_scheduler.register_daily(OWNER, _spread.daily(OWNER, day), at=0)

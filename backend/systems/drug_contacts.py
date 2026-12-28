@@ -19,6 +19,7 @@ the darknet -- or that they don't know anyone, and how they could find someone.
 
 import random
 import uuid
+from systems.build_up import builds, taste
 
 ILLEGAL = {"cocaine": "bag_of_cocaine", "amphetamines": "amphetamine_pills", "ketamine": "ketamine_vial",
            "cannabis": "weed"}
@@ -117,8 +118,8 @@ def _illegal_cravings(c, world):
 
 
 def maybe_find_contact(c, world, rng=None):
-    """Once a day (addictions.py): someone with an illegal habit and no way to get it comes across a dealer."""
-    r = _rng(rng)
+    """coping.py, when they have run out and need more: someone with an illegal habit and no way to get it asks around. The worse
+    the craving, the sooner they find somebody."""
     habits = _illegal_cravings(c, world)
     if not habits or c.get("age", 30) < 13:
         return None
@@ -128,10 +129,10 @@ def maybe_find_contact(c, world, rng=None):
     worst = max(s for _, s in habits)
     have = len([k for k in known(c) if not str(k.get("id")).startswith("venue:")])
     p = {0: 0.05, 1: 0.25, 2: 0.45, 3: 0.6}.get(worst, 0.2) / (1 + have * 2)
-    if r.random() >= p:
+    if not builds(c, "asks_around", p):
         return None
-    d = r.choice(off)
-    learn(c, world, d, r.choice(HOW))
+    d = taste(c, "dealer", off)
+    learn(c, world, d, taste(c, "how", HOW))
     return d
 
 

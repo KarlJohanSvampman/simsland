@@ -70,6 +70,13 @@ def _first_try():
     return int(FIRST_TRY_TICKS + random.uniform(60, 3600))
 
 
+def _days(c, other, span):
+    """The angrier with the other, the longer."""
+    rel = (c.get("relationships") or {}).get(other.get("id")) or {}
+    angry = min(1.0, max(float(rel.get("resentment") or 0), float(rel.get("hostility") or 0)) / 80)
+    return round(span[0] + (span[1] - span[0]) * angry)
+
+
 def _next_try(world):
     """Tomorrow, some time while people are up."""
     from core.spread import some_day
@@ -505,7 +512,7 @@ def _leave_now(c, world, other, rift):
         _route_move(c, world, {"type": "move", "target": f"building:{host_household.get('home_id')}"})
     else:
         from systems.offgrid import send_offgrid
-        away = random.randint(*AWAY_DAYS)
+        away = _days(c, other, AWAY_DAYS)
         if not send_offgrid(c, world, "temporary_separation", away * 24 * 60):
             return False
         c.setdefault("off_grid_detail", {}).update({"kind": "temporary_separation", "why": why,
@@ -522,9 +529,9 @@ def _leave_now(c, world, other, rift):
                                                        else " for a while."), 0.6, people=[c["id"]],
              tags=("rift", "left_home"))
     if purpose == "moving_out":
-        scheduler.schedule_in(world, _owner(c), f"pickup:{other['id']}", random.randint(*PICKUP_DAYS) * DAY)
+        scheduler.schedule_in(world, _owner(c), f"pickup:{other['id']}", _days(c, other, PICKUP_DAYS) * DAY)
     elif host:
-        scheduler.schedule_in(world, _owner(c), f"return:{other['id']}", random.randint(*AWAY_DAYS) * DAY)
+        scheduler.schedule_in(world, _owner(c), f"return:{other['id']}", _days(c, other, AWAY_DAYS) * DAY)
     else:
         scheduler.schedule_in(world, _owner(c), f"return:{other['id']}", (AWAY_DAYS[1] + 1) * DAY)
     return True
@@ -575,7 +582,7 @@ def _pickup(c, world, other, rift):
         residence["moved_out"] = True
         residence["purpose"] = "moved_out"
     else:
-        scheduler.schedule_in(world, _owner(c), f"pickup:{other['id']}", random.randint(*PICKUP_DAYS) * DAY)
+        scheduler.schedule_in(world, _owner(c), f"pickup:{other['id']}", _days(c, other, PICKUP_DAYS) * DAY)
 
 
 # =========================================================

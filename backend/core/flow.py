@@ -151,7 +151,6 @@ JOBS = [
             hourly=m * MINUTE) for m in (0, 15, 30, 45)],
         PROCESS("movement_sweep", "systems.movement:safety_sweep", 30 * SECOND,
             "safety net: anyone set walking without start_moving() joins the movement loop (and is reported)"),
-    DUTY("scripted_conversations", "_job_reading_3", 5 * SECOND, "scripted scenes play out", "systems.duties:scripted_active"),
     DUTY("household_processes", "_job_cooking_2", 10 * SECOND, "laundry, dishes, cooking stages advance", "systems.duties:household_processes_active"),
     DUTY("deliveries", "_job_deliveries", 10 * SECOND, "messages travel (parcels: a timer at their arrival, systems/duties.py)", "systems.duties:messages_active"),
     PROCESS("service_workers", "_job_service_workers", 10 * SECOND, "service workers do their rounds"),

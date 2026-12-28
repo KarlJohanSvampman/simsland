@@ -22,10 +22,8 @@ MIN_MINUTES = 10
 MAX_MINUTES = 60
 
 START_REASONS = {
-    "work": ["the bus was late", "the traffic was heavy", "something at home took longer than planned", "could not find the keys",
-             "overslept a little", "had to deal with a phone call on the way out", "ran back for something they had forgotten"],
-    "appt": ["the bus was late", "the traffic was heavy", "something at home took longer than planned", "could not find the keys",
-             "lost track of the time", "ran back for something they had forgotten"],
+    "work": ["the bus was late", "the traffic was heavy", "the road was closed off"],
+    "appt": ["the bus was late", "the traffic was heavy", "the road was closed off"],
 }
 OVER_REASONS = {
     "work": ["a meeting ran over", "had to finish something that could not wait until tomorrow", "a colleague needed a hand",

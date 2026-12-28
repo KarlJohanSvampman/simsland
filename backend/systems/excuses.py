@@ -29,6 +29,7 @@ Announcement methods (any one satisfies announce_departure contract):
 
 import random
 import uuid
+from systems.build_up import builds
 
 # ── Privacy threshold ─────────────────────────────────────────────────────
 
@@ -618,7 +619,7 @@ def check_lie_consistency(c, authority, world):
             lied_dest = lie["lie_text"].lower().rstrip(".")
             if lied_dest and lied_dest not in str(cur_loc).lower():
                 # Could be detected — probabilistic
-                if random.random() < 0.55:
+                if builds(c, "caught_lying", 0.55):
                     lie["detected"] = True
                     _handle_caught_lying(c, authority, lie, world)
                     detected.append(lie)

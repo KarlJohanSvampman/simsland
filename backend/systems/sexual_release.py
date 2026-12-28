@@ -21,6 +21,7 @@ from systems.occupancy import occupy as _occupy  # one activity at a time (syste
 import random
 
 from systems.libido import wants_release, note_denied, note_released
+from systems.build_up import leans
 
 FWB_MIN_INTIMACY_STAGE = 3
 FWB_ATTEMPT_CAP = 2
@@ -111,7 +112,7 @@ def _booty_call_accepted(c, contact, world):
     profile = contact.get("attraction_profile") or {}
     casual_reluctance = profile.get("casual_reluctance", 0.5)
     willingness = attraction * 0.6 + trust * 0.2 - casual_reluctance * 0.3
-    return random.random() < max(0.02, min(0.9, willingness))
+    return leans(willingness + 0.15)
 
 
 def _bring_together(c, contact, world):

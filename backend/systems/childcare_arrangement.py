@@ -31,7 +31,7 @@ already reuses for a related custody-change flow) -- accept/decline is
 the recipient's own real decision, not a hidden dice roll.
 """
 
-import random
+from systems.build_up import leans
 
 BABYSIT_CHORE_ID = "temporary_babysitting_request"
 CARE_AGE_THRESHOLD = 9  # a dependent this age or younger isn't left alone without a real decision
@@ -146,7 +146,7 @@ def maybe_arrange_childcare_before_departure(c, world, reason):
     for child in _dependents_needing_arrangement(c, world):
         if _another_adult_home(c, child, world):
             continue
-        if random.random() >= _seek_care_chance(world, child.get("age")):
+        if not leans(_seek_care_chance(world, child.get("age"))):
             continue
         candidate = _find_peer_caretaker(c, child, world)
         if not candidate:

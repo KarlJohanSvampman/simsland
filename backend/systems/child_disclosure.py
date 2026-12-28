@@ -18,9 +18,9 @@ own framing, denial doesn't block removal: a child who visibly fears
 the offender gets taken regardless.
 """
 
-import random
 
 from brain.memory import store_memory
+from systems.build_up import builds
 
 _BASE_DISCLOSURE_CHANCE = 0.12
 _TRAUMA_RECENCY_DAYS = 14  # after this many days, the near-term context line stops firing
@@ -79,7 +79,7 @@ def _confront_offender(offender, victim, world):
     whether he admitted anything."""
     rationalization = offender.get("_offense_rationalization") or {}
     resolve = rationalization.get("resolve", 0.5)
-    admits = random.random() > resolve
+    admits = resolve < 0.5
 
     rel = victim.get("relationships", {}).get(offender["id"], {})
     fear_signal = rel.get("creeped_out", 0) + max(0, -rel.get("trust", 0)) + rel.get("fear", 0)
@@ -121,7 +121,7 @@ def maybe_disclose_at_school(c, world):
         return False
     if not _has_school_today(c, world):
         return False
-    if random.random() >= _BASE_DISCLOSURE_CHANCE:
+    if not builds(c, "tells_someone", _BASE_DISCLOSURE_CHANCE):
         return False
 
     offender = world.get("characters", {}).get(trauma.get("offender_id"))
