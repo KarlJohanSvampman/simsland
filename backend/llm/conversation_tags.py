@@ -74,6 +74,8 @@ def _ctx_block(ctx):
         lines.append(f"- rumour {r['id']} going round about {r['about']}: {r['claim']}")
     for pj in ctx.get("projects") or []:
         lines.append(f"- project {pj['id']}: {pj['title']} ({pj['state']})")
+    if (ctx.get("talk") or {}).get("category"):
+        lines.append(f"- what it was meant to be about: {ctx['talk']['category']}" + (f" / {ctx['talk']['topic']}" if ctx["talk"].get("topic") else ""))
     for x in ctx.get("choices") or []:
         lines.append(f"- decision {x['id']}: {x['whose']} hasn't decided yet whether to {x['what']}")
     if ctx.get("structured"):

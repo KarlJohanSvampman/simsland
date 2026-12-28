@@ -30,6 +30,8 @@ let definitions = {
   trait_templates: {},
   belief_templates: {},
   conversation_categories: {},
+  political_inclinations: {},
+  political_areas: {},
   contact_designations: {},
   job_templates: {},
   company_templates: {},
@@ -45,6 +47,8 @@ const tabs = [
   "trait_templates",
   "belief_templates",
   "conversation_categories",
+  "political_inclinations",
+  "political_areas",
   "contact_designations",
   "need_templates",
   "mood_templates",
@@ -1219,6 +1223,11 @@ const DEFAULT_TEMPLATES = {
 
   // systems/topic_lists.py: what they like to talk about; the AI makes up the subject within a topic
   conversation_categories: { name: "New Category", description: "", topics: { new_topic: { name: "New topic", description: "" } } },
+
+  // systems/politics_personal.py: points to begin with, for each trait and belief
+  political_inclinations: { name: "New Inclination", description: "", color: "#8b949e", traits: {}, beliefs: {} },
+  // an area is also a topic of the conversation category "politics": add it there too
+  political_areas: { name: "New Area", description: "", traits: [], jobs: [], tags: [], bad_news: {} },
 
   // systems/belief_bias.py: everything one rule names must fit; for either-or, write two
   belief_templates: {

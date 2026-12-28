@@ -136,14 +136,14 @@ def _known(world, me, them):
 
 # ── asking ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def evaluate(c, other, world, how, what, of_=None, conv_id=None, tags=()):
+def evaluate(c, other, world, how, what, of_=None, conv_id=None, tags=(), talk=None):
     """Ask the AI what impression `what` (plain text: a conversation, or what was seen and overheard) leaves on c about `other`.
     how: "conversation" | "about_me" | "witnessed". The answer comes later (service)."""
     if not _able(c) or not other or other is c or not str(what or "").strip():
         return None
     ask = {"id": f"{c['id']}:{other['id']}:{world.get('tick', 0)}:{how}", "other": other["id"], "how": how, "what": str(what)[:3500],
            "of": str(of_ or how)[:80], "tick": world.get("tick", 0), "tries": 0, "tags": [str(t)[:40] for t in dict.fromkeys(tags or ()) if t][:24],
-           **({"conv": conv_id} if conv_id else {})}
+           **({"conv": conv_id} if conv_id else {}), **({"talk": {k: talk.get(k) for k in ("category", "topic")}} if talk else {})}
     q = c.setdefault("_judging", [])
     if conv_id:                                           # carried on after it had ended: the longer one counts
         q[:] = [a for a in q if a.get("conv") != conv_id]
@@ -161,7 +161,11 @@ def question(c, other, world, ask):
     from systems.belief_bias import leanings, lines
     mood, can = (c.get("mood") or {}).get("name") or "Neutral", choices(world, c, other) if other else trip_choices(world, c)
     traits = ", ".join(sorted(t.replace("_", " ") for t in now(c)))[:300] or "nothing special"
-    return {"me": {"name": _first(c), "about": f"{_about(c)}; {traits}", "mood": f"in this state of mind: {mood.lower()}"},
+    from systems import politics_personal as PP
+    talk = ask.get("talk") or {}                          # a conversation about something else: was there a political point in it?
+    political = {"areas": {k: v.get("description", "") for k, v in PP.areas(world).items()}, "category": talk.get("category"), "topic": talk.get("topic")} \
+        if ask["how"] == "conversation" and talk.get("category") != "politics" and PP.able(c, world) and PP.able(other, world) else None
+    return {**({"political": political} if political and political["areas"] else {}), "me": {"name": _first(c), "about": f"{_about(c)}; {traits}", "mood": f"in this state of mind: {mood.lower()}"},
             "them": {"name": _first(other), "about": _about(other)} if other else None, "known": _known(world, c, other) if other else [],
             "how": ask["how"], "verb": VERBS[ask["how"]].format(o=_first(other)) if other else f"is back ({ask['of']})", "what": ask["what"], "choices": can,
             "leans": lines(leanings(c, other, world, ask.get("tags"), can))}
@@ -333,6 +337,12 @@ def apply(c, other, world, got, ask):
                           **({"beliefs": beliefs} if beliefs else {})}])[-LOG_KEPT:]
     if got.get("pattern"):
         r["expects"] = got["pattern"]
+    if got.get("political"):
+        try:
+            from systems.politics_personal import made_a_point
+            made_a_point(c, other, world, got, ask.get("conv"), ask["what"], ask.get("talk"))
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[impressions] politics: {exc!r}")
     from systems.meters import impressed
     impressed(c, world, ids, f"{_first(other)}: {got.get('why') or ask['of']}", witnessed=ask["how"] == "witnessed")
     _with_the_memory(c, other, world, ids, got.get("why"), ask, beliefs)
@@ -411,7 +421,7 @@ def talked(world, conv, lines, participants, tags=(), overheard=None):
                 n[l["speaker"]] = n.get(l["speaker"], 0) + 1
         if n and pid in chars:
             who = max(n, key=n.get)
-            evaluate(chars[pid], chars[who], world, "conversation", text, f"talking with {_first(chars[who])}", conv.get("id"), tags)
+            evaluate(chars[pid], chars[who], world, "conversation", text, f"talking with {_first(chars[who])}", conv.get("id"), tags, conv.get("talk"))
     for cid, got in (overheard or {}).items():
         if cid in chars:
             _judge_overheard(chars[cid], world, got, participants, tags)

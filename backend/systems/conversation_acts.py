@@ -645,7 +645,7 @@ def choose(c, world, limit=2):
         p = pick(c, other, world, replying_to)
         if not p:
             continue
-        if why == "nearby" and p["score"] < MIN_UNPROMPTED:
+        if why == "nearby" and p["score"] < MIN_UNPROMPTED and not (p.get("talk_plan") or {}).get("take_up"):
             continue                                      # nothing worth bringing up with them right now
         if why == "nearby" and not p.get("need"):
             from systems.topic_lists import left_alone

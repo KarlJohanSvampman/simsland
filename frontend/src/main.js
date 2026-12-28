@@ -2,6 +2,7 @@ import "./fetchShare.js";
 import { showPersona } from "./personaTab.js";
 import { renderBeliefs } from "./beliefsTab.js";
 import { renderTopics } from "./topicsTab.js";
+import { renderPolitics } from "./politicsTab.js";
 import { showReview } from "./reviewTab.js";
 import * as THREE from "three";
 import { renderMovementTab, updateRouteOverlay } from "./movementLog.js";
@@ -5368,7 +5369,7 @@ function _clearInspector(){
   const panelIds = [
     "viewerSelection", "viewerRelationshipsTab", "viewerMindTab", "viewerWorriesTab", "viewerOffgridTab",
     "viewerMemoryTab", "viewerConversationsTab", "viewerLifeTab", "viewerPlansTab", "viewerWorkTab",
-    "viewerHabitsTab", "viewerSkillsTab", "viewerMovementTab", "viewerArgumentsTab", "viewerStandingTab", "viewerBeliefsTab", "viewerTopicsTab",
+    "viewerHabitsTab", "viewerSkillsTab", "viewerMovementTab", "viewerArgumentsTab", "viewerStandingTab", "viewerBeliefsTab", "viewerTopicsTab", "viewerPoliticsTab",
   ];
   for(const id of panelIds){
     const el = document.getElementById(id);
@@ -5763,6 +5764,7 @@ function renderCharacterInspector(id){
   renderBeliefs(document.getElementById("viewerBeliefsTab"), c, {
     definitions, describe: (t) => _templateDescription(t, beliefFlavor), when: (t) => _dateTimeAt(t),
   });
+  renderPolitics(document.getElementById("viewerPoliticsTab"), c, { definitions, when: (t) => _dateTimeAt(t) });
   renderTopics(document.getElementById("viewerTopicsTab"), c, {
     definitions, when: (t) => _dateTimeAt(t), name: (id) => _worldState?.characters?.[id]?.name,
   });
@@ -8534,6 +8536,7 @@ const VIEWER_TAB_PANELS = {
   mind:          "viewerMindTab",
   beliefs:       "viewerBeliefsTab",
   topics:        "viewerTopicsTab",
+  politics:      "viewerPoliticsTab",
   worries:       "viewerWorriesTab",
   offgrid:       "viewerOffgridTab",
   memory:        "viewerMemoryTab",

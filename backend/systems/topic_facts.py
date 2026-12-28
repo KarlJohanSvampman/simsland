@@ -187,7 +187,7 @@ def _taste(c, other, world):
 
 
 def _politics(c, other, world):
-    out = []
+    out = []                                              # (where they stand: systems/politics_personal.py)
     for topic, hist in (c.get("opinions") or {}).items():
         last = hist[-1] if isinstance(hist, list) and hist else None
         if isinstance(last, dict) and abs(float(last.get("stance") or 0)) >= 0.25:

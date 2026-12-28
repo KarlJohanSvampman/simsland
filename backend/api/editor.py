@@ -73,6 +73,8 @@ def load_definitions(sim_id: str):
             "character_templates":    {},
             "trait_templates":        {},
             "conversation_categories": {},
+            "political_inclinations": {},
+            "political_areas":        {},
             "need_templates":         {},
             "mood_templates":         {},
             "meter_templates":        {},
