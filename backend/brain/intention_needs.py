@@ -80,6 +80,7 @@ ACTIVITY_COMPLETES = {
     "take_nap":      ["take_nap", "seek_caffeine_or_rest"],
     "take_shower":   ["take_shower"],
     "take_bath":     ["take_shower"],
+    "file_taxes":    ["expectation:file_taxes"],
 }
 
 

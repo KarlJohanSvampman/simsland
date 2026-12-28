@@ -75,6 +75,7 @@ def load_definitions(sim_id: str):
             "conversation_categories": {},
             "political_inclinations": {},
             "political_areas":        {},
+            "policy_templates":       {},
             "need_templates":         {},
             "mood_templates":         {},
             "meter_templates":        {},

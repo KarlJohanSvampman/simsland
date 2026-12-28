@@ -1,101 +1,126 @@
+"""
+systems/politics.py -- parties, elections, and which policies are decided.
+
+Policies themselves (policy_templates in definitions.json: what they do, who likes them): systems/policies.py. A bill is put forward at
+most one at a time: usually by the party in power, otherwise by one of the others, the ones their inclination approves of most; or it is about
+doing away with one they can't stand. Every grown-up votes by what they think of it (policies.view); more for than against decides.
+"""
+
 import random
+
 from brain.opinions import compute_political_lean, nudge_opinion
-POLICIES={
- "lower_taxes":{"primary":[("tax_rate",-0.04)],"secondary":[("health_quality",-0.02),("education_quality",-0.02)],"delayed":[{"key":"budget_deficit","delta":0.05,"delay":30*86400}],"tags":["taxes","economy"]},
- "increase_policing":{"primary":[("crime_solve_rate",0.08)],"secondary":[("social_tension",0.05)],"delayed":[{"key":"crime_rate","delta":-0.03,"delay":30*86400}],"tags":["crime","police"]},
- "support_welfare":{"primary":[("cost_of_living_index",-0.05)],"secondary":[("tax_rate",0.03)],"delayed":[{"key":"budget_deficit","delta":0.04,"delay":30*86400}],"tags":["welfare","economy"]},
- "improve_healthcare":{"primary":[("health_quality",0.08)],"secondary":[("tax_rate",0.02),("health_cost_index",0.03)],"delayed":[],"tags":["healthcare"]},
- # New for the legislation system below -- kept on the SAME 0-2-range
- # environment keys as the 4 above (apply_policy()'s clamp() is hardcoded
- # to [0,2], not per-key-aware, so a 0-100-scale key like traffic_
- # congestion_pct or high_school_graduation would get destroyed by it;
- # feeding Phase C's budget categories with a *safe* key instead).
- "housing_investment":{"primary":[("cost_of_living_index",-0.03)],"secondary":[("tax_rate",0.02)],"delayed":[{"key":"budget_deficit","delta":0.03,"delay":30*86400}],"tags":["housing","economy"]},
- "anti_corruption_reform":{"primary":[("crime_solve_rate",0.05)],"secondary":[("social_tension",-0.03)],"delayed":[],"tags":["corruption","governance"]},
-}
 
-# =========================================================
-# LEGISLATION -- scheduled upcoming bills, additive to the election
-# cycle above (left otherwise untouched). A policy no longer only ever
-# arrives as an election winner's automatic prize -- it can also be
-# proposed and voted on independently, with a real future vote date.
-# =========================================================
-
-LEGISLATION_POOL = list(POLICIES.keys())
-
-# Vote happens roughly 1-2 sim-weeks after a bill is proposed.
-_TICKS_PER_DAY = 86400
-LEGISLATION_LEAD_TICKS = (7 * _TICKS_PER_DAY, 14 * _TICKS_PER_DAY)
-MIN_PENDING_BILLS = 1
+DAY = 86400
 
 
-def schedule_upcoming_legislation(world):
-    """Weekly cadence (see sim_loop.py). Keeps world["legislation"]
-    stocked with at least one pending bill at all times."""
-    legislation = world.setdefault("legislation", [])
-    pending = [b for b in legislation if b["status"] == "pending"]
-    if len(pending) >= MIN_PENDING_BILLS:
-        return
+# ── bills ───────────────────────────────────────────────────────────────
 
-    policy_id = random.choice(LEGISLATION_POOL)
-    lead = random.randint(*LEGISLATION_LEAD_TICKS)
-    legislation.append({
-        "id":            f"bill_{world['tick']}_{policy_id}",
-        "title":         policy_id.replace("_", " ").title(),
-        "policy_id":     policy_id,
-        "proposed_tick": world["tick"],
-        "vote_tick":     world["tick"] + lead,
-        "status":        "pending",
-        "votes_for":     0,
-        "votes_against": 0,
-    })
-    world["legislation"] = legislation[-50:]  # bounded history
+def _possible(world, pid, t):
+    """None, or the country it is about (or True): some only make sense when things are tense."""
+    from systems import diplomacy as D
+    needs = (t.get("needs") or {}).get("tension_over")
+    if "{country}" not in str(t.get("name")) + str(t.get("description")):
+        return True if needs is None or (D.most_tense(world) and D.tension(world, D.most_tense(world)) > needs) else None
+    war = D.at_war(world)
+    if war and pid == "peace_treaty":
+        return war.get("country") or True
+    k = D.most_tense(world)
+    return k if k and D.tension(world, k) > (needs or 0) else None
 
 
-def _character_leans_for(faction, bill):
-    """Reuses build_factions()'s existing alignment computation --
-    a character votes for a bill if it's on their own faction's agenda,
-    or if the bill's tags overlap with what their faction already stands
-    for. No new belief axis."""
-    if bill["policy_id"] in faction.get("agenda", []):
-        return True
-    bill_tags = set(POLICIES.get(bill["policy_id"], {}).get("tags", []))
-    faction_tags = set()
-    for pol in faction.get("agenda", []):
-        faction_tags |= set(POLICIES.get(pol, {}).get("tags", []))
-    return bool(bill_tags & faction_tags)
+def _proposer(world, rng):
+    from systems.policies import rules
+    P = parties(world)
+    power = (world.get("election") or {}).get("result")
+    if power in P and rng.uniform(0, 100) < float(rules(world).get("party_in_power_percent", 60)):
+        return power
+    F = world.get("factions") or {}
+    n = {k: len((F.get(k) or {}).get("members") or []) for k in P}
+    return rng.choices(list(n), weights=[x or .1 for x in n.values()], k=1)[0] if n else None
+
+
+def _bill(world, party, rng):
+    """(what, policy id, country) they'd put forward."""
+    from systems import policies as Po
+    inc = (parties(world).get(party) or {}).get("inclination")
+    office = Po.in_office(world)
+    hated = sorted((Po.approval(world, p["id"]).get(inc, 0), p["id"]) for p in office)
+    if hated and hated[0][0] <= -25 and rng.uniform(0, 100) < float(Po.rules(world).get("repeal_percent", 35)):
+        p = next(x for x in office if x["id"] == hated[0][1])
+        return "repeal", p["id"], p.get("country")
+    from systems.promises import office as in_power
+    promised = {x["area"] for x in (in_power(world) or {}).get("promises") or []} if (in_power(world) or {}).get("party") == party else set()
+    have, agenda = {p["id"] for p in office}, (parties(world).get(party) or {}).get("agenda") or []
+    can = {}
+    for pid, t in Po.templates(world).items():
+        likes = Po.approval(world, pid).get(inc, 0)
+        where = None if pid in have or likes < 10 else _possible(world, pid, t)
+        if where:
+            can[pid] = (likes * (2 if pid in agenda or t.get("area") in promised else 1) * float(t.get("chance_percent", 100)) / 100, where if isinstance(where, str) else None)
+    if not can:
+        return None
+    pid = rng.choices(list(can), weights=[w for w, _ in can.values()], k=1)[0]
+    return "enact", pid, can[pid][1]
+
+
+def schedule_upcoming_legislation(world, rng=random):
+    """Weekly: there is always one bill to be voted on."""
+    bills = world.setdefault("legislation", [])
+    if any(b.get("status") == "pending" for b in bills):
+        return None
+    from systems import policies as Po
+    party = _proposer(world, rng)
+    got = _bill(world, party, rng) if party else None
+    if not got:
+        return None
+    what, pid, country = got
+    lo, hi = Po.rules(world).get("vote_after_days") or [14, 28]
+    now = world.get("tick", 0)
+    bill = {"id": f"bill_{now}_{pid}", "policy_id": pid, "what": what, "country": country, "by": party, "proposed_tick": now, "vote_tick": now + rng.randint(int(lo), int(hi)) * DAY,
+            "status": "pending", "votes_for": 0, "votes_against": 0}
+    bill["title"] = ("Do away with: " if what == "repeal" else "") + Po.title(world, bill)
+    world["legislation"] = (bills + [bill])[-50:]
+    t = Po.templates(world)[pid]
+    Po.news(world, f"The {parties(world)[party]['name']} proposes: {bill['title']}",
+            str(t.get("description") or "").replace("{country}", Po.country_name(world, country)) + f" The vote is in {round((bill['vote_tick'] - now) / DAY)} days.", t.get("tags"),
+            intensity=0.6, policy=pid if what == "enact" else None, about="proposed")
+    return bill
 
 
 def resolve_legislation_votes(world):
-    """Checked on the same cadence as check_election (see sim_loop.py).
-    Once a bill's vote_tick passes, tallies one alignment-weighted vote
-    per adult character and applies apply_policy() on passage."""
-    pending = [b for b in world.get("legislation", []) if b["status"] == "pending"]
-    due = [b for b in pending if world["tick"] >= b["vote_tick"]]
-    if not due:
-        return
-
-    build_factions(world)
-    factions = world.get("factions", {})
-    adults = [c for c in world["characters"].values() if (c.get("age") or 0) >= 18 and c.get("alive") is not False]
-
-    for bill in due:
-        votes_for = votes_against = 0
-        for c in adults:
-            faction = factions.get(c.get("faction_id"), {})
-            if _character_leans_for(faction, bill):
-                votes_for += 1
-            else:
-                votes_against += 1
-
-        bill["votes_for"] = votes_for
-        bill["votes_against"] = votes_against
-        if votes_for > votes_against:
-            bill["status"] = "passed"
-            apply_policy(world, bill["policy_id"])
+    """Every few minutes: the bills whose day has come."""
+    from systems import policies as Po
+    bills = world.get("legislation") or []
+    if any(b.get("policy_id") not in Po.templates(world) for b in bills):      # from before the templates, or taken out of them
+        bills = world["legislation"] = [b for b in bills if b.get("policy_id") in Po.templates(world)]
+    for b in bills:
+        if b.get("status") != "pending" or world.get("tick", 0) < b.get("vote_tick", 0):
+            continue
+        repeal, least = b.get("what") == "repeal", float(Po.rules(world).get("abstain_under", 5))
+        views = [Po.view(c, world, b["policy_id"]) * (-1 if repeal else 1) for c in Po.voters(world)]
+        b["votes_for"], b["votes_against"] = sum(v >= least for v in views), sum(v <= -least for v in views)
+        b["abstained"] = len(views) - b["votes_for"] - b["votes_against"]
+        passed = b["votes_for"] > b["votes_against"]
+        b["status"] = "passed" if passed else "failed"
+        if passed and repeal:
+            Po.end(world, b["policy_id"], f"Voted away, {b['votes_for']} to {b['votes_against']}")
+        elif passed:
+            Po.enact(world, b["policy_id"], b.get("by"), b.get("country"))
         else:
-            bill["status"] = "failed"
-def clamp(v): return max(0,min(2,v))
+            Po.news(world, f"Voted down: {b.get('title') or Po.title(world, b)}", f"{b['votes_against']} against, {b['votes_for']} for.",
+                    Po.templates(world)[b["policy_id"]].get("tags"), intensity=0.5, about="failed")
+
+
+def _job_policies(world, entry=None):
+    """Once a day."""
+    from systems import diplomacy, policies, promises
+    policies.day(world)
+    promises.day(world)
+    diplomacy.day(world)
+
+
+# ── parties ──────────────────────────────────────────────────────────────
+
 def parties(world):
     from systems.meters import section
     return section(world, "political_party_templates")
@@ -114,7 +139,6 @@ def build_factions(world):
     """Everybody (from 5) with the party of their inclination: world["factions"], c["faction_id"]. Other factions -- gangs
     (systems/faction_ai.py) -- stay as they are."""
     P = parties(world)
-    ensure_party_policies(world)
     groups = {pid: [] for pid in P}
     for c in world["characters"].values():
         compute_political_lean(c)
@@ -122,42 +146,32 @@ def build_factions(world):
         c["faction_id"] = pid
         if pid:
             groups[pid].append(c["id"])
-    written = world.get("political_parties") or {}
     world["factions"] = {
         **{k: f for k, f in (world.get("factions") or {}).items() if "founded_tick" in f},
         **{pid: {"id": pid, "name": p["name"], "members": groups[pid], "inclination": p.get("inclination"), "resources": 1000,
-                 # their own agenda, and what the AI has written for them (llm/party_policy.py)
-                 "agenda": list(p.get("agenda", [])) + list((written.get(pid) or {}).get("generated_policies", {}).values())}
+                 "agenda": agenda_of(world, pid)}
            for pid, p in P.items()}}
 
 
-def apply_policy(world, policy):
-    p=POLICIES.get(policy); env=world["environment"]
-    if not p: return
-    for key,delta in p.get("primary",[])+p.get("secondary",[]): env[key]=clamp(env.get(key,0)+delta)
-    for eff in p.get("delayed",[]): world.setdefault("pending_effects",[]).append({**eff,"apply_tick":world["tick"]+eff["delay"],"policy":policy})
-    world.setdefault("recent_policies",[]).append(policy); world["recent_policies"]=world["recent_policies"][-8:]
-    world.setdefault("news",[]).append({"id":f"news_policy_{world['tick']}","type":"policy","headline":f"Policy enacted: {policy}","summary":"New policy may have tradeoffs.","sentiment":"mixed","intensity":0.7,"tags":p.get("tags",[]),"tick":world["tick"]})
-def process_pending_effects(world):
-    for eff in list(world.get("pending_effects",[])):
-        if world["tick"]>=eff["apply_tick"]:
-            world["environment"][eff["key"]]=clamp(world["environment"].get(eff["key"],0)+eff["delta"])
-            world["pending_effects"].remove(eff)
-            world["news"].append({"id":f"news_effect_{world['tick']}","type":"policy_effect","headline":f"Consequences of {eff.get('policy')} emerging","summary":f"{eff['key']} changed.","sentiment":"negative","intensity":0.6,"tags":["policy"],"tick":world["tick"]})
-DAY = 86400
+def agenda_of(world, party):
+    """What they stand for: their own list, else what their inclination approves of most."""
+    from systems import policies as Po
+    p, T = parties(world).get(party) or {}, Po.templates(world)
+    own = [a for a in p.get("agenda") or [] if a in T]
+    return own or sorted(T, key=lambda k: -Po.approval(world, k).get(p.get("inclination"), 0))[:3]
 
 
 def _repair_elections(world, e, rules):
     """Until 2026-12-28 there was an election every 500 seconds, each with a new policy: taxes, health care and schools were at nothing
     and the rest at its limit. What the policies pushed to a limit goes back to where it began; the next election is in a week."""
-    e.update(v=2, next_tick=world["tick"] + int(rules["campaign_days"]) * DAY, campaign_active=False, active=False, candidates=[])
+    e.update(v=2, next_tick=world["tick"] + 7 * DAY, campaign_active=False, active=False, candidates=[])
     e["campaign_start_tick"] = world["tick"]
     env = world.get("environment") or {}
     start = {"health_quality": 0.7, "education_quality": 0.7, "crime_solve_rate": 0.5, "budget_deficit": 0.0, "tax_rate": (env.get("income_tax_rate") or 8.5) / 100}
     for k, v in start.items():
         if k in env and (env[k] <= 0 or env[k] >= 2):
             env[k] = v
-    world["pending_effects"] = [x for x in world.get("pending_effects") or [] if not x.get("policy")]
+    world["pending_effects"] = []
 
 
 def _vote(world, P, rng=random):
@@ -175,11 +189,12 @@ def check_election(world):
     """Every few minutes: a campaign of `campaign_days`, a vote every `election_every_days` (definitions.json politics_rules)."""
     from systems.politics_personal import rules as _rules
     e, tick = world["election"], world["tick"]
-    r = {"election_every_days": 182, "campaign_days": 7, **_rules(world)}
+    r = {"election_every_days": 182, "campaign_days": 30, **_rules(world)}
     if e.get("v") != 2:
         _repair_elections(world, e, r)
     e["days_until_election"] = max(0, -(-(e["next_tick"] - tick) // DAY))
-    P = parties(world)
+    from systems import policies as Po
+    P, T = parties(world), Po.templates(world)
     if tick >= e["campaign_start_tick"] and tick < e["next_tick"]:
         if not e["campaign_active"]:
             build_factions(world)
@@ -189,12 +204,14 @@ def check_election(world):
             for fid in e["candidates"]:
                 f = (world.get("factions") or {}).get(fid) or {}
                 for c in filter(None, (world["characters"].get(i) for i in f.get("members") or [])):
-                    for topic in {t for a in f.get("agenda") or [] for t in POLICIES.get(a, {}).get("tags", [])}:
+                    for topic in {t for a in f.get("agenda") or [] for t in (T.get(a) or {}).get("tags", [])}:
                         nudge_opinion(c, topic, "positive", .2, tick)
     if tick < e["next_tick"]:
         return
     build_factions(world)
     votes, winner = _vote(world, P)
+    from systems import promises
+    promises.leave_office(world)
     e.update(votes=votes, campaign_active=False, next_tick=tick + int(r["election_every_days"]) * DAY)
     e["campaign_start_tick"] = e["next_tick"] - int(r["campaign_days"]) * DAY
     e["days_until_election"] = int(r["election_every_days"])
@@ -204,8 +221,10 @@ def check_election(world):
     counted = ", ".join(f"{P[p]['name']} {n}" for p, n in sorted(votes.items(), key=lambda x: -x[1]) if n)
     world.setdefault("news", []).append({"id": f"news_election_{tick}", "type": "election", "headline": f"{P[winner]['name']} wins the election",
                                          "summary": f"The votes: {counted}.", "sentiment": "mixed", "intensity": 0.8, "tags": ["election", "politics"], "tick": tick})
-    for pol in world["factions"][winner].get("agenda", [])[:1]:
-        apply_policy(world, pol)
+    promises.take_office(world, winner, votes)
+    office = {p["id"] for p in Po.in_office(world)}
+    for pol in [a for a in agenda_of(world, winner) if a not in office][:1]:       # what they went to the voters with
+        Po.enact(world, pol, winner)
 
 
 def choose_political_topic(a, b, world):
@@ -225,24 +244,6 @@ def choose_political_topic(a, b, world):
     if sum(weights) <= 0:
         return random.choice(POLITICAL_TOPICS)
     return random.choices(POLITICAL_TOPICS, weights=weights, k=1)[0]
-
-
-_POLICY_GENERATION_THRESHOLD = 0.75
-
-
-def ensure_party_policies(world):
-    """Lazily generates a real, AI-authored policy (llm/party_policy.py)
-    for any (party, topic) pair a party is highly aware of but hasn't
-    authored a real POLICIES entry for yet. Called from build_factions()
-    itself so it naturally piggybacks on however often that already
-    runs -- a no-op after the first successful generation per pair, per
-    party_policy.py's own world-level caching."""
-    from llm.party_policy import generate_party_policy
-
-    for pid, party in parties(world).items():
-        for topic, weight in party.get("topic_awareness", {}).items():
-            if weight >= _POLICY_GENERATION_THRESHOLD:
-                generate_party_policy(world, pid, topic)
 
 
 def tick_environment_opinion_drift(world):

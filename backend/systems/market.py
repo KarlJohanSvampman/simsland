@@ -295,10 +295,11 @@ def update_market(world):
         mults[cat] = round(max(0.5, min(2.5, mults[cat] + step)), 4)
 
     # Refresh current_price in catalog
-    for entry in catalog.values():
+    from systems.policies import price_factor              # tariffs, subsidies, sales tax
+    for tid, entry in catalog.items():
         cat  = entry.get("category", "misc")
         mult = mults.get(cat, 1.0)
-        entry["current_price"] = round(entry["base_price"] * mult, 2)
+        entry["current_price"] = round(entry["base_price"] * mult * (price_factor(world, entry, tid) if entry.get("type") != "service" else 1), 2)
 
     # Update cost_of_living_index via groceries multiplier
     grocery_mult = mults.get("groceries", 1.0)

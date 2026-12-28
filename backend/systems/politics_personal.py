@@ -129,7 +129,8 @@ def lean(c, world):
 def prompt_line(c, world):
     if not able(c, world) or not active(c, world):
         return None
-    return f"Politically you are {lean(c, world)}."
+    from systems import diplomacy, policies
+    return " ".join(x for x in (f"Politically you are {lean(c, world)}.", policies.prompt_line(c, world), diplomacy.prompt_line(c, world)) if x)
 
 
 def move(c, world, inc, by, why, area=None):
@@ -281,6 +282,15 @@ def take_up(c, other_id, world):
 def brief(a, b, world):
     """For the one who writes the conversation."""
     out = [f"Politically {_first(x)} is {lean(x, world)}." for x in (a, b) if able(x, world)]
+    from systems import policies as P
+    from systems.promises import line
+    now = P.in_office(world)
+    out += [x for x in (line(world),) if x]
+    if now:
+        out.append("Decided in the country, and to talk about by name: " + "; ".join(P.title(world, p) for p in now[-12:]) + ".")
+        for x in (a, b):
+            got = P.strongest(x, world, 3, 20) if able(x, world) else []
+            out += [f"{_first(x)} is " + ", ".join(f"{P.in_words(v)} \"{P.title(world, p)}\"" for v, p in got) + "."] if got else []
     return out + ["Each argues from that, with real reasons and examples, asks the other to explain and answers what is asked. When a point is good they can say "
                   "they agree with it, even if it isn't their side's."]
 

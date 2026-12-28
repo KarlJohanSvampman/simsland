@@ -707,6 +707,15 @@ def send_offgrid(c, world, reason, duration_minutes):
             f"You can't go {reason.replace('_', ' ')} now -- you'd miss your shift.")
         return False
 
+    from systems import diplomacy                          # the centre closed off, a protest in the way
+    shut = diplomacy.closed(world, reason)
+    if shut:
+        known = c.setdefault("cognition", {}).setdefault("staged_knowledge", [])
+        if shut not in known:
+            known.append(shut)
+        return False
+    duration_minutes += 2 * diplomacy.delay_minutes(world, reason)
+
     left = young_left_alone(c, world) if (reason.split(":")[0] in DISCRETIONARY_TRIPS
                                          or reason.startswith(("leisure:", "watch:"))) else []
     if left:

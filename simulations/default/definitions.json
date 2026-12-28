@@ -301,6 +301,50 @@
       "storage": null,
       "icon": "electronics"
     },
+    "car_electric_a": {
+      "name": "Electric Car",
+      "category": "vehicle",
+      "footprint": [
+        {
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "dx": 1,
+          "dy": 0
+        },
+        {
+          "dx": 2,
+          "dy": 0
+        }
+      ],
+      "anchors": [
+        {
+          "name": "anchor_drive",
+          "interaction": "drive_car_to"
+        },
+        {
+          "name": "anchor_trunk",
+          "interaction": "use_trunk"
+        }
+      ],
+      "tags": [
+        "vehicle",
+        "car"
+      ],
+      "storage": null,
+      "vehicle": {
+        "vehicle_class": "car",
+        "top_speed": 180,
+        "seats": 5,
+        "has_trunk_container": true,
+        "container_size": 20,
+        "gasoline_cost_per_use": 2,
+        "base_value": 24000,
+        "fuel": "electric"
+      },
+      "icon": "vehicle"
+    },
     "car_sedan_a": {
       "name": "Sedan",
       "category": "vehicle",
@@ -32307,6 +32351,19 @@
         "relief": 100
       }
     },
+    "war_news": {
+      "description": "Saw news of the war",
+      "impressions": {
+        "worrying": 100,
+        "sad": 100
+      }
+    },
+    "threat_news": {
+      "description": "Saw news of an attack or a threat in town",
+      "impressions": {
+        "worrying": 100
+      }
+    },
     "rattled": {
       "description": "Someone provoked them",
       "impressions": {
@@ -33112,7 +33169,12 @@
     "political_point_over": 50,
     "persona_spread": 12,
     "election_every_days": 182,
-    "campaign_days": 7
+    "campaign_days": 30,
+    "promise_points_a_month": [
+      5,
+      45
+    ],
+    "campaign_points": 1.5
   },
   "political_inclinations": {
     "conservative": {
@@ -33231,6 +33293,7 @@
     "economy": {
       "name": "Economy",
       "description": "Incentives, taxes, fines, deductions, subsidies, prices, business and social security.",
+      "goal": "Lower costs for ordinary households",
       "traits": [
         "frugal",
         "materialistic",
@@ -33267,6 +33330,7 @@
     "national_security": {
       "name": "National security",
       "description": "Defense, borders and threats against the country.",
+      "goal": "A country that is safe from threats",
       "traits": [
         "protective",
         "paranoid",
@@ -33294,6 +33358,7 @@
     "national_interests": {
       "name": "National interests",
       "description": "What the country should look after, at home and abroad.",
+      "goal": "More made at home, less from abroad",
       "traits": [
         "loyal",
         "ambitious"
@@ -33312,6 +33377,7 @@
     "diplomacy": {
       "name": "Diplomacy",
       "description": "Relations with other countries, treaties, aid.",
+      "goal": "Better relations with our neighbours",
       "traits": [
         "diplomatic",
         "tactful",
@@ -33335,6 +33401,7 @@
     "unemployment": {
       "name": "Unemployment",
       "description": "Jobs, layoffs, help for those out of work.",
+      "goal": "Work for everybody who wants it",
       "traits": [
         "compassionate",
         "diligent"
@@ -33358,6 +33425,7 @@
     "crime": {
       "name": "Crime",
       "description": "Police, punishment, prevention, prisons.",
+      "goal": "Safe streets, day and night",
       "traits": [
         "protective",
         "distrustful",
@@ -33387,6 +33455,7 @@
     "tourism": {
       "name": "Tourism",
       "description": "Visitors, travel, what they bring and what they cost a town.",
+      "goal": "More visitors, and more to see",
       "traits": [
         "adventurous",
         "charismatic"
@@ -33411,6 +33480,7 @@
     "education": {
       "name": "Education",
       "description": "Schools, universities, what children should learn and who pays.",
+      "goal": "Better schools for every child",
       "traits": [
         "curious",
         "wise",
@@ -33435,6 +33505,7 @@
     "civil_rights": {
       "name": "Civil rights",
       "description": "Equal treatment, freedom of speech and belief, privacy, protest.",
+      "goal": "The same rights for everyone",
       "traits": [
         "egalitarian",
         "empathetic",
@@ -33463,6 +33534,7 @@
     "political_process": {
       "name": "Politics itself",
       "description": "The process, the parties and the politicians.",
+      "goal": "Politics people can trust",
       "traits": [
         "ambitious",
         "manipulative",
@@ -69506,6 +69578,1730 @@
       ]
     }
   },
+  "policy_templates": {
+    "support_welfare": {
+      "name": "Help with the rent",
+      "type": "subsidy",
+      "description": "Households with little money get part of the rent paid and a little extra each month.",
+      "area": "economy",
+      "tags": [
+        "welfare",
+        "cost_of_living",
+        "housing"
+      ],
+      "approval": {
+        "conservative": -50,
+        "moderate": 5,
+        "progressive": 65,
+        "socialist": 85,
+        "authoritarian": -10
+      },
+      "budget_percent": -5,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "payment",
+          "who": {
+            "income_below": 25000,
+            "employed": false,
+            "age_from": 18
+          },
+          "monthly": 150
+        },
+        {
+          "kind": "cost",
+          "of": [
+            "rent"
+          ],
+          "percent": -10,
+          "who": {
+            "household_income_below": 40000
+          }
+        },
+        {
+          "kind": "stat",
+          "stat": "poverty_rate",
+          "change": -1.0
+        }
+      ]
+    },
+    "energy_subsidy": {
+      "name": "Cheaper electricity and water",
+      "type": "subsidy",
+      "description": "The town pays part of everybody's electricity and water.",
+      "area": "economy",
+      "tags": [
+        "cost_of_living",
+        "energy",
+        "prices"
+      ],
+      "approval": {
+        "conservative": -15,
+        "moderate": 25,
+        "progressive": 45,
+        "socialist": 60,
+        "authoritarian": 20
+      },
+      "budget_percent": -4,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "cost",
+          "of": [
+            "electricity",
+            "water"
+          ],
+          "percent": -25
+        }
+      ]
+    },
+    "food_subsidy": {
+      "name": "Cheaper groceries",
+      "type": "subsidy",
+      "description": "Basic food costs less in the shops.",
+      "area": "economy",
+      "tags": [
+        "cost_of_living",
+        "food",
+        "prices"
+      ],
+      "approval": {
+        "conservative": -20,
+        "moderate": 20,
+        "progressive": 50,
+        "socialist": 70,
+        "authoritarian": 25
+      },
+      "budget_percent": -4,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "price",
+          "categories": [
+            "food",
+            "groceries"
+          ],
+          "percent": -12
+        },
+        {
+          "kind": "cost",
+          "of": [
+            "food"
+          ],
+          "percent": -12
+        }
+      ]
+    },
+    "school_bus_subsidy": {
+      "name": "Free school bus",
+      "type": "subsidy",
+      "description": "Children ride the school bus for nothing.",
+      "area": "education",
+      "tags": [
+        "education",
+        "school",
+        "cost_of_living"
+      ],
+      "approval": {
+        "conservative": 5,
+        "moderate": 45,
+        "progressive": 75,
+        "socialist": 75,
+        "authoritarian": 10
+      },
+      "budget_percent": -1,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "cost",
+          "of": [
+            "school_bus"
+          ],
+          "percent": -100
+        }
+      ]
+    },
+    "electric_car_subsidy": {
+      "name": "Less tax on electric cars",
+      "type": "subsidy",
+      "description": "Electric cars cost less and carry almost no vehicle tax.",
+      "area": "economy",
+      "tags": [
+        "environment",
+        "energy",
+        "tax"
+      ],
+      "approval": {
+        "conservative": -30,
+        "moderate": 20,
+        "progressive": 75,
+        "socialist": 40,
+        "authoritarian": -15
+      },
+      "budget_percent": -1,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": true,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "cost",
+          "of": [
+            "vehicle_tax_electric"
+          ],
+          "percent": -80
+        },
+        {
+          "kind": "price",
+          "items": [
+            "car_electric_a"
+          ],
+          "percent": -15
+        }
+      ]
+    },
+    "medicine_subsidy": {
+      "name": "Cheaper medicine and care",
+      "type": "subsidy",
+      "description": "The town pays part of the doctor's bill and of medicine.",
+      "area": "economy",
+      "tags": [
+        "healthcare",
+        "welfare",
+        "cost_of_living"
+      ],
+      "approval": {
+        "conservative": -30,
+        "moderate": 25,
+        "progressive": 75,
+        "socialist": 85,
+        "authoritarian": 0
+      },
+      "budget_percent": -5,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "cost",
+          "of": [
+            "medical"
+          ],
+          "percent": -30
+        },
+        {
+          "kind": "price",
+          "categories": [
+            "medicine"
+          ],
+          "percent": -30
+        }
+      ]
+    },
+    "improve_healthcare": {
+      "name": "More money for health care",
+      "type": "subsidy",
+      "description": "More doctors, nurses and beds.",
+      "area": "economy",
+      "tags": [
+        "healthcare",
+        "government"
+      ],
+      "approval": {
+        "conservative": -10,
+        "moderate": 40,
+        "progressive": 75,
+        "socialist": 80,
+        "authoritarian": 5
+      },
+      "budget_percent": -5,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "stat",
+          "stat": "health_system_capacity",
+          "change": 40
+        },
+        {
+          "kind": "cost",
+          "of": [
+            "medical"
+          ],
+          "percent": -10
+        }
+      ]
+    },
+    "housing_investment": {
+      "name": "Building homes people can afford",
+      "type": "subsidy",
+      "description": "The town pays for new homes; rents go down.",
+      "area": "economy",
+      "tags": [
+        "housing",
+        "cost_of_living",
+        "economy"
+      ],
+      "approval": {
+        "conservative": -20,
+        "moderate": 30,
+        "progressive": 60,
+        "socialist": 80,
+        "authoritarian": 10
+      },
+      "budget_percent": -4,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "cost",
+          "of": [
+            "rent"
+          ],
+          "percent": -8
+        },
+        {
+          "kind": "stat",
+          "stat": "homeless_pct",
+          "change": -0.1
+        },
+        {
+          "kind": "industry",
+          "industries": [
+            "construction",
+            "engineering"
+          ],
+          "percent": 8
+        }
+      ]
+    },
+    "school_investment": {
+      "name": "More money for schools",
+      "type": "subsidy",
+      "description": "Smaller classes, better buildings.",
+      "area": "education",
+      "tags": [
+        "education",
+        "school"
+      ],
+      "approval": {
+        "conservative": 5,
+        "moderate": 45,
+        "progressive": 80,
+        "socialist": 75,
+        "authoritarian": 0
+      },
+      "budget_percent": -4,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "stat",
+          "stat": "high_school_graduation",
+          "change": 2.0
+        },
+        {
+          "kind": "stat",
+          "stat": "college_attendance",
+          "change": 1.5
+        },
+        {
+          "kind": "industry",
+          "industries": [
+            "education"
+          ],
+          "percent": 6
+        }
+      ]
+    },
+    "family_deduction": {
+      "name": "Deduction for families with children",
+      "type": "deduction",
+      "description": "Parents take part of their income off when they file their taxes: more for each child.",
+      "area": "economy",
+      "tags": [
+        "tax",
+        "taxes",
+        "family"
+      ],
+      "approval": {
+        "conservative": 55,
+        "moderate": 50,
+        "progressive": 45,
+        "socialist": 40,
+        "authoritarian": 25
+      },
+      "budget_percent": -2,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": true,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "deduction",
+          "who": {
+            "min_children": 1
+          },
+          "amount": 4000,
+          "per_child": 2500
+        }
+      ]
+    },
+    "large_household_deduction": {
+      "name": "Deduction for large households",
+      "type": "deduction",
+      "description": "Homes with six or more people pay less.",
+      "area": "economy",
+      "tags": [
+        "tax",
+        "taxes",
+        "family"
+      ],
+      "approval": {
+        "conservative": 35,
+        "moderate": 15,
+        "progressive": 20,
+        "socialist": 45,
+        "authoritarian": 10
+      },
+      "budget_percent": -1,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "deduction",
+          "who": {
+            "min_household": 6
+          },
+          "amount": 6000
+        }
+      ]
+    },
+    "single_parent_deduction": {
+      "name": "Deduction for single parents",
+      "type": "deduction",
+      "description": "A parent alone with children takes more off their income.",
+      "area": "economy",
+      "tags": [
+        "tax",
+        "taxes",
+        "family",
+        "welfare"
+      ],
+      "approval": {
+        "conservative": -5,
+        "moderate": 40,
+        "progressive": 75,
+        "socialist": 75,
+        "authoritarian": 0
+      },
+      "budget_percent": -1,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": true,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "deduction",
+          "who": {
+            "single_parent": true
+          },
+          "amount": 9000
+        }
+      ]
+    },
+    "low_income_deduction": {
+      "name": "Deduction for low incomes",
+      "type": "deduction",
+      "description": "Those who earn little pay tax on less of it.",
+      "area": "economy",
+      "tags": [
+        "tax",
+        "taxes",
+        "welfare"
+      ],
+      "approval": {
+        "conservative": -10,
+        "moderate": 35,
+        "progressive": 65,
+        "socialist": 85,
+        "authoritarian": 5
+      },
+      "budget_percent": -2,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": true,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "deduction",
+          "who": {
+            "income_below": 32000
+          },
+          "amount": 7000
+        }
+      ]
+    },
+    "veteran_deduction": {
+      "name": "Deduction for veterans",
+      "type": "deduction",
+      "description": "Those who have served in the military pay less.",
+      "area": "national_security",
+      "tags": [
+        "tax",
+        "military",
+        "veterans"
+      ],
+      "approval": {
+        "conservative": 75,
+        "moderate": 45,
+        "progressive": 25,
+        "socialist": 15,
+        "authoritarian": 65
+      },
+      "budget_percent": -1,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "deduction",
+          "who": {
+            "veteran": true
+          },
+          "amount": 8000
+        }
+      ]
+    },
+    "import_tariffs": {
+      "name": "Tariffs on imported goods",
+      "type": "tariff",
+      "description": "Electronics, clothes and toys from abroad get a surcharge.",
+      "area": "national_interests",
+      "tags": [
+        "trade",
+        "prices",
+        "economy"
+      ],
+      "approval": {
+        "conservative": 25,
+        "moderate": -20,
+        "progressive": -35,
+        "socialist": 10,
+        "authoritarian": 55
+      },
+      "budget_percent": 3,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [
+        "free_trade"
+      ],
+      "effects": [
+        {
+          "kind": "price",
+          "categories": [
+            "electronics",
+            "clothing",
+            "toys",
+            "sports_equipment",
+            "appliances"
+          ],
+          "percent": 18,
+          "imported_only": true
+        },
+        {
+          "kind": "industry",
+          "industries": [
+            "retail"
+          ],
+          "percent": -4
+        },
+        {
+          "kind": "tension",
+          "points": 8
+        }
+      ]
+    },
+    "car_tariffs": {
+      "name": "Tariffs on imported cars and parts",
+      "type": "tariff",
+      "description": "Vehicles cost more.",
+      "area": "national_interests",
+      "tags": [
+        "trade",
+        "prices"
+      ],
+      "approval": {
+        "conservative": 20,
+        "moderate": -25,
+        "progressive": -10,
+        "socialist": 10,
+        "authoritarian": 50
+      },
+      "budget_percent": 2,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [
+        "free_trade"
+      ],
+      "effects": [
+        {
+          "kind": "price",
+          "categories": [
+            "vehicle",
+            "vehicles"
+          ],
+          "percent": 20
+        },
+        {
+          "kind": "tension",
+          "points": 5
+        }
+      ]
+    },
+    "food_tariffs": {
+      "name": "Tariffs on imported food",
+      "type": "tariff",
+      "description": "To protect the country's farmers; food gets dearer.",
+      "area": "national_interests",
+      "tags": [
+        "trade",
+        "food",
+        "prices",
+        "cost_of_living"
+      ],
+      "approval": {
+        "conservative": 10,
+        "moderate": -35,
+        "progressive": -40,
+        "socialist": -30,
+        "authoritarian": 40
+      },
+      "budget_percent": 2,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [
+        "free_trade"
+      ],
+      "effects": [
+        {
+          "kind": "price",
+          "categories": [
+            "food",
+            "groceries",
+            "drink"
+          ],
+          "percent": 9
+        },
+        {
+          "kind": "cost",
+          "of": [
+            "food"
+          ],
+          "percent": 9
+        },
+        {
+          "kind": "tension",
+          "points": 5
+        }
+      ]
+    },
+    "free_trade": {
+      "name": "Free trade agreement",
+      "type": "tariff",
+      "description": "No surcharges on goods from abroad; they get cheaper.",
+      "area": "national_interests",
+      "tags": [
+        "trade",
+        "prices",
+        "economy"
+      ],
+      "approval": {
+        "conservative": 30,
+        "moderate": 45,
+        "progressive": 20,
+        "socialist": -30,
+        "authoritarian": -45
+      },
+      "budget_percent": -1,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [
+        "import_tariffs",
+        "car_tariffs",
+        "food_tariffs"
+      ],
+      "effects": [
+        {
+          "kind": "price",
+          "categories": [
+            "electronics",
+            "clothing",
+            "toys",
+            "sports_equipment",
+            "appliances"
+          ],
+          "percent": -8,
+          "imported_only": true
+        },
+        {
+          "kind": "industry",
+          "industries": [
+            "logistics",
+            "retail"
+          ],
+          "percent": 5
+        },
+        {
+          "kind": "tension",
+          "points": -10
+        }
+      ]
+    },
+    "increase_policing": {
+      "name": "Crackdown on crime",
+      "type": "crackdown",
+      "description": "More police, more checks, more arrests.",
+      "area": "crime",
+      "tags": [
+        "crime",
+        "police",
+        "safety"
+      ],
+      "approval": {
+        "conservative": 75,
+        "moderate": 25,
+        "progressive": -30,
+        "socialist": -35,
+        "authoritarian": 85
+      },
+      "budget_percent": -3,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "crime",
+          "of": [
+            "any"
+          ],
+          "recruit_percent": -35
+        },
+        {
+          "kind": "stat",
+          "stat": "crime_solve_rate",
+          "change": 0.12
+        },
+        {
+          "kind": "stat",
+          "stat": "violent_crime_rate",
+          "change": -0.15
+        },
+        {
+          "kind": "stat",
+          "stat": "nonviolent_crime_rate",
+          "change": -0.4
+        },
+        {
+          "kind": "industry",
+          "industries": [
+            "security"
+          ],
+          "percent": 8
+        }
+      ]
+    },
+    "drug_crackdown": {
+      "name": "Crackdown on drugs",
+      "type": "crackdown",
+      "description": "Raids on dealers. Drugs get dearer, and those who can't do without them turn to other crime.",
+      "area": "crime",
+      "tags": [
+        "crime",
+        "drugs",
+        "police"
+      ],
+      "approval": {
+        "conservative": 70,
+        "moderate": 20,
+        "progressive": -35,
+        "socialist": -30,
+        "authoritarian": 80
+      },
+      "budget_percent": -2,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [
+        "drug_treatment"
+      ],
+      "effects": [
+        {
+          "kind": "cost",
+          "of": [
+            "illegal_drugs"
+          ],
+          "percent": 70
+        },
+        {
+          "kind": "crime",
+          "of": [
+            "drugs"
+          ],
+          "recruit_percent": -40
+        },
+        {
+          "kind": "crime",
+          "of": [
+            "desperate"
+          ],
+          "recruit_percent": 60
+        },
+        {
+          "kind": "stat",
+          "stat": "nonviolent_crime_rate",
+          "change": 0.3
+        },
+        {
+          "kind": "stat",
+          "stat": "crime_solve_rate",
+          "change": 0.05
+        }
+      ]
+    },
+    "anti_corruption_reform": {
+      "name": "Crackdown on corruption",
+      "type": "crackdown",
+      "description": "Judges, police and officials are looked into.",
+      "area": "political_process",
+      "tags": [
+        "corruption",
+        "government",
+        "governance"
+      ],
+      "approval": {
+        "conservative": 40,
+        "moderate": 75,
+        "progressive": 65,
+        "socialist": 60,
+        "authoritarian": -45
+      },
+      "budget_percent": 1,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "crime",
+          "of": [
+            "corruption"
+          ],
+          "recruit_percent": -60
+        },
+        {
+          "kind": "stat",
+          "stat": "crime_solve_rate",
+          "change": 0.05
+        }
+      ]
+    },
+    "tax_fraud_crackdown": {
+      "name": "Crackdown on tax fraud",
+      "type": "crackdown",
+      "description": "Returns are checked, late ones cost twice as much.",
+      "area": "economy",
+      "tags": [
+        "tax",
+        "taxes",
+        "crime"
+      ],
+      "approval": {
+        "conservative": -5,
+        "moderate": 40,
+        "progressive": 45,
+        "socialist": 70,
+        "authoritarian": 40
+      },
+      "budget_percent": 4,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "late_tax",
+          "percent": 100
+        }
+      ]
+    },
+    "drug_treatment": {
+      "name": "Treatment instead of prison",
+      "type": "crackdown",
+      "description": "Those who are addicted get help rather than a sentence.",
+      "area": "crime",
+      "tags": [
+        "drugs",
+        "healthcare",
+        "crime"
+      ],
+      "approval": {
+        "conservative": -55,
+        "moderate": 15,
+        "progressive": 75,
+        "socialist": 65,
+        "authoritarian": -75
+      },
+      "budget_percent": -2,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [
+        "drug_crackdown"
+      ],
+      "effects": [
+        {
+          "kind": "crime",
+          "of": [
+            "desperate"
+          ],
+          "recruit_percent": -40
+        },
+        {
+          "kind": "stat",
+          "stat": "addiction_help_pct",
+          "change": 3.0
+        },
+        {
+          "kind": "cost",
+          "of": [
+            "medical"
+          ],
+          "percent": -3
+        }
+      ]
+    },
+    "lower_taxes": {
+      "name": "Lower income tax",
+      "type": "tax",
+      "description": "Everybody pays two percentage points less.",
+      "area": "economy",
+      "tags": [
+        "tax",
+        "taxes",
+        "economy"
+      ],
+      "approval": {
+        "conservative": 80,
+        "moderate": 25,
+        "progressive": -25,
+        "socialist": -50,
+        "authoritarian": 30
+      },
+      "budget_percent": -8,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [
+        "higher_taxes"
+      ],
+      "effects": [
+        {
+          "kind": "income_tax",
+          "who": {},
+          "points": -2
+        }
+      ]
+    },
+    "higher_taxes": {
+      "name": "Higher income tax for all",
+      "type": "tax",
+      "description": "Two percentage points more, for schools, care and roads.",
+      "area": "economy",
+      "tags": [
+        "tax",
+        "taxes",
+        "welfare"
+      ],
+      "approval": {
+        "conservative": -80,
+        "moderate": -25,
+        "progressive": 25,
+        "socialist": 55,
+        "authoritarian": -10
+      },
+      "budget_percent": 8,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [
+        "lower_taxes"
+      ],
+      "effects": [
+        {
+          "kind": "income_tax",
+          "who": {},
+          "points": 2
+        }
+      ]
+    },
+    "tax_the_rich": {
+      "name": "Higher tax on high incomes",
+      "type": "tax",
+      "description": "Those who earn more than 120,000 a year pay six points more.",
+      "area": "economy",
+      "tags": [
+        "tax",
+        "taxes",
+        "welfare"
+      ],
+      "approval": {
+        "conservative": -60,
+        "moderate": 5,
+        "progressive": 60,
+        "socialist": 90,
+        "authoritarian": -5
+      },
+      "budget_percent": 5,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "income_tax",
+          "who": {
+            "income_above": 120000
+          },
+          "points": 6
+        }
+      ]
+    },
+    "pensioner_tax_cut": {
+      "name": "Lower tax for the elderly",
+      "type": "tax",
+      "description": "From 65 they pay three points less.",
+      "area": "economy",
+      "tags": [
+        "tax",
+        "taxes",
+        "elderly"
+      ],
+      "approval": {
+        "conservative": 50,
+        "moderate": 40,
+        "progressive": 30,
+        "socialist": 35,
+        "authoritarian": 30
+      },
+      "budget_percent": -2,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "income_tax",
+          "who": {
+            "age_from": 65
+          },
+          "points": -3
+        }
+      ]
+    },
+    "youth_tax_cut": {
+      "name": "Lower tax for the young",
+      "type": "tax",
+      "description": "Up to 25 they pay three points less.",
+      "area": "economy",
+      "tags": [
+        "tax",
+        "taxes",
+        "jobs"
+      ],
+      "approval": {
+        "conservative": 15,
+        "moderate": 30,
+        "progressive": 40,
+        "socialist": 30,
+        "authoritarian": 5
+      },
+      "budget_percent": -1,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "income_tax",
+          "who": {
+            "age_to": 25
+          },
+          "points": -3
+        }
+      ]
+    },
+    "company_tax_cut": {
+      "name": "Lower company tax",
+      "type": "tax",
+      "description": "Companies pay five points less.",
+      "area": "economy",
+      "tags": [
+        "tax",
+        "business",
+        "economy"
+      ],
+      "approval": {
+        "conservative": 75,
+        "moderate": 15,
+        "progressive": -45,
+        "socialist": -85,
+        "authoritarian": 25
+      },
+      "budget_percent": -6,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [
+        "company_tax_raise"
+      ],
+      "effects": [
+        {
+          "kind": "company_tax",
+          "industries": [],
+          "points": -5
+        },
+        {
+          "kind": "stat",
+          "stat": "unemployment_rate",
+          "change": -0.3
+        }
+      ]
+    },
+    "company_tax_raise": {
+      "name": "Higher company tax",
+      "type": "tax",
+      "description": "Companies pay five points more.",
+      "area": "economy",
+      "tags": [
+        "tax",
+        "business",
+        "welfare"
+      ],
+      "approval": {
+        "conservative": -75,
+        "moderate": -10,
+        "progressive": 50,
+        "socialist": 85,
+        "authoritarian": -5
+      },
+      "budget_percent": 6,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [
+        "company_tax_cut"
+      ],
+      "effects": [
+        {
+          "kind": "company_tax",
+          "industries": [],
+          "points": 5
+        },
+        {
+          "kind": "stat",
+          "stat": "unemployment_rate",
+          "change": 0.3
+        }
+      ]
+    },
+    "luxury_tax": {
+      "name": "Tax on luxuries",
+      "type": "tax",
+      "description": "Electronics, decorations and adult entertainment cost more.",
+      "area": "economy",
+      "tags": [
+        "tax",
+        "prices"
+      ],
+      "approval": {
+        "conservative": -30,
+        "moderate": 5,
+        "progressive": 40,
+        "socialist": 70,
+        "authoritarian": 10
+      },
+      "budget_percent": 2,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "sales_tax",
+          "categories": [
+            "electronics",
+            "decor",
+            "adult"
+          ],
+          "points": 8
+        }
+      ]
+    },
+    "alcohol_tobacco_tax": {
+      "name": "Higher tax on alcohol and tobacco",
+      "type": "tax",
+      "description": "A drink and a smoke cost more.",
+      "area": "economy",
+      "tags": [
+        "tax",
+        "prices",
+        "healthcare"
+      ],
+      "approval": {
+        "conservative": 5,
+        "moderate": 20,
+        "progressive": 35,
+        "socialist": 15,
+        "authoritarian": 25
+      },
+      "budget_percent": 2,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [],
+      "effects": [
+        {
+          "kind": "price",
+          "items": [
+            "cigarette_pack"
+          ],
+          "percent": 30
+        },
+        {
+          "kind": "price",
+          "categories": [
+            "drink"
+          ],
+          "percent": 10
+        }
+      ]
+    },
+    "open_tourism": {
+      "name": "Open doors for visitors",
+      "type": "diplomacy",
+      "description": "Easier visas and advertising abroad.",
+      "area": "tourism",
+      "tags": [
+        "tourism",
+        "travel",
+        "international"
+      ],
+      "approval": {
+        "conservative": -10,
+        "moderate": 40,
+        "progressive": 65,
+        "socialist": 20,
+        "authoritarian": -50
+      },
+      "budget_percent": 1,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [
+        "closed_borders"
+      ],
+      "effects": [
+        {
+          "kind": "tourism",
+          "percent": 25
+        },
+        {
+          "kind": "tension",
+          "points": -5
+        },
+        {
+          "kind": "threat",
+          "points": 3
+        }
+      ]
+    },
+    "closed_borders": {
+      "name": "Closed borders",
+      "type": "diplomacy",
+      "description": "Hardly anybody gets in without a permit.",
+      "area": "national_security",
+      "tags": [
+        "border",
+        "immigration",
+        "security",
+        "tourism"
+      ],
+      "approval": {
+        "conservative": 35,
+        "moderate": -25,
+        "progressive": -80,
+        "socialist": -45,
+        "authoritarian": 80
+      },
+      "budget_percent": -2,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {},
+      "conflicts": [
+        "open_tourism"
+      ],
+      "effects": [
+        {
+          "kind": "tourism",
+          "percent": -60
+        },
+        {
+          "kind": "threat",
+          "points": -8
+        },
+        {
+          "kind": "tension",
+          "points": 10
+        },
+        {
+          "kind": "unrest",
+          "points": 15
+        }
+      ]
+    },
+    "sanctions": {
+      "name": "Sanctions against {country}",
+      "type": "diplomacy",
+      "description": "No trade with {country} until it changes course.",
+      "area": "diplomacy",
+      "tags": [
+        "international",
+        "foreign",
+        "trade"
+      ],
+      "approval": {
+        "conservative": 35,
+        "moderate": 10,
+        "progressive": 10,
+        "socialist": -10,
+        "authoritarian": 40
+      },
+      "budget_percent": -1,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {
+        "tension_over": 35
+      },
+      "conflicts": [
+        "peace_treaty"
+      ],
+      "effects": [
+        {
+          "kind": "price",
+          "categories": [
+            "electronics",
+            "appliances"
+          ],
+          "percent": 6
+        },
+        {
+          "kind": "cost",
+          "of": [
+            "gasoline"
+          ],
+          "percent": 12
+        },
+        {
+          "kind": "threat",
+          "points": 10
+        },
+        {
+          "kind": "tension",
+          "points": 20
+        },
+        {
+          "kind": "tourism",
+          "percent": -8
+        }
+      ]
+    },
+    "military_aid": {
+      "name": "Weapons to an ally against {country}",
+      "type": "diplomacy",
+      "description": "The country sends arms to those who are fighting {country}.",
+      "area": "national_security",
+      "tags": [
+        "military",
+        "war",
+        "foreign"
+      ],
+      "approval": {
+        "conservative": 30,
+        "moderate": 0,
+        "progressive": -20,
+        "socialist": -50,
+        "authoritarian": 45
+      },
+      "budget_percent": -3,
+      "takes_effect_ticks": 2592000,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {
+        "tension_over": 45
+      },
+      "conflicts": [
+        "peace_treaty"
+      ],
+      "effects": [
+        {
+          "kind": "threat",
+          "points": 15
+        },
+        {
+          "kind": "tension",
+          "points": 20
+        },
+        {
+          "kind": "unrest",
+          "points": 15
+        },
+        {
+          "kind": "industry",
+          "industries": [
+            "engineering",
+            "security"
+          ],
+          "percent": 8
+        }
+      ]
+    },
+    "peace_treaty": {
+      "name": "Treaty with {country}",
+      "type": "diplomacy",
+      "description": "The two countries settle their quarrel. Ends a war with {country}.",
+      "area": "diplomacy",
+      "tags": [
+        "diplomacy",
+        "international",
+        "peace"
+      ],
+      "approval": {
+        "conservative": 15,
+        "moderate": 65,
+        "progressive": 80,
+        "socialist": 75,
+        "authoritarian": -40
+      },
+      "budget_percent": 0,
+      "takes_effect_ticks": 604800,
+      "duration_ticks": null,
+      "in_effect_from_start": false,
+      "chance_percent": 100,
+      "needs": {
+        "tension_over": 30
+      },
+      "conflicts": [
+        "sanctions",
+        "military_aid",
+        "war"
+      ],
+      "effects": [
+        {
+          "kind": "peace"
+        },
+        {
+          "kind": "tension",
+          "points": -40
+        },
+        {
+          "kind": "threat",
+          "points": -10
+        },
+        {
+          "kind": "tourism",
+          "percent": 10
+        }
+      ]
+    },
+    "war": {
+      "name": "War against {country}",
+      "type": "diplomacy",
+      "description": "The country goes to war. Factories run at full speed and there is work for all, but soldiers die far from home and the news is about little else.",
+      "area": "national_security",
+      "tags": [
+        "war",
+        "military",
+        "foreign"
+      ],
+      "approval": {
+        "conservative": -5,
+        "moderate": -60,
+        "progressive": -85,
+        "socialist": -80,
+        "authoritarian": 45
+      },
+      "budget_percent": -6,
+      "takes_effect_ticks": 259200,
+      "duration_ticks": 31536000,
+      "in_effect_from_start": false,
+      "chance_percent": 15,
+      "needs": {
+        "tension_over": 75
+      },
+      "conflicts": [
+        "peace_treaty",
+        "open_tourism"
+      ],
+      "effects": [
+        {
+          "kind": "war"
+        },
+        {
+          "kind": "industry",
+          "industries": [
+            "engineering",
+            "technology",
+            "logistics",
+            "construction",
+            "security"
+          ],
+          "percent": 22
+        },
+        {
+          "kind": "stat",
+          "stat": "unemployment_rate",
+          "change": -1.5
+        },
+        {
+          "kind": "stat",
+          "stat": "average_salary_index",
+          "change": 0.06
+        },
+        {
+          "kind": "tourism",
+          "percent": -45
+        },
+        {
+          "kind": "threat",
+          "points": 25
+        },
+        {
+          "kind": "unrest",
+          "points": 35
+        },
+        {
+          "kind": "cost",
+          "of": [
+            "gasoline"
+          ],
+          "percent": 25
+        }
+      ]
+    }
+  },
+  "policy_rules": {
+    "_doc": "docs/policies.md. Numbers for how policies come about and what they lead to. imported_categories: goods from abroad (tariffs with imported_only).",
+    "party_in_power_percent": 60,
+    "repeal_percent": 35,
+    "stakes_points": 20,
+    "abstain_under": 5,
+    "vote_after_days": [
+      14,
+      28
+    ],
+    "stat_change_days": 60,
+    "threat_base": 5,
+    "alerts_a_year_at_100": 26,
+    "attack_percent": 12,
+    "no_go_days": [
+      1,
+      3
+    ],
+    "protests_a_year_at_100": 60,
+    "protest_over": 45,
+    "protest_hours": 3,
+    "protest_delay_minutes": 30,
+    "veteran_percent": 7,
+    "relative_serving_percent": 14,
+    "deployed_percent": 50,
+    "killed_percent_a_month": 2,
+    "imported_categories": [
+      "electronics",
+      "clothing",
+      "toys",
+      "sports_equipment",
+      "appliances",
+      "smartphone",
+      "computer",
+      "tools"
+    ],
+    "countries": {
+      "veldania": {
+        "name": "Veldania",
+        "tension": 35
+      },
+      "korsatia": {
+        "name": "Korsatia",
+        "tension": 25
+      },
+      "merrin": {
+        "name": "the Merrin Islands",
+        "tension": 10
+      }
+    }
+  },
+  "tax_rules": {
+    "_doc": "docs/policies.md. income_brackets: percent of the part of a year's income up to that amount. groups: points more or less for some. Policies come on top.",
+    "income_brackets": [
+      {
+        "up_to": 12000,
+        "percent": 0
+      },
+      {
+        "up_to": 45000,
+        "percent": 10
+      },
+      {
+        "up_to": 100000,
+        "percent": 16
+      },
+      {
+        "up_to": null,
+        "percent": 24
+      }
+    ],
+    "groups": [
+      {
+        "name": "Pensioners",
+        "who": {
+          "age_from": 67
+        },
+        "points": -2
+      },
+      {
+        "name": "Students under 20",
+        "who": {
+          "age_to": 19
+        },
+        "points": -4
+      }
+    ],
+    "company_percent": 21,
+    "company_profit_percent": 4,
+    "sales_percent": 6,
+    "no_sales_tax": [
+      "food",
+      "groceries",
+      "medicine"
+    ],
+    "vehicle_a_year": {
+      "car": 180,
+      "motorcycle": 90,
+      "rv": 260
+    },
+    "school_bus_a_week": 12,
+    "late_percent": 5,
+    "late_least": 50
+  },
   "contact_designations": {
     "order": [
       "stranger",
@@ -77374,6 +79170,15 @@
         "truck"
       ],
       "variants": {
+        "electric": {
+          "template": "car_electric_a",
+          "line": {
+            "what": "the electric car",
+            "budget": 12000,
+            "standard": 24000,
+            "luxury": 45000
+          }
+        },
         "car": {
           "template": "car_sedan_a",
           "line": {

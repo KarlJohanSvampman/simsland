@@ -27,8 +27,11 @@ def ensure_home_defaults(home):
 # WEEKLY EXPENSE TOTAL FOR A HOME
 # =========================================================
 
-def weekly_home_expenses(home):
-    """Sum all weekly recurring costs for a home."""
+def weekly_home_expenses(home, world=None, household=None):
+    """Sum all weekly recurring costs for a home, with what policies make of them (systems/policies.py)."""
+    if world is not None:
+        from systems.policies import cost_factor
+        return round(sum(home.get(k, 0) * cost_factor(world, k, household) for k in ("rent", "electricity", "water", "gasoline", "internet")), 2)
     return (
         home.get("rent",        0) +
         home.get("electricity", 0) +

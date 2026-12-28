@@ -118,6 +118,7 @@ INTERACTION_ANIMATIONS = {
     "computer_videos":           {"walking": "walk", "using": ["work", "work_type", "work_read"], "finishing": "idle"},
     "computer_game":             {"walking": "walk", "using": ["work", "work_type", "work_read"], "finishing": "idle"},
     "computer_wiki_research":    {"walking": "walk", "using": ["work", "work_type", "work_read"], "finishing": "idle"},
+    "file_taxes":                {"walking": "walk", "using": ["work", "work_type", "work_read"], "finishing": "idle"},
     "computer_news":             {"walking": "walk", "using": ["work", "work_type", "work_read"], "finishing": "idle"},
     "computer_window_shopping":  {"walking": "walk", "using": ["work", "work_type", "work_read"], "finishing": "idle"},
     "computer_dating":           {"walking": "walk", "using": ["work", "work_type", "work_read"], "finishing": "idle"},

@@ -25,8 +25,12 @@ EXTRAS_PER_PERSON = {"fruit": 2, "bread": 1, "none": 1}        # not part of any
 MIN_FUNDS = 5.0                                                 # nobody goes home without anything at all
 
 
-def price_of(template_id):
-    return INGREDIENTS[template_id]["base_price"]
+def price_of(template_id, world=None):
+    base = INGREDIENTS[template_id]["base_price"]
+    if world is None:
+        return base
+    from systems.policies import price_factor
+    return base * price_factor(world, {"category": "food"})
 
 
 def average_price(group):
@@ -120,18 +124,18 @@ def buy(world, household, shopper, rng=random):
             tid = _pick(shopper, group, rng)
             add_stock(household, tid, 1)
             bought[tid] = bought.get(tid, 0) + 1
-            cost += price_of(tid)
+            cost += price_of(tid, world)
     people = max(1, len(household.get("members", [])))
     left = funds(shopper, household) - cost
     for group, per_person in EXTRAS_PER_PERSON.items():
         for _ in range(per_person * people):
             tid = _pick(shopper, group, rng)
-            if left < price_of(tid):
+            if left < price_of(tid, world):
                 break
             add_stock(household, tid, 1)
             bought[tid] = bought.get(tid, 0) + 1
-            cost += price_of(tid)
-            left -= price_of(tid)
+            cost += price_of(tid, world)
+            left -= price_of(tid, world)
     from data.ready_meals import READY_MEALS, STORE_MEALS
     from systems import ready_meals
     for _ in range(round(people * (0.3 + food_habits.pressure(shopper) / 60.0))):

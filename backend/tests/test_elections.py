@@ -18,8 +18,7 @@ DAY = 86400
 @pytest.fixture
 def w(wc, monkeypatch):
     w, *_ = wc
-    w["definitions"].update({k: DEFS[k] for k in ("political_party_templates", "political_inclinations", "political_areas", "politics_rules")})
-    monkeypatch.setattr(P, "ensure_party_policies", lambda *_: None)
+    w["definitions"].update({k: DEFS[k] for k in ("political_party_templates", "political_inclinations", "political_areas", "politics_rules", "policy_templates", "policy_rules", "tax_rules")})
     monkeypatch.setattr(personal_items, "has_valid_id", lambda c: not c.get("no_id"))
     w.update(election={"next_tick": 500, "campaign_start_tick": 420, "campaign_active": False, "result": "republican"}, news=[], factions={"gang": {"id": "gang", "founded_tick": 1, "members": []}},
              environment={"tax_rate": 0, "health_quality": 0, "crime_solve_rate": 2, "cost_of_living_index": 1.1, "income_tax_rate": 8.0}, pending_effects=[], characters={})
@@ -30,7 +29,7 @@ def w(wc, monkeypatch):
 
 def test_a_party_for_each_inclination():
     got = [p["inclination"] for p in DEFS["political_party_templates"].values()]
-    assert sorted(got) == sorted(DEFS["political_inclinations"]) and all(a in P.POLICIES for p in DEFS["political_party_templates"].values() for a in p["agenda"])
+    assert sorted(got) == sorted(DEFS["political_inclinations"]) and all(a in DEFS["policy_templates"] for p in DEFS["political_party_templates"].values() for a in p["agenda"])
 
 
 def test_they_vote_for_the_party_of_their_inclination(w):
@@ -48,7 +47,7 @@ def test_they_vote_for_the_party_of_their_inclination(w):
     w["tick"] += DAY
     P.check_election(w)
     assert e["votes"] == {"republican": 4, "democrat": 1, "independent": 1, "socialist": 2, "authoritarian": 0} and e["result"] == "republican"
-    assert w["news"][0]["headline"] == "Republican Party wins the election" and e["next_tick"] == w["tick"] + 182 * DAY
+    assert w["news"][0]["headline"] == "Republican Party wins the election" and any(n["headline"] == "Decided: Lower income tax" for n in w["news"]) and e["next_tick"] == w["tick"] + 182 * DAY
     n = len(w["news"])
     w["tick"] += 600
     P.check_election(w)

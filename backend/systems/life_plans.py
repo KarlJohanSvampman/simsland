@@ -147,8 +147,8 @@ def raise_plan(c, world, text, key=None, details=None, title=None):
            "what": out.get("destination_or_item") or "", "for_id": for_id}
     if kind == "vehicle":
         low = (str(text) + " " + det["what"]).lower()
-        det["variant"] = next((v for v in ("rv", "trailer", "motorcycle") if v in low or (v == "rv" and "motorhome" in low)),
-                              "car")
+        det["variant"] = next((v for v in ("electric", "rv", "trailer", "motorcycle") if v in low or (v == "rv" and "motorhome" in low)),
+                              _car_or_electric(c, world))
     det.update(details or {})
     plan = {"id": f"lp_{random.randrange(16 ** 6):06x}", "kind": kind, "template": key,
             "title": title or out.get("title") or str(text).strip()[:60] or tpl.get("name", key),
@@ -242,6 +242,13 @@ def start_research(c, world, text="", plan=None):
     return True
 
 
+def _car_or_electric(c, world):
+    """An electric one, sooner when it is made cheaper and they are for that."""
+    from systems.policies import cost_factor, view
+    chance = 0.15 + (0.25 if cost_factor(world, "vehicle_tax_electric") < 1 else 0) + max(-0.15, view(c, world, "electric_car_subsidy") / 300)
+    return "electric" if random.random() < chance else "car"
+
+
 def _price(line, quality, det):
     base = float(line.get(quality) or line.get("standard") or 0)
     per = line.get("per")
@@ -265,6 +272,10 @@ def lines_for(world, plan):
     if tpl.get("needs_one_of") and not has_gear(world, plan, tpl):
         lines = [tpl["gear_line"]] + lines
     rng = random.Random(plan["id"])
+    if plan["kind"] == "vehicle" and lines:              # tariffs, subsidies (systems/policies.py)
+        from systems.policies import price_factor
+        f = price_factor(world, {"category": "vehicle"}, var.get("template"))
+        lines[0] = {**lines[0], **{k: v * f for k, v in lines[0].items() if isinstance(v, (int, float))}}
     return [(ln["what"], round(_price(ln, q, det) * rng.uniform(0.85, 1.15), -1)) for ln in lines]
 
 

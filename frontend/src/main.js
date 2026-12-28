@@ -3,6 +3,7 @@ import { showPersona } from "./personaTab.js";
 import { renderBeliefs } from "./beliefsTab.js";
 import { renderTopics } from "./topicsTab.js";
 import { renderPolitics } from "./politicsTab.js";
+import { politicsWindow } from "./politicsWindow.js";
 import { duration as _inWords, label as _timeLabel, syncClock, toHuman } from "./time.js";
 import { showReview } from "./reviewTab.js";
 import * as THREE from "three";
@@ -8742,25 +8743,7 @@ async function openPoliticsModal(){
   body.innerHTML = _OVERVIEW_LOADING;
   const data = await _fetchOverview("politics");
   if(!data){ body.innerHTML = _OVERVIEW_FAILED; return; }
-  const factionRows = (data.factions || []).map(f => `
-    <div class="eventModalRow">
-      <div class="eventModalRowMeta">${f.name}</div>
-      <div>${f.member_count} members${f.agenda.length ? " — " + f.agenda.join(", ") : ""}</div>
-    </div>`).join("");
-  const billRows = (data.legislation || []).map(b => `
-    <div class="viewerCard">
-      <b>${b.title}</b> <span style="opacity:.6">(${b.status})</span><br/>
-      <span style="opacity:.6">Vote ${_dateTimeAt(b.vote_tick)}${b.status !== "pending" ? ` — ${b.votes_for} for / ${b.votes_against} against` : ""}</span>
-    </div>`).join("");
-  const election = data.election || {};
-  const partyName = (id) => (data.factions || []).find(f => f.id === id)?.name || id;
-  const votes = Object.entries(election.votes || {}).filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([p, n]) => `${partyName(p)} ${n}`).join(", ");
-  body.innerHTML = `
-    <div class="eventModalRowSummary">Election: ${election.result ? `${partyName(election.result)} won the last one${votes ? ` (${votes})` : ""}, ` : ""}next in ${election.days_until_election ?? "?"} days${election.campaign_active ? ", campaign on" : ""}</div>
-    <div class="eventModalRowSummary">Factions</div>${factionRows}
-    <div class="eventModalRowSummary">Legislation</div>
-    ${billRows || "<div class=\"eventModalRowSummary\">No bills queued.</div>"}
-  `;
+  body.innerHTML = politicsWindow(data, _dateTimeAt);
 }
 
 async function openBudgetModal(){
@@ -8774,7 +8757,7 @@ async function openBudgetModal(){
       <div class="eventModalRowMeta">${_formatIntentionFieldLabel(cat)}</div>
       <div>${Math.round((d.share || 0) * 100)}% share — $${(d.total_spent || 0).toLocaleString()} spent to date</div>
     </div>`).join("");
-  body.innerHTML = `<div class="eventModalRowSummary">Treasury: $${(data.treasury || 0).toLocaleString()}</div>${rows}`;
+  body.innerHTML = `<div class="eventModalRowSummary">Collected this month: $${Math.round(data.treasury || 0).toLocaleString()} from people${data.from_companies ? `, $${Math.round(data.from_companies).toLocaleString()} from companies last month` : ""}</div><div class="eventModalRowSummary">What the policies leave to spend: ${Math.round(data.strength ?? 100)}% of usual</div>${rows}`;
 }
 
 async function openNewsModal(){

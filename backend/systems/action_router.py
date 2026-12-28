@@ -1044,7 +1044,7 @@ _INTERACTION_DURATIONS = {
     "computer_game": 3600, "computer_videos": 2400, "computer_social_media": 1200, "computer_window_shopping": 1200,
     "computer_dating": 900, "computer_check_email": 300, "computer_send_email": 600, "computer_respond_email": 600,
     "computer_browse_web": 2400, "computer_search_web": 900, "computer_download_media": 1200,
-    "computer_ai_generation": 1800, "computer_stream": 2700, "computer_debate": 1800,
+    "computer_ai_generation": 1800, "computer_stream": 2700, "computer_debate": 1800, "file_taxes": 3000,
 }
 _FALLBACK_INTERACTION_DURATION = 5    # anything without its own time above (the user, 2026-12-15: was 60)
 
@@ -3287,7 +3287,7 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
     elif action_type == "computer_game":
         _route_computer(c, world, action, "computer_game")
     elif action_type in ("computer_browse_web", "computer_search_web", "computer_download_media",
-                         "computer_ai_generation", "computer_stream", "computer_debate"):
+                         "computer_ai_generation", "computer_stream", "computer_debate", "file_taxes"):
         _route_computer(c, world, action, action_type)
     elif action_type == "computer_wiki_research":
         _route_computer_wiki_research(c, world, action)
