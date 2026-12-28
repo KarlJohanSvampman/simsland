@@ -61,19 +61,19 @@ def decide(c, asker, what, answer, world, rng=random):
     lies = 0.3 + 0.3 * len(t & LIARS) - (0.2 if "honest" in t else 0)
     a = str(answer or "unclear").lower()
     if a == "yes":
-        if rng.random() < defiance * 0.6:                 # said yes, doesn't mean it
+        if defiance * (0.7 + 0.6 * lies) >= 0.5:                 # said yes, doesn't mean it
             return "false_comply", "yes"
         return "comply", "yes"
     if a == "no":
         return "refuse", "no"
     if a == "excuse":
         return "excuse", "an excuse"
-    r = rng.random()
-    if r >= defiance:
+    defiance += (float(c.get("stress") or 0) - 40) / 400  # worn out: sooner no
+    if defiance < 0.4:
         return "comply", "yes"
-    if rng.random() < max(0.05, min(0.8, lies)):
+    if lies >= 0.5:
         return "false_comply", "yes"
-    return ("excuse", "an excuse") if rng.random() < 0.5 else ("refuse", "no")
+    return ("refuse", "no") if hostility >= 40 or t & {"defiant", "rebellious", "arrogant", "outspoken", "stubborn"} else ("excuse", "an excuse")
 
 
 def _log(c, entry):

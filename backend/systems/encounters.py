@@ -155,11 +155,11 @@ def begin(world, sess, a, b):
     reasons = {}
     for c, o in ((a, b), (b, a)):
         try:
-            reasons[c["id"]] = _reason(world, r, c, o, sess.get("initiator") or a["id"], place) if r else "release"
+            reasons[c["id"]] = _reason(world, r, c, o, sess.get("initiator") or a["id"], None) if r else "release"
         except Exception:                                 # noqa: BLE001
             reasons[c["id"]] = "release"
-    pace = "quickie" if "release" in reasons.values() and random.random() < 0.5 or "lapse" in reasons.values() \
-        else "slow" if "closeness" in reasons.values() and random.random() < 0.5 else "ordinary"
+    pace = "quickie" if list(reasons.values()).count("release") == 2 or "lapse" in reasons.values() \
+        else "slow" if "closeness" in reasons.values() else "ordinary"
     lo, hi = PACE_MINUTES[pace]
     est = random.randint(lo, hi)
     now = _tick(world)

@@ -322,6 +322,13 @@ def hour(c, world):
         live(c, world)                                    # how low they are by now
         refresh(c, world)
     update(c, world)
+    if (c.get("age") or 0) >= 5:                          # what it leads to (the user: all of it "should be part of state of mind check")
+        from systems import coping, self_pity
+        for what in (self_pity.leads_to, coping.maybe_start):
+            try:
+                what(c, world)
+            except Exception as exc:                      # noqa: BLE001
+                print(f"[states] {what.__module__} {c.get('id')}: {exc!r}")
 
 
 def sweep(world, entry=None):

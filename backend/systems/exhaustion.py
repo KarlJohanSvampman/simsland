@@ -19,13 +19,13 @@ tick_exhaustion() runs every minute (core/tick_schedule.py CADENCE["exhaustion"]
 """
 
 import random
+from systems.build_up import builds
 
 STRAIN_FROM_FATIGUE = 65.0
 OFFER_MIN_STRAIN = 0.35
 OFFER_CHANCE_PER_MINUTE = 0.12
 OFFER_COOLDOWN = 20 * 60
 DECIDE_AFTER = (300, 900)
-ACCEPT_FIRST, ACCEPT_AFTER_REFUSAL = 0.65, 1.0
 REST_WINDOW = 6 * 3600
 WAKE_COOLDOWN = 10 * 60
 HELPER_MAX_FATIGUE = 70.0
@@ -212,7 +212,9 @@ def _decide(c, helper, world):
     if not helper or helper.get("off_grid") or helper.get("building_id") != c.get("building_id") or _asleep(helper):
         c["_rest_offer_cd"] = tick + OFFER_COOLDOWN                         # the helper has gone: it lapses
         return
-    if random.random() < (ACCEPT_FIRST if offer["count"] <= 1 else ACCEPT_AFTER_REFUSAL):
+    from systems.states import now
+    proud = now(c) & {"stubborn", "proud", "independent", "perfectionist", "controlling", "arrogant"}
+    if offer["count"] > 1 or not proud or strain(c, world) >= 0.8:                # a second time, or at the end of their tether: yes
         what = _what(c, world)
         hand_over(c, helper, world)
         c["_rest_accepted_until"] = tick + REST_WINDOW
@@ -263,8 +265,6 @@ def exhaustion_for(c, world):
     _maybe_slip(c, world, s)
     if offer or tick < (c.get("_rest_offer_cd") or 0) or s < OFFER_MIN_STRAIN or not duties(c):
         return
-    if random.random() >= OFFER_CHANCE_PER_MINUTE:
-        return
     helpers = _helpers(c, world)
-    if helpers:
+    if helpers and builds(helpers[0], f"offers_rest:{c['id']}", OFFER_CHANCE_PER_MINUTE * (0.5 + s)):
         _offer(c, helpers[0], world, (c.get("_rest_refusals") or 0) + 1)

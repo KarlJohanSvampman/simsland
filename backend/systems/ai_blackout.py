@@ -21,6 +21,7 @@ spend the night in a hospital bed under supervision, and the episode is over whe
 import random
 
 from core import scheduler
+from systems.build_up import builds
 
 BLACKOUT_GRACE_TICKS = 600          # 10 sim-minutes of the AI not answering before it turns into an episode
 GROWTH_PER_MINUTE = 0.02            # ... then this much per minute it still isn't
@@ -73,7 +74,7 @@ def decision(c, world, why=None):
     intensity = _escalate(c, world)
     options = [x for x in _THOUGHTS if x[0] <= intensity]
     lo, thought, said = random.choice(options[-3:] if intensity > 0 else options)
-    if said and intensity > 0 and random.random() < 0.6:
+    if said and intensity > 0 and builds(c, "says_it", 0.6):
         line = said
     else:
         line = random.choice(_LOST)
@@ -110,7 +111,7 @@ def _escalate(c, world):
         return 0.1
     _grow(c, world)
     st = _state(c)
-    if st.get("intensity", 0) >= 0.4 and random.random() < ERRATIC_CHANCE * st["intensity"]:
+    if st.get("intensity", 0) >= 0.4 and builds(c, "erratic", ERRATIC_CHANCE * st["intensity"]):
         try:
             from systems import psychosis
             random.choice([psychosis._erratic_wander, psychosis._erratic_freeze])(c, world)
@@ -174,11 +175,12 @@ def calm(c, world, by_id, how="talked to them"):
 
 
 def on_intoxicant(c, world, what="a drink"):
-    """Unpredictable for now: it can take the edge off, or make it worse. (To be looked into.)"""
+    """The first one takes the edge off; more on top of that makes it worse."""
     if not in_episode(c):
         return
     st = _state(c)
-    if random.random() < 0.5:
+    drunk = float((c.get("intoxication_state") or {}).get("alcohol_level") or 0)
+    if drunk < 0.35 and st["intensity"] < 0.7:
         st["intensity"] = round(max(0.0, st["intensity"] - 0.25), 3)
         _note(c, world, f"After {what} the world feels a little less strange.", 0.45)
     else:

@@ -25,9 +25,9 @@ lookup, and drama-planting.
 
 import random
 import uuid
+from systems.build_up import builds, taste
 
 PLANT_DRAMA_CHANCE = 0.02          # per real conversation exchange
-PERSONA_INTRO_CHANCE = 0.15        # per new (low-familiarity) contact encountered
 DISCOVERY_CHANCE = 0.01            # per pair of contacts who know the sociopath under different names, per daily tick
 
 
@@ -75,17 +75,16 @@ def maybe_introduce_false_identity(c, other, world):
     contact-to-contact."""
     if not is_sociopath(c):
         return None
-    if random.random() > PERSONA_INTRO_CHANCE:
-        return None
-
     from brain.relationships import ensure_relationship
     rel_from_other = ensure_relationship(other, c["id"])
     if rel_from_other.get("known_as"):
         return None  # already introduced to this contact
+    if (rel_from_other.get("familiarity") or 0) >= 25 or rel_from_other.get("kinship") or other.get("household_id") == c.get("household_id"):
+        return None  # they know who this is
 
     bank = c.setdefault("persona_bank", [])
-    if bank and random.random() < 0.6:
-        persona = random.choice(bank)
+    if len(bank) >= 2:
+        persona = taste(c, f"name_for:{other['id']}", bank)
     else:
         from systems.persona import generate_persona
         persona = generate_persona(c, world)
@@ -111,7 +110,7 @@ def maybe_discover_persona_mismatch(c, world):
             known_by.append((other_id, rel["known_as"]))
 
     distinct_names = {name for _, name in known_by}
-    if len(distinct_names) < 2 or random.random() > DISCOVERY_CHANCE:
+    if len(distinct_names) < 2 or not builds(c, "found_out", DISCOVERY_CHANCE * len(known_by)):
         return None
 
     a_id, a_name = random.choice(known_by)
@@ -150,7 +149,8 @@ def maybe_plant_drama(c, world, listener=None):
     grievance in the listener against the person lied about."""
     if not is_sociopath(c):
         return None
-    if random.random() > PLANT_DRAMA_CHANCE:
+    from systems.lt_needs import bored
+    if not builds(c, "stirs_things_up", PLANT_DRAMA_CHANCE * (1 + 4 * bored(c))):       # it is what they do when they are bored
         return None
 
     characters = world.get("characters", {})

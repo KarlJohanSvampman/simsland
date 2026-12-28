@@ -97,7 +97,6 @@ linked = mock.Mock()
 with mock.patch.object(og, "request_offgrid_summary", lambda c, world, cat, details, normalcy, enforced_cover_story=None: {
         "id": "story_1", "summary": "Erik had a routine gym trip.", "emotion": "calm", "impact": {"stress": 0, "temp": 0}, "tags": ["gym"]}), \
         mock.patch.object(og, "_private_story", lambda *a, **k: []), mock.patch.object(og, "handle_return_transport", lambda *a, **k: None), \
-        mock.patch("systems.events.maybe_generate_summary_linked_event", linked), \
         mock.patch("systems.childcare_arrangement.maybe_return_dependents", lambda *a, **k: None):
     w, c = returning("gym", 31)
     og.process_return(c, w)
@@ -116,7 +115,6 @@ beats = [{"text": f"Hour {i} at the desk.", "notable": False, "mentions_names": 
 with mock.patch("systems.bg_llm.take", lambda key: (True, beats) if key == "shift:test" else (False, None)), \
         mock.patch("systems.workplace_npc.get_or_create_workplace_contact", lambda *a, **k: None), \
         mock.patch.object(og, "_private_story", lambda *a, **k: []), mock.patch.object(og, "handle_return_transport", lambda *a, **k: None), \
-        mock.patch("systems.events.maybe_generate_summary_linked_event", linked), \
         mock.patch("systems.childcare_arrangement.maybe_return_dependents", lambda *a, **k: None), \
         mock.patch("systems.career_ladder.advance_career_progress", lambda *a, **k: None), mock.patch("systems.career_ladder.choose_career_path", lambda *a, **k: None), \
         mock.patch("systems.crime.resolve_criminal_shift", lambda *a, **k: None), mock.patch("systems.clothing.restore_pre_work_outfit", lambda *a, **k: None), \

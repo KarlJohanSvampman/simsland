@@ -211,7 +211,7 @@ def test_a_sales_call_is_decided_once_a_day_and_comes_in_office_hours(wc, monkey
 
 def test_the_checks_he_listed_run_once_a_day():
     import sim_loop  # noqa: F401
-    for o in ("self_pity", "coping_habit", "relationship_strain", "insurance_sales", "addictions", "social_script", "riftscan",
+    for o in ("relationship_strain", "insurance_sales", "addictions", "social_script", "riftscan",
               "agent_daily_wake", "memory_rollup", "investigations"):
         assert scheduler._recurring[o][0] == "daily", o
     assert scheduler._recurring["states"][0] == "hourly" and "home_presence" not in scheduler._recurring

@@ -24,6 +24,7 @@ from systems.states import mind
 import random
 
 from core import scheduler
+from systems.build_up import builds
 
 OWNER = "stance"
 SWEEP_S = 10
@@ -251,7 +252,7 @@ def invite(world, host, guest, rng=random):
                                                      "Make yourself comfortable."]), world, target_id=guest["id"])
     except Exception:                                     # noqa: BLE001
         pass
-    if rng.random() < 0.85:
+    if not {*(guest.get("traits") or []), *(guest.get("personality_traits") or [])} & {"shy", "restless", "impatient"}:
         seat = seat_for(guest, world, near=host)
         if seat:
             return sit(guest, world, seat, view_target_id=None)
@@ -273,7 +274,7 @@ def comfort(c, world, rng=random):
             if invite(world, o, c, rng):
                 c.pop("_stand_since", None)
                 return "sit"
-    if rng.random() >= sit_chance(c, world, partners):
+    if not builds(c, "sits", sit_chance(c, world, partners)):
         return None
     near = next((o for o in partners if seated(o)), None) or c
     seat = seat_for(c, world, near=near)

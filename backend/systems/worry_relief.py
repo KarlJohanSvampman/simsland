@@ -30,6 +30,7 @@ import random
 from core.event_bus import subscribe
 from systems import worry_cases as wc
 from systems.worry_cases import HOUR
+from systems.build_up import builds
 
 COMFORT_FOCUS = 50                 # at or below this they start looking for relief
 COMFORT_RECOVERED = 62             # a mitigation intention is dropped once focus is back above this
@@ -198,7 +199,7 @@ def focus_check_for(c, world):
         return
     act["_focus_roll"] = tick + ROLL_EVERY_TICKS
     shortfall = max(0, min(100, req - avail))
-    if shortfall and random.random() * 100.0 < shortfall:
+    if shortfall and builds(c, "cant_focus", shortfall / 100.0):
         abort_activity(c, world, act, req, avail)
 
 

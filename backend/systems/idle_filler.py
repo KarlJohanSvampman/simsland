@@ -13,6 +13,7 @@ a wall where they are. Nothing here calls the AI.
 import random
 
 from core import scheduler
+from systems.build_up import taste
 
 SWEEP_S = 5
 IDLE_S = 45
@@ -111,7 +112,12 @@ def pass_time(c, world, rng=random):
     screen = lean(c, "screen", world)                     # can't be bothered: the telly or the phone (systems/states.py)
     options = [(o, w * screen) for o, w in options]
     options.append(("sit", 0.4))
-    pick = rng.choices([o for o, _ in options], weights=[w for _, w in options])[0]
+    # the one they haven't done for the longest time; sitting down comes into it when they are tired
+    last = c.setdefault("_filler_last", {})
+    if len(options) > 1 and ((c.get("body") or {}).get("fatigue") or 0) < 60:
+        options = [o for o in options if o[0] != "sit" or screen < 1]
+    pick = min((o for o, _ in options), key=lambda o: (last.get(o, -1), o != taste(c, "filler", [x for x, _ in options])))
+    last[pick] = world.get("tick", 0)
     if pick == "tv":
         # Go to a TV and try to watch it (action_router._route_watch_tv): a household TV is enough to select the
         # activity; finding a seat / what's on happens there. start_activity("watch_tv") used to look for a prop
@@ -124,13 +130,15 @@ def pass_time(c, world, rng=random):
         pick = "scroll" if phone else "sit"
     if pick == "computer":
         from systems.activities import start_activity
-        what = "play_computer_game" if (float(c.get("age") or 30) < 16 or rng.random() < 0.5) else "watch_online_videos"
+        what = "play_computer_game" if (float(c.get("age") or 30) < 16 or "video_games" in (c.get("hobbies") or []) or taste(c, "computer", [True, False])) else "watch_online_videos"
         if start_activity(c, world, what):
             _cap(c, world)
             return what
         pick = "scroll" if phone else "sit"
     if pick == "scroll":
-        kind = rng.choice(["computer_social_media", "computer_news", "computer_videos"])
+        kinds = ["computer_social_media", "computer_news", "computer_videos"]
+        kind = min(kinds, key=lambda k: (last.get(k, -1), k != taste(c, "scroll", kinds)))
+        last[kind] = world.get("tick", 0)
         AR._route_computer(c, world, {"type": kind}, kind)
         if c.get("activity"):
             _cap(c, world)

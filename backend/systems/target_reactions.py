@@ -22,7 +22,6 @@ canned animation plays.
 """
 
 from systems.states import strain
-import random
 
 # Base weights per provoking action/speech_act -- roughly how a typical
 # person would split across these reactions with no trait influence.
@@ -93,18 +92,12 @@ def compute_reaction_weights(target, provocation_type):
 
 
 def sample_reaction(target, provocation_type):
-    """Weighted random pick -- returns (label, full_weight_dict) or
+    """The reaction that is most like them now -- returns (label, full_weight_dict) or
     (None, None) if provocation_type isn't a recognized trigger."""
     weights = compute_reaction_weights(target, provocation_type)
     if not weights:
         return None, None
     ranked = sorted(weights.items(), key=lambda kv: -kv[1])
-    r = random.random()
-    cumulative = 0.0
-    for label, w in ranked:
-        cumulative += w
-        if r <= cumulative:
-            return label, weights
     return ranked[0][0], weights
 
 

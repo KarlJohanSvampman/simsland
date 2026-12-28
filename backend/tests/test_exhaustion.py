@@ -201,7 +201,7 @@ w = world()
 w.update(environment={}, events=[], offmap=[])
 c = person("a", "A", fatigue=20, off_grid=True, off_grid_reason="temporary_separation", return_tick=w["tick"] - 1, _offgrid_departure_tick=w["tick"] - 3 * 86400)
 w["characters"] = {"a": c}
-with mock.patch("systems.events.maybe_generate_summary_linked_event", lambda *a, **k: None), mock.patch("systems.childcare_arrangement.maybe_return_dependents", lambda *a, **k: None), \
+with mock.patch("systems.childcare_arrangement.maybe_return_dependents", lambda *a, **k: None), \
         mock.patch.object(og, "_private_story", lambda *a, **k: []), mock.patch.object(og, "handle_return_transport", lambda *a, **k: None):
     og.process_return(c, w)
 check("three days at a relative's cost no fatigue (they used to come back at 100 and drop)", c["body"]["fatigue"] <= 20, str(c["body"]["fatigue"]))

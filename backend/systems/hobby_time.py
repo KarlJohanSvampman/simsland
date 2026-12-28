@@ -25,6 +25,7 @@ import random
 
 from core import scheduler as _scheduler
 from core.event_bus import subscribe
+from systems.build_up import builds, taste
 
 OWNER = "hobby_time"
 SWEEP_S = 60
@@ -136,7 +137,10 @@ def choose(c, world, need, rng=random):
         picks.pop(need, None)
         return None
     main = [h for h in can if needs_of(world, h)[0] == need] or can
-    hid = rng.choice(main) if rng.random() < chance(c, need) else None
+    last = c.setdefault("_hobby_last", {})
+    hid = min(main, key=lambda h: (last.get(h, -1), h != taste(c, need, main))) if builds(c, f"hobby:{need}", chance(c, need)) else None    # the one longest ago
+    if hid:
+        last[hid] = tick
     picks[need] = {"tick": tick, "hobby": hid}
     return hid
 

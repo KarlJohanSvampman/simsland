@@ -27,6 +27,7 @@ c["_outfit_choice"] = {"occasion", "label", "options", "due_tick", "made_tick"} 
 import random
 import re
 import zlib
+from systems.build_up import builds
 
 OWNER = "outfits"
 CORE = ("torso", "legs", "feet")
@@ -362,7 +363,7 @@ def _take_from_closet_or_worn(c, item_id):
 def _leaves_it_out(c, rng=random):
     try:
         from systems.litter import leave_chance
-        return rng.random() < leave_chance(c)
+        return builds(c, "leaves_clothes", leave_chance(c))
     except Exception:                                     # noqa: BLE001
         return False
 

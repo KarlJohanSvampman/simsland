@@ -41,6 +41,7 @@ import random
 
 from core.event_bus import emit
 from systems.fights import topic_of
+from systems.build_up import builds
 
 
 # ── Constants ─────────────────────────────────────────────────────────────
@@ -182,7 +183,7 @@ def _find_nearby_third_party(conflict, world):
         if cid in parties:
             continue
         if c.get("room_id") in party_rooms:
-            if _has(c, "protective", "responsible", "brave") or random.random() < 0.15:
+            if _has(c, "protective", "responsible", "brave") or builds(c, "steps_in", 0.15):
                 return c
     return None
 
@@ -385,7 +386,7 @@ def _process_fight(conflict, world):
     # ── Third-party intervention check (stages 0-2) ───────────────────────
     if stage < 3 and conflict["exchanges"] % 3 == 0:
         intervener = _find_nearby_third_party(conflict, world)
-        if intervener and random.random() < 0.25:
+        if intervener and builds(intervener, "steps_in", 0.25):
             conflict["log"].append({
                 "tick": world["tick"],
                 "event": "intervention",
@@ -409,7 +410,7 @@ def _process_fight(conflict, world):
 
     # Storm off — either party can exit at any stage
     for c, other in [(a, b), (b, a)]:
-        if _has(c, "conflict_averse") and stage >= 1 and random.random() < 0.20:
+        if _has(c, "conflict_averse") and stage >= 1 and builds(c, f"storms_off:{conflict['id']}", 0.20):
             conflict["log"].append({"tick": world["tick"], "event": "storm_off", "by": c["id"]})
             emit("fight_storm_off", {
                 "conflict_id": conflict["id"],
@@ -420,7 +421,7 @@ def _process_fight(conflict, world):
             return
 
     # De-escalation — both back down
-    if random.random() < de_a * de_b * 3:
+    if builds(conflict, "calms_down", de_a * de_b * 3):
         if stage == 0:
             _resolve(conflict, "de_escalated", world)
         else:
@@ -428,7 +429,7 @@ def _process_fight(conflict, world):
         return
 
     # Escalation
-    if random.random() < (esc_a + esc_b) / 2:
+    if builds(conflict, "heats_up", (esc_a + esc_b) / 2):
         _raise_stage(conflict, world)
 
     # If we've reached physical altercation

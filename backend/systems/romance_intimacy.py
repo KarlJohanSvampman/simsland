@@ -20,6 +20,7 @@ sit around the record in systems/romances.py:
 
 from systems.states import mind
 import random
+from systems.build_up import builds
 
 DAY = 86400
 WEEK = 7 * DAY
@@ -113,7 +114,7 @@ def judge(world, r, occ, enc):
                 (f" ({', '.join(unagreed)}, never agreed)" if unagreed else "")
             add_issue(world, r, cid, what)
             occ.setdefault("notes", []).append(what)
-        elif s >= 7 and kink >= hi - 0.5 and random.random() < 0.3:
+        elif s >= 7 and kink >= hi - 0.5 and builds(c, "more_daring", 0.3):
             prefs = c.setdefault("sexual_preferences", {})
             prefs["kink_range"] = [lo, round(min(5.0, hi + 0.2), 1)]    # a good time near the edge widens it a little
         occ["satisfaction"][cid] = round(_clamp(s), 1)
@@ -202,7 +203,7 @@ def _look_elsewhere(world, c, partner, low):
            for x in (c.get("relationships") or {}).values()):
         return None
     cands = _candidates(c, world, partner)
-    if not cands or random.random() >= 0.15 * low * _temptability(c):
+    if not cands or not builds(c, "tempted", 0.15 * low * _temptability(c)):
         return None
     o = cands[0]
     rel = c["relationships"][o["id"]]
@@ -228,7 +229,7 @@ def prefers_alone(c, world):
         r = get(world, rid)
         if r and r.get("stage") in LIVE and not r.get("cheats_on"):
             bias = float((r["sides"].get(c["id"]) or {}).get("solo_bias") or 0)
-            if bias and random.random() < bias:
+            if bias and builds(c, "alone_first", bias):
                 return True
     return False
 

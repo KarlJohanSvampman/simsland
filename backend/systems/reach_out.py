@@ -21,6 +21,7 @@ At most one reach-out an hour each, and not the same person again within PAIR_CO
 import random
 
 from core import scheduler as _scheduler
+from systems.build_up import builds
 
 OWNER = "reach_out"
 SWEEP_S = 5 * 60
@@ -90,7 +91,7 @@ def medium_for(c, o, world, strength, rng=random):
     h = _hour(world)
     if (h >= QUIET_FROM or h < QUIET_TO) and strength < URGENT:
         return "text"
-    return "text" if rng.random() < TEXT_SHARE else "call"
+    return "text" if builds(c, "texts", TEXT_SHARE) else "call"
 
 
 def reach_out(c, o, world, medium, why=""):
@@ -141,14 +142,14 @@ def maybe_reach_out(c, world, rng=random):
             continue
         from systems.house_search import should_search, start as _search
         if should_search(c, world, tid):                  # last seen here at home: look round the house first
-            if rng.random() < CHANCE and _search(c, world, tid, why):
+            if builds(c, f"reaches:{tid}", CHANCE) and _search(c, world, tid, why):
                 return (tid, "search")
             return None
         if not apart(c, o):
             continue
         if tick - log.get(tid, -10 ** 9) < PAIR_COOLDOWN_S:
             continue
-        if rng.random() >= CHANCE:
+        if not builds(c, f"reaches:{tid}", CHANCE * (0.6 + 0.8 * float(strength or 0))):
             return None
         medium = medium_for(c, o, world, strength, rng)
         if not reach_out(c, o, world, medium, why):

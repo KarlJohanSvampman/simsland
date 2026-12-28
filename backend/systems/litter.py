@@ -34,6 +34,7 @@ No litter in sight, just a dirty room (dust, floors): nobody's to blame -- they 
 import random
 
 from core import scheduler as _scheduler
+from systems.build_up import builds
 
 OWNER = "litter"
 SWEEP_S = 30
@@ -198,7 +199,7 @@ def on_consumed(c, world, item_tmpl, rng=random):
     if world is None or c.get("off_grid") or c.get("is_workplace_npc") or c.get("is_service_worker"):
         return None
     kind = kind_for(item_tmpl)
-    if not kind or rng.random() >= leave_chance(c):
+    if not kind or not builds(c, "leaves_lying", leave_chance(c)):
         return None
     what = item_tmpl.get("dish_name") if kind == "dirty_plate" else None
     item = place(world, c, kind, what)
@@ -313,12 +314,12 @@ def react(c, world, rng=random):
     seen = notice(c, world)
     if not seen or not _free(c) or c.get("_tidying") or (c.get("activity") or {}).get("type") == "sleep":
         return None
-    if rng.random() >= REACT_CHANCE:
+    if not builds(c, "minds_the_mess", REACT_CHANCE):
         return None
     from systems.family_roles import is_child
     child = is_child(c)
     own = [i for i in seen if i.get("left_by") == c.get("id")]
-    if own and rng.random() < 1.0 - leave_chance(c) * 0.7:
+    if own and builds(c, "tidies_own", 1.0 - leave_chance(c) * 0.7):
         return tidy(c, world, own[0])
     if child:
         return None

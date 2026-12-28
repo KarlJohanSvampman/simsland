@@ -8,10 +8,10 @@ Charging restores it via the charge_device handler in action_router.
 Called from sim_loop every tick for each character that carries a phone.
 """
 
-import random
 
 from systems.personal_items import get_phone
 from systems.props import prop_distance
+from systems.build_up import builds, leans
 
 
 # ── Carry/drop/forget ────────────────────────────────────────────────────────
@@ -88,7 +88,7 @@ def maybe_set_phone_down(c, world):
         return
 
     chance = BUSY_DROP_CHANCE if is_busy else SIT_DROP_CHANCE
-    if random.random() >= chance:
+    if not builds(c, "puts_phone_down", chance):
         return
 
     radius = _BUSY_SEARCH_RADIUS if is_busy else _SURFACE_SEARCH_RADIUS
@@ -165,14 +165,14 @@ def maybe_pick_up_phone(c, world, reach=PICKUP_REACH, chance=PICKUP_CHANCE):
         return False
     if abs((c.get("x") or 0) - (loc.get("x") or 0)) + abs((c.get("y") or 0) - (loc.get("y") or 0)) > reach:
         return False
-    if random.random() >= chance:
+    if not leans(chance):
         return False
     return pick_up_phone(c, world)
 
 
 def take_phone_along(c, world):
     """Going out (off the map): the phone comes too if it's anywhere in the building they're leaving."""
-    if random.random() < TAKE_ALONG_CHANCE:
+    if leans(TAKE_ALONG_CHANCE):
         return pick_up_phone(c, world)
     return False
 

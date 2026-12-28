@@ -11,7 +11,7 @@ DISTRESS (0-1): the worst of how bad a mental condition is (systems/work_attenda
 SUSCEPTIBILITY (0.05-1): traits that make it likelier (impulsive, reckless, anxious...) or less likely (disciplined,
   health-conscious, devout...), already using something, someone at home who does.
 
-PICKING UP A HABIT -- once a day, with a chance growing with both: they start. Cigarettes or drink first (legal --
+PICKING UP A HABIT -- it builds up hour by hour (systems/states.py, systems/build_up.py), faster with both: they start. Cigarettes or drink first (legal --
   18+ / 21+); the dealer's cannabis only when it's bad; cocaine or pills only when it's very bad and they already use.
   It becomes something they want (an intention naming where to get it: "visit_place convenience store | Pack of
   Cigarettes") and a want for shopping trips (systems/wants.py).
@@ -24,14 +24,14 @@ USING -- carrying something of a habit (or anything they're addicted to) while l
 import random
 
 from core import scheduler as _scheduler
+from systems.build_up import builds, pick, taste
 
 OWNER = "coping"
 # A habit picked up here goes on the one addictions list (systems/addictions.py::pick_up), with picked_up_tick; it was
 # c["substance_habits"] until 2026-12-15 (moved over by addictions.migrate). c["habits"] is the activity-habit learner's.
 SWEEP_S = 2 * 3600
 START_AT = 0.4                    # distress below this: no new habit
-START_RATE = 0.45                 # x how far past START_AT (0-1) x susceptibility, once a day: at the worst, ~22% for
-                                  # an average person
+START_RATE = 0.45                 # a day, x how far past START_AT (0-1) x susceptibility: at the worst, about five days
 USE_AT = 0.45                     # distress (or craving) at which carrying it becomes "I could use one"
 
 # key -> how it's got and used
@@ -188,9 +188,11 @@ def maybe_start(c, world, rng=random):
     options = _eligible(c, d)
     if not options:
         return None
-    if rng.random() >= START_RATE * (d - START_AT) / (1 - START_AT) * susceptibility(c, world):
+    if not builds(c, "needs_something", START_RATE / 24 * (d - START_AT) / (1 - START_AT) * susceptibility(c, world)):
         return None
-    key = rng.choices(options, weights=[HABITS[k]["weight"] for k in options])[0]
+    home = {k for m in ((world.get("households") or {}).get(c.get("household_id")) or {}).get("members", []) if m != c.get("id")
+            for k in uses((world.get("characters") or {}).get(m) or {})}
+    key = pick(options, [HABITS[k]["weight"] + (0.5 if k in home else 0) + (0.2 if k == taste(c, "habit", list(HABITS)) else 0) for k in options])   # what is at hand
     start_habit(c, world, key, rng)
     return key
 
@@ -259,6 +261,9 @@ def restock(c, world):
         if not mine and d >= START_AT and world.get("tick", 0) - h.get("asked", h.get("picked_up_tick", 0)) >= 86400:
             h["asked"] = world.get("tick", 0)
             start_habit(c, world, key)
+            from systems.drug_contacts import ILLEGAL, maybe_find_contact
+            if key in ILLEGAL:
+                maybe_find_contact(c, world)
 
 
 def _migrate(c, world):
@@ -284,7 +289,7 @@ def sweep(world, entry=None):
             print(f"[coping] {c.get('id')}: {exc!r}")
 
 
-def daily(world, entry=None):
+def daily(world, entry=None):                             # everyone at once (tests); otherwise in the hourly look at their state of mind
     for c in list((world.get("characters") or {}).values()):
         if c.get("alive") is False:
             continue
@@ -295,5 +300,3 @@ def daily(world, entry=None):
 
 
 _scheduler.register_recurring(OWNER, sweep, SWEEP_S, offset=7)
-from core import spread as _spread                         # everyone at a time of their own
-_scheduler.register_daily("coping_habit", _spread.daily("coping_habit", lambda c, w: maybe_start(c, w)), at=0)

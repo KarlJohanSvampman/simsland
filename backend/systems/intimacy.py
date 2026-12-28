@@ -40,11 +40,11 @@ Acts execute only when ACCEPTED.
 
 from systems.occupancy import occupy as _occupy  # one activity at a time (systems/occupancy.py)
 
-import random
 import uuid
 
 from systems.grievances import add_grievance
 from systems.reputation import apply_reputation_event
+from systems.build_up import leans
 
 # ── No non-consent mechanics — rejection always results in social consequences only
 
@@ -404,16 +404,15 @@ def recipient_decision(recipient, proposer, world):
         willingness += 0.08
 
     # Decide
-    rand = random.random()
     if willingness > 0.70:
         return "accept"
     elif willingness > 0.45:
         # Maybe suggest a less intense act instead
-        if rand < 0.35:
+        if willingness < 0.54:
             return "counter"
         return "accept"
     elif willingness > 0.25:
-        if rand < 0.45:
+        if willingness > 0.36:
             return "conditional"
         return "reject"
     else:
@@ -760,8 +759,7 @@ def recipient_touch_decision(recipient, proposer, world):
 
     accept_prob = max(0.02, min(0.98, accept_prob))
 
-    import random
-    return "accept" if random.random() < accept_prob else "reject"
+    return "accept" if accept_prob >= 0.5 else "reject"
 
 
 def _execute_touch(proposer, recipient, template_id, world):
@@ -1047,7 +1045,7 @@ def handle_ignored_rejection(proposer, recipient, world):
         gossip_chance += 0.15
     gossip_chance = min(0.90, max(0.10, gossip_chance))
 
-    if random.random() < gossip_chance:
+    if leans(gossip_chance):
         # Direct reputation hit for proposer
         apply_reputation_event(proposer, "disrespected_rejection", world,
                                severity=0.12, observer_id=rid)

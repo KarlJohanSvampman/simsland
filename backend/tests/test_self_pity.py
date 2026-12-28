@@ -165,9 +165,9 @@ def test_wanting_help_goes_to_a_therapist_or_to_someone(wc):
     w, c, r = wc
     c["relationships"] = {"robert": {"friendship": 70, "trust": 70, "respect": 60}}
     r["household_id"] = c["household_id"]
-    SP.of(c)["level"] = 80
     got = set()
     for i in range(30):
+        SP.of(c)["level"] = 80 if i % 2 else 60                  # deep in it: a professional; else somebody close
         c["appointments"], c["social_intentions"] = [], []
         got.add("therapist" if SP.seek(c, w, random.Random(i)) == "therapist" else "someone")
         assert c["appointments"] or any(x["intention"] == "seek_counsel" for x in c["social_intentions"])
@@ -218,7 +218,7 @@ def test_someone_in_the_room_notices_and_offers(wc):
             r.update(_noticed_low={}, social_intentions=[])
             SP._seen_by(c, w, rng)
             n[lv] += bool(r["social_intentions"])
-    assert n[90] > 1.6 * n[40] > 0, n
+    assert n == {40: 0, 90: 3000}, n                         # what shows decides, not chance
 
 
 def _conv(c, r, want, lines, theirs=None):

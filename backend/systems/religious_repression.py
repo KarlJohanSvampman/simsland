@@ -37,6 +37,7 @@ ADDICTION_PRESSURE_GAIN : per-day increase in addiction_pressure from repression
 """
 
 import random
+from systems.build_up import builds
 
 # ── tunables ────────────────────────────────────────────────────────────────
 CONFLICT_CHANCE_PER_DAY       = 0.08    # 8 % chance of overt confrontation each day
@@ -226,17 +227,19 @@ def _accumulate_repression(c, strictness, sex_negative, homophobic, world):
     if is_lgbt and homophobic:
         rs["identity_conflict"] = True
         gain *= 1.8  # accelerated repression
-        if random.random() < CONFLICT_CHANCE_PER_DAY:
+        if builds(c, "conflict:identity", CONFLICT_CHANCE_PER_DAY * (0.5 + strictness)):
             _trigger_family_conflict(c, "identity_shame", strictness, world)
 
     # Pornography discovery
-    if sex_negative and random.random() < PORN_SHAME_DISCOVERY_CHANCE * strictness:
+    porn = float((c.get("intoxication_state") or {}).get("porn_habit") or 0)
+    if sex_negative and builds(c, "conflict:porn", PORN_SHAME_DISCOVERY_CHANCE * strictness * min(1.0, 4 * porn)):       # nothing to find: nothing found
         rs["porn_shame_flag"] = True
         _trigger_family_conflict(c, "porn_shame", strictness, world)
 
     # General sexual curiosity conflict (adults)
     if sex_negative and c.get("age", 0) >= 16:
-        if random.random() < CONFLICT_CHANCE_PER_DAY * 0.4 * strictness:
+        urge = float((c.get("libido_state") or {}).get("tension") or 0)
+        if builds(c, "conflict:curiosity", CONFLICT_CHANCE_PER_DAY * 0.4 * strictness * 2 * urge):
             _trigger_family_conflict(c, "sexual_curiosity_shame", strictness, world)
 
     rs["repression_score"] = min(1.0, rs["repression_score"] + gain)
@@ -269,7 +272,7 @@ def _apply_residual_effects(c, world):
 
     if rs.get("identity_conflict") and is_lgbt:
         # Residual identity shame — ongoing depression/avoidance even when free
-        if random.random() < 0.03 * score:
+        if builds(c, "old_shame", 0.03 * score):
             _add_shame_trauma(c, "residual_identity_shame", score * 0.6, world)
 
 

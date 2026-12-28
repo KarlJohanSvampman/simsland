@@ -20,6 +20,7 @@ and gives a slow chance of the condition actually resolving.
 """
 
 import random
+from systems.build_up import builds
 
 HYGIENE_DECAY_EXTRA_PER_DAY = 4.0     # on top of whatever body.py's own decay already applies
 SLEEP_DEBT_REDUCTION_PER_DAY = 8.0    # oversleeping pays down sleep debt faster than normal
@@ -89,10 +90,11 @@ def tick_depression_effects(c, world):
     cal = world.get("calendar", {})
     if cal.get("weekday") == "Monday" and cal.get("hour") == 0:
         recovered = False
-        if treatment.get("on_medication") and random.random() < WEEKLY_RECOVERY_CHANCE_MEDICATED:
-            recovered = True
-        elif treatment.get("in_therapy") and random.random() < WEEKLY_RECOVERY_CHANCE_THERAPY_ONLY:
-            recovered = True
+        # getting better builds up week by week in treatment, faster the better things go for them
+        from systems.self_pity import level
+        light = max(0.3, 1.8 - level(c) / 80 - float(c.get("stress") or 0) / 100)
+        rate = WEEKLY_RECOVERY_CHANCE_MEDICATED if treatment.get("on_medication") else WEEKLY_RECOVERY_CHANCE_THERAPY_ONLY if treatment.get("in_therapy") else 0
+        recovered = builds(c, "getting_better", rate * light)
         if recovered:
             c["mental_health"].remove("depression")
             c.pop("_depression_profile", None)

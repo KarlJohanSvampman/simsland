@@ -33,6 +33,7 @@ import math
 import random
 
 from core.event_bus import emit
+from systems.build_up import builds
 
 HOUR = 3600
 OPEN_VALUE = 8.0                       # one registered negative act this heavy opens a grudge
@@ -264,7 +265,7 @@ def _behave(world, holder, offender, g, tick):
         return
     if (holder.get("activity") or {}).get("type") in ("sleep", "nap") or tick - g["jabbed"] < JAB_COOLDOWN_TICKS:
         return
-    if random.random() > 0.35:
+    if not builds(holder, f"jab:{g['offender']}", 0.35 * (0.6 + float(holder.get("stress") or 0) / 80)):
         return
     g["jabbed"] = tick
     g["aware"] = True
@@ -273,7 +274,7 @@ def _behave(world, holder, offender, g, tick):
     name = offender.get("name", "them")
     child = (holder.get("age") or 99) < 13
     if child:                           # a child sulks; they do not trade adult insults
-        if random.random() < 0.5:
+        if traits & HOT_TRAITS:
             express(holder, world, {"utterance": random.choice(_KID_MUTTERS).format(name=name.split(" ")[0]), "speech_act": "mutter",
                                     "volume": "low", "target": None, "intent": {"source": "grudge"}})
         else:
@@ -283,12 +284,19 @@ def _behave(world, holder, offender, g, tick):
     if traits & HOT_TRAITS:
         express(holder, world, {"utterance": random.choice(_JABS), "speech_act": "insult", "volume": "medium",
                                 "target": offender["id"], "intent": {"valence": "hurt", "source": "grudge"}})
-    elif random.random() < 0.5:
+    elif float(holder.get("stress") or 0) >= 40:
         express(holder, world, {"utterance": random.choice(_MUTTERS).format(name=name), "speech_act": "mutter", "volume": "low",
                                 "target": None, "intent": {"source": "grudge"}})
     else:
         express(holder, world, {"utterance": random.choice(_SIGHS), "speech_act": "sigh", "volume": "low", "target": None,
                                 "intent": {"source": "grudge"}})
+
+
+def sorry(offender, holder, g):
+    """Enough to say so: how much they feel for others, and what the other means to them, against how small they think it was."""
+    from systems.conversation_acts import empathy
+    rel = (offender.get("relationships") or {}).get(holder.get("id")) or {}
+    return 0.45 + 0.5 * empathy(offender) + float(rel.get("friendship") or 0) / 250 - float(rel.get("resentment") or 0) / 150 >= 0.5
 
 
 def _nudge(world, holder, offender, g, tick):
@@ -297,7 +305,7 @@ def _nudge(world, holder, offender, g, tick):
         return
     g["nudged"] = True
     g["aware"] = True
-    if set(offender.get("traits") or []) & PROUD_TRAITS or random.random() > 0.6:
+    if set(offender.get("traits") or []) & PROUD_TRAITS or not sorry(offender, holder, g):
         return
     from brain.intentions import add_intention
     add_intention(offender, {"type": "apologize_to", "category": "social", "priority": 42, "target_id": holder["id"],

@@ -38,6 +38,7 @@ with the subject's portrait_url + caption text. Expires after BUBBLE_DURATION ti
 """
 
 import random
+from systems.build_up import builds
 
 TICKS_PER_HOUR  = 3600
 TICKS_PER_DAY   = TICKS_PER_HOUR * 24
@@ -162,8 +163,8 @@ def add_celebrity_idol(c, celebrity_id, world, intensity=None):
 
 CRUSH_ATTRACTION_THRESHOLD    = 45   # rel["attraction"], 0-100 scale
 CRUSH_ROMANTIC_THRESHOLD      = 20   # rel["romantic_interest"], 0-100 scale
-CRUSH_DAILY_CHANCE            = 0.05
-CRUSH_SECRET_CHANCE           = 0.65  # most real-life crushes start secret
+CRUSH_A_DAY                   = 0.05   # builds up day by day while they are drawn to them, faster the more they are
+TELLS                         = {"flirty", "sexually_brazen", "extroverted", "outgoing", "outspoken", "honest", "dramatic"}
 
 
 def maybe_form_crush(c, world):
@@ -187,7 +188,8 @@ def maybe_form_crush(c, world):
         other = chars.get(other_id)
         if not other or not other.get("alive", True):
             continue
-        if random.random() >= CRUSH_DAILY_CHANCE:
+        pull = max((attraction - CRUSH_ATTRACTION_THRESHOLD) / 55, (romantic - CRUSH_ROMANTIC_THRESHOLD) / 80, 0)
+        if not builds(c, f"falls_for:{other_id}", CRUSH_A_DAY * (0.5 + 2 * pull)):
             continue
 
         relation_label = "coworker" if rel.get("designation") in ("friend", "close_friend", "best_friend") else "acquaintance"
@@ -195,7 +197,7 @@ def maybe_form_crush(c, world):
             c, target_id=other_id, name=other.get("name", "them"),
             relation_label=relation_label, attraction_type="both",
             intensity=round(min(1.0, attraction / 100.0), 2),
-            is_secret=random.random() < CRUSH_SECRET_CHANCE,
+            is_secret=not TELLS & {*(c.get("traits") or []), *(c.get("personality_traits") or [])},
         )
 
 
@@ -412,7 +414,7 @@ def _tick_thought_bubble(c, tick):
 
 
 def _maybe_daydream(c, tick, world):
-    """Randomly trigger a crush thought bubble while idle."""
+    """A crush comes to mind while idle."""
     crushes = c.get("crushes", [])
     if not crushes:
         return
@@ -425,13 +427,16 @@ def _maybe_daydream(c, tick, world):
     if "daydreamer"         in traits: chance *= 3.0
     if "infatuation_prone"  in traits: chance *= 2.0
 
-    from brain import agent_wake          # the same per-tick chance, drawn ahead
-    if not agent_wake.chance(c, world, "daydream", chance):
+    # The one they are most taken with; as often as they feel for them and have time to, sooner when they are starved of romance
+    crush = max(crushes, key=lambda x: x.get("intensity", 0.5))
+    lacks = float(((c.get("lt_needs") or {}).get("romance") or {}).get("frustration") or 0)
+    every = max(FANTASY_COOLDOWN, 1 / max(1e-9, chance * (0.5 + crush.get("intensity", 0.5)) * (1 + lacks)))
+    due = max(crush.get("last_fantasy_tick") or 0, c.setdefault("_dreams_from", tick)) + every
+    from brain import agent_wake
+    if tick < due:
+        agent_wake.wake_at(c, world, agent_wake.at_tick(world, int(due) + 1), "daydream")
         return
-
-    # Pick a crush weighted by intensity
-    weights = [x.get("intensity", 0.5) for x in crushes]
-    crush   = random.choices(crushes, weights=weights, k=1)[0]
+    c["_dreams_from"] = tick
     trigger_crush_thought(c, crush, world)
 
 

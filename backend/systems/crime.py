@@ -28,6 +28,7 @@ character got hired.
 
 import random
 import uuid
+from systems.build_up import builds, leans, pick, taste
 
 RISK_TRAITS = {
     "impulsive", "aggressive", "greedy", "hot_tempered",
@@ -156,7 +157,7 @@ def maybe_recruit_into_crime(c, world):
     hooked = any((a or {}).get("severity") or (a or {}).get("usages") for a in (c.get("addictions") or {}).values() if isinstance(a, dict))
     if hooked or is_desperate:
         chance *= crime_factor(world, "desperate")
-    if random.random() > chance:
+    if not builds(c, "crime_tempts", chance):
         return False
 
     pool = _DEFAULT_ENTRY_JOBS
@@ -166,7 +167,7 @@ def maybe_recruit_into_crime(c, world):
             break
 
     weights = [crime_factor(world, "drugs") if j.startswith("drug_") else 1.0 for j in pool]
-    job_id = random.choices(pool, weights=weights, k=1)[0] if sum(weights) > 0 else random.choice(pool)
+    job_id = pick(pool, [w + (0.5 if j == taste(c, "crime", pool) else 0) for j, w in zip(pool, weights)])
     _hire_into_criminal_job(c, world, job_id)
     return True
 
@@ -815,7 +816,12 @@ def maybe_offer_corruption(c, world):
     traits = set(c.get("traits", []) + c.get("personality_traits", []))
     if traits & {"greedy", "ambitious", "manipulative"}:
         accept_chance += 0.15
-    if random.random() > max(0.05, min(0.9, accept_chance)):
+    household = world.get("households", {}).get(c.get("household_id")) or {}
+    if c.get("government_debt", 0) > 0 or household.get("bills_due") and household.get("wealth", 0) < DESPERATION_WEALTH:
+        accept_chance += 0.25
+    if traits & {"honest", "principled", "law_abiding", "loyal"}:
+        accept_chance -= 0.25
+    if not leans(accept_chance):
         return False
 
     cash = random.uniform(*CORRUPTION_CASH_RANGE)
@@ -848,7 +854,7 @@ def attempt_quit_corruption(c, world):
     if corruption <= 0:
         return True
     quit_chance = max(0.05, 0.9 - (corruption / 120.0))
-    if random.random() < quit_chance:
+    if leans(quit_chance):
         c["corruption"] = 0.0
         return True
     return False
@@ -1078,7 +1084,7 @@ def commission_crime(commissioner, target, provider, world, kind="torpedo"):
     from brain.relationships import ensure_relationship
     rel = ensure_relationship(provider, commissioner["id"])
     accept_chance = COMMISSION_ACCEPT_BASE + (rel.get("trust", 0) / 200.0)
-    if random.random() > max(0.05, min(0.95, accept_chance)):
+    if not leans(max(0.05, min(0.95, accept_chance))):
         return {"ok": False, "reason": "declined"}
 
     spend_cash(commissioner, cost)

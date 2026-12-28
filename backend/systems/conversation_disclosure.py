@@ -16,6 +16,7 @@ What fills it:
 
 import random
 import re
+from systems.build_up import leans
 
 OPEN = {"open", "honest", "emotional", "sensitive", "romantic", "trusting", "talkative", "naive"}
 CLOSED = {"secretive", "reserved", "private", "guarded", "shy", "aloof", "paranoid", "introverted", "cautious"}
@@ -93,7 +94,7 @@ def plan(c, other, world, depth=1, rng=None):
     if confide and depth >= 2:
         rng = rng or random.Random(f"{c.get('id')}:{oid}:{int(world.get('tick', 0)) // 3600}:confide")
         chance = 0.25 + 0.25 * (depth - 2) + 0.3 * op
-        if rng.random() < chance:
+        if leans(chance):
             out["might_confide"] = sorted(confide)[0][1]
     return out
 

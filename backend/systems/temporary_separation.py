@@ -32,9 +32,9 @@ Two paths, matching what the user described:
     needed for that path.
 """
 
-import random
 
 from systems.confiding import tag_dramatic_memory
+from systems.build_up import builds, leans
 
 MIN_DAYS_BEFORE_RETURN_ROLL = 2
 DAILY_RETURN_CHANCE_BASE = 0.15
@@ -128,7 +128,7 @@ def begin_temporary_separation(c, world, reason="argument", cause=None):
     found = _find_separation_host(c, world)
     if found:
         other, host_household, is_family, chance = found
-        if random.random() < chance:
+        if leans(chance):
             origin_building_id = c.get("building_id")
             c["temporary_residence"] = {
                 "host_type": "family" if is_family else "friend",
@@ -162,8 +162,8 @@ def begin_temporary_separation(c, world, reason="argument", cause=None):
 def maybe_return_from_separation(c, world):
     """Daily check for anyone currently staying with an on-grid host
     (the off-grid path resolves on its own via offgrid.py's existing
-    return-tick machinery). Chance of reconciling and heading home rises
-    the longer they've been away."""
+    return-tick machinery). The wish to go home builds up, faster the
+    longer they've been away and slower the angrier they are."""
     residence = c.get("temporary_residence")
     if not residence or residence.get("purpose"):
         return                                    # a stay with a purpose comes back (or doesn't) by systems/rifts.py
@@ -173,8 +173,11 @@ def maybe_return_from_separation(c, world):
     if days_away < MIN_DAYS_BEFORE_RETURN_ROLL:
         return
 
-    chance = min(0.9, DAILY_RETURN_CHANCE_BASE + DAILY_RETURN_CHANCE_PER_DAY * days_away)
-    if random.random() < chance:
+    # missing home against still being angry with those who live there
+    chars, home = world.get("characters", {}), (world.get("households", {}).get(c.get("household_id")) or {}).get("members") or []
+    angry = max([float(((c.get("relationships") or {}).get(m) or {}).get("resentment") or 0) for m in home if m != c.get("id") and m in chars] or [0])
+    chance = min(0.9, DAILY_RETURN_CHANCE_BASE + DAILY_RETURN_CHANCE_PER_DAY * days_away) * (1.3 - min(100.0, angry) / 125)
+    if builds(c, "homesick", chance):
         c["building_id"] = residence.get("origin_building_id")
         host = world.get("characters", {}).get(residence.get("host_id"))
         c["temporary_residence"] = None

@@ -23,6 +23,7 @@ Everything goes on the record: memories, the theft incident (type "theft", the s
 import random
 
 from core import scheduler
+from systems.build_up import leans
 
 OWNER = "missing_items"
 SWEEP_S = 15
@@ -251,7 +252,7 @@ def answer(world, owner, case, o):
     nm = case["name"]
     if _has(o, case["item_id"]):
         t = _traits(o)
-        if random.random() < sum(CONFESS.get(x, 0) for x in t):
+        if leans(sum(CONFESS.get(x, 0) for x in t) + 0.1):
             it = next(x for x in o.get("inventory") or [] if x.get("id") == case["item_id"])
             o["inventory"].remove(it)
             it.pop("stolen_from", None)
@@ -274,7 +275,7 @@ def answer(world, owner, case, o):
     thief = _saw_it_taken(o, case, owner)
     if thief:
         close_to = float(((o.get("relationships") or {}).get(thief) or {}).get("closeness", 0) or 0) > 60
-        if close_to and random.random() < COVER:
+        if close_to:
             _say(o, world, "No... sorry.", volume="normal", target=owner["id"])
             return "covered", None
         tname = _first((world.get("characters") or {}).get(thief) or {})

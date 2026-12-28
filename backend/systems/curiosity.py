@@ -11,7 +11,7 @@ interrupt mechanism and brain/cognition_scheduler.py's wake system
 rather than building parallel plumbing for either.
 """
 
-import random
+from systems.build_up import builds
 
 CURIOSITY_CHECK_INTERVAL = 10   # ticks between checks per character
 CURIOSITY_MIN_TO_REACT   = 15   # below this, basically never reacts
@@ -102,7 +102,7 @@ def tick_curiosity(c, world):
     from systems.unresolved import has_unresolved
     if has_unresolved(c, world):
         return                          # nothing is left to chance while an intention or expectation is open
-    if random.random() > (curiosity / 100.0) * CURIOSITY_MAX_ROLL_CHANCE:
+    if not builds(c, "curious", (curiosity / 100.0) * CURIOSITY_MAX_ROLL_CHANCE):
         return
 
     _start_investigation(c, world, target)

@@ -24,15 +24,10 @@ the real event_bus events (activity_started/completed/interrupted,
 speech_spoken) that feed the logger.
 """
 
-import random
 
-from core import scheduler as _scheduler
 from systems.home_presence import is_character_home
 
 MAX_LOGGED = 900                  # events kept for the day
-LINKED_EVENT_CHANCE = 0.75        # once a day per member: a real exchange with someone, at some time of the day
-LINKED_FROM, LINKED_TO = 9 * 3600, 21 * 3600
-OWNER = "household_day"
 MAX_DAILY_SUMMARIES = 7
 MAX_WEEKLY_SUMMARIES = 20
 NARRATION_INPUT_CAP = 30
@@ -198,7 +193,6 @@ def update_household_daily_summaries(world):
     day_key = f"{cal.get('year')}-{cal.get('month')}-{cal.get('day')}"
     characters = world.get("characters", {})
     for household in world.get("households", {}).values():
-        _plan_linked_events(world, household)
         # hourly summaries from a save made before 2026-12-28
         lines = [h["text"] for h in household.pop("hourly_summaries", None) or [] if isinstance(h.get("text"), str)]
         lines += day_lines(household.get("event_log") or [], characters)
@@ -216,25 +210,6 @@ def update_household_daily_summaries(world):
         del household["daily_summaries"][:-MAX_DAILY_SUMMARIES]
         from systems import bg_work
         bg_work.note(world, "hhsum", household.get("id"))      # its narration is waiting
-
-
-def _plan_linked_events(world, household):
-    """Decided once a day for each of them: a real exchange with someone (systems/events.py), at a random time."""
-    from core import scheduler
-    for cid in household.get("members", []):
-        c = world.get("characters", {}).get(cid)
-        if c and c.get("alive") is not False and random.random() < LINKED_EVENT_CHANCE:
-            scheduler.schedule_in(world, OWNER, cid, random.randint(LINKED_FROM, LINKED_TO))
-
-
-def _linked_event(world, entry):
-    from systems.events import maybe_generate_summary_linked_event
-    c = world.get("characters", {}).get(entry.get("key"))
-    if c and c.get("alive") is not False and is_character_home(c, world) and (c.get("activity") or {}).get("type") != "sleep":
-        maybe_generate_summary_linked_event(c, world, chance=1.0)
-
-
-_scheduler.register(OWNER, _linked_event)
 
 
 # =========================================================

@@ -74,12 +74,11 @@ check("a decayed intention does not count", not has_unresolved(char(intent("x", 
 
 from systems import curiosity, idle_quirks
 started = []
-with mock.patch.object(curiosity, "_find_notable_target", return_value={"id": "t", "x": 1, "y": 1}), mock.patch.object(curiosity, "_start_investigation", lambda c, w, t: started.append(t)), \
-        mock.patch.object(curiosity.random, "random", return_value=0.0):
-    busy = char(intent("exercise", "leisure", 72), curiosity=100, alive=True)
+with mock.patch.object(curiosity, "_find_notable_target", return_value={"id": "t", "x": 1, "y": 1}), mock.patch.object(curiosity, "_start_investigation", lambda c, w, t: started.append(t)):
+    busy = char(intent("exercise", "leisure", 72), curiosity=100, alive=True, _building={"curious": 0.99})
     curiosity.tick_curiosity(busy, {"tick": 10 ** 6})
     check("a character with something open does not go off to investigate by chance", not started)
-    free = char(curiosity=100, alive=True)
+    free = char(curiosity=100, alive=True, _building={"curious": 0.99})
     curiosity.tick_curiosity(free, {"tick": 10 ** 6})
     check("one with nothing open still may", len(started) == 1)
 

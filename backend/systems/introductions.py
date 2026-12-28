@@ -22,6 +22,7 @@ happens once per pair.
 import random
 
 from systems.neighbours import _is_person, _tie, KID_AGES
+from systems.build_up import builds
 
 INTRO_CHANCE = 0.25
 MIN_FRIENDSHIP = 15           # the introducer's regard for each of the two (children: KID_MIN_FRIENDSHIP)
@@ -129,7 +130,7 @@ def tick_introductions(world, only=None):
         vouch = {x["id"]: _vouches(world, m, x) for x in seen}
         pairs = [(a, b) for i, a in enumerate(seen) for b in seen[i + 1:]
                  if vouch[a["id"]] and vouch[b["id"]] and _is_child(a) == _is_child(b) and _strangers(world, a, b)]
-        if not pairs or random.random() >= _chance(m):
+        if not pairs or not builds(m, "introduces", _chance(m)):
             continue
         a, b = random.choice(pairs)
         introduce(world, m, a, b, (vouch[a["id"]] + vouch[b["id"]]) / 2.0)

@@ -29,6 +29,7 @@ AN AFFAIR -- strained, resentful (a standing grievance against the partner) and 
 import random
 
 from core import scheduler as _scheduler
+from systems.build_up import builds
 
 OWNER = "relationship_strain"
 STRAIN_AT = 0.4
@@ -194,7 +195,7 @@ def tempt(c, world, rng=random):
            for r in (c.get("relationships") or {}).values()):
         return None
     cands = _candidates(c, world, p)
-    if not cands or rng.random() >= AFFAIR_RATE * s * _temptability(c):
+    if not cands or not builds(c, "tempted", AFFAIR_RATE * s * _temptability(c)):
         return None
     o = cands[0]
     rel = c["relationships"][o["id"]]

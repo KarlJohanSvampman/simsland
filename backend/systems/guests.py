@@ -34,10 +34,10 @@ What makes it happen (all timeout events through core/scheduler.py, owner "guest
     and at bedtime; when everyone who lives there is asleep or gone, guests leave.
 """
 
-import random
 import re
 
 from core import scheduler
+from systems.build_up import leans
 
 OWNER = "guest"
 
@@ -335,7 +335,7 @@ def ask_to_leave(guest, host, world, said=None, soft=False):
     host_name = (host or {}).get("name", "Someone who lives here")
     store_memory(guest, f"{host_name} asked me to leave their home" + (f': "{said}"' if said else "."), 0.5,
                  ["guest", "asked_to_leave"], "memory", tick, people=[host["id"]] if host else None)
-    if random.random() < _compliance(guest, host, visit.get("stage", 0), soft):
+    if leans(_compliance(guest, host, visit.get("stage", 0), soft)):
         visit["complying"] = True
         scheduler.schedule_in(world, _owner(guest), "depart", DEPART_DELAY_TICKS)
     else:
@@ -512,7 +512,7 @@ def _escalate(c, world, visit, home):
         _final_step(c, world, visit, home, host)
         return
 
-    if random.random() < _compliance(c, host, stage, soft=False):
+    if leans(_compliance(c, host, stage, soft=False)):
         visit["complying"] = True
         scheduler.schedule_in(world, _owner(c), "depart", DEPART_DELAY_TICKS)
     else:

@@ -94,7 +94,6 @@ body_before = dict(kid.get("body") or {})
 kid.setdefault("body", {}).update(fatigue=30.0, energy=70.0, hunger=90.0, hydration=50.0)
 needs = []
 with mock.patch("systems.lt_needs.satisfy_lt_need", lambda c, nid, world, **k: needs.append(nid)), \
-        mock.patch("systems.events.maybe_generate_summary_linked_event", lambda c, world: None), \
         mock.patch("systems.childcare_arrangement.maybe_return_dependents", lambda c, world: None):
     og.process_return(kid, w)
 check("the child is home again", not kid["off_grid"] and kid["off_grid_reason"] is None)
