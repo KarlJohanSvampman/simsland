@@ -1744,7 +1744,8 @@ def _sec_news(c, world):
     with its own per-character seen_headlines list."""
     if c.get("curiosity", 50) < _NEWS_CURIOSITY_THRESHOLD:
         return None
-    news = c.get("perception", {}).get("news", [])
+    from systems.news_habit import seen                   # what they've read, watched or heard, not what is in the air
+    news = seen(c, world)
     if not news:
         return None
     headline = news[-1].get("headline")
@@ -1982,6 +1983,12 @@ def _sec_agreements(c, world):
         lines.append(f"Scheduled from a conversation: {p.get('subject')} with "
                      f"{other.get('name') or 'them'} at tick {p.get('at_tick')}.")
     return "\n".join(lines) or None
+
+
+def _sec_choices(c, world):
+    # the larger decisions they're weighing up, and what they've decided (systems/pending_choices.py)
+    from systems.pending_choices import prompt_line
+    return prompt_line(c, world)
 
 
 def _sec_walkout(c, world):
@@ -2786,6 +2793,7 @@ NARRATIVE_SECTIONS = [
     ("going_in_circles",      "core", _sec_going_in_circles),
     ("social_script",         "core", _sec_social_script),
     ("clothes",               "core", _sec_clothes),
+    ("choices",               "core", _sec_choices),
     ("walkout",               "core", _sec_walkout),
     ("agreements",            "core", _sec_agreements),
     ("family_address",        "core", _sec_family_address),

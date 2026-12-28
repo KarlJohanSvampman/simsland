@@ -340,9 +340,8 @@ def poll_worries(c, world):
     evidence = []      # (tags, people, text, negative, source, ref)
     for m in _new_memories(c, since):
         evidence.append((m.get("tags") or [], m.get("people") or [], m.get("text") or "", _negative_memory(m), "memory", m.get("id")))
-    for item in reversed(world.get("news") or []):
-        if (item.get("tick") or 0) <= since:
-            break
+    from systems.news_habit import new_to_them            # the news they have read, watched or heard
+    for item in new_to_them(c, world):
         evidence.append((item.get("tags") or [], item.get("related_entities") or [], f"{item.get('headline', '')} {item.get('summary', '')}",
                          item.get("sentiment") == "negative", "news", item.get("id")))
 

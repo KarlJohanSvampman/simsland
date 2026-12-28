@@ -476,7 +476,7 @@ def _topic_fits(topic, opener, names=()):
 
 
 def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, place=None, opener_act=None,
-                  opener_topic=None):
+                  opener_topic=None, talk=None):
     """Plain data (JSON-safe) for write(): it runs on a worker and must not touch the world.
 
     With an opener (what a actually said to start it, from their own AI): THAT sets what the conversation is about and
@@ -504,6 +504,7 @@ def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, p
                               opener=True)
         if plans.get("a_plan"):
             plans["a_plan"] = dict(plans["a_plan"], later=True)
+    listed = _listed(world, a, b, talk, plans)
     return {
         "a_id": a["id"], "a_name": a.get("name") or a["id"], "b_id": b["id"], "b_name": b.get("name") or b["id"],
         "medium": medium, "place": place, "opener": opener, "ack": ack, "brief": brief,
@@ -515,8 +516,27 @@ def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, p
         "authority": [x for x in (_authority(a, b, world), _authority(b, a, world)) if x],
         "misunderstanding": _misunderstanding(world, a, b, medium, (plans.get("a_plan") or {}).get("intention")),
         "roles": _roles(world, a, b),
+        "listed": listed,
         **plans,
     }
+
+
+def _listed(world, a, b, talk, plans):
+    """The conversation is about something on one's list of what they like to talk about (systems/topic_lists.py): that is its topic,
+    and what else they might want with each other stays out of it."""
+    try:
+        from systems.topic_lists import brief, name
+        lines = brief(a, b, world, talk)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[talk_script] topic list: {exc!r}")
+        return []
+    if lines:
+        for k in ("a_plan", "b_plan"):
+            if plans.get(k):
+                plans[k] = {x: v for x, v in plans[k].items() if x not in ("wants", "reason", "subject", "later")}
+        if not (plans.get("topic") or {}).get("opener") or talk.get("instead_of"):
+            plans["topic"] = {"id": None, "label": None, "subject": talk.get("subject") or name(world, talk["category"], talk.get("topic")).lower()}
+    return lines
 
 
 def _lessons(a, world):
@@ -671,6 +691,7 @@ def _prompt(req):
     elif topic.get("subject") or topic.get("label"):
         parts.append(f"What it's about: {topic.get('subject') or topic.get('label')}"
                      + (f" ({topic['label']})" if topic.get("label") and topic.get("subject") else "") + ".")
+    parts += req.get("listed") or []
     if req.get("threads"):
         parts.append("Where things they've talked about before stand: " + "; ".join(req["threads"]) + ".")
     if req.get("depth"):
@@ -764,11 +785,15 @@ def parse(req, text):
         names[full.lower()] = key
         names[full.split(" ")[0].lower()] = key
     out = []
-    misconception = None
+    misconception = topic_pick = None
     for raw in text.strip().split("\n"):
         mc = re.match(r"\s*\**\s*MISCONCEPTION\s*\**\s*:\s*(.*)$", raw, re.I)
         if mc:
             misconception = mc.group(1).strip()
+            continue
+        tp = re.match(r"\s*\**\s*TOPIC\s*\**\s*:\s*(.*)$", raw, re.I)
+        if tp and not out:
+            topic_pick = tp.group(1).strip(" *")
             continue
         m = _LINE.match(raw.strip())
         if not m:
@@ -788,6 +813,8 @@ def parse(req, text):
     while out and said and any(_same(out[0]["line"], s) for s in said):
         out.pop(0)
     out = out[:MAX_LINES]
+    if out and topic_pick:
+        out[0]["topic_pick"] = topic_pick
     if out and misconception is not None and req.get("misunderstanding"):
         out[-1]["misconception"] = misconception          # systems/talk_scripts.py::_collect hands it on
     return out

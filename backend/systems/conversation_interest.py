@@ -113,15 +113,15 @@ def check_conversation_interest(listener, world, topic, initiator_id, medium="in
     return accepted, engagement, (None if accepted else text)
 
 
-def check_and_answer(listener, world, topic, initiator_id, said=None, medium="in_person"):
+def check_and_answer(listener, world, topic, initiator_id, said=None, medium="in_person", about=None):
     """check_conversation_interest(), told what was actually said, and giving the listener's first answer either way:
     (accepted, engagement, what they say back) -- their reply when they'll talk, the excuse when they won't. Used for
     a conversation written as a whole (systems/talk_scripts.py): live 2026-11-28 the first answer was a stock "Yeah?
     Make it quick" right after a whole request, as if the request had never been made."""
-    return _check(listener, world, topic, initiator_id, said, medium)
+    return _check(listener, world, topic, initiator_id, said, medium, about)
 
 
-def _check(listener, world, topic, initiator_id, said=None, medium="in_person"):
+def _check(listener, world, topic, initiator_id, said=None, medium="in_person", about=None):
     """Returns (accepted: bool, engagement: str, excuse: str|None).
     `engagement` is the choice: "engage_fully"/"engage_briefly" when accepted (feeds planned_length_ticks()),
     "decline_busy"/"decline_uninterested" when not; `excuse` is the listener's own reason, said instead, when declining.
@@ -130,7 +130,11 @@ def _check(listener, world, topic, initiator_id, said=None, medium="in_person"):
     stop and answer someone they know, even if only to say what they're in the middle of; it gives the reason in the
     listener's own words; and it is told when they have already turned this person down lately. No session history
     (it used to carry the last answers along -- a run of "decline_uninterested" fed the next one), no reply cache, and
-    no answer from the model is a brief yes, never a dice roll."""
+    no answer from the model is a brief yes, never a dice roll.
+
+    about: {"line", "position", "engagement", "otherwise"} -- where the topic is on the listener's own list
+    (systems/topic_lists.py). That decides whether they want to; the model finds the words, and can still say they're
+    too busy."""
     busy = _busy_description(listener)
     protected = protected_busy_reason(listener, world, besides=initiator_id)
     if medium == "in_person" and protected:
@@ -140,7 +144,8 @@ def _check(listener, world, topic, initiator_id, said=None, medium="in_person"):
     try:                                                  # they were looking for this very person: glad, not busy
         from systems.house_search import looking_for
         if looking_for(listener, world, initiator_id):
-            return True, "engage_fully", None
+            if not about or about["position"]:
+                return True, "engage_fully", None
     except Exception:                                     # noqa: BLE001
         pass
     from systems.rejection import declined_recently
@@ -154,8 +159,9 @@ def _check(listener, world, topic, initiator_id, said=None, medium="in_person"):
         f"You are {listener.get('name', 'someone')}. Traits: {', '.join(listener.get('traits') or []) or 'none listed'}.\n"
         f"{what} You are currently {busy}. "
         f"They are {_relationship_line(listener, initiator_id)}.{history}\n\n"
-        "Most people stop and answer someone they know, at least briefly -- even busy, they say what they're in the "
-        "middle of. Only turn them down for a real reason, and say what it is.\n\n"
+        + (about["line"] + "\n\n" if about else
+           "Most people stop and answer someone they know, at least briefly -- even busy, they say what they're in the "
+           "middle of. Only turn them down for a real reason, and say what it is.\n\n") +
         "Reply with exactly two lines:\n"
         "CHOICE: engage_fully | engage_briefly | decline_busy | decline_uninterested\n"
         + ("REASON: what you say back to them right now, in your own words -- one short sentence that answers what they "
@@ -164,6 +170,10 @@ def _check(listener, world, topic, initiator_id, said=None, medium="in_person"):
            "REASON: what you say to them, in your own words (one short sentence; for a decline, the real reason)")
     )
     choice, reason = _ask(listener, world, prompt)
+    if about and not about["position"]:
+        return False, "decline_uninterested", (reason or about["otherwise"])
+    if about and choice != "decline_busy":
+        return True, about["engagement"], (reason if said and choice != "decline_uninterested" else None)
     if choice is None:
         return True, DEFAULT_ENGAGEMENT, None
     if choice == "decline_busy" and medium == "in_person":

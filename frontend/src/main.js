@@ -1,6 +1,7 @@
 import "./fetchShare.js";
 import { showPersona } from "./personaTab.js";
 import { renderBeliefs } from "./beliefsTab.js";
+import { renderTopics } from "./topicsTab.js";
 import { showReview } from "./reviewTab.js";
 import * as THREE from "three";
 import { renderMovementTab, updateRouteOverlay } from "./movementLog.js";
@@ -5367,7 +5368,7 @@ function _clearInspector(){
   const panelIds = [
     "viewerSelection", "viewerRelationshipsTab", "viewerMindTab", "viewerWorriesTab", "viewerOffgridTab",
     "viewerMemoryTab", "viewerConversationsTab", "viewerLifeTab", "viewerPlansTab", "viewerWorkTab",
-    "viewerHabitsTab", "viewerSkillsTab", "viewerMovementTab", "viewerArgumentsTab", "viewerStandingTab", "viewerBeliefsTab",
+    "viewerHabitsTab", "viewerSkillsTab", "viewerMovementTab", "viewerArgumentsTab", "viewerStandingTab", "viewerBeliefsTab", "viewerTopicsTab",
   ];
   for(const id of panelIds){
     const el = document.getElementById(id);
@@ -5761,6 +5762,9 @@ function renderCharacterInspector(id){
   const beliefFlavor = COGNITION_FLAVOR[_cognitionInfo([...(c.traits || []), ...(c.personality_traits || [])]).key];
   renderBeliefs(document.getElementById("viewerBeliefsTab"), c, {
     definitions, describe: (t) => _templateDescription(t, beliefFlavor), when: (t) => _dateTimeAt(t),
+  });
+  renderTopics(document.getElementById("viewerTopicsTab"), c, {
+    definitions, when: (t) => _dateTimeAt(t), name: (id) => _worldState?.characters?.[id]?.name,
   });
   renderMindTab(c);
   renderWorriesTab(c);
@@ -7485,6 +7489,23 @@ function _renderRomancesSection(c){
   return _section(`Romance${rs.length === 1 ? "" : "s"}${rs.length > 1 ? ` (${rs.length})` : ""}`, cards.join("") + pastBlock);
 }
 
+// The larger decisions they're weighing up (backend: systems/pending_choices.py). The score is the chance, each week, that
+// they go ahead with it.
+function _renderChoicesView(c){
+  const esc = _escapeHTML;
+  const cards = (c.pending_choices || []).map(x => {
+    const last = (x.lists || []).filter(l => l.pros?.length).slice(-1)[0];
+    const log = (x.log || []).slice(-4).reverse().map(l => `<div style="font-size:11px;opacity:.75">${esc(_dateTimeAt(l.tick))} · ${l.by > 0 ? "+" : ""}${l.by} · ${esc(l.why)}</div>`).join("");
+    return `<div class="viewerCard"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.what)}</b><span>${Math.round(x.score)}%</span></div>
+      <div style="height:6px;border-radius:3px;background:rgba(255,255,255,.1);margin:5px 0"><div style="height:100%;border-radius:3px;background:#58a6ff;width:${Math.min(100, x.score)}%"></div></div>
+      <div style="opacity:.65">${esc(x.kind)}${x.why ? ` · ${esc(x.why)}` : ""}</div>
+      ${last ? `<div>For: ${esc(last.pros.join("; "))}</div><div>Against: ${esc(last.cons.join("; "))}</div>` : ""}${log}</div>`;
+  });
+  const made = (c.choices_made || []).slice().reverse().map(m => `<div>${esc(m.what)} <span style="opacity:.6">(${esc(_dateTimeAt(m.tick))})</span></div>`);
+  return _section("Weighing up", `<div style="opacity:.6;font-size:11px;margin-bottom:6px">The number is the chance, each week, that they go ahead with it.</div>` + (cards.join("") || _empty("No larger decisions on their mind.")))
+    + (made.length ? _section("Decided", made.join("")) : "");
+}
+
 function renderPlansTab(c){
   const el = document.getElementById("viewerPlansTab");
   if(!el) return;
@@ -7499,6 +7520,7 @@ function renderPlansTab(c){
       <button class="plansViewBtn${_plansView === "schedule" ? " active" : ""}" data-plans-view="schedule">Schedule</button>
       <button class="plansViewBtn${_plansView === "expectations" ? " active" : ""}" data-plans-view="expectations">Expectations</button>
       <button class="plansViewBtn${_plansView === "projects" ? " active" : ""}" data-plans-view="projects">Projects</button>
+      <button class="plansViewBtn${_plansView === "choices" ? " active" : ""}" data-plans-view="choices">Choices</button>
     </div>`;
 
   let body;
@@ -7506,6 +7528,8 @@ function renderPlansTab(c){
     body = _renderExpectationsView(c);
   } else if(_plansView === "projects"){
     body = _renderProjectsView(c);
+  } else if(_plansView === "choices"){
+    body = _renderChoicesView(c);
   } else {
     const week = c.schedule?.week;
     if(!week){
@@ -8509,6 +8533,7 @@ const VIEWER_TAB_PANELS = {
   relationships: "viewerRelationshipsTab",
   mind:          "viewerMindTab",
   beliefs:       "viewerBeliefsTab",
+  topics:        "viewerTopicsTab",
   worries:       "viewerWorriesTab",
   offgrid:       "viewerOffgridTab",
   memory:        "viewerMemoryTab",

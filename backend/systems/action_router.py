@@ -397,15 +397,48 @@ def apply_speech(c, world, speech):
         if is_new_conversation:
             from systems.conversation_interest import check_conversation_interest, planned_length_ticks, SEATING_SUGGESTION_CHANCE
             _first_answer = None
-            if _script_this and medium != "call":         # told what was said: their first answer answers it
+            # what it's about, and how far down the listener's own list that is (systems/topic_lists.py)
+            _list = _about = None
+            try:
+                from systems import topic_lists as _TL
+                _list = _TL.settle(c, listener, world, speech, utterance)
+                if _list:
+                    topic = topic_for_interest = _list.get("subject") or _TL.name(world, _list["category"], _list.get("topic")).lower()
+                    if not _list.get("need"):
+                        _st = _TL.stance(listener, c, world, _list)
+                        _about = dict(_st, line=_TL.said_to_listener(world, _list, _st, (c.get("name") or "them").split(" ")[0]),
+                                      otherwise=_TL.polite_no(world, _list, _st))
+            except Exception as exc:                      # noqa: BLE001
+                print(f"[action_router] topic list: {exc!r}")
+                _about = None
+            if _script_this and (medium != "call" or _about):         # told what was said: their first answer answers it
                 from systems.conversation_interest import check_and_answer
                 accepted, engagement, _said_back = check_and_answer(
-                    listener, world, topic_for_interest, c["id"], said=utterance, medium=medium)
+                    listener, world, topic_for_interest, c["id"], said=utterance, medium=medium, about=_about)
                 excuse = None if accepted else _said_back
-                _first_answer = _said_back if accepted else None
+                _first_answer = _said_back if accepted and medium != "call" else None
             else:
                 accepted, engagement, excuse = check_conversation_interest(
                     listener, world, topic_for_interest, c["id"], medium=medium)
+            if _about and accepted:
+                _TL.common_interest(c, listener, world, _list["category"])
+            elif _about and engagement == "decline_uninterested":
+                _TL.turned_down(c, listener, world, _list["category"])
+                _alt = _about.get("instead")
+                if _alt and _script_this and _TL.position(c, listener, world, _alt):       # ... but they both like this
+                    _list = _TL._with_belief(listener, c, world, {"category": _alt, "topic": None, "subject": None,
+                                                                  "instead_of": _list["category"], "raised_by": listener["id"]})
+                    _TL.common_interest(c, listener, world, _alt)
+                    accepted, engagement, _first_answer = True, "engage_fully", excuse
+                    excuse, topic = None, _TL.name(world, _alt).lower()
+                elif medium in ("in_person",):            # a polite no to the topic, not to the person
+                    from brain.memory import store_memory
+                    store_memory(c, f"{(listener.get('name') or 'They').split(' ')[0]} isn't interested in talking about "
+                                    f"{_TL.name(world, _list['category']).lower()}.", importance=0.3, tags=["conversation"],
+                                 people=[listener["id"]], tick=tick, source="conversation")
+                    from systems.incidental_speech import fire_incidental
+                    fire_incidental(listener, "decline", excuse, world, target_id=c["id"])
+                    return
             if not accepted and _script_this and medium in ("text", "email"):
                 _no_script = True        # a text left unanswered: it arrives, nothing is written, nobody is told why
                 from systems.talk_scripts import alert as _alert
@@ -436,6 +469,9 @@ def apply_speech(c, world, speech):
         )
 
         if is_new_conversation:
+            conv.pop("talk", None)
+            if _list:
+                conv["talk"] = _list
             conv["planned_length_ticks"] = planned_length_ticks(engagement)
             conv["will_suggest_seating"] = random.random() < SEATING_SUGGESTION_CHANCE
             conv["seating_suggested"] = False
@@ -494,7 +530,7 @@ def apply_speech(c, world, speech):
         if _script_this and not _no_script:
             _talk.start(world, conv, c, listener, medium, opener=utterance, engagement=engagement,
                         opener_said=not _defer_opener, first_answer=_first_answer,
-                        opener_act=speech_act, opener_topic=speech.get("subject") or topic)
+                        opener_act=speech_act, opener_topic=speech.get("subject") or topic, talk=_list if is_new_conversation else None)
             _script_started = True
 
     # =====================================================
@@ -6670,6 +6706,14 @@ def _route_computer_wiki_research(c, world, action):
     keyword = action.get("keyword") or action.get("args", {}).get("keyword", "")
     c["activity"] = _occupy(c, world, _scaffold(c, world, "computer_wiki_research",
                                interaction="computer_wiki_research"))
+    from systems.pending_choices import able, pick_for_research      # a larger decision to weigh up instead
+    c.pop("_weighing", None)
+    weigh = pick_for_research(c, world, keyword) if able(c) else None
+    if weigh:
+        c["_weighing"], c["activity"]["research_keyword"] = weigh["id"], f"whether to {weigh['what']}"
+        c["activity"]["label"] = f"looking into whether to {weigh['what']}"
+        _set_computer_animation(c, world)
+        return
     c["activity"]["research_keyword"] = keyword
     _set_computer_animation(c, world)
 
@@ -6722,6 +6766,9 @@ def _route_computer_news(c, world, action):
     headlines = [n.get("headline") for n in world.get("news", [])[-n_headlines:] if n.get("headline")]
     if not headlines:
         return
+    from systems.news_habit import saw
+    for n in world["news"][-n_headlines:]:
+        saw(c, world, n)
 
     seen = c.setdefault("_seen_headlines", [])
     seen.extend(h for h in headlines if h not in seen)

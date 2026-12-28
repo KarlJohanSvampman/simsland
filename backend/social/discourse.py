@@ -192,7 +192,12 @@ def context_for_reader(world, entry):
         projects = _projects(world, ps)
     except Exception:                          # noqa: BLE001
         projects = []
-    return {"issues": list(issues.values())[:8], "threads": threads, "topic_ids": topic_ids, "projects": projects,
+    try:
+        from systems.pending_choices import for_reader as _choices
+        choices = _choices(world, ps)
+    except Exception:                          # noqa: BLE001
+        choices = []
+    return {"choices": choices, "issues": list(issues.values())[:8], "threads": threads, "topic_ids": topic_ids, "projects": projects,
             "names": list((entry.get("names") or {}).values()),
             "confrontation": {"id": conf["id"], "type": conf["confrontation_type"], "problem": conf["problem_statement"],
                               "initiator": name(world, conf["initiator_id"]),

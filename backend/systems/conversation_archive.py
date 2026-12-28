@@ -90,6 +90,11 @@ def archive(world, conv):
             print(f"[conversation_archive] health: {exc!r}")
         note_unanswered(world, conv, lines, participants)
         return None
+    try:                                       # to the bottom of their lists of what they like to talk about, and what follows
+        from systems.topic_lists import finished
+        finished(world, conv, participants, lines)
+    except Exception as exc:                   # noqa: BLE001
+        print(f"[conversation_archive] topic lists: {exc!r}")
     entry = {
         "id": conv["id"], "participants": participants,
         "names": {p: chars[p].get("name") for p in participants},
@@ -105,6 +110,7 @@ def archive(world, conv):
         }),
         "conversation_plans": list(conv.get("conversation_plans") or []),
         "topic": conv.get("topic"), "subject": conv.get("subject"),
+        **({"talk": {k: v for k, v in conv["talk"].items() if k != "done"}} if conv.get("talk") else {}),
         "lines": lines, "tags": None, "tag_tries": 0,
         "target_id": conv.get("target_id"), "location_id": conv.get("location_id"),
         "interaction_tags": list(conv.get("interaction_tags") or []),
@@ -297,6 +303,11 @@ def apply_tags(world, entry, tags):
         after_reading(world, entry, tags)
     except Exception as exc:                   # noqa: BLE001
         print(f"[conversation_archive] consequences: {exc!r}")
+    try:                                       # larger decisions that were suggested, supported or doubted
+        from systems.pending_choices import after_reading as choices
+        choices(world, entry, tags)
+    except Exception as exc:                   # noqa: BLE001
+        print(f"[conversation_archive] choices: {exc!r}")
     try:                                       # what it was about, into each pair's topic memory (systems/catch_up.py)
         from systems.catch_up import on_conversation_read
         on_conversation_read(world, entry)

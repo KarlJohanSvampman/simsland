@@ -433,6 +433,9 @@ def heard(c, world, speaker, speech, clarity):
         if c["id"] in conv.get("participants") or []:
             return
         box = c.setdefault("_overheard", {})
+        if conv_id not in box:                            # it puts the topic on their mind
+            from systems.topic_lists import overheard
+            overheard(c, world, conv)
         got = box.setdefault(conv_id, {"tick": world.get("tick", 0), "lines": []})
         if not any(l[2] == line and l[0] == speaker["id"] for l in got["lines"][-6:]):
             got["lines"].append([speaker["id"], _first(speaker), line[:240]])

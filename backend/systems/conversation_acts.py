@@ -528,6 +528,14 @@ def pick(c, other, world, replying_to=None, rng=None):
         out.update(intention=want.get("intention"), intention_reason=want.get("reason"),
                    intention_strength=want.get("strength"))
         _add_topic_and_seeds(c, other, world, out, want, replying_to)
+    if not replying_to and _conversation_with(c, other, world) is None:
+        try:                                              # nothing that needs dealing with: what's at the top of their list for them
+            from systems import topic_lists as TL
+            out["need"] = TL.needed(out, world)
+            if not out["need"] and TL.able(c) and TL.able(other):
+                out["talk_plan"] = TL.plan(c, other, world)
+        except Exception as exc:                          # noqa: BLE001
+            print(f"[conversation_acts] topic list: {exc!r}")
     return out
 
 
@@ -639,6 +647,10 @@ def choose(c, world, limit=2):
             continue
         if why == "nearby" and p["score"] < MIN_UNPROMPTED:
             continue                                      # nothing worth bringing up with them right now
+        if why == "nearby" and not p.get("need"):
+            from systems.topic_lists import left_alone
+            if left_alone(c, other.get("id"), world):
+                continue                                  # just turned down by them
         p.update(context=why, said=said, ts=now, name=other.get("name") or "them")
         if why != "nearby":
             r = _reach(world, c, other)
@@ -651,7 +663,8 @@ def choose(c, world, limit=2):
         acts.pop(k, None)
     for p in picks:
         acts[p["with"]] = {k: p.get(k) for k in ("act", "topic", "ts", "replying_to", "intention", "topic_id",
-                                                  "subject", "pattern")}
+                                                  "subject", "pattern", "need", "intention_strength")}
+        acts[p["with"]]["talk"] = (p.get("talk_plan") or {}).get("category")
     return picks
 
 
@@ -662,7 +675,10 @@ def prompt_lines(c, world):
     for p in picked:
         who = p["name"].split(" ")[0]
         about = f" -- about {p['topic']}" if p.get("topic") else ""
-        if p["context"] in ("conversation", "spoken_to") and p.get("replying_to"):
+        if p.get("talk_plan"):
+            from systems.topic_lists import prompt_line as _list_line
+            lines.append(_list_line(p["talk_plan"], who, world))
+        elif p["context"] in ("conversation", "spoken_to") and p.get("replying_to"):
             did = {"request": "asked you for something", "inquiry": "asked you something", "criticism": "criticised you",
                    "debate": "argued a point", "praise": "praised you", "discipline": "told you off",
                    "flirt": "flirted with you", "rage": "blew up at you", "suggest": "suggested something",
@@ -672,10 +688,10 @@ def prompt_lines(c, world):
             lines.append(f"Talking with {who}, you're going for: {p['label']}{about}. {p['how']}")
         else:
             lines.append(f"If you talk to {who} now, it would be: {p['label']}{about} ({p['why']}). {p['how']}")
-        if p.get("intention") and p.get("intention_reason") and p["context"] != "conversation":
+        if p.get("intention") and p.get("intention_reason") and p["context"] != "conversation" and not p.get("talk_plan"):
             spec = _reg().intentions().get(p["intention"]) or {}
             lines.append(f"What you want from {who}: {spec.get('wants', p['intention'])} -- {p['intention_reason']}.")
-        if p.get("seeds") and not p.get("replying_to") and p["context"] != "conversation":
+        if p.get("seeds") and not p.get("talk_plan") and not p.get("replying_to") and p["context"] != "conversation":
             seeds = " / ".join(f'"{x}"' for x in p["seeds"][:2])
             lines.append(f"You might open with something like {seeds} -- only the idea; say it your own way.")
         conv = _conversation_with(c, {"id": p["with"]}, world) if p["context"] == "conversation" else None
@@ -753,9 +769,14 @@ def stamp_speech(c, speech, world, target=None):
     entry = ((c.get("_conv_acts") or {}).get(target) or {}) if target else {}
     if not entry or _now(world) - (entry.get("ts") or 0) > ACT_TTL_S:
         return None
-    speech["conv_act"] = entry["act"]
+    act, listed = entry["act"], bool(entry.get("talk"))
+    if listed:                                            # what they picked from their list goes with an act of its own
+        from systems.topic_lists import _read, categories
+        cat, sub = _read(world, speech.get("topic"))
+        act = ((((categories(world).get(cat) or {}).get("topics") or {}).get(sub)) or {}).get("act") or "share"
+    speech["conv_act"] = act
     if speech.get("speech_act") in (None, "", "declare", "speak"):
-        speech["speech_act"] = SPEECH_ACT[entry["act"]]
-    if not speech.get("topic") and entry.get("topic"):
+        speech["speech_act"] = SPEECH_ACT.get(act, "declare")
+    if not speech.get("topic") and entry.get("topic") and not listed:
         speech["topic"] = entry["topic"]
-    return entry["act"]
+    return act

@@ -72,6 +72,7 @@ def load_definitions(sim_id: str):
             "item_templates":         {},
             "character_templates":    {},
             "trait_templates":        {},
+            "conversation_categories": {},
             "need_templates":         {},
             "mood_templates":         {},
             "meter_templates":        {},
