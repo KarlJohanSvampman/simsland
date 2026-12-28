@@ -81,3 +81,14 @@ def test_an_ordinary_house_rule_is_no_abuse_and_a_punishment_says_what_it_was(wc
     texts = [e["text"] for i in (w.get("social_issues") or {}).values() for e in i["evidence"]]
     assert all("grounded them" in t for t in texts), texts
     assert all(i["category"] != "abuse_of_authority" for i in (w.get("social_issues") or {}).values())
+
+
+def test_the_old_ones_are_let_go(wc):
+    w, child, dad = wc
+    from systems import child_care
+    child["grievances"] = [{"id": "g1", "event_type": "restricted_freedom", "details": {"convenience": "autonomy"}}, {"id": "g2", "event_type": "left_mess"}]
+    issue = {"id": "i1", "category": "abuse_of_authority", "evidence": [{"ref": "g1"}], "conversation_ids": []}
+    w["social_issues"] = {"i1": issue}
+    child["issue_log"] = [dict(issue), {"id": "i2", "category": "household_responsibility"}]
+    child_care._forgive_house_rule(child, w)
+    assert [g["id"] for g in child["grievances"]] == ["g2"] and not w["social_issues"] and [i["id"] for i in child["issue_log"]] == ["i2"]

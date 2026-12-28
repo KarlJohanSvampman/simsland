@@ -80,14 +80,16 @@ def _sync_dependents(child, parents, world):
 
 def _forgive_house_rule(child, world):
     """Until 2026-12-28 this ordinary rule was held against the parent as an abuse of authority: those go."""
-    old = [g for g in child.get("grievances") or [] if g.get("event_type") == "restricted_freedom" and not (g.get("details") or {}).get("what")]
-    if not old:
-        return
-    refs = {g["id"] for g in old}
-    child["grievances"] = [g for g in child["grievances"] if g["id"] not in refs]
+    refs = {g["id"] for g in child.get("grievances") or [] if g.get("event_type") == "restricted_freedom" and not (g.get("details") or {}).get("what")}
     issues = world.get("social_issues") or {}
-    for i in [k for k, x in issues.items() if x.get("evidence") and all(e.get("ref") in refs for e in x["evidence"]) and not x.get("conversation_ids")]:
-        del issues[i]
+    if refs:
+        child["grievances"] = [g for g in child["grievances"] if g["id"] not in refs]
+        for i in [k for k, x in issues.items() if x.get("evidence") and all(e.get("ref") in refs for e in x["evidence"]) and not x.get("conversation_ids")]:
+            del issues[i]
+    log = child.get("issue_log") or []                    # their own copy, which the inspector shows
+    kept = [i for i in log if i.get("category") != "abuse_of_authority" or i.get("id") in issues]
+    if len(kept) != len(log):
+        child["issue_log"] = kept
 
 
 def _ensure_departure_contract(child, parents, world):

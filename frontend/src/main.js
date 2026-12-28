@@ -8344,7 +8344,7 @@ function renderAppearanceBlock(c){
 
   const demographicsBits = [];
   if(c.gender_identity) demographicsBits.push(c.gender_identity.replace(/_/g, " "));
-  if(c.sexual_orientation) demographicsBits.push(c.sexual_orientation.replace(/_/g, " "));
+  if(c.sexual_orientation && (c.age ?? 18) >= 13) demographicsBits.push(c.sexual_orientation.replace(/_/g, " "));
   if(c.ssn) demographicsBits.push(`SSN ${c.ssn}`);
 
   const lines = [];
