@@ -739,6 +739,8 @@ def _step(world, entry):
         clear_alerts(reader, conv_id=entry["conv_id"])    # they've looked at it
         _dirty(world, (reader or {}).get("id"))
         entry["read_due"] = None
+    if entry.get("next_due") is None and entry["status"] == "playing" and Q.find(world, entry["conv_id"], entry["next_seq"]):
+        _schedule_next(world, entry)                      # written, but something went wrong before its first line was timed
     if entry.get("next_due") is None or tick < entry["next_due"]:
         return
     item = Q.find(world, entry["conv_id"], entry["next_seq"])
