@@ -25,4 +25,4 @@ After a conversation about something else, the AI that judges the impression is 
 
 ## Elections
 
-`systems/politics.py`. Each inclination has a party (`inclination` in `political_party_templates`). Every grown-up with an ID votes for the party of the inclination they are surest of. A vote every `election_every_days`, after a campaign of `campaign_days`; the winner carries out the first thing on its agenda. Votes on bills go by the party's agenda.
+`systems/politics.py`. Each inclination has a party (`inclination` in `political_party_templates`). Every grown-up with an ID votes for the party of the inclination they are surest of. The game runs in real time: a vote every `election_every_days` (182, half a year), after a campaign of `campaign_days`; the winner carries out the first thing on its agenda; the delayed effects of a policy come after 30 days. Votes on bills go by the party's agenda.

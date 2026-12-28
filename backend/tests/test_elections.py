@@ -48,7 +48,7 @@ def test_they_vote_for_the_party_of_their_inclination(w):
     w["tick"] += DAY
     P.check_election(w)
     assert e["votes"] == {"republican": 4, "democrat": 1, "independent": 1, "socialist": 2, "authoritarian": 0} and e["result"] == "republican"
-    assert w["news"][0]["headline"] == "Republican Party wins the election" and e["next_tick"] == w["tick"] + 28 * DAY
+    assert w["news"][0]["headline"] == "Republican Party wins the election" and e["next_tick"] == w["tick"] + 182 * DAY
     n = len(w["news"])
     w["tick"] += 600
     P.check_election(w)

@@ -1,16 +1,16 @@
 import random
 from brain.opinions import compute_political_lean, nudge_opinion
 POLICIES={
- "lower_taxes":{"primary":[("tax_rate",-0.04)],"secondary":[("health_quality",-0.02),("education_quality",-0.02)],"delayed":[{"key":"budget_deficit","delta":0.05,"delay":150}],"tags":["taxes","economy"]},
- "increase_policing":{"primary":[("crime_solve_rate",0.08)],"secondary":[("social_tension",0.05)],"delayed":[{"key":"crime_rate","delta":-0.03,"delay":120}],"tags":["crime","police"]},
- "support_welfare":{"primary":[("cost_of_living_index",-0.05)],"secondary":[("tax_rate",0.03)],"delayed":[{"key":"budget_deficit","delta":0.04,"delay":120}],"tags":["welfare","economy"]},
+ "lower_taxes":{"primary":[("tax_rate",-0.04)],"secondary":[("health_quality",-0.02),("education_quality",-0.02)],"delayed":[{"key":"budget_deficit","delta":0.05,"delay":30*86400}],"tags":["taxes","economy"]},
+ "increase_policing":{"primary":[("crime_solve_rate",0.08)],"secondary":[("social_tension",0.05)],"delayed":[{"key":"crime_rate","delta":-0.03,"delay":30*86400}],"tags":["crime","police"]},
+ "support_welfare":{"primary":[("cost_of_living_index",-0.05)],"secondary":[("tax_rate",0.03)],"delayed":[{"key":"budget_deficit","delta":0.04,"delay":30*86400}],"tags":["welfare","economy"]},
  "improve_healthcare":{"primary":[("health_quality",0.08)],"secondary":[("tax_rate",0.02),("health_cost_index",0.03)],"delayed":[],"tags":["healthcare"]},
  # New for the legislation system below -- kept on the SAME 0-2-range
  # environment keys as the 4 above (apply_policy()'s clamp() is hardcoded
  # to [0,2], not per-key-aware, so a 0-100-scale key like traffic_
  # congestion_pct or high_school_graduation would get destroyed by it;
  # feeding Phase C's budget categories with a *safe* key instead).
- "housing_investment":{"primary":[("cost_of_living_index",-0.03)],"secondary":[("tax_rate",0.02)],"delayed":[{"key":"budget_deficit","delta":0.03,"delay":150}],"tags":["housing","economy"]},
+ "housing_investment":{"primary":[("cost_of_living_index",-0.03)],"secondary":[("tax_rate",0.02)],"delayed":[{"key":"budget_deficit","delta":0.03,"delay":30*86400}],"tags":["housing","economy"]},
  "anti_corruption_reform":{"primary":[("crime_solve_rate",0.05)],"secondary":[("social_tension",-0.03)],"delayed":[],"tags":["corruption","governance"]},
 }
 
@@ -175,7 +175,7 @@ def check_election(world):
     """Every few minutes: a campaign of `campaign_days`, a vote every `election_every_days` (definitions.json politics_rules)."""
     from systems.politics_personal import rules as _rules
     e, tick = world["election"], world["tick"]
-    r = {"election_every_days": 28, "campaign_days": 7, **_rules(world)}
+    r = {"election_every_days": 182, "campaign_days": 7, **_rules(world)}
     if e.get("v") != 2:
         _repair_elections(world, e, r)
     e["days_until_election"] = max(0, -(-(e["next_tick"] - tick) // DAY))
