@@ -29386,6 +29386,7 @@
   },
   "trait_templates": {
     "dramatic": {
+      "kind": "permanent",
       "name": "Dramatic",
       "polarity": "negative",
       "description": "Makes a big thing of small setbacks and wants others to see how hard it is.",
@@ -29409,6 +29410,7 @@
       "conditions": []
     },
     "self_ironic": {
+      "kind": "permanent",
       "name": "Self-ironic",
       "polarity": "positive",
       "description": "Laughs at their own misfortunes instead of dwelling on them.",
@@ -29432,6 +29434,7 @@
       "conditions": []
     },
     "fashion_conscious": {
+      "kind": "permanent",
       "name": "Fashion-Conscious",
       "polarity": "neutral",
       "description": "Has a keen eye for clothes and style: dresses with care for the occasion, notices what others wear, and minds being seen in the same thing again.",
@@ -29442,6 +29445,7 @@
       ]
     },
     "cognition_logical": {
+      "kind": "permanent",
       "name": "Logical Cognition",
       "polarity": "neutral",
       "is_cognition_core": true,
@@ -29455,6 +29459,7 @@
       ]
     },
     "cognition_balanced": {
+      "kind": "permanent",
       "name": "Balanced Cognition",
       "polarity": "neutral",
       "is_cognition_core": true,
@@ -29466,6 +29471,7 @@
       ]
     },
     "cognition_selfaware": {
+      "kind": "permanent",
       "name": "Self-Aware Cognition",
       "polarity": "neutral",
       "is_cognition_core": true,
@@ -29479,6 +29485,7 @@
       ]
     },
     "honest": {
+      "kind": "permanent",
       "name": "Honest",
       "polarity": "positive",
       "description": "Tells the truth even when it is uncomfortable; avoids deception.",
@@ -29516,6 +29523,7 @@
       "conditions": []
     },
     "loyal": {
+      "kind": "permanent",
       "name": "Loyal",
       "polarity": "positive",
       "description": "Stays committed to friends and family; unlikely to betray trust.",
@@ -29546,6 +29554,7 @@
       "conditions": []
     },
     "compassionate": {
+      "kind": "permanent",
       "name": "Compassionate",
       "polarity": "positive",
       "description": "Deeply affected by others' suffering; quick to offer help.",
@@ -29584,6 +29593,7 @@
       "conditions": []
     },
     "generous": {
+      "kind": "both",
       "name": "Generous",
       "polarity": "positive",
       "description": "Freely shares money, time, and resources with others.",
@@ -29614,6 +29624,7 @@
       "conditions": []
     },
     "patient": {
+      "kind": "permanent",
       "name": "Patient",
       "polarity": "positive",
       "description": "Tolerates delays and frustration without becoming agitated.",
@@ -29641,6 +29652,7 @@
       "conditions": []
     },
     "courageous": {
+      "kind": "permanent",
       "name": "Courageous",
       "polarity": "positive",
       "description": "Acts despite fear; willing to take risks for the right reasons.",
@@ -29666,6 +29678,7 @@
       "conditions": []
     },
     "curious": {
+      "kind": "permanent",
       "name": "Curious",
       "polarity": "positive",
       "description": "Driven to explore and learn; asks questions and investigates.",
@@ -29699,6 +29712,7 @@
       "conditions": []
     },
     "creative": {
+      "kind": "permanent",
       "name": "Creative",
       "polarity": "positive",
       "description": "Generates novel ideas and finds unconventional solutions.",
@@ -29727,6 +29741,7 @@
       "conditions": []
     },
     "diligent": {
+      "kind": "both",
       "name": "Diligent",
       "polarity": "positive",
       "description": "Works steadily and carefully; completes tasks without cutting corners.",
@@ -29760,6 +29775,7 @@
       "conditions": []
     },
     "optimistic": {
+      "kind": "permanent",
       "name": "Optimistic",
       "polarity": "positive",
       "description": "Expects positive outcomes; maintains high spirits in adversity.",
@@ -29796,6 +29812,7 @@
       "conditions": []
     },
     "humble": {
+      "kind": "permanent",
       "name": "Humble",
       "polarity": "positive",
       "description": "Does not boast or seek status; acknowledges own limitations.",
@@ -29819,6 +29836,7 @@
       "conditions": []
     },
     "forgiving": {
+      "kind": "permanent",
       "name": "Forgiving",
       "polarity": "positive",
       "description": "Lets go of grudges and gives others second chances.",
@@ -29844,6 +29862,7 @@
       "conditions": []
     },
     "disciplined": {
+      "kind": "permanent",
       "name": "Disciplined",
       "polarity": "positive",
       "description": "Follows routines and resists impulses to stay on track.",
@@ -29877,6 +29896,7 @@
       "conditions": []
     },
     "responsible": {
+      "kind": "permanent",
       "name": "Responsible",
       "polarity": "positive",
       "description": "Takes ownership of duties; reliably handles household obligations.",
@@ -29900,6 +29920,7 @@
       "conditions": []
     },
     "reliable": {
+      "kind": "permanent",
       "name": "Reliable",
       "polarity": "positive",
       "description": "Consistently follows through on commitments and promises.",
@@ -29923,6 +29944,7 @@
       "conditions": []
     },
     "adaptable": {
+      "kind": "permanent",
       "name": "Adaptable",
       "polarity": "positive",
       "description": "Adjusts quickly to new situations and changing circumstances.",
@@ -29953,6 +29975,7 @@
       "conditions": []
     },
     "resourceful": {
+      "kind": "permanent",
       "name": "Resourceful",
       "polarity": "positive",
       "description": "Finds clever solutions using whatever is available; improvises well.",
@@ -29979,6 +30002,7 @@
       "conditions": []
     },
     "perceptive": {
+      "kind": "permanent",
       "name": "Perceptive",
       "polarity": "positive",
       "description": "Notices details others miss; reads situations and people accurately.",
@@ -30009,6 +30033,7 @@
       "conditions": []
     },
     "ambitious": {
+      "kind": "permanent",
       "name": "Ambitious",
       "polarity": "positive",
       "description": "Sets high goals and works hard to advance career and wealth.",
@@ -30039,6 +30064,7 @@
       "conditions": []
     },
     "confident": {
+      "kind": "permanent",
       "name": "Confident",
       "polarity": "positive",
       "description": "Believes in own abilities; acts decisively without excessive doubt.",
@@ -30066,6 +30092,7 @@
       "conditions": []
     },
     "charismatic": {
+      "kind": "permanent",
       "name": "Charismatic",
       "polarity": "positive",
       "description": "Naturally draws people in; persuasive and socially magnetic.",
@@ -30093,6 +30120,7 @@
       "conditions": []
     },
     "polite": {
+      "kind": "permanent",
       "name": "Polite",
       "polarity": "positive",
       "description": "Uses courteous language and manners in all interactions.",
@@ -30120,6 +30148,7 @@
       "conditions": []
     },
     "tactful": {
+      "kind": "permanent",
       "name": "Tactful",
       "polarity": "positive",
       "description": "Delivers difficult truths with care to avoid unnecessary offense.",
@@ -30145,6 +30174,7 @@
       "conditions": []
     },
     "cooperative": {
+      "kind": "both",
       "name": "Cooperative",
       "polarity": "positive",
       "description": "Works well with others; prioritises group success over personal gain.",
@@ -30170,6 +30200,7 @@
       "conditions": []
     },
     "protective": {
+      "kind": "permanent",
       "name": "Protective",
       "polarity": "positive",
       "description": "Prioritises the safety of family and loved ones above other concerns.",
@@ -30195,6 +30226,7 @@
       "conditions": []
     },
     "independent": {
+      "kind": "permanent",
       "name": "Independent",
       "polarity": "positive",
       "description": "Prefers self-reliance; does not need others' approval to act.",
@@ -30220,6 +30252,7 @@
       "conditions": []
     },
     "rational": {
+      "kind": "permanent",
       "name": "Rational",
       "polarity": "positive",
       "description": "Bases decisions on logic and evidence rather than emotion.",
@@ -30252,6 +30285,7 @@
       "conditions": []
     },
     "practical": {
+      "kind": "permanent",
       "name": "Practical",
       "polarity": "positive",
       "description": "Focuses on what works; avoids over-complicating simple problems.",
@@ -30275,6 +30309,7 @@
       "conditions": []
     },
     "calm": {
+      "kind": "both",
       "name": "Calm",
       "polarity": "positive",
       "description": "Remains composed under pressure; rarely loses temper.",
@@ -30305,6 +30340,7 @@
       "conditions": []
     },
     "resilient": {
+      "kind": "permanent",
       "name": "Resilient",
       "polarity": "positive",
       "description": "Bounces back quickly from setbacks and hardship.",
@@ -30336,6 +30372,7 @@
       "conditions": []
     },
     "selfless": {
+      "kind": "permanent",
       "name": "Selfless",
       "polarity": "positive",
       "description": "Puts others' needs before own; sacrifices personal comfort to help.",
@@ -30367,6 +30404,7 @@
       "conditions": []
     },
     "fair": {
+      "kind": "permanent",
       "name": "Fair",
       "polarity": "positive",
       "description": "Treats everyone by the same standard; resists favouritism.",
@@ -30395,6 +30433,7 @@
       "conditions": []
     },
     "respectful": {
+      "kind": "permanent",
       "name": "Respectful",
       "polarity": "positive",
       "description": "Acknowledges others' dignity and personal boundaries.",
@@ -30420,6 +30459,7 @@
       "conditions": []
     },
     "organized": {
+      "kind": "permanent",
       "name": "Organized",
       "polarity": "positive",
       "description": "Keeps living spaces tidy and schedules structured.",
@@ -30445,6 +30485,7 @@
       "conditions": []
     },
     "decisive": {
+      "kind": "permanent",
       "name": "Decisive",
       "polarity": "positive",
       "description": "Makes choices quickly and commits to them without second-guessing.",
@@ -30468,6 +30509,7 @@
       "conditions": []
     },
     "determined": {
+      "kind": "permanent",
       "name": "Determined",
       "polarity": "positive",
       "description": "Pursues goals with unwavering focus even when obstacles arise.",
@@ -30495,6 +30537,7 @@
       "conditions": []
     },
     "open_minded": {
+      "kind": "permanent",
       "name": "Open-minded",
       "polarity": "positive",
       "description": "Considers opposing views seriously and updates beliefs when warranted.",
@@ -30520,6 +30563,7 @@
       "conditions": []
     },
     "thoughtful": {
+      "kind": "permanent",
       "name": "Thoughtful",
       "polarity": "positive",
       "description": "Considers consequences carefully before acting or speaking.",
@@ -30543,6 +30587,7 @@
       "conditions": []
     },
     "cheerful": {
+      "kind": "both",
       "name": "Cheerful",
       "polarity": "positive",
       "description": "Maintains a bright, upbeat mood that lifts those around them.",
@@ -30571,6 +30616,7 @@
       "conditions": []
     },
     "empathetic": {
+      "kind": "permanent",
       "name": "Empathetic",
       "polarity": "positive",
       "description": "Accurately senses what others feel and responds with care.",
@@ -30599,6 +30645,7 @@
       "conditions": []
     },
     "trustworthy": {
+      "kind": "permanent",
       "name": "Trustworthy",
       "polarity": "positive",
       "description": "Keeps confidences and never breaks promises without good reason.",
@@ -30622,6 +30669,7 @@
       "conditions": []
     },
     "supportive": {
+      "kind": "permanent",
       "name": "Supportive",
       "polarity": "positive",
       "description": "Encourages and assists others through difficult moments.",
@@ -30647,6 +30695,7 @@
       "conditions": []
     },
     "innovative": {
+      "kind": "permanent",
       "name": "Innovative",
       "polarity": "positive",
       "description": "Seeks new and better ways to do things; embraces change.",
@@ -30675,6 +30724,7 @@
       "conditions": []
     },
     "frugal": {
+      "kind": "permanent",
       "name": "Frugal",
       "polarity": "positive",
       "description": "Spends money carefully; avoids waste and seeks the best value.",
@@ -30703,6 +30753,7 @@
       "conditions": []
     },
     "adventurous": {
+      "kind": "both",
       "name": "Adventurous",
       "polarity": "positive",
       "description": "Seeks new experiences; willing to leave comfort zones.",
@@ -30739,6 +30790,7 @@
       "conditions": []
     },
     "playful": {
+      "kind": "both",
       "name": "Playful",
       "polarity": "positive",
       "description": "Brings levity and humour; enjoys games and light-hearted interaction.",
@@ -30765,6 +30817,7 @@
       "conditions": []
     },
     "persistent": {
+      "kind": "permanent",
       "name": "Persistent",
       "polarity": "positive",
       "description": "Keeps trying despite repeated failure or resistance.",
@@ -30790,6 +30843,7 @@
       "conditions": []
     },
     "observant": {
+      "kind": "both",
       "name": "Observant",
       "polarity": "positive",
       "description": "Notices unusual details in the environment and in people's behaviour.",
@@ -30815,6 +30869,7 @@
       "conditions": []
     },
     "diplomatic": {
+      "kind": "permanent",
       "name": "Diplomatic",
       "polarity": "positive",
       "description": "Navigates conflicts and disagreements to reach peaceful resolutions.",
@@ -30840,6 +30895,7 @@
       "conditions": []
     },
     "wise": {
+      "kind": "permanent",
       "name": "Wise",
       "polarity": "positive",
       "description": "Applies experience and judgement to make sound long-term decisions.",
@@ -30875,6 +30931,7 @@
       "conditions": []
     },
     "dishonest": {
+      "kind": "permanent",
       "name": "Dishonest",
       "polarity": "negative",
       "description": "Lies or conceals truth to serve self-interest.",
@@ -30908,6 +30965,7 @@
       "conditions": []
     },
     "selfish": {
+      "kind": "permanent",
       "name": "Selfish",
       "polarity": "negative",
       "description": "Prioritises personal gain over others' needs or feelings.",
@@ -30938,6 +30996,7 @@
       "conditions": []
     },
     "arrogant": {
+      "kind": "permanent",
       "name": "Arrogant",
       "polarity": "negative",
       "description": "Overestimates own abilities and dismisses others' input.",
@@ -30963,6 +31022,7 @@
       "conditions": []
     },
     "impulsive": {
+      "kind": "both",
       "name": "Impulsive",
       "polarity": "negative",
       "description": "Acts without thinking; makes snap decisions that cause problems.",
@@ -30988,6 +31048,7 @@
       "conditions": []
     },
     "lazy": {
+      "kind": "permanent",
       "name": "Lazy",
       "polarity": "negative",
       "description": "Avoids effort; skips tasks and prefers rest over responsibility.",
@@ -31020,6 +31081,7 @@
       "conditions": []
     },
     "cowardly": {
+      "kind": "permanent",
       "name": "Cowardly",
       "polarity": "negative",
       "description": "Avoids risk and confrontation even when action is clearly needed.",
@@ -31045,6 +31107,7 @@
       "conditions": []
     },
     "jealous": {
+      "kind": "permanent",
       "name": "Jealous",
       "polarity": "negative",
       "description": "Resents others' success or attention; prone to envy-driven conflict.",
@@ -31071,6 +31134,7 @@
       "conditions": []
     },
     "greedy": {
+      "kind": "permanent",
       "name": "Greedy",
       "polarity": "negative",
       "description": "Accumulates wealth and resources far beyond personal need.",
@@ -31099,6 +31163,7 @@
       "conditions": []
     },
     "vindictive": {
+      "kind": "permanent",
       "name": "Vindictive",
       "polarity": "negative",
       "description": "Seeks revenge and holds grudges long after an offence.",
@@ -31124,6 +31189,7 @@
       "conditions": []
     },
     "competitive": {
+      "kind": "permanent",
       "name": "Competitive",
       "polarity": "neutral",
       "description": "Measures itself against others and is driven to come out ahead.",
@@ -31149,6 +31215,7 @@
       "conditions": []
     },
     "fundamentalist": {
+      "kind": "permanent",
       "name": "Fundamentalist",
       "polarity": "neutral",
       "description": "Holds their core convictions as absolute, literal, and non-negotiable.",
@@ -31174,6 +31241,7 @@
       "conditions": []
     },
     "extremist": {
+      "kind": "permanent",
       "name": "Extremist",
       "polarity": "negative",
       "description": "Pulled toward the most radical, uncompromising version of whatever they believe.",
@@ -31199,6 +31267,7 @@
       "conditions": []
     },
     "envious": {
+      "kind": "permanent",
       "name": "Envious",
       "polarity": "negative",
       "description": "Feels the pull of what others have and struggles to be content without it.",
@@ -31230,6 +31299,7 @@
       "conditions": []
     },
     "cruel": {
+      "kind": "permanent",
       "name": "Cruel",
       "polarity": "negative",
       "description": "Derives satisfaction from others' pain; acts with deliberate harshness.",
@@ -31260,6 +31330,7 @@
       "conditions": []
     },
     "manipulative": {
+      "kind": "permanent",
       "name": "Manipulative",
       "polarity": "negative",
       "description": "Uses deception and psychological pressure to control others.",
@@ -31285,6 +31356,7 @@
       "conditions": []
     },
     "cynical": {
+      "kind": "permanent",
       "name": "Cynical",
       "polarity": "negative",
       "description": "Assumes selfish motives behind every action; distrusts goodwill.",
@@ -31319,6 +31391,7 @@
       "conditions": []
     },
     "forgetful": {
+      "kind": "permanent",
       "name": "Forgetful",
       "polarity": "negative",
       "description": "Frequently forgets small tasks, plans, or things they meant to do.",
@@ -31342,6 +31415,7 @@
       "conditions": []
     },
     "disorganized": {
+      "kind": "permanent",
       "name": "Disorganized",
       "polarity": "negative",
       "description": "Struggles to keep routines, plans, and belongings in order.",
@@ -31365,6 +31439,7 @@
       "conditions": []
     },
     "pessimistic": {
+      "kind": "permanent",
       "name": "Pessimistic",
       "polarity": "negative",
       "description": "Expects the worst; defaults to negative interpretations of events.",
@@ -31396,6 +31471,7 @@
       "conditions": []
     },
     "stubborn": {
+      "kind": "permanent",
       "name": "Stubborn",
       "polarity": "negative",
       "description": "Refuses to change position even when evidence demands it.",
@@ -31426,6 +31502,7 @@
       "conditions": []
     },
     "reckless": {
+      "kind": "permanent",
       "name": "Reckless",
       "polarity": "negative",
       "description": "Takes unnecessary risks with little regard for consequences.",
@@ -31456,6 +31533,7 @@
       "conditions": []
     },
     "naive": {
+      "kind": "permanent",
       "name": "Naive",
       "polarity": "negative",
       "description": "Trusts others too easily and misses obvious red flags.",
@@ -31490,6 +31568,7 @@
       "conditions": []
     },
     "paranoid": {
+      "kind": "permanent",
       "name": "Paranoid",
       "polarity": "negative",
       "description": "Assumes hidden threats and malicious intent without evidence.",
@@ -31521,6 +31600,7 @@
       "conditions": []
     },
     "suspicious": {
+      "kind": "permanent",
       "name": "Suspicious",
       "polarity": "negative",
       "description": "Slow to trust; questions others' motives before accepting help.",
@@ -31551,6 +31631,7 @@
       "conditions": []
     },
     "deceitful": {
+      "kind": "permanent",
       "name": "Deceitful",
       "polarity": "negative",
       "description": "Actively creates false impressions to gain advantage.",
@@ -31575,6 +31656,7 @@
       "conditions": []
     },
     "rude": {
+      "kind": "permanent",
       "name": "Rude",
       "polarity": "negative",
       "description": "Disregards social norms; speaks bluntly and offensively.",
@@ -31602,6 +31684,7 @@
       "conditions": []
     },
     "aggressive": {
+      "kind": "both",
       "name": "Aggressive",
       "polarity": "negative",
       "description": "Defaults to confrontation and hostility when challenged.",
@@ -31627,6 +31710,7 @@
       "conditions": []
     },
     "controlling": {
+      "kind": "permanent",
       "name": "Controlling",
       "polarity": "negative",
       "description": "Micromanages others and resents loss of authority.",
@@ -31652,6 +31736,7 @@
       "conditions": []
     },
     "possessive": {
+      "kind": "permanent",
       "name": "Possessive",
       "polarity": "negative",
       "description": "Treats relationships as ownership; smothers partners or friends.",
@@ -31678,6 +31763,7 @@
       "conditions": []
     },
     "judgmental": {
+      "kind": "permanent",
       "name": "Judgmental",
       "polarity": "negative",
       "description": "Forms negative opinions about others quickly and voices them freely.",
@@ -31703,6 +31789,7 @@
       "conditions": []
     },
     "impatient": {
+      "kind": "both",
       "name": "Impatient",
       "polarity": "negative",
       "description": "Cannot tolerate delay; becomes frustrated when things take time.",
@@ -31730,6 +31817,7 @@
       "conditions": []
     },
     "indecisive": {
+      "kind": "both",
       "name": "Indecisive",
       "polarity": "negative",
       "description": "Struggles to commit to choices; constantly second-guesses decisions.",
@@ -31757,6 +31845,7 @@
       "conditions": []
     },
     "careless": {
+      "kind": "permanent",
       "name": "Careless",
       "polarity": "negative",
       "description": "Neglects quality and detail; causes accidents through inattention.",
@@ -31780,6 +31869,7 @@
       "conditions": []
     },
     "irresponsible": {
+      "kind": "both",
       "name": "Irresponsible",
       "polarity": "negative",
       "description": "Fails to fulfil duties; avoids accountability for own actions.",
@@ -31803,6 +31893,7 @@
       "conditions": []
     },
     "inconsiderate": {
+      "kind": "permanent",
       "name": "Inconsiderate",
       "polarity": "negative",
       "description": "Acts without regard for how actions affect those around them.",
@@ -31828,6 +31919,7 @@
       "conditions": []
     },
     "obnoxious": {
+      "kind": "permanent",
       "name": "Obnoxious",
       "polarity": "negative",
       "description": "Loud, intrusive behaviour that irritates and alienates others.",
@@ -31856,6 +31948,7 @@
       "conditions": []
     },
     "vain": {
+      "kind": "permanent",
       "name": "Vain",
       "polarity": "negative",
       "description": "Excessively concerned with own appearance and social image.",
@@ -31883,6 +31976,7 @@
       "conditions": []
     },
     "gullible": {
+      "kind": "permanent",
       "name": "Gullible",
       "polarity": "negative",
       "description": "Accepts claims at face value; easily manipulated or deceived.",
@@ -31909,6 +32003,7 @@
       "conditions": []
     },
     "secretive": {
+      "kind": "permanent",
       "name": "Secretive",
       "polarity": "negative",
       "description": "Withholds information unnecessarily; hard to read or trust.",
@@ -31934,6 +32029,7 @@
       "conditions": []
     },
     "overcritical": {
+      "kind": "permanent",
       "name": "Overcritical",
       "polarity": "negative",
       "description": "Finds fault in everything and everyone; rarely satisfied.",
@@ -31959,6 +32055,7 @@
       "conditions": []
     },
     "short_tempered": {
+      "kind": "both",
       "name": "Short-tempered",
       "polarity": "negative",
       "description": "Loses composure rapidly; small irritations trigger outsized reactions.",
@@ -31985,6 +32082,7 @@
       "conditions": []
     },
     "materialistic": {
+      "kind": "permanent",
       "name": "Materialistic",
       "polarity": "negative",
       "description": "Values wealth and possessions above relationships or principles.",
@@ -32017,6 +32115,7 @@
       "conditions": []
     },
     "conforming": {
+      "kind": "permanent",
       "name": "Conforming",
       "polarity": "negative",
       "description": "Follows the crowd; avoids standing out or challenging norms.",
@@ -32053,6 +32152,7 @@
       "conditions": []
     },
     "distrustful": {
+      "kind": "permanent",
       "name": "Distrustful",
       "polarity": "negative",
       "description": "Rarely trusts others' intentions; withholds cooperation.",
@@ -32079,6 +32179,7 @@
       "conditions": []
     },
     "fanatical": {
+      "kind": "permanent",
       "name": "Fanatical",
       "polarity": "negative",
       "description": "Pursues beliefs or causes regardless of rational objection or cost.",
@@ -32104,6 +32205,7 @@
       "conditions": []
     },
     "deceptive": {
+      "kind": "permanent",
       "name": "Deceptive",
       "polarity": "negative",
       "description": "Constructs false narratives to mislead others for personal gain.",
@@ -32128,6 +32230,7 @@
       "conditions": []
     },
     "entitled": {
+      "kind": "permanent",
       "name": "Entitled",
       "polarity": "negative",
       "description": "Expects special treatment and resents being held to normal standards.",
@@ -32156,6 +32259,7 @@
       "conditions": []
     },
     "ruthless": {
+      "kind": "permanent",
       "name": "Ruthless",
       "polarity": "negative",
       "description": "Pursues goals without moral restraint; disregards collateral harm.",
@@ -32182,6 +32286,7 @@
       "conditions": []
     },
     "spiteful": {
+      "kind": "permanent",
       "name": "Spiteful",
       "polarity": "negative",
       "description": "Acts to harm others even at personal cost just to cause pain.",
@@ -32208,6 +32313,7 @@
       "conditions": []
     },
     "obsessive": {
+      "kind": "permanent",
       "name": "Obsessive",
       "polarity": "negative",
       "description": "Fixates on people or ideas to the detriment of balance and wellbeing.",
@@ -32234,6 +32340,7 @@
       "conditions": []
     },
     "passive": {
+      "kind": "permanent",
       "name": "Passive",
       "polarity": "negative",
       "description": "Avoids asserting needs or opinions; lets others dictate outcomes.",
@@ -32259,6 +32366,7 @@
       "conditions": []
     },
     "egotistical": {
+      "kind": "permanent",
       "name": "Egotistical",
       "polarity": "negative",
       "description": "Everything revolves around self; cannot genuinely consider others.",
@@ -32288,6 +32396,7 @@
       "conditions": []
     },
     "high_libido": {
+      "kind": "permanent",
       "label": "High Libido",
       "description": "Naturally high sexual drive; lower arousal thresholds and initiates more frequently.",
       "category": "sexuality",
@@ -32311,6 +32420,7 @@
       "conditions": []
     },
     "low_libido": {
+      "kind": "permanent",
       "label": "Low Libido",
       "description": "Low sexual drive; higher arousal thresholds and rarely initiates.",
       "category": "sexuality",
@@ -32334,6 +32444,7 @@
       "conditions": []
     },
     "promiscuous": {
+      "kind": "permanent",
       "label": "Promiscuous",
       "description": "Comfortable with casual intimacy; fewer emotional prerequisites, open to multiple partners.",
       "category": "sexuality",
@@ -32357,6 +32468,7 @@
       "conditions": []
     },
     "flirtatious": {
+      "kind": "permanent",
       "label": "Flirtatious",
       "description": "Enjoys flirting and light sexual tension; doesn't always intend follow-through.",
       "category": "sexuality",
@@ -32379,6 +32491,7 @@
       "conditions": []
     },
     "sexually_confident": {
+      "kind": "permanent",
       "label": "Sexually Confident",
       "description": "Comfortable with their sexuality; expresses desires clearly, no performance anxiety.",
       "category": "sexuality",
@@ -32402,6 +32515,7 @@
       "conditions": []
     },
     "sexually_insecure": {
+      "kind": "permanent",
       "label": "Sexually Insecure",
       "description": "Anxious about intimacy; may deflect advances even when interested, fears rejection.",
       "category": "sexuality",
@@ -32425,6 +32539,7 @@
       "conditions": []
     },
     "demisexual": {
+      "kind": "permanent",
       "label": "Demisexual",
       "description": "Sexual attraction only activates after forming a strong emotional bond.",
       "category": "sexuality",
@@ -32448,6 +32563,7 @@
       "conditions": []
     },
     "romantic": {
+      "kind": "permanent",
       "label": "Romantic",
       "description": "Values emotional intimacy and romantic connection deeply; prefers meaningful encounters.",
       "category": "sexuality",
@@ -32476,6 +32592,7 @@
       "conditions": []
     },
     "exercise_overdoer": {
+      "kind": "permanent",
       "label": "Overdoer",
       "description": "Goes all-out every session \u2014 rapid gains but high injury risk and long recovery gaps.",
       "category": "lifestyle",
@@ -32499,6 +32616,7 @@
       "conditions": []
     },
     "exercise_consistent": {
+      "kind": "permanent",
       "label": "Consistent Trainer",
       "description": "Builds sustainable routines, rarely skips, rarely gets hurt. Slow and steady wins.",
       "category": "lifestyle",
@@ -32522,6 +32640,7 @@
       "conditions": []
     },
     "exercise_social_only": {
+      "kind": "permanent",
       "label": "Social Exerciser",
       "description": "Goes reluctantly alone; needs a workout buddy. Full benefit only with a companion.",
       "category": "lifestyle",
@@ -32545,6 +32664,7 @@
       "conditions": []
     },
     "high_self_control": {
+      "kind": "permanent",
       "label": "High Self-Control",
       "description": "Rarely acts on impulse; can endure significant frustration before lashing out.",
       "category": "personality",
@@ -32567,6 +32687,7 @@
       "conditions": []
     },
     "low_self_control": {
+      "kind": "permanent",
       "label": "Low Self-Control",
       "description": "Struggles to suppress impulses; minor provocations can spiral quickly.",
       "category": "personality",
@@ -32589,6 +32710,7 @@
       "conditions": []
     },
     "hot_tempered": {
+      "kind": "permanent",
       "label": "Hot-Tempered",
       "description": "Short fuse \u2014 anger spikes fast but may also cool quickly.",
       "category": "personality",
@@ -32617,6 +32739,7 @@
       "conditions": []
     },
     "sexist": {
+      "kind": "permanent",
       "label": "Sexist",
       "description": "Holds derogatory attitudes toward women; more likely to direct aggression at female targets.",
       "category": "personality",
@@ -32644,6 +32767,7 @@
       "conditions": []
     },
     "egalitarian": {
+      "kind": "permanent",
       "label": "Egalitarian",
       "description": "Treats all genders equitably; sexism_level near zero.",
       "category": "personality",
@@ -32670,6 +32794,7 @@
       "conditions": []
     },
     "controlling_partner": {
+      "kind": "permanent",
       "label": "Controlling Partner",
       "description": "Uses psychological pressure, jealousy, and isolation to dominate intimate partners.",
       "category": "personality",
@@ -32692,6 +32817,7 @@
       "conditions": []
     },
     "domestic_abuser": {
+      "kind": "permanent",
       "label": "Domestic Abuser",
       "description": "Directs violence preferentially at intimate partners; uses shame, threats, and physical force to maintain control.",
       "category": "personality",
@@ -32715,6 +32841,7 @@
       "conditions": []
     },
     "low_self_esteem": {
+      "kind": "permanent",
       "label": "Low Self-Esteem",
       "description": "Prone to self-doubt; more vulnerable to negging and psychological manipulation.",
       "category": "personality",
@@ -32737,6 +32864,7 @@
       "conditions": []
     },
     "codependent": {
+      "kind": "permanent",
       "label": "Codependent",
       "description": "Ties self-worth to the relationship; tolerates mistreatment to avoid abandonment.",
       "category": "personality",
@@ -32759,6 +32887,7 @@
       "conditions": []
     },
     "authority_abuser": {
+      "kind": "permanent",
       "label": "Authority Abuser",
       "description": "Exploits institutional position (police, boss, doctor) to control and conceal abuse. Reports are less believed; victim faces retaliatory consequences.",
       "category": "personality",
@@ -32782,6 +32911,7 @@
       "conditions": []
     },
     "power_gatekeeper": {
+      "kind": "permanent",
       "label": "Power Gatekeeper",
       "description": "Controls career opportunities, contacts, or resources others depend on. Uses this leverage for coercive quid-pro-quo arrangements.",
       "category": "personality",
@@ -32804,6 +32934,7 @@
       "conditions": []
     },
     "career_ambitious": {
+      "kind": "permanent",
       "label": "Career Ambitious",
       "description": "Strongly motivated by professional advancement; vulnerable to quid-pro-quo pressure from gatekeepers.",
       "category": "personality",
@@ -32826,6 +32957,7 @@
       "conditions": []
     },
     "emotionally_controlling": {
+      "kind": "permanent",
       "label": "Emotionally Controlling",
       "description": "Uses psychological tactics \u2014 emasculation, ridicule, abandonment threats, affair humiliation \u2014 to dominate and diminish a partner.",
       "category": "personality",
@@ -32848,6 +32980,7 @@
       "conditions": []
     },
     "financial_dominator": {
+      "kind": "permanent",
       "label": "Financial Dominator",
       "description": "Ensures they always out-earn the partner; uses financial superiority as leverage.",
       "category": "personality",
@@ -32870,6 +33003,7 @@
       "conditions": []
     },
     "emasculator": {
+      "kind": "permanent",
       "label": "Emasculator",
       "description": "Systematically attacks a male partner's sense of masculinity, competence, and attractiveness.",
       "category": "personality",
@@ -32892,6 +33026,7 @@
       "conditions": []
     },
     "deeply_religious": {
+      "kind": "permanent",
       "name": "Deeply Religious",
       "polarity": "neutral",
       "description": "Strong religious faith shapes worldview, morality, and relationships.",
@@ -32913,6 +33048,7 @@
       "conditions": []
     },
     "sex_negative": {
+      "kind": "permanent",
       "name": "Sex-Negative",
       "polarity": "negative",
       "description": "Believes sex is shameful or only acceptable for reproduction within marriage.",
@@ -32934,6 +33070,7 @@
       "conditions": []
     },
     "homophobic": {
+      "kind": "permanent",
       "name": "Homophobic",
       "polarity": "negative",
       "description": "Holds strongly negative views toward homosexuality and LGBT+ identities.",
@@ -32955,6 +33092,7 @@
       "conditions": []
     },
     "sexually_repressed": {
+      "kind": "permanent",
       "name": "Sexually Repressed",
       "polarity": "negative",
       "description": "Sexual desires suppressed by shame or religious upbringing; affects intimacy.",
@@ -32979,6 +33117,7 @@
       "conditions": []
     },
     "sexual_shame": {
+      "kind": "permanent",
       "name": "Sexual Shame",
       "polarity": "negative",
       "description": "Experiences intense guilt or shame around sexuality and intimate desires.",
@@ -33000,6 +33139,7 @@
       "conditions": []
     },
     "addiction_prone": {
+      "kind": "permanent",
       "name": "Addiction-Prone",
       "polarity": "negative",
       "description": "Susceptible to dependency on substances or compulsive behaviours under stress.",
@@ -33021,6 +33161,7 @@
       "conditions": []
     },
     "identity_crisis_prone": {
+      "kind": "permanent",
       "name": "Identity Crisis-Prone",
       "polarity": "negative",
       "description": "Struggles with a coherent sense of self; vulnerable to existential destabilisation.",
@@ -33042,6 +33183,7 @@
       "conditions": []
     },
     "sexually_shy": {
+      "kind": "permanent",
       "description": "Becomes flustered and avoidant when sexuality or romance is raised; blushes easily and struggles to reciprocate flirting.",
       "category": "sexuality",
       "effects": {
@@ -33064,6 +33206,7 @@
       "conditions": []
     },
     "easily_embarrassed": {
+      "kind": "both",
       "description": "Flushes and becomes visibly flustered at mildly awkward or suggestive topics, even non-sexual ones.",
       "category": "temperament",
       "effects": {
@@ -33085,6 +33228,7 @@
       "conditions": []
     },
     "asexual_tendency": {
+      "kind": "permanent",
       "description": "Little or no spontaneous sexual attraction; may engage for emotional closeness but rarely initiates. Distinct from low_libido \u2014 the motivation is absent, not just the drive.",
       "category": "sexuality",
       "effects": {
@@ -33107,6 +33251,7 @@
       "conditions": []
     },
     "sexually_brazen": {
+      "kind": "permanent",
       "description": "Openly discusses and pursues sex without embarrassment; rarely blushes, comfortable making explicit suggestions.",
       "category": "sexuality",
       "effects": {
@@ -33129,6 +33274,7 @@
       "conditions": []
     },
     "daydreamer": {
+      "kind": "permanent",
       "description": "Frequently lost in fantasy and imagination; prone to vivid romantic or sexual daydreams about specific people.",
       "category": "temperament",
       "effects": {
@@ -33149,6 +33295,7 @@
       "conditions": []
     },
     "infatuation_prone": {
+      "kind": "permanent",
       "description": "Develops intense crushes quickly; fixates on a person and fantasizes about them at length, often out of proportion to actual closeness.",
       "category": "sexuality",
       "effects": {
@@ -33170,6 +33317,7 @@
       "conditions": []
     },
     "conformist": {
+      "kind": "permanent",
       "name": "Conformist",
       "polarity": "neutral",
       "description": "Lives by what you're supposed to do and be; dreads shame and being left out, and uses shame to keep others in line. Practical and logical rather than creative or philosophical.",
@@ -33208,6 +33356,7 @@
       "conditions": []
     },
     "nonconformist": {
+      "kind": "permanent",
       "name": "Non-conformist",
       "polarity": "neutral",
       "description": "Goes their own way; thinks shaming people into line is wrong and blames institutions for boxing people in. Being judged makes them more determined, not less.",
@@ -33242,6 +33391,7 @@
       "conditions": []
     },
     "validation_seeking": {
+      "kind": "permanent",
       "name": "Validation-seeking",
       "polarity": "negative",
       "description": "Needs praise and appreciation; plans to go beyond what their parents expect, even at the cost of what they want themselves.",
@@ -33262,6 +33412,132 @@
         "logical": 6,
         "self_aware": 6
       },
+      "cognitive_modifiers": [],
+      "belief_modifiers": [],
+      "conditions": []
+    },
+    "self_destructive": {
+      "kind": "dynamic",
+      "name": "Self-Destructive",
+      "polarity": "negative",
+      "description": "Drawn to what isn't good for them: a drink too many, picking a fight, letting things slide.",
+      "need_modifiers": {},
+      "skill_modifiers": {},
+      "behavior_flags": [],
+      "descriptions": {},
+      "learn_chance": {},
+      "cognitive_modifiers": [],
+      "belief_modifiers": [],
+      "conditions": []
+    },
+    "apathetic": {
+      "kind": "dynamic",
+      "name": "Apathetic",
+      "polarity": "negative",
+      "description": "Can't be bothered.",
+      "need_modifiers": {},
+      "skill_modifiers": {},
+      "behavior_flags": [],
+      "descriptions": {},
+      "learn_chance": {},
+      "cognitive_modifiers": [],
+      "belief_modifiers": [],
+      "conditions": []
+    },
+    "defeatist": {
+      "kind": "dynamic",
+      "name": "Defeatist",
+      "polarity": "negative",
+      "description": "Sure it won't work out anyway.",
+      "need_modifiers": {},
+      "skill_modifiers": {},
+      "behavior_flags": [],
+      "descriptions": {},
+      "learn_chance": {},
+      "cognitive_modifiers": [],
+      "belief_modifiers": [],
+      "conditions": []
+    },
+    "moody": {
+      "kind": "dynamic",
+      "name": "Moody",
+      "polarity": "negative",
+      "description": "Moody.",
+      "need_modifiers": {},
+      "skill_modifiers": {},
+      "behavior_flags": [],
+      "descriptions": {},
+      "learn_chance": {},
+      "cognitive_modifiers": [],
+      "belief_modifiers": [],
+      "conditions": []
+    },
+    "nervous": {
+      "kind": "dynamic",
+      "name": "Nervous",
+      "polarity": "negative",
+      "description": "Nervous.",
+      "need_modifiers": {},
+      "skill_modifiers": {},
+      "behavior_flags": [],
+      "descriptions": {},
+      "learn_chance": {},
+      "cognitive_modifiers": [],
+      "belief_modifiers": [],
+      "conditions": []
+    },
+    "withdrawn": {
+      "kind": "both",
+      "name": "Withdrawn",
+      "polarity": "negative",
+      "description": "Keeps to themselves.",
+      "need_modifiers": {},
+      "skill_modifiers": {},
+      "behavior_flags": [],
+      "descriptions": {},
+      "learn_chance": {},
+      "cognitive_modifiers": [],
+      "belief_modifiers": [],
+      "conditions": []
+    },
+    "defensive": {
+      "kind": "both",
+      "name": "Defensive",
+      "polarity": "negative",
+      "description": "Takes what others say as blame.",
+      "need_modifiers": {},
+      "skill_modifiers": {},
+      "behavior_flags": [],
+      "descriptions": {},
+      "learn_chance": {},
+      "cognitive_modifiers": [],
+      "belief_modifiers": [],
+      "conditions": []
+    },
+    "clingy": {
+      "kind": "both",
+      "name": "Clingy",
+      "polarity": "neutral",
+      "description": "Wants company, and doesn't want it to end.",
+      "need_modifiers": {},
+      "skill_modifiers": {},
+      "behavior_flags": [],
+      "descriptions": {},
+      "learn_chance": {},
+      "cognitive_modifiers": [],
+      "belief_modifiers": [],
+      "conditions": []
+    },
+    "affectionate": {
+      "kind": "both",
+      "name": "Affectionate",
+      "polarity": "positive",
+      "description": "Affectionate.",
+      "need_modifiers": {},
+      "skill_modifiers": {},
+      "behavior_flags": [],
+      "descriptions": {},
+      "learn_chance": {},
       "cognitive_modifiers": [],
       "belief_modifiers": [],
       "conditions": []

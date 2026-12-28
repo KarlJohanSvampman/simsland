@@ -136,7 +136,8 @@ def _random_traits(defs, sex=None, age=None):
     from systems.schema_defaults import COGNITION_CORE_TRAITS
     from systems.trait_chance import cognition_type_of, weighted_trait_pick
 
-    pool = defs.get("trait_templates", {})
+    from systems.states import personality_only
+    pool = personality_only(defs.get("trait_templates", {}))
     pool = {k: v for k, v in pool.items() if not k.startswith("_")} if isinstance(pool, dict) else {}
     # Cognition core traits (Logical/Balanced/Self-Aware) are assigned
     # separately below, one per character, and excluded from the general

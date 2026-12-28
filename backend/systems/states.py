@@ -5,18 +5,22 @@ The user (2026-12-27): some traits "ought to be changed dynamically and don't re
 persona", like self-destructive; states with conditions, "a combination of factors", should add "dynamic traits" for as
 long as they last, which make some activities likelier -- and states should replace moods.
 
-    simulations/<sim>/states.json   the states: what adds up to each, when it starts and ends, the traits it lends
-    c["states"]          {id: {"since": tick, "score": n}}    every state they're in now
-    c["dynamic_traits"]  the traits those lend them (never saved among who they are)
-    c["mood"]            the one that shows: their state of mind, {id, name, polarity, why}. mind(c) is its id
+    simulations/<sim>/states.json   the states: how severe each is, what adds up to it, when it starts and ends, the traits it lends
+    c["states"]          {id: {"since": tick, "score": n}}    the one state they're in (the user, 2026-12-28: "there can only
+                                                              be one active state at the time")
+    c["dynamic_traits"]  the traits it lends them (never saved among who they are)
+    c["mood"]            the same state, for showing: {id, name, polarity, why}. mind(c) is its id
+
+Looked at once an hour. As long as the state they're in still holds, only more severe ones are looked at, the most severe
+first; once it has ended, all of them are. When none applies they're in the default one (neutral). No chance is involved.
 
 On 2026-12-27 the user had the "feeling" word (c["emotion"]) and the worked-up temperature behind it removed: "this is
 why we have a stress meter already ... show only state of mind". What used to heat someone up adds stress (strain), and
 Furious comes from anger pressure (systems/impulse.py) and what they were just provoked by.
 
-Unlike the old moods, which ran on a timer, a state lasts exactly as long as what causes it -- it starts at `enter`
-points and ends below `leave`, so it doesn't flicker. RETIRED traits are states now: taken out of the personality of
-anyone who has one (the trait log says so).
+Whether a trait can come from a state, belong to the personality, or both is "kind" in definitions.json trait_templates:
+"permanent" | "dynamic" | "both". A dynamic one is taken out of the personality of anyone who has it (the trait log says so),
+and a state can't lend a permanent one.
 
     now(c)          who they are plus what their states add
     lean(c, what)   how much likelier than usual: "substances", "quarrel", "chores", "fun", "company", "screen"
@@ -30,11 +34,12 @@ from core import scheduler as _scheduler
 from core.definitions import BASE
 
 OWNER = "states"
-SWEEP_S = 60
+HOUR = 3600
 DAY = 86400
-RETIRED = {"self_destructive", "apathetic", "defeatist", "moody", "nervous"}
-WHY_RETIRED = "this comes and goes with how they feel now (a state), so it isn't part of who they are"
-GOOD_FADES_S, SHAME_FADES_S, LOSS_FADES_S, PROVOKED_FADES_S = 3 * 3600, 2 * 3600, 14 * DAY, 2 * 3600
+WHY_NOT_THEIRS = "this comes and goes with how they feel now (a state), so it isn't part of who they are"
+# What just happened counts in full for FULL_S -- states are looked at once an hour, so it is always seen -- and then fades.
+FULL_S = HOUR
+GOOD_FADES_S, SHAME_FADES_S, LOSS_FADES_S, PROVOKED_FADES_S = 3 * HOUR, 2 * HOUR, 14 * DAY, 2 * HOUR
 SLOW_STRESS_TAU_S = 6 * 3600
 # Bad enough to make someone furious on its own. Anything else makes them irritable (live 2026-12-28: two sims were
 # furious over a broken promise) -- unless it piles up: that is anger pressure (systems/impulse.py).
@@ -64,6 +69,21 @@ def data(world=None):
         return {"states": {}, "trait_effects": {}, "trait_means": {}}
 
 
+def kind(trait, world=None):
+    """"permanent", "dynamic" or "both"; "both" for one without a definition (the director's own words)."""
+    t = ((world or {}).get("definitions") or {}).get("trait_templates")
+    if not t:
+        from core.definitions import load_definitions
+        sim = (world or {}).get("sim_id")
+        t = load_definitions(sim if isinstance(sim, str) else "default").get("trait_templates") or {}
+    return (t.get(trait) or {}).get("kind") or ("permanent" if trait in t else "both")
+
+
+def personality_only(templates):
+    """The trait templates someone can have as part of who they are (character generation)."""
+    return {k: v for k, v in (templates or {}).items() if not (isinstance(v, dict) and v.get("kind") == "dynamic")}
+
+
 # ── what a state is made of: each 0-1 ─────────────────────────────────────────────────────────────────────────────────
 
 def _n(v):
@@ -80,12 +100,16 @@ def _worst_needs(c, world):
     return sum(fr) / 3
 
 
+def _left(now_, what, fades):
+    return min(1.0, 1 - (now_ - (what.get("tick") or 0) - FULL_S) / fades)
+
+
 def _fresh(c, world, tags, fades, weight=lambda m: 1.0):
-    """The strongest memory with one of these tags, fading to 0 over `fades`."""
+    """The strongest memory with one of these tags: in full for FULL_S, then fading to 0 over `fades`."""
     now, best = world.get("tick", 0), 0.0
     for m in (c.get("memories") or [])[-60:]:
         if isinstance(m, dict) and tags & set(m.get("tags") or []):
-            left = 1 - (now - (m.get("tick") or 0)) / fades
+            left = _left(now, m, fades)
             best = max(best, min(1.0, left) * weight(m))
     return best
 
@@ -116,7 +140,7 @@ def _provoked(c, world, grave=False):
     for g in c.get("grievances") or []:
         if g.get("resolved") or (grave and g.get("event_type") not in GRAVE):
             continue
-        left = 1 - (now_ - (g.get("tick") or 0)) / PROVOKED_FADES_S
+        left = _left(now_, g, PROVOKED_FADES_S)
         v = min(1.0, left) * min(1.0, _n(g.get("severity") or g.get("weight")) / 8)
         if v > best:
             best, what = v, g
@@ -144,6 +168,13 @@ def _tired(c, world):
     return max(_n(b.get("fatigue")), _n(b.get("sleep_debt"))) / 100
 
 
+def _using(c, world, stimulants):
+    """How deep they are in what drags them down (drink, drugs), or in what winds them up."""
+    from systems.work_attendance import DEPRESSANTS, STIMULANTS
+    from systems.addictions import craving
+    return max([craving(c, k, world) for k in (c.get("addictions") or {}) if k in DEPRESSANTS and (k in STIMULANTS) == stimulants] or [0.0])
+
+
 FACTORS = {
     "self_pity": lambda c, w: _n((c.get("self_pity") or {}).get("level")) / 100,
     "stress": lambda c, w: _n(c.get("_stress_slow", c.get("stress"))) / 100,      # a slow average: not one bad moment
@@ -165,6 +196,9 @@ FACTORS = {
     "shame": lambda c, w: _fresh(c, w, SHAME, SHAME_FADES_S),
     "loss": _loss,
     "partner_near": _partner_near,
+    "substances": lambda c, w: _using(c, w, False),
+    "stimulants": lambda c, w: _using(c, w, True),
+    "family_pressure": lambda c, w: _n((c.get("repression_state") or {}).get("repression_score")),
 }
 
 
@@ -184,38 +218,50 @@ def _young(c):
     return (c.get("age") if isinstance(c.get("age"), (int, float)) else 30) < 18
 
 
-def _lent(c, sid, spec):
+def _lent(c, sid, spec, world=None):
     """The traits this state lends them: the state's own, and what the director wrote for them in it."""
     own = (c.get("mood_traits") or {}).get(sid) or []
-    return [t for t in dict.fromkeys([*(spec.get("dynamic_traits") or []), *own]) if not (_young(c) and t in ADULT_ONLY)]
+    return [t for t in dict.fromkeys([*(spec.get("dynamic_traits") or []), *own]) if not (_young(c) and t in ADULT_ONLY) and kind(t, world) != "permanent"]
+
+
+def by_severity(specs):
+    """The states that have conditions, the most severe first."""
+    return sorted((sid for sid, s in specs.items() if not s.get("default")), key=lambda sid: -_n(specs[sid].get("severity")))
+
+
+def default(specs):
+    return next((sid for sid, s in specs.items() if s.get("default")), None)
 
 
 def update(c, world):
-    """Work out which states they're in now."""
-    d, tick, seen = data(world), world.get("tick", 0), {}
+    """Work out which state they're in now."""
+    specs, tick, seen = data(world).get("states") or {}, world.get("tick", 0), {}
     for k in GONE:                                        # from an older save
         c.pop(k, None)
     _slow_stress(c, world)
-    was, now = c.get("states") if isinstance(c.get("states"), dict) else {}, {}
     age = c.get("age") if isinstance(c.get("age"), (int, float)) else 30
-    for sid, spec in (d.get("states") or {}).items():
-        if age < spec.get("min_age", 0):
-            continue
-        pts = score(c, world, spec, seen)
-        if pts >= (spec["leave"] if sid in was else spec["enter"]):
-            now[sid] = {"since": (was.get(sid) or {}).get("since", tick), "score": pts}
-    specs = d.get("states") or {}
-    for sid in list(now):
-        for milder in specs[sid].get("instead_of") or []:
-            now.pop(milder, None)
-    if any(specs[s].get("dark") for s in now):
-        now = {s: v for s, v in now.items() if specs[s].get("polarity") != "positive"}
+    was = c.get("states") if isinstance(c.get("states"), dict) else {}
+    order = by_severity(specs)
+    theirs = next((sid for sid in order if sid in was), None)       # an older save can hold several: the most severe
+    pts, look = 0, order
+    if theirs:
+        pts = score(c, world, specs[theirs], seen)
+        if pts >= specs[theirs]["leave"] and age >= specs[theirs].get("min_age", 0):
+            look = order[:order.index(theirs)]
+        else:
+            theirs = None
+    for sid in look:
+        if age >= specs[sid].get("min_age", 0):
+            p = score(c, world, specs[sid], seen)
+            if p >= specs[sid]["enter"]:
+                theirs, pts = sid, p
+                break
+    if theirs is None:
+        theirs, pts = default(specs), 0
+    now = {theirs: {"since": (was.get(theirs) or {}).get("since", tick), "score": pts}} if theirs else {}
     c["states"] = now
-    traits = []
-    for sid in now:
-        traits += [t for t in _lent(c, sid, specs[sid]) if t not in traits]
-    c["dynamic_traits"] = traits
-    _show(c, world, next(iter(now), None), specs)
+    c["dynamic_traits"] = [t for sid in now for t in _lent(c, sid, specs[sid], world)]
+    _show(c, world, theirs, specs)
     return now
 
 
@@ -275,7 +321,7 @@ def lean(c, what, world=None):
     effects, strongest = d.get("trait_effects") or {}, {}
     for sid in held:
         spec = (d.get("states") or {}).get(sid) or {}
-        for t in _lent(c, sid, spec):
+        for t in _lent(c, sid, spec, world):
             strongest[t] = max(strongest.get(t, 0), spec.get("strength", 1.0))
     out = 1.0
     for t, s in strongest.items():
@@ -307,13 +353,13 @@ def means(t, world=None):
 
 
 def retire(c, world):
-    """Traits that are states now go from who they are."""
+    """Traits that only ever come from a state go from who they are."""
     from systems.personality_profile import TRAIT_LISTS, note_trait_change
     for f in TRAIT_LISTS:
-        gone = [t for t in c.get(f) or [] if t in RETIRED]
+        gone = [t for t in c.get(f) or [] if kind(t, world) == "dynamic"]
         if gone:
-            c[f] = [t for t in c[f] if t not in RETIRED]
-            note_trait_change(c, world, removed=gone, why=WHY_RETIRED, field=f)
+            c[f] = [t for t in c[f] if t not in gone]
+            note_trait_change(c, world, removed=gone, why=WHY_NOT_THEIRS, field=f)
 
 
 def sweep(world, entry=None):
@@ -321,23 +367,27 @@ def sweep(world, entry=None):
         if c.get("alive") is False:
             continue
         try:
+            if not c.get("is_workplace_npc") and (c.get("age") or 0) >= 5:
+                from systems.self_pity import live
+                live(c, world)                            # how low they are by now: several states are made of it
             update(c, world)
         except Exception as exc:                          # noqa: BLE001
             print(f"[states] {c.get('id')}: {exc!r}")
 
 
 def view(c, world):
-    """For the Persona tab: every state, which they're in, what makes it, and the traits it lends them."""
+    """For the Persona tab: every state, which one they're in, what makes it, and the traits it lends them."""
     d, held, seen = data(world), c.get("states") or {}, {}
     out = []
     for sid, spec in (d.get("states") or {}).items():
         pts = score(c, world, spec, seen)
         made = sorted(((p * seen[f], f) for f, p in (spec.get("from") or {}).items() if abs(p * seen.get(f, 0)) >= 1), key=lambda x: -abs(x[0]))
         out.append({"id": sid, "name": spec.get("name", sid), "polarity": spec.get("polarity"), "description": spec.get("description"),
-                    "in": sid in held, "score": pts, "enter": spec["enter"], "leave": spec["leave"],
-                    "traits": [t for t in spec.get("dynamic_traits") or [] if not (_young(c) and t in ADULT_ONLY)],
+                    "severity": spec.get("severity", 0), "default": bool(spec.get("default")),
+                    "in": sid in held, "score": pts, "enter": spec.get("enter"), "leave": spec.get("leave"),
+                    "traits": [t for t in spec.get("dynamic_traits") or [] if not (_young(c) and t in ADULT_ONLY) and kind(t, world) != "permanent"],
                     "made_of": [{"what": f.replace("_", " "), "points": round(p)} for p, f in made]})
     return out
 
 
-_scheduler.register_recurring(OWNER, sweep, SWEEP_S, 50)
+_scheduler.register_hourly(OWNER, sweep, at=50)

@@ -179,7 +179,8 @@ def _trait_info(c, world):
     """Every trait there is, to pick from: {id: {name, polarity, description}} (none of the sexual ones for the young)."""
     from systems.character_summary import SEXUAL_TRAITS, is_minor
     young = is_minor(c)
-    return {t: {"name": d.get("name", t), "polarity": d.get("polarity"), "description": d.get("description")}
+    return {t: {"name": d.get("name", t), "polarity": d.get("polarity"), "description": d.get("description"),
+                "kind": d.get("kind", "permanent")}
             for t, d in ((world.get("definitions") or {}).get("trait_templates") or {}).items()
             if not (young and t in SEXUAL_TRAITS)}
 

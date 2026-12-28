@@ -1,10 +1,11 @@
 {
- "_doc": "What state someone is in (systems/states.py), worked out every minute; states replace the old moods. from: factors (0-1, systems/states.py::FACTORS) and the points each gives at most (negative: takes away); a state starts when the sum reaches enter and ends when it falls below leave. dynamic_traits: traits they have only while in it; strength: how strongly those count. The first state in this file that someone is in is the one that shows. dark: no positive state at the same time. instead_of: replaces a milder one. min_age. trait_effects: what a dynamic trait does to how likely things are (1 = as usual): substances, quarrel, chores, fun, company, screen. trait_means: how it's put to the AI.",
+ "_doc": "What state of mind someone is in (systems/states.py), worked out once an hour. A character is in one state at a time. severity: only states more severe than the one they are in are looked at, the most severe first; when theirs has ended, all of them are. from: factors (0-1, systems/states.py::FACTORS) and the points each gives at most (negative: takes away); a state starts when the sum reaches enter and ends when it falls below leave. default: the state they are in when no other applies (no conditions). dynamic_traits: traits they have only while in it (each needs \"kind\": \"dynamic\" or \"both\" in definitions.json trait_templates); strength: how strongly those count. min_age. trait_effects: what a dynamic trait does to how likely things are (1 = as usual): substances, quarrel, chores, fun, company, screen. trait_means: how it's put to the AI.",
  "states": {
   "furious": {
    "name": "Furious",
    "description": "Boiling over at someone.",
    "polarity": "negative",
+   "severity": 100,
    "from": {
     "anger": 80,
     "wronged": 65
@@ -19,13 +20,13 @@
    "strength": 1.0,
    "need_modifiers": {
     "social": -0.2
-   },
-   "dark": true
+   }
   },
   "grieving": {
    "name": "Grieving",
    "description": "Has lost someone close.",
    "polarity": "negative",
+   "severity": 90,
    "from": {
     "loss": 100
    },
@@ -38,19 +39,21 @@
    "strength": 0.7,
    "need_modifiers": {
     "fun": -0.3
-   },
-   "dark": true
+   }
   },
   "depressed": {
    "name": "Depressed",
    "description": "Like sad, but heavier and longer: nothing seems worth doing.",
    "polarity": "negative",
+   "severity": 80,
    "from": {
     "illness": 85,
     "self_pity": 50,
     "stress": 25,
     "unmet_needs": 20,
-    "loneliness": 10
+    "loneliness": 10,
+    "substances": 30,
+    "family_pressure": 45
    },
    "enter": 78,
    "leave": 60,
@@ -66,31 +69,13 @@
    "need_modifiers": {
     "social": -0.2,
     "fun": -0.25
-   },
-   "dark": true,
-   "instead_of": [
-    "sad"
-   ]
-  },
-  "embarrassed": {
-   "name": "Embarrassed",
-   "description": "Made a fool of themselves a moment ago.",
-   "polarity": "negative",
-   "from": {
-    "shame": 100
-   },
-   "enter": 45,
-   "leave": 15,
-   "dynamic_traits": [
-    "nervous",
-    "easily_embarrassed"
-   ],
-   "strength": 1.0
+   }
   },
   "sad": {
    "name": "Sad",
    "description": "Low, and feeling sorry for themselves.",
    "polarity": "negative",
+   "severity": 60,
    "from": {
     "self_pity": 70,
     "loss": 30,
@@ -111,16 +96,17 @@
    "need_modifiers": {
     "social": -0.1,
     "fun": -0.15
-   },
-   "dark": true
+   }
   },
   "anxious": {
    "name": "Anxious",
    "description": "Worried, on edge.",
    "polarity": "negative",
+   "severity": 50,
    "from": {
     "stress": 70,
-    "worries": 25
+    "worries": 25,
+    "stimulants": 35
    },
    "enter": 45,
    "leave": 35,
@@ -137,6 +123,7 @@
    "name": "Irritable",
    "description": "Short-tempered. Small annoyances feel big.",
    "polarity": "negative",
+   "severity": 45,
    "from": {
     "stress": 60,
     "tired": 35,
@@ -155,10 +142,27 @@
     "social": -0.1
    }
   },
+  "embarrassed": {
+   "name": "Embarrassed",
+   "description": "Made a fool of themselves a moment ago.",
+   "polarity": "negative",
+   "severity": 40,
+   "from": {
+    "shame": 100
+   },
+   "enter": 45,
+   "leave": 15,
+   "dynamic_traits": [
+    "nervous",
+    "easily_embarrassed"
+   ],
+   "strength": 1.0
+  },
   "lonely": {
    "name": "Lonely",
    "description": "Craving company.",
    "polarity": "negative",
+   "severity": 35,
    "from": {
     "loneliness": 85
    },
@@ -169,10 +173,28 @@
    ],
    "strength": 1.0
   },
+  "restless": {
+   "name": "Restless",
+   "description": "Cooped up and bored.",
+   "polarity": "neutral",
+   "severity": 25,
+   "from": {
+    "boredom": 50,
+    "cooped_up": 50
+   },
+   "enter": 80,
+   "leave": 62,
+   "dynamic_traits": [
+    "impulsive",
+    "adventurous"
+   ],
+   "strength": 1.0
+  },
   "romantic": {
    "name": "Romantic",
    "description": "Affectionate, close to the one they love.",
    "polarity": "positive",
+   "severity": 20,
    "from": {
     "partner_near": 55,
     "longing": 45
@@ -189,6 +211,7 @@
    "name": "Cheerful",
    "description": "Something good happened.",
    "polarity": "positive",
+   "severity": 18,
    "from": {
     "good_news": 60,
     "calm": 25,
@@ -206,26 +229,11 @@
     "fun": 0.1
    }
   },
-  "restless": {
-   "name": "Restless",
-   "description": "Cooped up and bored.",
-   "polarity": "neutral",
-   "from": {
-    "boredom": 50,
-    "cooped_up": 50
-   },
-   "enter": 80,
-   "leave": 62,
-   "dynamic_traits": [
-    "impulsive",
-    "adventurous"
-   ],
-   "strength": 1.0
-  },
   "playful": {
    "name": "Playful",
    "description": "Up for fun.",
    "polarity": "positive",
+   "severity": 16,
    "from": {
     "fun_met": 50,
     "calm": 35,
@@ -243,6 +251,7 @@
    "name": "Energized",
    "description": "Well rested and ready to go.",
    "polarity": "positive",
+   "severity": 14,
    "from": {
     "rested": 70,
     "calm": 20,
@@ -259,6 +268,7 @@
    "name": "Focused",
    "description": "Calm and clear-headed.",
    "polarity": "positive",
+   "severity": 12,
    "from": {
     "calm": 60,
     "rested": 40,
@@ -276,6 +286,7 @@
    "name": "Content",
    "description": "At ease.",
    "polarity": "positive",
+   "severity": 10,
    "from": {
     "calm": 80,
     "self_pity": -40,
@@ -289,6 +300,15 @@
     "cooperative"
    ],
    "strength": 1.0
+  },
+  "neutral": {
+   "name": "Neutral",
+   "description": "Nothing in particular.",
+   "polarity": "neutral",
+   "severity": 0,
+   "default": true,
+   "from": {},
+   "dynamic_traits": []
   }
  },
  "trait_effects": {

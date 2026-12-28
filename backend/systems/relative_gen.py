@@ -59,7 +59,8 @@ def derive_relative(source_char, relation_type, defs, sex=None):
         trait_chance *= _DILUTED_MULTIPLIER
         hobby_chance *= _DILUTED_MULTIPLIER
 
-    trait_pool = defs.get("trait_templates", {})
+    from systems.states import personality_only
+    trait_pool = personality_only(defs.get("trait_templates", {}))
     trait_keys = [k for k in trait_pool if not k.startswith("_")] if isinstance(trait_pool, dict) else list(trait_pool)
     hobby_pool = defs.get("hobby_templates", {})
     hobby_keys = [k for k in hobby_pool if not k.startswith("_")] if isinstance(hobby_pool, dict) else list(hobby_pool)
