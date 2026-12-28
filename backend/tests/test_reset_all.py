@@ -22,7 +22,8 @@ import core.definitions as defs                                # noqa: E402
 
 @pytest.fixture
 def world(tmp_path, monkeypatch):
-    w = json.loads(json.dumps(make_world(), default=str))
+    from core.world_view import install
+    w = install(json.loads(json.dumps(make_world(), default=str)))      # as it is when the sim runs
     monkeypatch.setattr(defs, "BASE", tmp_path)
     monkeypatch.setattr(admin, "world_lock", nullcontext)
     monkeypatch.setattr(admin, "load_world", lambda sid: w)
@@ -37,6 +38,7 @@ def _raw(f):
 def test_nothing_points_at_them_and_it_can_be_undone(world, tmp_path):
     who = next(iter(world["characters"]))
     ids = [*world["characters"], *world["households"]]
+    world["conversations"] = {"c1": {"id": "c1", "participants": [who]}}
     for k in admin._ALL_ABOUT_CHARACTERS:
         world[k] = {"x": who} if k != "fight_log" else [{"parties": [who]}]
     world["timers"] = [{"owner": "states", "key": "recurring", "due": 1}, {"owner": "insurance_sales", "key": f"call:{ids[-1]}", "due": 1},
