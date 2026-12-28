@@ -38,6 +38,8 @@ export function renderPolitics(el, c, ctx) {
     ${list.map(([k, v], i) => `<div class="inc ${i ? "" : "now"}"><div class="top"><b>${esc(incs[k]?.name || k)}${i ? "" : " · now"}</b><span>${signed(v)}</span></div>
       <div class="track"><div class="fill" style="left:${Math.min(50, at(v))}%;width:${Math.abs(at(v) - 50)}%;background:${esc(incs[k]?.color || "#8b949e")}"></div><div class="mid"></div></div>
       <div class="desc">${esc(incs[k]?.description)}</div></div>`).join("")}
+    ${c.military?.status || (c.military_ties || []).length ? `<h4>Military</h4>${c.military?.status ? "<div>Has served.</div>" : ""}${(c.military_ties || []).map((t) => `<div>${esc(t.relation[0].toUpperCase() + t.relation.slice(1))} ${esc(t.name)} <span class="desc">${{ serving: "in the military", deployed: "away in the war", killed: "killed in the war" }[t.status] || ""}</span></div>`).join("")}` : ""}
+    ${c.tax_return ? `<h4>Last tax return</h4><div>$${Math.round(c.tax_return.back || 0).toLocaleString()} back <span class="desc">${(c.tax_return.off || []).map((x) => esc(x[0])).join(", ") || "no deductions"}</span></div>` : ""}
     <h4>Follows closely</h4>${(p.areas || []).map((k) => `<div>${esc(areas[k]?.name || k)} <span class="desc">${esc(areas[k]?.description)}</span></div>`).join("") || "No area of politics in particular."}
     <h4>Lately</h4>${(p.log || []).slice(-12).reverse().map((x) => `<div class="log">${esc(ctx.when(x.tick))} · ${esc(incs[x.id]?.name || x.id)} <span class="${x.by > 0 ? "pos" : "neg"}">${signed(x.by)}</span> · ${esc(x.why)}</div>`).join("") || "Nothing has moved it yet."}</div>`;
 }

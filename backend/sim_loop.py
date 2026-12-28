@@ -200,7 +200,7 @@ from systems.body_composition import tick_body_composition
 
 # -- Very slow (÷300) ─────────────────────────────────────────────
 from systems.crisis         import check_crises, process_crises
-from systems.politics       import process_pending_effects, check_election, schedule_upcoming_legislation, resolve_legislation_votes
+from systems.politics       import check_election, schedule_upcoming_legislation, resolve_legislation_votes
 from systems.influence      import apply_public_figure_influence, apply_social_influence, resolve_value_influence
 from systems.socioeconomics import tick_socioeconomics
 from systems.reputation     import tick_reputation
@@ -1467,7 +1467,6 @@ def _job_crisis(world, entry):
 def _job_election(world, entry):
     """Scheduled job `election` (was an every() block in tick()); see core/scheduler.py."""
     check_election(world)
-    process_pending_effects(world)
     resolve_legislation_votes(world)
 
 

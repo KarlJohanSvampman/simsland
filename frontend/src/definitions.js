@@ -33,6 +33,10 @@ let definitions = {
   conversation_categories: {},
   political_inclinations: {},
   political_areas: {},
+  policy_templates: {},
+  policy_rules: {},
+  politics_rules: {},
+  tax_rules: {},
   contact_designations: {},
   job_templates: {},
   company_templates: {},
@@ -50,6 +54,10 @@ const tabs = [
   "conversation_categories",
   "political_inclinations",
   "political_areas",
+  "policy_templates",
+  "policy_rules",
+  "tax_rules",
+  "politics_rules",
   "contact_designations",
   "need_templates",
   "mood_templates",
@@ -1232,7 +1240,19 @@ const DEFAULT_TEMPLATES = {
   // systems/politics_personal.py: points to begin with, for each trait and belief
   political_inclinations: { name: "New Inclination", description: "", color: "#8b949e", traits: {}, beliefs: {} },
   // an area is also a topic of the conversation category "politics": add it there too
-  political_areas: { name: "New Area", description: "", traits: [], jobs: [], tags: [], bad_news: {} },
+  political_areas: { name: "New Area", description: "", goal: "", traits: [], jobs: [], tags: [], bad_news: {} },
+
+  // docs/policies.md: every kind of effect, and who it can be for
+  policy_templates: {
+    name: "New Policy", type: "subsidy", description: "", area: "economy", tags: ["economy"],
+    approval: { conservative: 0, moderate: 0, progressive: 0, socialist: 0, authoritarian: 0 },
+    budget_percent: 0, takes_effect_ticks: 30 * 86400, duration_ticks: null, in_effect_from_start: false, chance_percent: 100, needs: {}, conflicts: [],
+    effects: [
+      { kind: "price", categories: ["food"], percent: -10 },
+      { kind: "cost", of: ["electricity"], percent: -10, who: { household_income_below: 40000 } },
+      { kind: "deduction", who: { min_children: 2 }, amount: 3000, per_child: 500 },
+    ],
+  },
 
   // systems/belief_bias.py: everything one rule names must fit; for either-or, write two
   belief_templates: {

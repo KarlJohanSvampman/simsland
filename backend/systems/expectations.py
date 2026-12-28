@@ -681,6 +681,9 @@ def _importance(world, nd):
 def _apply_miss_feedback(c, nd, world):
     nd["frustration"] = min(1.0, nd.get("frustration", 0.0) + FRUSTRATION_DELTA)
     nd["last_miss_reason"] = _diagnose_miss_reason(c, world, nd)
+    if nd.get("template_id") == "file_taxes":
+        from systems.taxes import late
+        late(c, world)
     blamed = [b for b in nd.get("last_missed_blame") or [] if b != c.get("id")]
     _attribute_blame(c, nd, world)
     from systems.impressions import lived_up

@@ -93,8 +93,10 @@ def on_month(data, world):
 
     # income_tax_rate (socioeconomics.py) was computed but never actually charged to anyone
     # before this -- see systems/government_debt.py.
+    from systems.taxes import payments
     for c in characters:
         S.assess_monthly_tax(c, world)
+        payments(c, world)
         S.apply_debt_consequences(c, world)
         S.tick_monthly_card_cycle(c)
 

@@ -23,11 +23,16 @@ BUDGET_CATEGORY_SHARES = {
     "welfare":        0.15,
 }
 
-# A "full effectiveness" month spends roughly this much treasury on a
-# category with a 100% share -- tunable. Scales each category's stat nudge
-# by how much was actually available to spend that cycle, rather than
-# applying a flat nudge regardless of how much tax was actually collected.
-FULL_EFFECT_TREASURY = 50_000.0
+# What a town that takes in and spends as usual does is what the numbers already say. Only more or less than usual moves them: the
+# policies' budget_percent together (what they cost or bring in, systems/policies.py), FULL_EFFECT_PERCENT for the whole effect.
+FULL_EFFECT_PERCENT = 20.0
+
+
+def strength(world):
+    """100: as usual."""
+    from systems.policies import templates, working
+    t = templates(world)
+    return 100.0 + sum(float(t[p["id"]].get("budget_percent") or 0) for p in working(world))
 
 # Each category's spend nudges one or two real environment stats. The sign
 # is baked in already (crime/poverty/congestion get pushed DOWN, capacity/
@@ -66,7 +71,10 @@ def tick_government_budget(world):
     applies each category's real stat nudge scaled by how much was
     actually spent, then zeroes the treasury back down."""
     gov = ensure_government(world)
-    treasury = gov.get("treasury", 0.0)
+    from systems.taxes import companies_month
+    gov["from_companies"] = companies_month(world)
+    treasury = gov.get("treasury", 0.0) + gov["from_companies"]
+    effectiveness = max(-1.0, min(1.0, (strength(world) - 100.0) / FULL_EFFECT_PERCENT))
     if treasury <= 0:
         return
 
@@ -81,7 +89,6 @@ def tick_government_budget(world):
             continue
         cat_data["total_spent"] = round(cat_data.get("total_spent", 0.0) + spend, 2)
 
-        effectiveness = min(1.0, spend / (FULL_EFFECT_TREASURY * share)) if share > 0 else 0.0
         for stat_key, magnitude in CATEGORY_STAT_EFFECTS.get(cat, []):
             current = env.get(stat_key)
             if current is None:

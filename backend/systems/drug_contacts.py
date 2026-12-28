@@ -159,6 +159,8 @@ def call(c, world, contact_id, what=None, rng=None):
         pick = next((m for m in menu if m["item_template"] == habit), None) or (menu[0] if menu else None)
     if not pick:
         return {"ok": False, "line": f"{entry['name']} has nothing right now."}
+    from systems.policies import cost_factor             # a crackdown makes them dearer
+    pick = dict(pick, price=round(float(pick["price"] or 0) * cost_factor(world, "illegal_drugs")))
     from systems.personal_items import wallet_cash, spend_cash
     if wallet_cash(c) < float(pick["price"]) or spend_cash(c, float(pick["price"])) is False:     # cash only
         return {"ok": False, "line": f"{entry['name']} wants ${pick['price']} cash up front -- you don't have it."}

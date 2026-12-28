@@ -151,6 +151,11 @@ def maybe_recruit_into_crime(c, world):
     if has_contact:
         chance += min(SKETCHY_CONTACT_USE_CAP, c.get("sketchy_contact_uses", 0) * SKETCHY_CONTACT_USE_BONUS)
 
+    from systems.policies import crime_factor
+    chance *= crime_factor(world, "any")
+    hooked = any((a or {}).get("severity") or (a or {}).get("usages") for a in (c.get("addictions") or {}).values() if isinstance(a, dict))
+    if hooked or is_desperate:
+        chance *= crime_factor(world, "desperate")
     if random.random() > chance:
         return False
 
@@ -160,7 +165,8 @@ def maybe_recruit_into_crime(c, world):
             pool = _ENTRY_JOBS_BY_TRAIT[trait]
             break
 
-    job_id = random.choice(pool)
+    weights = [crime_factor(world, "drugs") if j.startswith("drug_") else 1.0 for j in pool]
+    job_id = random.choices(pool, weights=weights, k=1)[0] if sum(weights) > 0 else random.choice(pool)
     _hire_into_criminal_job(c, world, job_id)
     return True
 
@@ -801,7 +807,8 @@ def maybe_offer_corruption(c, world):
     job_tid = c.get("job_template_id") or (c.get("job") or {}).get("id")
     if job_tid not in CORRUPTIBLE_JOBS:
         return False
-    if random.random() > CORRUPTION_OFFER_CHANCE:
+    from systems.policies import crime_factor
+    if random.random() > CORRUPTION_OFFER_CHANCE * crime_factor(world, "corruption"):
         return False
 
     accept_chance = 0.3 + (c.get("corruption", 0.0) / 150.0)

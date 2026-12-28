@@ -176,6 +176,8 @@ def pay_medical_cost(c, world, cost):
     the character actually paid out of pocket."""
     if cost <= 0:
         return 0.0
+    from systems.policies import cost_factor
+    cost = cost * cost_factor(world, "medical", (world.get("households") or {}).get(c.get("household_id")))
 
     ins = c.get("insurance")
     covered = 0.0

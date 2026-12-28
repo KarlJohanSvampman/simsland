@@ -14,6 +14,8 @@ from fastapi import APIRouter
 
 from db import load_world, reads_world
 from core.definitions import load_definitions
+from systems.government_budget import strength
+from systems.policy_view import overview as policy_overview
 
 router = APIRouter()
 
@@ -130,6 +132,7 @@ def get_overview_politics(sim_id: str = "default"):
         "election": election,
         "factions": faction_standings,
         "legislation": legislation,
+        **policy_overview(world),
     }
 
 
@@ -143,6 +146,8 @@ def get_overview_budget(sim_id: str = "default"):
         "tick": world.get("tick", 0),
         "treasury": gov.get("treasury", 0.0),
         "spending_categories": gov.get("spending_categories", {}),
+        "from_companies": gov.get("from_companies"),
+        "strength": strength(world) if world.get("policies") is not None else 100,
     }
 
 

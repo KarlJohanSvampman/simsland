@@ -668,6 +668,9 @@ def build_available_actions(c, world):
             "computer_dating", "computer_job_search", "computer_apply_for_job",
             "computer_send_email", "computer_respond_email", "computer_check_email",
         ])
+        from systems.taxes import due
+        if due(c, world):
+            action_types.append("file_taxes")
         # computer_news (see systems/curiosity.py) -- only offered to
         # characters actually inclined to seek out the news cycle;
         # same threshold _sec_news uses to decide whether to surface a

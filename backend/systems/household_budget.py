@@ -82,7 +82,7 @@ def fixed_monthly(world, h):
         from systems.housing import get_household_home, weekly_home_expenses
         home = get_household_home(h, world)
         col = (world.get("environment") or {}).get("cost_of_living_index", 1.0)
-        out["housing"] = round((weekly_home_expenses(home) if home else 150) * col * WEEKS_PER_MONTH, 2)
+        out["housing"] = round((weekly_home_expenses(home, world, h) if home else 150) * col * WEEKS_PER_MONTH, 2)
         out["food"] = round(80 * max(1, len(h.get("members") or [])) * col * WEEKS_PER_MONTH, 2)
         loans = sum(l.get("monthly_payment", 0) for l in (h.get("loans") or {}).values() if l.get("balance", 0) > 0)
         if loans:

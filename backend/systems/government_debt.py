@@ -32,8 +32,8 @@ def assess_monthly_tax(c, world):
     if not c.get("employed"):
         return
 
-    tax_rate = world.get("environment", {}).get("tax_rate", 0.085)
-    owed = round(_monthly_income(c) * tax_rate, 2)
+    from systems.taxes import monthly
+    owed = monthly(c, world)                                # by income and group, with the policies in effect
     if owed <= 0:
         return
 

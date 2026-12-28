@@ -163,6 +163,7 @@ JOBS = [
     DUTY("intercourse_sessions", "_job_intercourse_sessions", 10 * SECOND, "a scene in progress", "systems.duties:intercourse_active"),
     PROCESS("household_monitoring", "_job_household_monitoring", 20 * SECOND, "who watches the children, babysitting asks"),
     CLOCK("market", "_job_market", "shop prices move a little, once a day", daily=5 * MINUTE),
+    CLOCK("policies", "systems.politics:_job_policies", "what has begun or run out, the town's numbers, tension abroad, threats, protests, war", daily=20 * MINUTE),
     CLOCK("stocks", "_job_stocks", "share prices, every hour the exchange is open", hourly=5 * MINUTE),
     PERCHAR("social_odor", "systems.social_odor:apply_odor_social_pressure", 20 * SECOND,
             "a smell bothers the people near it", "systems.social_odor:odor_active"),

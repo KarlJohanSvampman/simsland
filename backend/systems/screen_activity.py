@@ -45,7 +45,7 @@ APPS = {
     "computer_buy_stock": ("computer", "Stocks"), "computer_sell_stock": ("computer", "Stocks"),
     "computer_check_stock_value": ("computer", "Stocks"), "computer_order_item": ("computer", "Online shop"),
     "computer_order_service": ("computer", "Services"), "check_computer_history": ("computer", "Browser history"),
-    "write_diary": ("computer", "Diary"),
+    "write_diary": ("computer", "Diary"), "file_taxes": ("computer", "Tax return"),
     "computer_browse_web": ("computer", "Web browser"), "computer_search_web": ("computer", "Search"),
     "computer_download_media": ("computer", "Downloads"), "computer_ai_generation": ("computer", "AI generator"),
     "computer_stream": ("computer", "ClipTube"), "computer_debate": ("computer", "XTwat"),

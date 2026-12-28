@@ -16,6 +16,8 @@ def apply_expenses(world):
         return
 
     from systems.housing import get_household_home, weekly_home_expenses
+    from systems.policies import cost_factor
+    from systems.taxes import school_bus_week, vehicles_week
     env = world.get("environment", {})
 
     for h in world.get("households", {}).values():
@@ -24,12 +26,13 @@ def apply_expenses(world):
 
         # Fixed home costs (rent, utilities, gasoline, internet)
         if home:
-            fixed = weekly_home_expenses(home) * env.get("cost_of_living_index", 1.0)
+            fixed = weekly_home_expenses(home, world, h) * env.get("cost_of_living_index", 1.0)
         else:
             fixed = 150.0 * env.get("cost_of_living_index", 1.0)
 
         # Variable: food scales with household size and market price
-        food = 80.0 * n_members * env.get("cost_of_living_index", 1.0)
+        food = 80.0 * n_members * env.get("cost_of_living_index", 1.0) * cost_factor(world, "food", h)
+        school_bus, vehicle_tax = school_bus_week(world, h), vehicles_week(world, h)
 
         # Hobbies: each member's hobbies contribute annual_cost / 52 per week
         hobby_templates = world.get("definitions", {}).get("hobby_templates", {})
@@ -111,7 +114,7 @@ def apply_expenses(world):
 
         total = round(
             fixed + food + hobbies_weekly + credit_card_weekly + loan_weekly
-            + subscriptions_weekly + vehicle_insurance_weekly,
+            + subscriptions_weekly + vehicle_insurance_weekly + school_bus + vehicle_tax,
             2,
         )
 
@@ -133,6 +136,8 @@ def apply_expenses(world):
                 "loans":              round(loan_weekly, 2),
                 "subscriptions":      round(subscriptions_weekly, 2),
                 "vehicle_insurance":  round(vehicle_insurance_weekly, 2),
+                "school_bus":         school_bus,
+                "vehicle_tax":        vehicle_tax,
             },
             "credit_card_payments":  credit_card_payments,
             "credit_card_by_member": credit_card_by_member,
