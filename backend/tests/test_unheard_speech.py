@@ -55,20 +55,21 @@ ci.check_conversation_interest = lambda *a, **k: (True, 0.8, None)     # she's a
 
 ar.apply_speech(rob, w, {"target": "kathleen", "speech_act": "ask", "utterance": "Kathleen, have you seen my keys?"})
 names = [n for n, _ in emitted]
-check("said aloud anyway: the bubble shows", (rob.get("current_speech") or {}).get("utterance", "").startswith("Kathleen, have you"))
+check("not said at the wall (the user, 2026-12-28): he goes over to her first", not rob.get("current_speech")
+      and (rob.get("move_target") or {}).get("target_id") == "kathleen", str(rob.get("move_target")))
 check("... but not delivered: no conversation, no 'just said to you' for her",
       not any(c.get("active") for c in (w.get("conversations") or {}).values()) and "heard_speech" not in names, str(names))
-check("... the speaker is told they weren't heard", any(n == "speech_unheard" and d["speaker_id"] == "robert" and d["where"] == "in another room" for n, d in emitted), str(emitted[-2:]))
-check("... and it's logged as not delivered", (w.get("conversation_reach_log") or [{}])[-1].get("delivered") is False)
+ar.apply_speech(rob, w, {"target": "kathleen", "speech_act": "ask", "utterance": "Kathleen, it's about my keys."})
+check("... nor said again while he's on his way", not rob.get("current_speech"))
 from brain.cognition_scheduler import _WAKE_LINE_TEMPLATES
 check("the speaker's wake line", _WAKE_LINE_TEMPLATES["not_heard"].format(listener_name="Kathleen", where="in another room")
       == "Kathleen didn't hear you -- they're in another room. Go over to them first, or call out louder.")
 
 w["tick"] += 10
 rob.pop("current_speech", None)
-ar.apply_speech(rob, w, {"target": "kathleen", "speech_act": "ask", "utterance": "KATHLEEN! Keys?"})
-check("trying again a moment later: called out (a raised voice)", (rob.get("current_speech") or {}).get("volume") == "high", str(rob.get("current_speech")))
-check("... which carries further: through the wall this time she hears it", any(c.get("active") for c in (w.get("conversations") or {}).values()),
+ar.apply_speech(rob, w, {"target": "kathleen", "speech_act": "ask", "utterance": "YELL: Kathleen! Keys?"})
+check("calling out on purpose is still said, loudly", (rob.get("current_speech") or {}).get("volume") == "high", str(rob.get("current_speech")))
+check("... and carries through the wall: she hears it", any(c.get("active") for c in (w.get("conversations") or {}).values()),
       str((w.get("conversation_reach_log") or [{}])[-1]))
 for _c in (w.get("conversations") or {}).values():
     _c["active"] = False                                  # (start the next check fresh)

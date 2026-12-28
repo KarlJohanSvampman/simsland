@@ -55,6 +55,47 @@ def _answering(c, world, target_id):
 UNHEARD_RAISE_TICKS = 60        # not heard by someone this recently: the next line to them is called out (volume "high")
 
 
+DOORSTEP_TALK = 6               # tiles: someone at the door and someone just inside can talk
+
+
+def _elsewhere(c, other):
+    if not other:
+        return False
+    if other.get("off_grid"):
+        return True
+    if (c.get("building_id") or None) == (other.get("building_id") or None):
+        return False
+    return abs(float(c.get("x") or 0) - float(other.get("x") or 0)) + abs(float(c.get("y") or 0) - float(other.get("y") or 0)) > DOORSTEP_TALK
+
+
+GO_OVER_AGAIN_S = 120
+
+
+def _go_over_first(c, world, target_id, utterance, speech):
+    """Walk to the person instead of talking at them through a wall. True: the line isn't said (now). Calling out on
+    purpose (a yell, a plan's own line) is still said from where they stand."""
+    other = (world.get("characters") or {}).get(target_id)
+    if not other or speech.get("scripted") or speech.get("medium", "in_person") != "in_person" \
+            or str(speech.get("volume") or "").lower() in ("high", "loud", "intense") or re.match(r"^\s*\**\s*(YELL|SHOUT)\s*:", utterance or "", re.I) \
+            or not c.get("building_id") or other.get("building_id") != c["building_id"] or other.get("x") is None:
+        return False
+    from cpl import participants as _parts
+    heard, reach = _parts.earshot(world, c, other, "medium")
+    if heard or reach.get("talking_range"):               # near enough: if they don't hear, it's the noise
+        return False
+    tick, last = world.get("tick", 0), c.get("_going_over") or {}
+    first = str(other.get("name") or "them").split(" ")[0]
+    if last.get("to") == target_id and tick - last.get("tick", 0) < GO_OVER_AGAIN_S:
+        return True                                       # on their way, or couldn't get there: no talking at the wall
+    if _movement_blocked(c):
+        return False                                      # tied up here: they may call out
+    c["_going_over"] = {"to": target_id, "tick": tick}
+    _route_move(c, world, {"type": "move", "target": target_id})
+    c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+        f"{first} is in another part of the house and wouldn't hear you, so you're going over to them first. Say it when you're there.")
+    return True
+
+
 def apply_speech(c, world, speech):
     """
     speech = {
@@ -159,6 +200,19 @@ def apply_speech(c, world, speech):
     # text to a sleeping Pamela was "said aloud to nobody" and never arrived).
     if target_id and speech.get("medium", "in_person") not in ("text", "email") \
             and _speak_to_sleeper(c, world, target_id, utterance, speech):
+        return
+    # To someone in another house (live 2026-12-28: Christopher, 9, at the neighbours' at midnight: "Hey, where's Mom?",
+    # "Mom, I couldn't find you anywhere" -- to his mother, asleep at home): nothing is said, and they know why.
+    if target_id and speech.get("medium", "in_person") == "in_person" and _elsewhere(c, (world.get("characters") or {}).get(target_id)):
+        who = ((world.get("characters") or {}).get(target_id) or {}).get("name") or "They"
+        line = f"{who.split(' ')[0]} isn't here, so there was nobody to say that to. Go to them, or call or text."
+        known = c.setdefault("cognition", {}).setdefault("staged_knowledge", [])
+        if line not in known:
+            known.append(line)
+        return
+    # Someone awake in another room, or too far for an ordinary voice: go over first (the user, 2026-12-28: "talking
+    # through a wall" -- Patrick and Christopher, a room apart, said a dozen lines the other never heard).
+    if target_id and _go_over_first(c, world, target_id, utterance, speech):
         return
     # Talking into silence, or speaking as the other person (systems/conversation_health.py) -- live 2026-11-25:
     # Anthony asked Alexander "What's really going on here?" a dozen times with no answer, and one of his lines was

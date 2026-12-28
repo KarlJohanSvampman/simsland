@@ -28,6 +28,7 @@ member exists to borrow against.
 """
 
 from uuid import uuid4
+from core import scheduler as _scheduler
 from systems.schema_defaults import ensure_household_defaults
 
 
@@ -166,3 +167,41 @@ def remove_member_from_household(character, household):
     character["household_id"] = None
     if character["id"] in household.get("members", []):
         household["members"].remove(character["id"])
+
+
+def repair_homes(world, entry=None):
+    """The house on record is the one they live in. home_id drifted from building_ids until 2026-12-28 (a job that moved them on paper only)."""
+    buildings = {b.get("id"): b for b in world.get("buildings") or []}
+    chars, fixed = world.get("characters") or {}, []
+    for hh in (world.get("households") or {}).values():
+        theirs = [b for b in hh.get("building_ids") or [] if b in buildings and buildings[b].get("owner_household_id") in (None, hh["id"])]
+        if not theirs or hh.get("evicted") or hh.get("home_id") in theirs:
+            continue
+        was, hh["home_id"] = hh.get("home_id"), theirs[0]
+        fixed.append(f"{hh.get('name')}: {was} -> {theirs[0]}")
+        for cid in hh.get("members") or []:
+            c = chars.get(cid) or {}
+            if c.get("home_id"):
+                c["home_id"] = theirs[0]
+            for i in c.get("inventory") or []:
+                if i.get("object_type") == "key" and i.get("home_id") == hh["id"]:
+                    i["building_id"] = theirs[0]
+    if not fixed:
+        return []
+    print("[household] homes put right: " + "; ".join(fixed))
+    lives = {h.get("home_id"): h["id"] for h in world["households"].values() if h.get("home_id")}
+    from systems.housing import ensure_home_defaults
+    homes = world.setdefault("homes", {})
+    for bid in lives:
+        ensure_home_defaults(homes.setdefault(bid, {"id": bid}))
+    for bid, home in homes.items():
+        home["household_id"], home["vacant"] = lives.get(bid), bid not in lives
+    from systems.guests import _owner                    # who is a guest was worked out from the wrong record
+    for c in chars.values():
+        c.pop("_sent_away", None)
+        if c.pop("guest_visit", None):
+            _scheduler.cancel_owner(world, _owner(c))
+    return fixed
+
+
+_scheduler.register_recurring("homes", repair_homes, 600, 3)

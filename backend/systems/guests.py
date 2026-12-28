@@ -447,6 +447,11 @@ def _on_curfew(c, world, visit, home, why):
 
 
 def _on_check(c, world, visit, home):
+    now = _minute_of_day(world)
+    if _is_child(c) and now is not None and (now >= CHILD_BEDTIME_MINUTE or now < MORNING_MINUTE) \
+            and visit.get("status") != "asked_to_leave":
+        _on_curfew(c, world, visit, home, "bedtime")      # out at night, whatever became of the curfew's own timer
+        return
     if residents_here(world, visit, awake=True):
         return
     if visit.get("status") == "uninvited" and not residents_here(world, visit, awake=False):

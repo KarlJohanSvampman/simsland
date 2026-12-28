@@ -16,7 +16,6 @@ Event chain overview:
   character_fired           → apply_for_job
   job_application_submitted → advance_job_application (polled on its own stage_deadline_tick)
   bills_overdue             → evict_household
-  household_wants_to_move   → _do_migrate
   person_entered_view       → wake_character(observer, "person_entered_view")
   heard_speech               → wake_character(listener, "heard_speech")
 
@@ -161,15 +160,6 @@ def _on_bills_overdue(data, world):
         evict_household(hh, world)
 
 subscribe("bills_overdue", _on_bills_overdue)
-
-
-def _on_wants_to_move(data, world):
-    from systems.migration import _do_migrate
-    hh = world.get("households", {}).get(data["household_id"])
-    if hh:
-        _do_migrate(hh, world)
-
-subscribe("household_wants_to_move", _on_wants_to_move)
 
 
 # ── Conflict pipeline ─────────────────────────────────────

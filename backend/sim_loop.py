@@ -16,7 +16,6 @@ EVENT-DRIVEN (no longer polled — fire only when something actually happened):
   incident pipeline     ← incident_created → call_created → resolved → arrested
   job changes           ← character_fired, interview_scheduled
   evictions             ← bills_overdue  (emitted by _check_households below)
-  migration             ← household_wants_to_move (emitted by check_migration_desires)
 
 See core/event_handlers.py for all subscriptions.
 """
@@ -94,6 +93,7 @@ import systems.formal_suggestions  # noqa: F401 -- household meetings and votes
 import systems.life_plans  # noqa: F401 -- long-term plans: funding, carrying out, ideas
 import systems.self_pity  # noqa: F401 -- feeling sorry for themselves: what adds to it, what it does, getting help
 import systems.states  # noqa: F401 -- sad, depressed, cheerful...: what adds up to it, and the traits it lends for a while
+import systems.household_manager  # noqa: F401 -- the house on record is the one they live in
 import systems.hobby_time  # noqa: F401 -- hobbies meet the weekly needs: someone free goes and does theirs
 import systems.leisure  # noqa: F401 -- lessons, groups and teams; anyone not yet planned this week (hourly)
 import systems.privacy  # noqa: F401 -- bathroom / bedroom doors locked from inside for private things (every 2 sim-seconds)
@@ -146,7 +146,6 @@ from systems.service_vehicles   import update_service_vehicles
 from systems.rideshare          import update_rideshare_vehicles
 from systems.appliance_degradation import update_appliance_degradation
 from systems.messaging  import deliver_messages
-from systems.migration  import check_migration_desires
 from systems.eviction   import check_household_for_eviction
 from systems.services   import update_services
 from systems.economy    import apply_expenses
@@ -810,7 +809,7 @@ def _tick_impl(world):
     # for the rest of that activity's real duration.
 
 
-    # Eviction / migration: emit events when thresholds crossed
+    # Eviction: emit events when thresholds crossed
 
 
     _prof.mark("section:conflict_social_drama")
@@ -1326,11 +1325,6 @@ def _job_evictions(world, entry):
     """Scheduled job `evictions` (was an every() block in tick()); see core/scheduler.py."""
     for hh in world.get("households", {}).values():
         check_household_for_eviction(hh, world)  # emits bills_overdue
-
-
-def _job_migration(world, entry):
-    """Scheduled job `migration` (was an every() block in tick()); see core/scheduler.py."""
-    check_migration_desires(world)               # emits household_wants_to_move
 
 
 def _job_conflicts(world, entry):

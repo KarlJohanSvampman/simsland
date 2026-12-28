@@ -145,6 +145,23 @@
     vertical-align: middle;
   }
 
+  #inspectorCloseBtn {
+    position: sticky;
+    top: 0;
+    float: right;
+    z-index: 3;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 6px;
+    background: rgba(40,44,52,.95);
+    color: #ddd;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  #inspectorCloseBtn:hover { background: #a33a32; color: #fff; }
+
   #viewerSelectedName {
     font-size: 15px;
     font-weight: bold;
@@ -1149,6 +1166,7 @@
 
 <div id="viewerInspector">
 
+  <button id="inspectorCloseBtn" title="Close" aria-label="Close the inspector">&times;</button>
   <h3>Inspector</h3>
 
   <div id="viewerSelectedName">Nothing selected</div>

@@ -102,3 +102,24 @@ def vacate_home(home, household=None):
     home["vacant"]       = True
     if household:
         household["home_id"] = None
+
+
+# =========================================================
+# WHERE A FAMILY COULD MOVE (systems/life_plans.py::_move)
+# =========================================================
+
+def score_home(home):
+    return float(home.get("quality", 0.5)) * 0.4 + (1 - float(home.get("crime_risk", 0.5))) * 0.3 \
+        - float(home.get("rent", 0) or 0) / 10000
+
+
+def home_to_move_to(world, household):
+    """The best building nobody has that can be lived in (somewhere to sleep, a toilet), or None."""
+    uses = {}
+    for p in world.get("props") or []:
+        uses.setdefault(p.get("building_id"), set()).update(a.get("interaction") for a in p.get("anchors") or [])
+    taken = {b for h in (world.get("households") or {}).values() for b in [h.get("home_id"), *(h.get("building_ids") or [])] if b}
+    free = [b for b in world.get("buildings") or [] if b.get("id") not in taken and not b.get("owner_household_id")
+            and uses.get(b.get("id"), set()) & {"sleep", "lie_down"} and "use_toilet" in uses[b["id"]]]
+    homes = world.get("homes") or {}
+    return max(free, key=lambda b: score_home(homes.get(b["id"]) or {}), default=None)

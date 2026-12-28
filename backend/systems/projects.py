@@ -208,12 +208,8 @@ def may_be_in(world, p, c):
     Alexander from another house had a project)."""
     others = [_chars(world).get(m) for m in p.get("members") or {} if m != c["id"]]
     others = [o for o in others if o]
-    everyone = others + [c]
     leader = _chars(world).get(p.get("leader")) or c
     near = lambda a, b: abs(_age(a) - _age(b)) <= 4
-
-    def family_in(child):                                 # an adult of the child's own household is in it too
-        return any(not is_child(x) and _household(x) and _household(x) == _household(child) for x in everyone)
 
     def ok(a, b):
         if not (is_child(a) or is_child(b)):
@@ -225,7 +221,7 @@ def may_be_in(world, p, c):
         kid, adult = (a, b) if is_child(a) else (b, a)
         if is_child(leader) and _household(adult) == _household(leader) and near(kid, leader):
             return True                                   # a parent helping their child's project, a friend in it
-        return family_in(kid) and not is_child(leader)    # an adult's project, with the child's own family in it
+        return False                                      # not with other grown-ups, even if a parent is in it too
     return all(ok(c, o) for o in others)
 
 
@@ -1297,11 +1293,45 @@ def _repair2(world):
             log(world, keep, f"\"{drop['title']}\" merged into this one")
 
 
+def _repair3(world):
+    """Once, for the 2026-12-28 rule (no child in a project with grown-ups from another household): the children leave,
+    or the grown-up when it's the child's project."""
+    if world.get("_projects_repaired3"):
+        return
+    world["_projects_repaired3"] = True
+    for p in all_projects(world).values():
+        if p["state"] == "concluded":
+            continue
+        for m in sorted(p["members"], key=lambda m: _age(_chars(world).get(m) or {})):
+            mc = _chars(world).get(m)
+            rest = dict(p, members={k: v for k, v in p["members"].items() if k != m})
+            if mc and m != p["leader"] and not may_be_in(world, rest, mc):
+                p["members"].pop(m, None)
+                log(world, p, f"{_first(world, m)} left the project")
+
+
+def _drop_leftovers(world):
+    """What someone still owed a project that is over, or that they aren't in: gone (live 2026-12-28: Christopher, 9, had
+    "Communicate project updates to Margaret" on his list for a project that had ended)."""
+    mine = {(pid, m) for pid, p in all_projects(world).items() if p["state"] != "concluded" for m in p.get("members") or {}}
+    for cid, c in _chars(world).items():
+        def over(key):
+            return key.startswith("project:") and (key.split(":")[1], cid) not in mine
+        exps = c.get("expectations") or {}
+        for k in [k for k in exps if over(k)]:
+            del exps[k]
+        ints = c.get("active_intentions") or []
+        if any(str(i.get("type", "")).startswith("expectation:") and over(str(i["type"])[12:]) for i in ints):
+            c["active_intentions"] = [i for i in ints if not (str(i.get("type", "")).startswith("expectation:") and over(str(i["type"])[12:]))]
+
+
 def sweep(world, entry=None):
     tick = _tick(world)
     _migrate(world)
     _repair(world)
     _repair2(world)
+    _repair3(world)
+    _drop_leftovers(world)
     for p in list(all_projects(world).values()):
         st = p["state"]
         if st == "concluded":

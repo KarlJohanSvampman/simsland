@@ -224,7 +224,6 @@ JOBS = [
     PROCESS("election", "_job_election", 5 * MINUTE, "elections and legislation"),
     PROCESS("faction", "_job_faction", 5 * MINUTE, "faction, public-figure and social influence nudge beliefs"),
     PROCESS("hierarchy", "_job_hierarchy", 5 * MINUTE, "standing in groups"),
-    PROCESS("migration", "_job_migration", 5 * MINUTE, "households weigh moving away"),
     PERCHAR("persona_expectations", "systems.persona_expectations:persona_expectations_for", 5 * MINUTE,
             "what close kin expect of each other", "systems.persona_expectations:persona_expectations_active"),
     PROCESS("kids_play", "_job_kids_play", 10 * MINUTE, "urges to play end; agreed play starts"),
