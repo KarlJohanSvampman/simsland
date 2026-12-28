@@ -370,7 +370,7 @@ def ensure_world_defaults(world, defs=None):
     )
 
     election.setdefault(
-        "next_tick",
+        "next_tick",                                      # systems/politics.py sets the first one
         500
     )
 

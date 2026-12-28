@@ -421,7 +421,8 @@ def _r_politics(c, other, world, t):
     if el.get("active") or el.get("campaign_active"):
         return {"subject": "the election"}
     if el.get("result"):
-        return {"subject": f"the {el['result']}s winning the election"}
+        from systems.politics import parties
+        return {"subject": f"the {(parties(world).get(el['result']) or {}).get('name') or el['result']} winning the election"}
     return None
 
 

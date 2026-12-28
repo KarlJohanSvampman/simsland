@@ -77,7 +77,7 @@ def resolve_legislation_votes(world):
 
     build_factions(world)
     factions = world.get("factions", {})
-    adults = [c for c in world["characters"].values() if c.get("age", 0) >= 18]
+    adults = [c for c in world["characters"].values() if (c.get("age") or 0) >= 18 and c.get("alive") is not False]
 
     for bill in due:
         votes_for = votes_against = 0
@@ -96,70 +96,41 @@ def resolve_legislation_votes(world):
         else:
             bill["status"] = "failed"
 def clamp(v): return max(0,min(2,v))
+def parties(world):
+    from systems.meters import section
+    return section(world, "political_party_templates")
+
+
+def party_of(c, world):
+    """The party of the inclination they are surest of (systems/politics_personal.py). The user (2026-12-28): "fix the voting based on
+    inclinations". An inclination without a party on the list: the next one they lean to that has one."""
+    from systems.politics_personal import of
+    by = {p.get("inclination"): pid for pid, p in parties(world).items() if p.get("inclination")}
+    conviction = {k: v for k, v in of(c, world)["conviction"].items() if k in by}
+    return by[max(conviction, key=conviction.get)] if conviction else None
+
+
 def build_factions(world):
-    chars=list(world["characters"].values())
-    for c in chars: compute_political_lean(c)
+    """Everybody (from 5) with the party of their inclination: world["factions"], c["faction_id"]. Other factions -- gangs
+    (systems/faction_ai.py) -- stay as they are."""
+    P = parties(world)
+    ensure_party_policies(world)
+    groups = {pid: [] for pid in P}
+    for c in world["characters"].values():
+        compute_political_lean(c)
+        pid = party_of(c, world) if c.get("alive") is not False and (c.get("age") or 0) >= 5 else None
+        c["faction_id"] = pid
+        if pid:
+            groups[pid].append(c["id"])
+    written = world.get("political_parties") or {}
+    world["factions"] = {
+        **{k: f for k, f in (world.get("factions") or {}).items() if "founded_tick" in f},
+        **{pid: {"id": pid, "name": p["name"], "members": groups[pid], "inclination": p.get("inclination"), "resources": 1000,
+                 # their own agenda, and what the AI has written for them (llm/party_policy.py)
+                 "agenda": list(p.get("agenda", [])) + list((written.get(pid) or {}).get("generated_policies", {}).values())}
+           for pid, p in P.items()}}
 
-    # Party-aware path: when definitions.json's political_party_templates
-    # exist, match each character with a compiled mentality to their
-    # best-tag-overlap party -- resolve_legislation_votes()/
-    # _character_leans_for() only ever read faction["agenda"]/["members"],
-    # never the faction's key name, so this is a drop-in for them.
-    defs = world.get("definitions") or {}
-    parties = defs.get("political_party_templates") or {}
-    if parties:
-        ensure_party_policies(world)
-        groups = {pid: [] for pid in parties}
-        fallback_groups = {"security":[],"welfare":[],"low_tax":[],"moderate":[]}
-        for c in chars:
-            tags = set((c.get("mentality") or {}).get("tags") or [])
-            if tags:
-                best_pid, best_overlap = None, -1
-                for pid, party in parties.items():
-                    overlap = len(tags & set(party.get("ideology_tags", [])))
-                    if overlap > best_overlap:
-                        best_pid, best_overlap = pid, overlap
-                groups[best_pid].append(c["id"])
-                c["faction_id"] = best_pid
-            else:
-                # No compiled mentality yet (a workplace NPC, or a
-                # character generated before this round) -- falls back to
-                # the original alignment split so nobody's left unbucketed.
-                a = c.get("political_lean", {})
-                g = "security" if a.get("security",0)>0.35 else "welfare" if a.get("economic",0)<-0.25 else "low_tax" if a.get("economic",0)>0.25 else "moderate"
-                fallback_groups[g].append(c["id"])
-                c["faction_id"] = g
 
-        parties_runtime = world.get("political_parties") or {}
-        factions = {
-            pid: {"id": pid, "name": party["name"], "members": groups[pid],
-                  # Static authored agenda + any AI-generated policies
-                  # (llm/party_policy.py) cached at world level -- merged
-                  # here at read time rather than mutating the shared,
-                  # cross-world definitions.json content.
-                  "agenda": list(party.get("agenda", []))
-                            + list(parties_runtime.get(pid, {}).get("generated_policies", {}).values()),
-                  "resources": 1000}
-            for pid, party in parties.items()
-        }
-        for g, members in fallback_groups.items():
-            if members:
-                factions[g] = {"id": g, "name": g.replace("_", " ").title(),
-                                "members": members, "agenda": [], "resources": 500}
-        world["factions"] = factions
-        return
-
-    # Legacy path -- no party templates defined, unchanged.
-    groups={"security":[],"welfare":[],"low_tax":[],"moderate":[]}
-    for c in chars:
-        a=c.get("political_lean",{})
-        g="security" if a.get("security",0)>0.35 else "welfare" if a.get("economic",0)<-0.25 else "low_tax" if a.get("economic",0)>0.25 else "moderate"
-        groups[g].append(c["id"]); c["faction_id"]=g
-    world["factions"]={
-      "security":{"id":"security","name":"Order League","members":groups["security"],"agenda":["increase_policing"],"resources":1000},
-      "welfare":{"id":"welfare","name":"Care Coalition","members":groups["welfare"],"agenda":["support_welfare","improve_healthcare"],"resources":1000},
-      "low_tax":{"id":"low_tax","name":"Low Tax Bloc","members":groups["low_tax"],"agenda":["lower_taxes"],"resources":1000},
-      "moderate":{"id":"moderate","name":"Moderates","members":groups["moderate"],"agenda":[],"resources":500}}
 def apply_policy(world, policy):
     p=POLICIES.get(policy); env=world["environment"]
     if not p: return
@@ -173,40 +144,68 @@ def process_pending_effects(world):
             world["environment"][eff["key"]]=clamp(world["environment"].get(eff["key"],0)+eff["delta"])
             world["pending_effects"].remove(eff)
             world["news"].append({"id":f"news_effect_{world['tick']}","type":"policy_effect","headline":f"Consequences of {eff.get('policy')} emerging","summary":f"{eff['key']} changed.","sentiment":"negative","intensity":0.6,"tags":["policy"],"tick":world["tick"]})
+DAY = 86400
+
+
+def _repair_elections(world, e, rules):
+    """Until 2026-12-28 there was an election every 500 seconds, each with a new policy: taxes, health care and schools were at nothing
+    and the rest at its limit. What the policies pushed to a limit goes back to where it began; the next election is in a week."""
+    e.update(v=2, next_tick=world["tick"] + int(rules["campaign_days"]) * DAY, campaign_active=False, active=False, candidates=[])
+    e["campaign_start_tick"] = world["tick"]
+    env = world.get("environment") or {}
+    start = {"health_quality": 0.7, "education_quality": 0.7, "crime_solve_rate": 0.5, "budget_deficit": 0.0, "tax_rate": (env.get("income_tax_rate") or 8.5) / 100}
+    for k, v in start.items():
+        if k in env and (env[k] <= 0 or env[k] >= 2):
+            env[k] = v
+    world["pending_effects"] = [x for x in world.get("pending_effects") or [] if not x.get("policy")]
+
+
+def _vote(world, P, rng=random):
+    """{party: votes}: every grown-up with an ID votes for the party of their inclination."""
+    from systems.personal_items import has_valid_id           # a forged one gets them in too: that is what it is for
+    votes = {pid: 0 for pid in P}
+    for c in world["characters"].values():
+        if (c.get("age") or 0) >= 18 and c.get("alive") is not False and c.get("faction_id") in votes and has_valid_id(c):
+            votes[c["faction_id"]] += 1
+    top = max(votes.values(), default=0)
+    return votes, rng.choice([p for p, n in votes.items() if n == top]) if top else None
+
+
 def check_election(world):
-    e=world["election"]
-    if world["tick"]==e["campaign_start_tick"]:
-        build_factions(world); e["campaign_active"]=True; e["candidates"]=[fid for fid,f in world["factions"].items() if f["members"]]
-    if e["campaign_active"]:
-        for fid in e.get("candidates",[]):
-            for cid in world["factions"][fid]["members"]:
-                c=world["characters"][cid]
-                # Real fix made during the beliefs->opinions migration: the
-                # old update_belief() call nudged a belief keyed by the
-                # POLICY id itself (e.g. "increase_policing"), which
-                # compute_alignment()/IDEOLOGY_AXES never actually read
-                # (only real topic ids like "crime"/"police" are) -- so
-                # this reinforcement never once reached political_alignment.
-                # Nudging the policy's own real tags closes that gap.
-                for agenda in world["factions"][fid]["agenda"]:
-                    for topic in POLICIES.get(agenda,{}).get("tags",[]):
-                        nudge_opinion(c,topic,"positive",.2,world["tick"])
-    if world["tick"]>=e["next_tick"]:
-        # Eligibility fix: this used to count a vote from EVERY character
-        # in world["characters"] with no filter at all -- toddlers voted
-        # identically to adults. Same age>=18 filter resolve_legislation_
-        # votes() already uses, plus a real ID requirement (the user's own
-        # "something they need to go vote" ask) -- a fake ID still counts
-        # here (that IS the fraud vector), see personal_items.py::
-        # has_valid_id()'s own docstring for why real/fake aren't
-        # distinguished at this checkpoint.
-        from systems.personal_items import has_valid_id
-        build_factions(world); votes={fid:0 for fid in world["factions"]}
-        for c in world["characters"].values():
-            if c.get("age",0)<18 or not has_valid_id(c): continue
-            votes[c.get("faction_id") or "moderate"]=votes.get(c.get("faction_id") or "moderate",0)+1
-        winner=max(votes,key=votes.get); e["result"]=winner; e["votes"]=votes; e["campaign_active"]=False; e["next_tick"]+=500; e["campaign_start_tick"]=e["next_tick"]-80
-        for pol in world["factions"][winner].get("agenda",[])[:1]: apply_policy(world,pol)
+    """Every few minutes: a campaign of `campaign_days`, a vote every `election_every_days` (definitions.json politics_rules)."""
+    from systems.politics_personal import rules as _rules
+    e, tick = world["election"], world["tick"]
+    r = {"election_every_days": 28, "campaign_days": 7, **_rules(world)}
+    if e.get("v") != 2:
+        _repair_elections(world, e, r)
+    e["days_until_election"] = max(0, -(-(e["next_tick"] - tick) // DAY))
+    P = parties(world)
+    if tick >= e["campaign_start_tick"] and tick < e["next_tick"]:
+        if not e["campaign_active"]:
+            build_factions(world)
+            e.update(campaign_active=True, candidates=[p for p in P if world["factions"][p]["members"]], _campaigned=None)
+        if e.get("_campaigned") is None or tick - e["_campaigned"] >= DAY:        # once a day, not every time this is looked at
+            e["_campaigned"] = tick
+            for fid in e["candidates"]:
+                f = (world.get("factions") or {}).get(fid) or {}
+                for c in filter(None, (world["characters"].get(i) for i in f.get("members") or [])):
+                    for topic in {t for a in f.get("agenda") or [] for t in POLICIES.get(a, {}).get("tags", [])}:
+                        nudge_opinion(c, topic, "positive", .2, tick)
+    if tick < e["next_tick"]:
+        return
+    build_factions(world)
+    votes, winner = _vote(world, P)
+    e.update(votes=votes, campaign_active=False, next_tick=tick + int(r["election_every_days"]) * DAY)
+    e["campaign_start_tick"] = e["next_tick"] - int(r["campaign_days"]) * DAY
+    e["days_until_election"] = int(r["election_every_days"])
+    if not winner:
+        return
+    e["result"], e["held_tick"] = winner, tick
+    counted = ", ".join(f"{P[p]['name']} {n}" for p, n in sorted(votes.items(), key=lambda x: -x[1]) if n)
+    world.setdefault("news", []).append({"id": f"news_election_{tick}", "type": "election", "headline": f"{P[winner]['name']} wins the election",
+                                         "summary": f"The votes: {counted}.", "sentiment": "mixed", "intensity": 0.8, "tags": ["election", "politics"], "tick": tick})
+    for pol in world["factions"][winner].get("agenda", [])[:1]:
+        apply_policy(world, pol)
 
 
 def choose_political_topic(a, b, world):
@@ -218,10 +217,9 @@ def choose_political_topic(a, b, world):
     import random
     from llm.mentality_compiler import POLITICAL_TOPICS
 
-    defs = world.get("definitions") or {}
-    parties = defs.get("political_party_templates") or {}
-    a_aware = parties.get(a.get("faction_id"), {}).get("topic_awareness", {})
-    b_aware = parties.get(b.get("faction_id"), {}).get("topic_awareness", {})
+    P = parties(world)
+    a_aware = P.get(a.get("faction_id"), {}).get("topic_awareness", {})
+    b_aware = P.get(b.get("faction_id"), {}).get("topic_awareness", {})
 
     weights = [max(a_aware.get(t, 0), b_aware.get(t, 0)) for t in POLITICAL_TOPICS]
     if sum(weights) <= 0:
@@ -241,9 +239,7 @@ def ensure_party_policies(world):
     party_policy.py's own world-level caching."""
     from llm.party_policy import generate_party_policy
 
-    defs = world.get("definitions") or {}
-    parties = defs.get("political_party_templates") or {}
-    for pid, party in parties.items():
+    for pid, party in parties(world).items():
         for topic, weight in party.get("topic_awareness", {}).items():
             if weight >= _POLICY_GENERATION_THRESHOLD:
                 generate_party_policy(world, pid, topic)

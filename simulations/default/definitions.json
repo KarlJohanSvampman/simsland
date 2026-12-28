@@ -33070,7 +33070,9 @@
     "held_up": 3,
     "news_percent": 100,
     "political_point_over": 50,
-    "persona_spread": 12
+    "persona_spread": 12,
+    "election_every_days": 28,
+    "campaign_days": 7
   },
   "political_inclinations": {
     "conservative": {
@@ -69320,7 +69322,8 @@
       "agenda": [
         "lower_taxes",
         "increase_policing"
-      ]
+      ],
+      "inclination": "conservative"
     },
     "democrat": {
       "name": "Democratic Party",
@@ -69352,7 +69355,8 @@
       "agenda": [
         "support_welfare",
         "improve_healthcare"
-      ]
+      ],
+      "inclination": "progressive"
     },
     "independent": {
       "name": "Independent Coalition",
@@ -69383,6 +69387,70 @@
       "agenda": [
         "anti_corruption_reform",
         "housing_investment"
+      ],
+      "inclination": "moderate"
+    },
+    "socialist": {
+      "name": "Socialist Party",
+      "inclination": "socialist",
+      "ideology_tags": [
+        "collectivist",
+        "egalitarian",
+        "communal"
+      ],
+      "topic_awareness": {
+        "taxes": 0.5,
+        "economy": 0.65,
+        "cost_of_living": 0.7,
+        "welfare": 0.7,
+        "crime": 0.3,
+        "police": 0.3,
+        "safety": 0.3,
+        "immigration": 0.3,
+        "homelessness": 0.6,
+        "justice": 0.3,
+        "government": 0.3,
+        "media": 0.3,
+        "honor": 0.3,
+        "loyalty": 0.3,
+        "ambition": 0.3,
+        "integrity": 0.3,
+        "self_reliance": 0.3
+      },
+      "agenda": [
+        "support_welfare",
+        "housing_investment"
+      ]
+    },
+    "authoritarian": {
+      "name": "Strong Leader Party",
+      "inclination": "authoritarian",
+      "ideology_tags": [
+        "authoritarian",
+        "hierarchical",
+        "nationalist"
+      ],
+      "topic_awareness": {
+        "taxes": 0.3,
+        "economy": 0.3,
+        "cost_of_living": 0.3,
+        "welfare": 0.3,
+        "crime": 0.7,
+        "police": 0.7,
+        "safety": 0.3,
+        "immigration": 0.3,
+        "homelessness": 0.3,
+        "justice": 0.3,
+        "government": 0.65,
+        "media": 0.3,
+        "honor": 0.3,
+        "loyalty": 0.6,
+        "ambition": 0.3,
+        "integrity": 0.3,
+        "self_reliance": 0.3
+      },
+      "agenda": [
+        "increase_policing"
       ]
     }
   },

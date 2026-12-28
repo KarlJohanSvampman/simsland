@@ -179,7 +179,9 @@ def apply_speech(c, world, speech):
     from systems import talk_scripts as _talk
     _scripted = _talk.enabled(world) and bool(target_id) and speech.get("medium", "in_person") in _talk.SCRIPTED_MEDIUMS
     _no_script = _script_started = False
-    if _scripted and _talk.active_between(world, c["id"], target_id):
+    # -- a text thread trickling in over hours doesn't keep them from talking face to face or calling (live 2026-12-28).
+    _same_kind = _talk.LIVE_MEDIUMS if speech.get("medium", "in_person") in _talk.LIVE_MEDIUMS else (speech.get("medium"),)
+    if _scripted and _talk.active_between(world, c["id"], target_id, _same_kind):
         return
     if _scripted and _talk.just_finished(world, c["id"], target_id):
         from brain.conversations import find_conversation as _find_conv

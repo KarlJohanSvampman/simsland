@@ -475,8 +475,11 @@ def _loops():
     return conversation_loops
 
 
-def _conversation_with(c, other, world):
+def _conversation_with(c, other, world, live=False):
+    """live: only one that is going on right now, not a text thread that goes on for hours."""
     for conv in (world.get("conversations") or {}).values():
+        if live and (conv.get("medium") or "in_person") not in ("in_person", "call"):
+            continue
         if conv.get("active") and c.get("id") in (conv.get("participants") or []) and other.get("id") in (conv.get("participants") or []):
             return conv
     return None
@@ -528,7 +531,7 @@ def pick(c, other, world, replying_to=None, rng=None):
         out.update(intention=want.get("intention"), intention_reason=want.get("reason"),
                    intention_strength=want.get("strength"))
         _add_topic_and_seeds(c, other, world, out, want, replying_to)
-    if not replying_to and _conversation_with(c, other, world) is None:
+    if not replying_to and _conversation_with(c, other, world, live=True) is None:
         try:                                              # nothing that needs dealing with: what's at the top of their list for them
             from systems import topic_lists as TL
             out["need"] = TL.needed(out, world)
