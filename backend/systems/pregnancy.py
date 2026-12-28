@@ -63,7 +63,7 @@ DRAMA_TRAUMA_FATHER         = 0.06
 
 RELIGIOUS_DRAMA_MULTIPLIER  = 2.0    # multiplies drama for strictly religious families
 
-TICKS_PER_WEEK              = 7 * 24 * 60   # assuming 1 tick = 1 game minute
+TICKS_PER_WEEK              = 7 * 86400     # 1 tick = 1 second
 
 # Visual / physical progression
 PREGNANCY_FULL_TERM_WEEKS   = 40
@@ -467,7 +467,7 @@ def _check_drama_milestones(female, preg, world):
             pass
         # Maternity leave — 6 months from now
         import math
-        TICKS_PER_MONTH = 60 * 24 * 30
+        TICKS_PER_MONTH = 86400 * 30
         female["maternity_leave_until"] = world.get("tick", 0) + TICKS_PER_MONTH * 6
 
 

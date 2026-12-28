@@ -3,6 +3,7 @@ import { showPersona } from "./personaTab.js";
 import { renderBeliefs } from "./beliefsTab.js";
 import { renderTopics } from "./topicsTab.js";
 import { renderPolitics } from "./politicsTab.js";
+import { duration as _inWords, label as _timeLabel, syncClock, toHuman } from "./time.js";
 import { showReview } from "./reviewTab.js";
 import * as THREE from "three";
 import { renderMovementTab, updateRouteOverlay } from "./movementLog.js";
@@ -756,6 +757,7 @@ function _formatMemoryTimestamp(tick){
 function _dateTimeAt(tick){
   return (tick == null ? null : _formatMemoryTimestamp(tick)) || "—";
 }
+syncClock();
 window._simDateTimeAt = _dateTimeAt;      // for the other panels (personaTab.js)
 
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
@@ -6931,15 +6933,16 @@ function openMemoryModal(m){
     const row = document.createElement("div");
     row.className = "eventModalRow";
     row.innerHTML = `<div class="eventModalRowMeta"></div><div></div>`;
-    row.children[0].textContent = label;
-    row.children[1].textContent = typeof v === "object" ? JSON.stringify(v) : String(v);
+    const isTime = typeof v === "number" && /(^|_)ticks?$/.test(k);
+    row.children[0].textContent = isTime ? _timeLabel(k).replace(/_/g, " ").replace(/\b\w/g, ch => ch.toUpperCase()) : label;
+    row.children[1].textContent = isTime ? (/_ticks$/.test(k) ? _inWords(v) : _dateTimeAt(v)) : typeof v === "object" ? JSON.stringify(toHuman(v)) : String(v);
     body.appendChild(row);
   }
 
   if(m.activity_record){
     const r = m.activity_record;
-    for(const [k, v] of [["Outcome", r.outcome], ["Why", r.reason], ["Planned", r.planned_ticks ? `${Math.round(r.planned_ticks / 60)} min` : null],
-                         ["Took", `${Math.round((r.actual_ticks || 0) / 60)} min`]]){
+    for(const [k, v] of [["Outcome", r.outcome], ["Why", r.reason], ["Planned", r.planned_ticks ? _inWords(r.planned_ticks) : null],
+                         ["Took", _inWords(r.actual_ticks || 0)]]){
       if(v == null || v === "") continue;
       const row = document.createElement("div");
       row.className = "eventModalRow";
@@ -7828,13 +7831,9 @@ function renderLifeTab(c){
   }
   const industryExp = Object.entries(c.industry_experience || {});
   if(industryExp.length){
-    // industry_experience ticks use jobs.py's own internal "years of
-    // experience" convention (TICKS_PER_YEAR = 365*24 = 8760) -- a
-    // separate, smaller unit than the sim's real tick-per-second clock,
-    // not real elapsed simulation ticks.
     const lines = industryExp
       .sort((a, b) => b[1] - a[1])
-      .map(([industry, ticks]) => `${industry} (${(ticks / 8760).toFixed(1)}y)`);
+      .map(([industry, ticks]) => `${industry} (${(ticks / (365 * 86400)).toFixed(1)} years)`);
     sections.push(_section("Industry Experience", `<div class="viewerStatRow">${lines.join(" · ")}</div>`));
   }
   if(c.job_search_attempts > 0){
@@ -9716,16 +9715,6 @@ function _logCharacterEvents(state){
       if(seenBefore) terminalLog("thought", c.name || _worldState.characters?.[id]?.name || _charName(id) || id, thought);
     }
   }
-}
-
-function _durationLabel(ticks){
-  // 1 tick == 1 nominal sim-second (see core/tick_schedule.py).
-  if(ticks < 60) return `${Math.max(0, Math.round(ticks))}s`;
-  const mins = ticks / 60;
-  if(mins < 60) return `${Math.round(mins)}m`;
-  const hours = mins / 60;
-  if(hours < 24) return `${Math.round(hours)}h`;
-  return `${Math.round(hours / 24)}d`;
 }
 
 function _ticksAgoLabel(ticks){

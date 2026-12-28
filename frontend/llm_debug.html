@@ -169,7 +169,7 @@ async function showDetail(id) {
   catch (err) { $("detail").innerHTML = `<div class="empty">Couldn't load it: ${esc(err.message)} (the log keeps the last 100 calls per character).</div>`; return; }
   const m = e.meta || {};
   const meta = [
-    ["Who", e.name], ["Prompt", e.purpose], ["Woken by", e.wake_reason], ["Sim tick", e.tick],
+    ["Who", e.name], ["Prompt", e.purpose], ["Woken by", e.wake_reason], 
     ["When", new Date(e.ts * 1000).toLocaleString() + ` (${ago(e.ago_s)})`],
     ["Time", e.cached ? "from cache" : e.elapsed_s + " s" + (m.prompt_eval_s != null ? ` (load ${m.load_s} s · reading prompt ${m.prompt_eval_s} s · writing ${m.eval_s} s)` : "")],
     ["Model", [m.model, e.profile && `profile ${e.profile}`, m.provider].filter(Boolean).join(" · ")],

@@ -594,7 +594,7 @@ button:hover { background: #556170; }
       <div class="deriveNote">Stored, doesn't affect the model's visual shape yet.</div>
 
       <h4 class="outfitSectionTitle">Movement Speeds</h4>
-      <div class="deriveNote">Tiles per tick. Crawl/sneak apply automatically (crawling posture / sneak animation); jog/sprint apply when something sets that animation state (e.g. fleeing already uses sprint).</div>
+      <div class="deriveNote">Tiles per second. Crawl/sneak apply automatically (crawling posture / sneak animation); jog/sprint apply when something sets that animation state (e.g. fleeing already uses sprint).</div>
       <div class="formRow">
         <label>Walk Speed</label>
         <input type="number" id="fldWalkSpeed" min="0" step="0.005" />
@@ -729,8 +729,8 @@ button:hover { background: #556170; }
         </select>
       </div>
       <div class="formRow">
-        <label>Jail Until (tick)</label>
-        <input type="number" id="fldJailUntil" min="0" style="max-width:240px;" />
+        <label>In jail until</label>
+        <input id="fldJailUntil" placeholder="28 Dec 2026, 14:30" style="max-width:240px;" />
       </div>
 
       <h4 class="outfitSectionTitle">Record</h4>

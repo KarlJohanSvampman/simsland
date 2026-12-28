@@ -272,7 +272,7 @@ def tick_conditioning_weekly(world):
         for entry in profile:
             if entry.get("trait_converted"):
                 continue
-            weeks_idle = (tick - entry.get("last_reinforced_tick", tick)) / (24 * 7)
+            weeks_idle = min(1.0, (tick - entry.get("last_reinforced_tick", tick)) / (7 * 86400))   # this week's worth
             decay = STRENGTH_DECAY_PER_WEEK * weeks_idle
             entry["strength"] = max(0.0, entry["strength"] - decay)
 

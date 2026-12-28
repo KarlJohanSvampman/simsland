@@ -103,6 +103,14 @@ def get_overview_crime(sim_id: str = "default"):
     }
 
 
+@router.get("/clock")
+@reads_world
+def get_clock(sim_id: str = "default"):
+    """What time it is in the game: pages turn its count of seconds into dates with this (frontend/src/time.js)."""
+    world = load_world(sim_id)
+    return {"tick": world.get("tick", 0), "calendar": world.get("calendar") or {}}
+
+
 @router.get("/overview/politics")
 @reads_world
 def get_overview_politics(sim_id: str = "default"):

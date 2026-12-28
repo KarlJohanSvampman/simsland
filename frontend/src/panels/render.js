@@ -21,6 +21,9 @@
 //   text    html: rich text with {{path}} placeholders (paths into the source data, "" for the whole of it);
 //           font_family, font_size, color
 
+import { duration, label as timeName, moment, syncClock } from "../time.js";
+syncClock();
+
 const C = {
   bg: "rgba(14,17,24,0.94)", border: "rgba(120,170,255,0.55)", text: "#c9d1d9", dim: "#8b98ad", title: "#e8eef8",
   accent: "#58a6ff", grid: "rgba(255,255,255,0.08)", sel: "#1f6feb",
@@ -63,6 +66,12 @@ function fitText(ctx, text, maxW) {                    // cut to what fits in ma
   while (t.length > 1 && ctx.measureText(t + "…").width > maxW) t = t.slice(0, Math.max(1, Math.floor(t.length * 0.85)));
   while (t.length < String(text).length && ctx.measureText(String(text).slice(0, t.length + 1) + "…").width <= maxW) t = String(text).slice(0, t.length + 1);
   return t + "…";
+}
+
+// a length of time or a moment, in words (src/time.js); undefined for anything else
+function asTime(key, v) {
+  if (typeof v !== "number") return undefined;
+  return /_ticks$/.test(key) ? duration(v) : /(^|_)tick$/.test(key) ? moment(v) ?? undefined : undefined;
 }
 
 function toTime(v) {
@@ -159,7 +168,7 @@ function button(ctx, hits, x, y, w, h, label, action, active) {
 function timeLabel(t, unitHint) {
   if (t == null) return "";
   if (unitHint === "epoch" || t > 1e9) { const d = new Date(t * 1000); return d.toISOString().slice(5, 16).replace("T", " "); }
-  return String(Math.round(t));
+  return moment(t) || duration(t);
 }
 
 // The timeline strip: every record a dot on its time; drag/zoom handled by the caller via panTimeline/zoomTimeline.
@@ -217,7 +226,7 @@ function renderTable(ctx, W, t, value, view, hits) {
   let ty = view._top + y;
   const colW = (W - 2 * PAD) / Math.max(1, cols.length);
   ctx.fillStyle = C.dim; ctx.font = "bold 20px system-ui, sans-serif";
-  cols.forEach((c, i) => ctx.fillText(fitText(ctx, String(c).replace(/_/g, " "), colW - 12), PAD + i * colW, ty));
+  cols.forEach((c, i) => ctx.fillText(fitText(ctx, timeName(String(c)).replace(/_/g, " "), colW - 12), PAD + i * colW, ty));
   ty += 30;
   ctx.font = "21px system-ui, sans-serif";
   for (const x of pageRows) {
@@ -225,7 +234,7 @@ function renderTable(ctx, W, t, value, view, hits) {
     if (sel) { ctx.fillStyle = "rgba(31,111,235,0.35)"; ctx.fillRect(PAD - 6, ty - 3, W - 2 * PAD + 12, 30); }
     ctx.fillStyle = C.text;
     cols.forEach((c, i) => {
-      const v = c === timeKey ? timeLabel(x.t) : fmt(x.r[c], 200);
+      const v = c === timeKey ? timeLabel(x.t) : asTime(c, x.r[c]) ?? fmt(x.r[c], 200);
       ctx.fillText(fitText(ctx, v, colW - 12), PAD + i * colW, ty);
     });
     hits.push({ x: PAD, y: ty - 3, w: W - 2 * PAD, h: 30, action: { type: "select", key: x.i } });

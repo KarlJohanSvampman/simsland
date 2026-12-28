@@ -21,7 +21,8 @@ MAX_HISTORY_ENTRIES = 200
 # Per-tick fraction of the gap back toward shares_available_baseline that
 # recovers on its own (see update_stocks()) -- see investments.py for the
 # buy/sell side of the share-supply mechanic this feeds.
-FLOAT_RECOVERY_FRACTION = 0.002
+FLOAT_RECOVERY_FRACTION = 0.02
+STEPS_A_DAY = 9                    # hourly from 9 to 17: volatility, drift and news are a day's worth, shared out
 
 
 # =========================================================
@@ -54,7 +55,7 @@ def init_stocks(world):
 
 # =========================================================
 # UPDATE STOCKS
-# Called each MEDIUM tick (~every 20 seconds sim time)
+# Hourly while the exchange is open (sim_loop.py::_job_stocks)
 # =========================================================
 
 def update_stocks(world):
@@ -85,8 +86,8 @@ def update_stocks(world):
         old_price = stock["price"]
 
         # Random walk + sector drift
-        noise     = random.gauss(0, vol)
-        drift     = sector_trends.get(sector, 0.0)
+        noise     = random.gauss(0, vol / math.sqrt(STEPS_A_DAY))
+        drift     = sector_trends.get(sector, 0.0) / STEPS_A_DAY
         # Weak mean reversion toward base_price
         base      = stock["base_price"]
         reversion = -0.001 * math.log(max(0.01, old_price / base))
@@ -94,7 +95,7 @@ def update_stocks(world):
         new_price = old_price * (1 + noise + drift + reversion)
 
         # News spike: scan recent news for matching sector tags
-        news_effect = _calc_news_effect(stock, recent_news)
+        news_effect = _calc_news_effect(stock, recent_news) / STEPS_A_DAY
         new_price *= (1 + news_effect)
 
         # Floor: can't go below 5% of base

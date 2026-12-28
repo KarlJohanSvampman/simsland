@@ -1980,8 +1980,9 @@ def _sec_agreements(c, world):
     lines = list(prompt_lines(c, world))
     for p in (c.get("_conversation_plans") or [])[-5:]:
         other = (world.get("characters") or {}).get(p.get("with")) or {}
+        from systems.real_time import date_at
         lines.append(f"Scheduled from a conversation: {p.get('subject')} with "
-                     f"{other.get('name') or 'them'} at tick {p.get('at_tick')}.")
+                     f"{other.get('name') or 'them'}, {date_at(world, p.get('at_tick'))}.")
     return "\n".join(lines) or None
 
 

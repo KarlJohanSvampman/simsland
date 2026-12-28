@@ -375,7 +375,7 @@ def _find_signal_weighted_pair(world, tier):
 
 
 def maybe_generate_shared_event(world):
-    if random.random() > .01:
+    if random.random() > .035:                            # asked six times a day (with the news): one or two a week
         return
 
     # Argument/conflict only (see _ENCOUNTER_TIERS above) -- negative

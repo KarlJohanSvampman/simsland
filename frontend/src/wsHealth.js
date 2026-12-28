@@ -45,11 +45,11 @@ function render() {
   else if (age == null) { cls = "warn"; why = "waiting for the first update"; }
   else if (age > 6000) { cls = "bad"; why = `silent for ${(age / 1000).toFixed(0)} s`; }
   else if (age > 3000) { cls = "warn"; why = `slow: last update ${(age / 1000).toFixed(1)} s ago`; }
-  else if (behindShown > 5) { cls = "warn"; why = `the page is ${behindShown} ticks behind what it received (still drawing)`; }
+  else if (behindShown > 5) { cls = "warn"; why = `the page is ${behindShown} seconds behind what it received (still drawing)`; }
   else if (stale) { cls = "warn"; why = `the sim hasn't sent the server anything for ${hl.replica_age_s} s`; }
   el.className = cls;
   el.title = [why,
-    `received tick ${H.lastTick ?? "—"}, shown ${H.appliedTick ?? "—"}` + (hl.tps != null ? ` · sim ${hl.tps} ticks/s` : ""),
+    `shown: ${H.appliedTick != null ? window._simDateTimeAt?.(H.appliedTick) || "—" : "—"}` + (hl.tps != null ? ` · running at ${hl.tps}× real time` : ""),
     `last message ${age == null ? "—" : (age / 1000).toFixed(1) + " s ago"} (${H.lastType || "—"})`,
     `${Math.max(0, H.reconnects || 0)} reconnects · ${((H.bytes || 0) / 1048576).toFixed(1)} MB received`,
     cls === "bad" ? "click: reconnect now (shift-click: debug page)" : "click: live-feed debug page"].join("\n");

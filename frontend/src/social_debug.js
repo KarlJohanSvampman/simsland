@@ -1,6 +1,8 @@
 
 import * as THREE from 'three';
+import { duration as inWords, parseDuration, syncClock, toHuman } from "./time.js";
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+syncClock();
 
 // =====================================================================
 // STATE
@@ -834,14 +836,14 @@ async function renderRuntimeTab() {
   el.textContent = 'Loading…';
   const full = await fetchFullChar(char);
   if (char !== selectedChar) return; // selection changed while awaiting
-  el.textContent = full ? JSON.stringify(full, null, 2) : 'Error loading character';
+  el.textContent = full ? JSON.stringify(toHuman(full), null, 2) : 'Error loading character';
 }
 
 function renderTemplateTab() {
   const el = document.getElementById('templateJson');
   const templateId = selectedChar.serverChar.template;
   const tmpl = (definitions.character_templates || {})[templateId];
-  el.textContent = tmpl ? JSON.stringify(tmpl, null, 2) : `(template '${templateId}' not found)`;
+  el.textContent = tmpl ? JSON.stringify(toHuman(tmpl), null, 2) : `(template '${templateId}' not found)`;
 }
 
 // =====================================================================
@@ -961,7 +963,7 @@ window.sendCustomPrompt = async function() {
     });
     const data = await res.json();
     const raw = data.raw_response;
-    respBox.textContent = typeof raw === 'string' ? raw : JSON.stringify(raw, null, 2);
+    respBox.textContent = typeof raw === 'string' ? raw : JSON.stringify(toHuman(raw), null, 2);
     statusEl.textContent = `${data.elapsed_s}s • valid=${data.valid}${data.parse_error ? ' ⚠ '+data.parse_error : ''}`;
     // Add to local log immediately
     _promptLog.unshift({
@@ -990,7 +992,7 @@ window.sendOffgrid = async function() {
   const category = catSel.value === 'event'
     ? 'event:' + (document.getElementById('offgridEventId').value.trim() || 'evt_unknown')
     : catSel.value;
-  const duration = +document.getElementById('offgridDuration').value || 20;
+  const duration = parseDuration(document.getElementById('offgridDuration').value) || 3600;
   const statusEl = document.getElementById('offgridStatus');
   const narrEl   = document.getElementById('offgridNarration');
   const jsonEl   = document.getElementById('offgridCharJson');
@@ -1013,7 +1015,7 @@ window.sendOffgrid = async function() {
 
     statusEl.textContent = 'Returned';
     narrEl.textContent = data.narration;
-    jsonEl.textContent = JSON.stringify(data.character, null, 2);
+    jsonEl.textContent = JSON.stringify(toHuman(data.character), null, 2);
     addLog('event', charId, data.narration);
 
     const char = sandboxChars.find(c => c.id === charId);

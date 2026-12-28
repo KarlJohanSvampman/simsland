@@ -1,7 +1,9 @@
+DAY=86400
+RECOVERY_DAYS=60
 CRISES={
- "economic_crash":{"trigger":lambda e:e.get("unemployment_rate",0)>.3 and e.get("cost_of_living_index",1)>1.3,"duration":180,"effects":{"unemployment_rate":.1,"average_salary_index":-.1}},
- "riots":{"trigger":lambda e:e.get("crime_rate",0)>.5 and e.get("social_tension",0)>.4,"duration":120,"effects":{"crime_rate":.1,"power_availability":-.05}},
- "healthcare_collapse":{"trigger":lambda e:e.get("health_quality",1)<.4 and e.get("health_cost_index",1)>1.3,"duration":150,"effects":{"health_quality":-.1,"health_cost_index":.1}}
+ "economic_crash":{"trigger":lambda e:e.get("unemployment_rate",0)>.3 and e.get("cost_of_living_index",1)>1.3,"duration":28*DAY,"effects":{"unemployment_rate":.1,"average_salary_index":-.1}},
+ "riots":{"trigger":lambda e:e.get("crime_rate",0)>.5 and e.get("social_tension",0)>.4,"duration":10*DAY,"effects":{"crime_rate":.1,"power_availability":-.05}},
+ "healthcare_collapse":{"trigger":lambda e:e.get("health_quality",1)<.4 and e.get("health_cost_index",1)>1.3,"duration":21*DAY,"effects":{"health_quality":-.1,"health_cost_index":.1}}
 }
 def check_crises(world):
     env=world["environment"]; active={c["type"] for c in world.get("active_crises",[])}
@@ -14,7 +16,7 @@ def process_crises(world):
     for cr in list(world.get("active_crises",[])):
         if cr["phase"]=="active" and world["tick"]>=cr["end_tick"]: cr["phase"]="recovering"
         if cr["phase"]=="recovering":
-            cr["recovery_progress"]+=0.01
+            cr["recovery_progress"]+=1/(RECOVERY_DAYS*24)   # hourly
             if cr["recovery_progress"]>=1:
                 world["active_crises"].remove(cr)
                 world["news"].append({"id":f"news_recovery_{world['tick']}","type":"recovery","headline":f"Recovery from {cr['type']} completed","summary":"The world stabilizes, but scars remain.","sentiment":"mixed","intensity":.6,"tags":["recovery"],"tick":world["tick"]})
