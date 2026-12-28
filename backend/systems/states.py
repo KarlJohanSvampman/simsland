@@ -315,7 +315,17 @@ def retire(c, world):
             note_trait_change(c, world, removed=gone, why=WHY_NOT_THEIRS, field=f)
 
 
+def hour(c, world):
+    if (c.get("age") or 0) >= 5:
+        from systems.meters import refresh
+        from systems.self_pity import live
+        live(c, world)                                    # how low they are by now
+        refresh(c, world)
+    update(c, world)
+
+
 def sweep(world, entry=None):
+    """Everyone at once (tests); the clock gives each a moment of their own within the hour (core/spread.py)."""
     for c in list((world.get("characters") or {}).values()):
         if c.get("alive") is False:
             continue
@@ -345,4 +355,5 @@ def view(c, world):
     return out
 
 
-_scheduler.register_hourly(OWNER, sweep, at=50)
+from core import spread as _spread                         # everyone at a time of their own
+_scheduler.register_hourly(OWNER, _spread.hourly(OWNER, hour), at=0)

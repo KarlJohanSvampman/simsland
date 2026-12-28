@@ -231,7 +231,10 @@ def _apply_trip(c, world, got, ask):
         return []
     from systems.belief_bias import leanings
     from systems.meters import impressed
-    beliefs = [o["name"] for o in leanings(c, None, world, ask.get("tags"), allowed) if any(o["impressions"].get(i, 0) > 0 for i in ids)]
+    from systems.conviction import impressed as sure
+    found = leanings(c, None, world, ask.get("tags"), allowed)
+    beliefs = [o["name"] for o in found if any(o["impressions"].get(i, 0) > 0 for i in ids)]
+    sure(c, world, found, ids, ask["of"])
     names, why = " and ".join(_name(world, i) for i in ids), got.get("why")
     impressed(c, world, ids, f"{ask['of']}: {why or names}")
     rec = {"about": None, "ids": ids, "why": why, **({"beliefs": beliefs} if beliefs else {})}
@@ -321,7 +324,10 @@ def apply(c, other, world, got, ask):
     if not ids:
         return []
     from systems.belief_bias import leanings
-    beliefs = [o["name"] for o in leanings(c, other, world, ask.get("tags"), allowed) if any(o["impressions"].get(i, 0) > 0 for i in ids)]
+    from systems.conviction import impressed as sure
+    found = leanings(c, other, world, ask.get("tags"), allowed)
+    beliefs = [o["name"] for o in found if any(o["impressions"].get(i, 0) > 0 for i in ids)]
+    sure(c, world, found, ids, _first(other))             # it bears them out, or it doesn't
     r = of(c, other["id"])
     r["log"] = (r["log"] + [{"tick": ask["tick"], "how": ask["how"], "ids": ids, "why": got.get("why"), "of": ask["of"],
                           **({"beliefs": beliefs} if beliefs else {})}])[-LOG_KEPT:]

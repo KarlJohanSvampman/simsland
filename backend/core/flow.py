@@ -187,7 +187,7 @@ JOBS = [
     PROCESS("cleanliness", "_job_cleanliness", 30 * MINUTE, "rooms get dirty: per person in them (mess_costs.json)"),
     PERCHAR("personal_mess", "systems.chores:personal_mess_for", 30 * SECOND,
             "mess bothers people; clothes get dirty", "systems.chores:personal_mess_active"),
-    CLOCK("addictions", "systems.addictions:daily", "what being hooked does: health, a dealer, someone noticing", daily=17 * HOUR),
+    CLOCK("addictions", "systems.addictions:spread_daily", "what being hooked does: health, a dealer, someone noticing (each at a time of their own)", daily=0),
     PROCESS("cookware", "_job_cookware", 30 * SECOND, "dinner planning and who cooks"),
     PROCESS("emergencies", "_job_arrests", 30 * SECOND, "incidents happen, are reported, responders arrive, arrests"),
     PROCESS("weather", "_job_weather", MINUTE, "the weather changes"),

@@ -105,6 +105,11 @@ _CHECKERS = {
 }
 
 
+# what laying it down looks like to the one it is for
+_RULE_WORDS = {"grounding": "grounded them", "curfew": "set a time they have to be home by", "announce_departure": "demanded to be told whenever they go out",
+               "presence_required": "ordered them to stay put", "homework_before_play": "won't let them do anything before homework"}
+
+
 # ── Core API ──────────────────────────────────────────────────────────────
 
 def create_contract(parties, terms, world, created_by_conflict=None):
@@ -623,12 +628,21 @@ def create_authority_contract(authority_id, subject_id, contract_type,
     # systems/convenience.py so a restrictive authority contract is a
     # real, resentment-building loss of freedom, not just flavor text --
     # see the plan's "infringements on personal freedom" addition.
-    if contract_type != "chore":
+    #
+    # But a child having to say where they're going is an ordinary house rule, not something done to them (live 2026-12-28: the
+    # 7- and the 10-year-old each held their father to account for "abuse of authority" minutes after moving in). Being
+    # punished (grounded, a curfew) can still rankle.
+    from systems.family_roles import in_charge_of
+    chars_ = world.get("characters", {})
+    boss = chars_.get(authority_id)
+    house_rule = contract_type in ("announce_departure", "homework_before_play") and in_charge_of(world, boss, chars_.get(subject_id))
+    if contract_type != "chore" and not house_rule:
         subject = world.get("characters", {}).get(subject_id)
         if subject:
             from systems.convenience import disrupt_convenience
             disrupt_convenience(subject, "autonomy", world,
-                                 cause=authority_id, event_type="restricted_freedom")
+                                 cause=authority_id, event_type="restricted_freedom",
+                                 what=f"{str((boss or {}).get('name') or 'someone').split(' ')[0]} {_RULE_WORDS.get(contract_type, 'made a rule: ' + tpl['commitment'].lower())}")
 
     return contract
 

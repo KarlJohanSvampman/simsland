@@ -724,6 +724,9 @@ def send_offgrid(c, world, reason, duration_minutes):
     from systems.childcare_arrangement import maybe_arrange_childcare_before_departure
     maybe_arrange_childcare_before_departure(c, world, reason)
 
+    from systems.making_room import remember               # what they're dropping for it, to pick up again later
+    remember(c, world)
+
     # Dressed for where they're going -- or a quick change at the door (systems/outfits.py)
     from systems.outfits import on_departure
     on_departure(c, world, reason)

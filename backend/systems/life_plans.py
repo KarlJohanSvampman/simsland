@@ -605,26 +605,31 @@ def _finish(world, h, plan, line):
 
 # ── the clock ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+def day(h, world, rng=None):
+    """One household's plans, once a day at a time of its own (core/spread.py)."""
+    rng = rng or random.Random()
+    cal, tick = world.get("calendar") or {}, world.get("tick", 0)
+    for plan in list(plans(h).values()):
+        if plan["stage"] == "underway":
+            if plan.get("works_until") and tick >= plan["works_until"]:
+                _finish_works(world, h, plan)
+            elif plan["kind"] == "vacation" and tick >= (plan.get("back_tick") or 0):
+                _finish(world, h, plan, f"{plan['title']} is over -- home again.")
+        elif plan["stage"] == "ready" and plan.get("waiting_for_home"):
+            from systems.housing import home_to_move_to
+            if home_to_move_to(world, h) and book_start(world, h, plan):
+                plan.pop("waiting_for_home", None)
+    check_funding(world, h)
+    if str(cal.get("weekday", "")).lower() == "monday":
+        _business_week(world, h)
+        if not active(h) and rng.random() < IDEA_CHANCE_PER_WEEK:
+            _seed_idea(world, h, rng)
+
+
 def daily(world, entry=None, rng=None):
     rng = rng or random.Random()
-    cal = world.get("calendar") or {}
-    tick = world.get("tick", 0)
     for h in (world.get("households") or {}).values():
-        for plan in list(plans(h).values()):
-            if plan["stage"] == "underway":
-                if plan.get("works_until") and tick >= plan["works_until"]:
-                    _finish_works(world, h, plan)
-                elif plan["kind"] == "vacation" and tick >= (plan.get("back_tick") or 0):
-                    _finish(world, h, plan, f"{plan['title']} is over -- home again.")
-            elif plan["stage"] == "ready" and plan.get("waiting_for_home"):
-                from systems.housing import home_to_move_to
-                if home_to_move_to(world, h) and book_start(world, h, plan):
-                    plan.pop("waiting_for_home", None)
-        check_funding(world, h)
-        if str(cal.get("weekday", "")).lower() == "monday":
-            _business_week(world, h)
-            if not active(h) and rng.random() < IDEA_CHANCE_PER_WEEK:
-                _seed_idea(world, h, rng)
+        day(h, world, rng)
 
 
 def _business_week(world, h):
@@ -708,7 +713,8 @@ def prompt_lines(c, world):
     return [f"Household plans: {'; '.join(items)}."] if items else []
 
 
-_scheduler.register_daily(OWNER, daily, at=6 * 60)
+from core import spread as _spread                         # everyone at a time of their own
+_scheduler.register_daily(OWNER, _spread.daily(OWNER, day, who=_spread.households), at=0)
 
 
 def update_plan(c, world, text):

@@ -109,7 +109,8 @@ def _make_room_for_belief(observer, new_belief_id, world):
 
     by_tick = {e["belief"]: e.get("acquired_tick", 0)
                for e in observer.get("absorbed_beliefs", []) if not e.get("removed")}
-    victim = min(all_beliefs, key=lambda b: by_tick.get(b, 0))
+    from systems.conviction import of                     # the one they are least sure of; of those, the oldest
+    victim = min(all_beliefs, key=lambda b: (of(observer, b, world), by_tick.get(b, 0)))
 
     all_beliefs.remove(victim)
     observer.setdefault("absorbed_beliefs", []).append({
@@ -431,69 +432,10 @@ def record_positive_belief_exposure(observer, source, belief, world, strength_ga
     entry["exposure_count"] += 1
     entry["last_tick"]      = world.get("tick", 0)
 
-    if (not entry.get("belief_converted")
-            and entry["strength"] >= TRAIT_CONVERSION_THRESHOLD
-            and entry["exposure_count"] >= MIN_REINFORCEMENTS):
-        _promote_absorbed_belief(observer, entry, world)
+    from systems.conviction import move, rules             # a candidate first; theirs once they are sure enough of it
+    move(observer, world, belief, rules(world)["from_others"] * strength_gain, f"time spent with {source.get('name') or 'someone who believes it'}", source["id"])
 
     return entry
-
-
-def _finalize_belief_promotion(observer, entry, world):
-    """Belief-side mirror of _finalize_trait_promotion() -- the actual
-    cap/budget-gated promotion mechanics, factored out so
-    _select_ready_candidate() can finalize a WINNING candidate directly
-    when it isn't the entry that triggered the check."""
-    belief = entry["belief"]
-    if belief in observer.get("held_beliefs", []):
-        entry["belief_converted"] = True
-        return
-
-    from systems.trait_conflicts import belief_ok           # a belief that clashes with who they are doesn't take
-    if not belief_ok(observer, belief, (world or {}).get("definitions") or {}):
-        entry["belief_converted"] = True
-        return
-
-    if not _make_room_for_belief(observer, belief, world):
-        return
-
-    from systems.trait_budget import try_consume_learn_slot
-    if not try_consume_learn_slot(observer):
-        return
-
-    held = observer.setdefault("held_beliefs", [])
-    if belief not in held:
-        held.append(belief)
-        observer.setdefault("absorbed_beliefs", []).append({
-            "belief":            belief,
-            "source":            "peer_influence",
-            "source_person_id":  entry["source_person_id"],
-            "acquired_tick":     world.get("tick", 0),
-            "exposure_count":    entry["exposure_count"],
-        })
-        # A changed belief set means this character's principles/mentality/
-        # opinions are stale -- flag for systems/mentality.py's sweep to
-        # recompile them against the new held_beliefs.
-        observer["_mentality_pending"] = True
-    entry["belief_converted"] = True
-
-
-def _promote_absorbed_belief(observer, entry, world):
-    """Promote an accumulated belief_influence_profile entry to a
-    permanent held belief -- mirrors _promote_absorbed_trait()'s shape,
-    sharing the same cap-eviction pool (_make_room_for_belief) and annual
-    trait+belief budget as trait promotion."""
-    belief = entry["belief"]
-    if belief in observer.get("held_beliefs", []):
-        entry["belief_converted"] = True
-        return
-
-    belief_templates = world.get("definitions", {}).get("belief_templates", {})
-    if not _select_ready_candidate(observer, world, entry, "belief_influence_profile", "belief",
-                                    "belief_converted", belief_templates, _finalize_belief_promotion):
-        return
-
-    _finalize_belief_promotion(observer, entry, world)
 
 
 # Real elapsed hours between this character's own adoption-eval passes --
@@ -604,6 +546,8 @@ def resolve_cognitive_adoption(world, defs, characters):
                 # beliefs I already hold is more likely to stick, since it
                 # fits my existing worldview rather than contradicting it.
                 coherence_mult = 1.0 + 0.3 * len(my_belief_tags & set(tmpl.get("tags", [])))
+                from systems.conviction import fundamentalist
+                source_amp_here = source_amp * (2.0 if fundamentalist(other, belief_id, world) else 1.0)
                 gain = (weighted_exposure * (chance / 100.0) * belief_sim_mult
-                        * intensity_mult * coherence_mult * STRENGTH_GAIN_POSITIVE * source_amp)
+                        * intensity_mult * coherence_mult * STRENGTH_GAIN_POSITIVE * source_amp_here)
                 record_positive_belief_exposure(c, other, belief_id, world, strength_gain=gain)

@@ -245,12 +245,17 @@ def _recent_shame(st, tick):
     return [s for s in st.get("shamed") or [] if tick - s.get("tick", 0) <= SHAME_WINDOW_TICKS]
 
 
-def tick_all(world, entry=None):
+def _crisis_timer(world, entry):
     if entry and str(entry.get("key", "")).startswith("crisis:"):      # nobody came
         c = (world.get("characters") or {}).get(entry["key"].split(":", 1)[1])
         if c:
             _crisis_step(world, c)
-        return
+
+
+def tick_all(world, entry=None):
+    """Everyone at once (tests); the clock gives each a time of their own (core/spread.py)."""
+    if entry and str(entry.get("key", "")).startswith("crisis:"):
+        return _crisis_timer(world, entry)
     for c in (world.get("characters") or {}).values():
         try:
             refresh(world, c)
@@ -503,5 +508,6 @@ def _remember(c, world, text, importance):
 from core import scheduler as _scheduler        # noqa: E402
 from core.event_bus import subscribe as _subscribe   # noqa: E402
 
-_scheduler.register_daily(OWNER, tick_all, at=4 * 3600)
+from core import spread as _spread                         # everyone at a time of their own
+_scheduler.register_daily(OWNER, _spread.daily(OWNER, lambda c, w: refresh(w, c), also=_crisis_timer), at=0)
 _subscribe("speech_spoken", on_speech)

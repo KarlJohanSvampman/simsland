@@ -32,7 +32,6 @@ SWEEP_S = 2 * 3600
 START_AT = 0.4                    # distress below this: no new habit
 START_RATE = 0.45                 # x how far past START_AT (0-1) x susceptibility, once a day: at the worst, ~22% for
                                   # an average person
-START_CHECK_AT = 20 * 3600
 USE_AT = 0.45                     # distress (or craving) at which carrying it becomes "I could use one"
 
 # key -> how it's got and used
@@ -296,4 +295,5 @@ def daily(world, entry=None):
 
 
 _scheduler.register_recurring(OWNER, sweep, SWEEP_S, offset=7)
-_scheduler.register_daily("coping_habit", daily, at=START_CHECK_AT)
+from core import spread as _spread                         # everyone at a time of their own
+_scheduler.register_daily("coping_habit", _spread.daily("coping_habit", lambda c, w: maybe_start(c, w)), at=0)

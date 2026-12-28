@@ -1,5 +1,6 @@
 import "./fetchShare.js";
 import { showPersona } from "./personaTab.js";
+import { renderBeliefs } from "./beliefsTab.js";
 import { showReview } from "./reviewTab.js";
 import * as THREE from "three";
 import { renderMovementTab, updateRouteOverlay } from "./movementLog.js";
@@ -5366,7 +5367,7 @@ function _clearInspector(){
   const panelIds = [
     "viewerSelection", "viewerRelationshipsTab", "viewerMindTab", "viewerWorriesTab", "viewerOffgridTab",
     "viewerMemoryTab", "viewerConversationsTab", "viewerLifeTab", "viewerPlansTab", "viewerWorkTab",
-    "viewerHabitsTab", "viewerSkillsTab", "viewerMovementTab", "viewerArgumentsTab", "viewerStandingTab",
+    "viewerHabitsTab", "viewerSkillsTab", "viewerMovementTab", "viewerArgumentsTab", "viewerStandingTab", "viewerBeliefsTab",
   ];
   for(const id of panelIds){
     const el = document.getElementById(id);
@@ -5723,26 +5724,7 @@ function renderCharacterInspector(id){
   const emergencies = Object.keys(hs.active_emergencies || {});
   if(emergencies.length) rows.push(`<span style="color:#f66">Emergency: ${emergencies.join(", ")}</span>`);
 
-  // Beliefs -- flavored by the character's cognition-core trait
-  // (Logical/Balanced/Self-Aware, see backend/systems/schema_defaults.py's
-  // COGNITION_CORE_TRAITS): each trait_templates/belief_templates entry
-  // carries 3 description flavors, one per cognition type.
-  const beliefTemplates = definitions.belief_templates || {};
-  const allTraits = [...(c.traits || []), ...(c.personality_traits || [])];
-  const cogInfo = _cognitionInfo(allTraits);
-  // (their traits, cognition included, are on the Persona tab)
-
-  const heldBeliefs = c.held_beliefs || [];
-  if(heldBeliefs.length){
-    const beliefLines = heldBeliefs.map(bid => {
-      const tmpl = beliefTemplates[bid];
-      const label = tmpl?.name || bid;
-      const desc = _templateDescription(tmpl, COGNITION_FLAVOR[cogInfo.key]);
-      return desc ? `${label} <span style="opacity:.65">— ${desc}</span>` : label;
-    });
-    rows.push(`Beliefs:<br>&nbsp;&nbsp;${beliefLines.join("<br>&nbsp;&nbsp;")}`);
-  }
-
+  // (their beliefs are on the Beliefs tab, their traits on the Persona tab)
   // Reputation (c.reputation -- the real, actively-read global/community/
   // notoriety dict; NOT c.status.reputation, a separate write-only field
   // law.py's arrest penalty decrements but nothing ever reads) / popularity
@@ -5775,6 +5757,11 @@ function renderCharacterInspector(id){
   renderEffectIconRow(c);
   renderBodyTab(c);
   renderRelationshipsTab(c);
+  // Beliefs (src/beliefsTab.js): described the way their cognition type would put it
+  const beliefFlavor = COGNITION_FLAVOR[_cognitionInfo([...(c.traits || []), ...(c.personality_traits || [])]).key];
+  renderBeliefs(document.getElementById("viewerBeliefsTab"), c, {
+    definitions, describe: (t) => _templateDescription(t, beliefFlavor), when: (t) => _dateTimeAt(t),
+  });
   renderMindTab(c);
   renderWorriesTab(c);
   renderOffgridTab(c);
@@ -8521,6 +8508,7 @@ const VIEWER_TAB_PANELS = {
   body:          "viewerBodyTab",
   relationships: "viewerRelationshipsTab",
   mind:          "viewerMindTab",
+  beliefs:       "viewerBeliefsTab",
   worries:       "viewerWorriesTab",
   offgrid:       "viewerOffgridTab",
   memory:        "viewerMemoryTab",

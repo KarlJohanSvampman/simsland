@@ -194,6 +194,7 @@ def fits(rule, c, other, world, tags=()):
 
 def leanings(c, other, world, tags=(), allowed=None):
     """[{"belief", "name", "impressions": {id: -100..100}}] of what they believe that bears on this."""
+    from systems.conviction import weight                 # how firmly they believe it: from nothing to double
     out = {}
     for b, name, r in rules(c, world):
         try:
@@ -205,7 +206,7 @@ def leanings(c, other, world, tags=(), allowed=None):
         o = out.setdefault(b, {"belief": b, "name": name, "impressions": {}})
         for i, pct in r["impressions"].items():
             if _n(pct) and (allowed is None or i in allowed):
-                o["impressions"][i] = max(-100, min(100, o["impressions"].get(i, 0) + _n(pct)))
+                o["impressions"][i] = max(-100, min(100, o["impressions"].get(i, 0) + _n(pct) * weight(c, b, world)))
     return [o for o in out.values() if o["impressions"]]
 
 

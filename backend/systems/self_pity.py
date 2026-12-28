@@ -28,10 +28,10 @@ import math
 import random
 
 from core import scheduler as _scheduler
+from core import spread as _spread                         # everyone at a time of their own
 from core.event_bus import subscribe
 
 OWNER = "self_pity"
-AT = 18 * 3600                  # once a day, when people are home
 DAY = 86400
 LOW, HIGH, DEEP = 35, 55, 75
 MAX = 100
@@ -331,16 +331,18 @@ def on_returned(data, world):
 
 # ── once a day (the level itself is kept up with the state of mind, systems/states.py) ───────────────────────────────
 
+def day(c, world, rng=random):
+    if (c.get("age") or 0) < 5:
+        return
+    live(c, world)
+    _maybe_seek(c, world, rng)
+    _seen_by(c, world, rng)
+
+
 def daily(world, entry=None, rng=random):
-    for c in list((world.get("characters") or {}).values()):
-        if c.get("alive") is False or c.get("is_workplace_npc") or (c.get("age") or 0) < 5:
-            continue
-        try:
-            live(c, world)
-            _maybe_seek(c, world, rng)
-            _seen_by(c, world, rng)
-        except Exception as exc:                          # noqa: BLE001
-            print(f"[self_pity] {c.get('id')}: {exc!r}")
+    """Everyone at once (tests); the clock gives each a time of their own (core/spread.py)."""
+    for c in _spread.people(world).values():
+        day(c, world, rng)
 
 
 def view(c, world=None):
@@ -355,4 +357,4 @@ def view(c, world=None):
             "therapist": next((a["tick"] for a in c.get("appointments") or [] if a.get("business") == "therapist" and not a.get("fulfilled")), None)}
 
 subscribe("character.returned", on_returned)
-_scheduler.register_daily(OWNER, daily, at=AT)
+_scheduler.register_daily(OWNER, _spread.daily(OWNER, day), at=0)

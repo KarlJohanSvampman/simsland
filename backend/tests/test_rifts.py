@@ -152,6 +152,8 @@ check("Kathleen tries to make it right: he holds off another day", rk["notice"][
 kathleen_tries()
 check("... once a day, not per sentence", rk["notice"]["leave_tick"] == leave_at + rifts.DAY)
 from social import confrontations as XX
+
+rifts._first_try, rifts._next_try = lambda: rifts.FIRST_TRY_TICKS, lambda _w: rifts.DAY   # (a random time of day, live)
 for conf in XX.active(w):
     XX.end(w, conf, "unresolved")
 event_bus.flush(w)
