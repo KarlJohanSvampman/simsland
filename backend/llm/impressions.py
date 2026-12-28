@@ -23,6 +23,8 @@ def prompt(p):
     aimed = {"conversation": f"They talked with each other. Judge the whole conversation, and how {them['name']} was towards {me['name']} in it.",
              "about_me": f"{me['name']} overheard this, and it was about {me['name']}.",
              "witnessed": f"{me['name']} only saw or overheard this; it wasn't aimed at them."}[p["how"]]
+    leans = ("\nWhat " + me["name"] + " believes colours how they see this, fair or not (it is their view, not a fact). It makes these likelier or "
+             "less likely:\n" + "\n".join(f"- {x}" for x in p["leans"]) + "\n") if p.get("leans") else ""
     return f"""
 {me['name']} ({me['about']}) {p['verb']}.
 Right now {me['name']} is {me['mood']}.
@@ -34,7 +36,7 @@ What happened:
 {p['what']}
 
 {aimed}
-
+{leans}
 What impression does {them['name']}'s behaviour leave on {me['name']}? Think of what it says about {them['name']} as a person, how
 they treat others, and whether it fits a pattern.
 

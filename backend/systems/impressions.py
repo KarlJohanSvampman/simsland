@@ -13,6 +13,7 @@ conversation), and the result being that the AI must choose one or more impressi
                                                 ones only life events give
     definitions.json event_templates[event]     {"impressions": {id: percent}}: what happens to them with nobody to judge (a promotion, a
                                                 death), and the tags of their memories -- no AI needed (systems/meters.py)
+    definitions.json belief_templates[b]["impressions"]    what a belief makes likelier, about whom and in what (systems/belief_bias.py)
     definitions.json activity_templates[a]["noteworthy"]   false: seeing someone do it is nothing to have an impression of
 
     c["impressions"][other id] = {"log": [{"tick", "how", "ids", "why", "of"}], "expects": what they expect of them from here on}
@@ -21,10 +22,9 @@ conversation), and the result being that the AI must choose one or more impressi
 
   talked       a conversation is over: each of them judges the whole of it, and so does whoever overheard enough of it
   saw          someone doing something (brain/perception.py): once a day per person and activity, a few at a time
-  evaluate     the question to the AI (llm/impressions.py), from what they know, who they are and how they feel
+  evaluate     the question to the AI (llm/impressions.py), from what they know, who they are, how they feel and what they believe
+  apply        what they were left with: on the meters, in the log about that person, and with the memory of it
 """
-
-from core.event_bus import subscribe
 
 HOUR = 3600
 DAY = 24 * HOUR
@@ -99,8 +99,10 @@ def says(c, other, world):
 def _relation(me, them):
     rel = (me.get("relationships") or {}).get(them["id"]) or {}
     labels = [str(x).replace("_", " ") for x in rel.get("labels") or []][:3]
-    if rel.get("kinship"):
-        labels.insert(0, str(rel["kinship"]).replace("_", " "))
+    from systems.belief_bias import kin_of
+    kin = kin_of(me, them)
+    if kin:
+        labels.insert(0, str(kin).replace("_", " "))
     if them["id"] in (me.get("partner_id"), me.get("spouse_id")) and "partner" not in labels:
         labels.insert(0, "partner")
     f = _n(rel.get("friendship"))
@@ -131,13 +133,13 @@ def _known(world, me, them):
 
 # ── asking ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def evaluate(c, other, world, how, what, of_=None, conv_id=None):
+def evaluate(c, other, world, how, what, of_=None, conv_id=None, tags=()):
     """Ask the AI what impression `what` (plain text: a conversation, or what was seen and overheard) leaves on c about `other`.
     how: "conversation" | "about_me" | "witnessed". The answer comes later (service)."""
     if not _able(c) or not other or other is c or not str(what or "").strip():
         return None
     ask = {"id": f"{c['id']}:{other['id']}:{world.get('tick', 0)}:{how}", "other": other["id"], "how": how, "what": str(what)[:3500],
-           "of": str(of_ or how)[:80], "tick": world.get("tick", 0), "tries": 0,
+           "of": str(of_ or how)[:80], "tick": world.get("tick", 0), "tries": 0, "tags": [str(t)[:40] for t in dict.fromkeys(tags or ()) if t][:24],
            **({"conv": conv_id} if conv_id else {})}
     q = c.setdefault("_judging", [])
     if conv_id:                                           # carried on after it had ended: the longer one counts
@@ -153,11 +155,13 @@ def evaluate(c, other, world, how, what, of_=None, conv_id=None):
 
 def question(c, other, world, ask):
     from systems.states import now
-    mood = (c.get("mood") or {}).get("name") or "Neutral"
+    from systems.belief_bias import leanings, lines
+    mood, can = (c.get("mood") or {}).get("name") or "Neutral", choices(world, c, other)
     traits = ", ".join(sorted(t.replace("_", " ") for t in now(c)))[:300] or "nothing special"
     return {"me": {"name": _first(c), "about": f"{_about(c)}; {traits}", "mood": f"in this state of mind: {mood.lower()}"},
             "them": {"name": _first(other), "about": _about(other)}, "known": _known(world, c, other), "how": ask["how"],
-            "verb": VERBS[ask["how"]].format(o=_first(other)), "what": ask["what"], "choices": choices(world, c, other)}
+            "verb": VERBS[ask["how"]].format(o=_first(other)), "what": ask["what"], "choices": can,
+            "leans": lines(leanings(c, other, world, ask.get("tags"), can))}
 
 
 def service(world):
@@ -196,20 +200,80 @@ def apply(c, other, world, got, ask):
     ids = [i for i in got.get("impressions") or [] if i in allowed]
     if not ids:
         return []
+    from systems.belief_bias import leanings
+    beliefs = [o["name"] for o in leanings(c, other, world, ask.get("tags"), allowed) if any(o["impressions"].get(i, 0) > 0 for i in ids)]
     r = of(c, other["id"])
-    r["log"] = (r["log"] + [{"tick": ask["tick"], "how": ask["how"], "ids": ids, "why": got.get("why"), "of": ask["of"]}])[-LOG_KEPT:]
+    r["log"] = (r["log"] + [{"tick": ask["tick"], "how": ask["how"], "ids": ids, "why": got.get("why"), "of": ask["of"],
+                          **({"beliefs": beliefs} if beliefs else {})}])[-LOG_KEPT:]
     if got.get("pattern"):
         r["expects"] = got["pattern"]
     from systems.meters import impressed
     impressed(c, world, ids, f"{_first(other)}: {got.get('why') or ask['of']}", witnessed=ask["how"] == "witnessed")
+    _with_the_memory(c, other, world, ids, got.get("why"), ask, beliefs)
     return ids
+
+
+def _with_the_memory(c, other, world, ids, why, ask, beliefs):
+    """Kept with the memory of what it was about: the one of that conversation, else one of its own."""
+    t = templates(world)
+    names = " and ".join(str((t.get(i) or {}).get("name") or i).lower() for i in ids)
+    said = f"{_first(other)} came across as {names}" + (f": {str(why).strip()}" if why else ".")
+    rec = {"about": other["id"], "ids": ids, "why": why, **({"beliefs": beliefs} if beliefs else {})}
+    m = next((m for m in reversed(c.get("memories") or []) if ask.get("conv") and m.get("conv_id") == ask["conv"]), None)
+    if m is not None:
+        old = m.get("impression_text")
+        base = str(m.get("base_text") or m.get("text") or "")
+        if old:
+            base = base.replace(" " + old, "")
+        m["impressions"] = [x for x in m.get("impressions") or [] if x["about"] != other["id"]] + [rec]
+        if ids != ["ordinary"]:
+            from systems.dialogue_memory import render
+            m["impression_text"] = said
+            render(m, base=f"{base} {said}")
+            m["importance"] = max(_n(m.get("importance")), 0.4)
+    elif ids != ["ordinary"]:
+        from brain.memory import store_memory
+        seen = ask["what"].splitlines()[-1].lstrip("- ") if ask["how"] == "witnessed" and not ask["of"].startswith("overheard") else ask["of"]
+        if seen.startswith(_first(c) + " "):
+            seen = seen[len(_first(c)) + 1:]
+        store_memory(c, f"I {seen[:160].rstrip('.')}. {said}", importance=0.35, tags=["impression"], people=[other["id"]],
+                     tick=world.get("tick", 0), source="internal", impressions=[rec])
 
 
 # ── conversations ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def talked(world, conv, lines, participants):
-    """A conversation is over (systems/conversation_archive.py): the whole of it, judged by each who was in it. With more than two,
-    of whoever else spoke most."""
+def take_overheard(world, conv_id, participants):
+    """A conversation is over: what others caught of it, {character id: what}."""
+    out = {}
+    for c in (world.get("characters") or {}).values():
+        box = c.get("_overheard")
+        if box:
+            got = box.pop(conv_id, None)
+            if got and c.get("id") not in participants:
+                out[c["id"]] = got
+            if not box:
+                del c["_overheard"]
+    return out
+
+
+def give_back(world, conv_id, overheard):
+    """It wasn't over after all."""
+    for cid, got in (overheard or {}).items():
+        c = (world.get("characters") or {}).get(cid)
+        if c:
+            c.setdefault("_overheard", {}).setdefault(conv_id, got)
+
+
+def tags_of(entry, tags):
+    """What a conversation was about and how it went, as the reader has it: what beliefs go by."""
+    t = tags or {}
+    return [*(t.get("tags") or []), *(t.get("interaction_tags") or []), t.get("opening"), t.get("tone"), t.get("subject"),
+            entry.get("topic") if isinstance(entry.get("topic"), str) else None]
+
+
+def talked(world, conv, lines, participants, tags=(), overheard=None):
+    """A conversation has been read (systems/conversation_archive.py): the whole of it, judged by each who was in it. With more
+    than two, of whoever else spoke most. tags: what it was about."""
     chars = world.get("characters") or {}
     if len({l.get("speaker") for l in lines}) < 2:
         return
@@ -221,13 +285,10 @@ def talked(world, conv, lines, participants):
                 n[l["speaker"]] = n.get(l["speaker"], 0) + 1
         if n and pid in chars:
             who = max(n, key=n.get)
-            evaluate(chars[pid], chars[who], world, "conversation", text, f"talking with {_first(chars[who])}", conv.get("id"))
-    for c in chars.values():
-        got = (c.get("_overheard") or {}).pop(conv.get("id"), None)
-        if got and c.get("id") not in participants:
-            _judge_overheard(c, world, got, participants)
-        if "_overheard" in c and not c["_overheard"]:
-            del c["_overheard"]
+            evaluate(chars[pid], chars[who], world, "conversation", text, f"talking with {_first(chars[who])}", conv.get("id"), tags)
+    for cid, got in (overheard or {}).items():
+        if cid in chars:
+            _judge_overheard(chars[cid], world, got, participants, tags)
 
 
 def heard(c, world, speaker, speech, clarity):
@@ -256,7 +317,7 @@ def heard(c, world, speaker, speech, clarity):
         _notice(c, world, speaker, "heard", f'heard {_first(speaker)} say: "{line[:240]}"', line)
 
 
-def _judge_overheard(c, world, got, participants):
+def _judge_overheard(c, world, got, participants, tags=()):
     lines, me = got["lines"], _first(c).lower()
     if len(lines) < OVERHEARD_LINES or not _room_today(c, world):
         return
@@ -269,7 +330,7 @@ def _judge_overheard(c, world, got, participants):
     rest = " and ".join(_first(chars.get(p)) for p in participants if p != pid) or "someone"
     evaluate(c, chars[pid], world, "about_me" if about_me else "witnessed",
              f"{_first(chars[pid])} talking with {rest} (parts of it):\n" + "\n".join(f"{n}: {t}" for _, n, t in lines),
-             f"overheard {_first(chars[pid])} and {rest}")
+             f"overheard {_first(chars[pid])} and {rest}", tags=tags)
 
 
 # ── what they see others do ───────────────────────────────────────────────────────────────────────────────────────────
@@ -282,7 +343,11 @@ def saw(c, world, other):
         return
     from systems.meters import activity
     spec = activity(what, world, act)
-    if not spec or spec.get("noteworthy", True) is False or spec.get("category") in ("sexual", "private"):
+    if not spec or spec.get("category") in ("sexual", "private"):
+        return
+    from systems.belief_bias import matters
+    tags = [what, act.get("hobby"), spec.get("category"), *(spec.get("tags") or [])]
+    if spec.get("noteworthy", True) is False and not matters(c, other, world, tags):
         return
     now, seen = world.get("tick", 0), c.setdefault("_judged_seen", {})
     key = f"{other['id']}|{act.get('hobby') or what}"
@@ -294,16 +359,16 @@ def saw(c, world, other):
     label = str(act.get("label") or spec.get("name") or what).replace("_", " ").lower()
     with_ = [(world.get("characters") or {}).get(p) for p in act.get("participants") or [] if p != other["id"]]
     together = " with " + " and ".join(_first(p) for p in with_ if p) if any(with_) else ""
-    _notice(c, world, other, "saw", f"saw {_first(other)}: {label}{together}")
+    _notice(c, world, other, "saw", f"saw {_first(other)}: {label}{together}", tags=tags)
 
 
-def _notice(c, world, other, how, text, line=None):
+def _notice(c, world, other, how, text, line=None, tags=()):
     now, box = world.get("tick", 0), c.setdefault("_to_judge", {})
     q = box.setdefault(other["id"], [])
     if any(x["text"] == text for x in q):
         return
     me = _first(c).lower()
-    q.append({"tick": now, "how": how, "text": text, **({"me": True} if line and me in line.lower().split() else {})})
+    q.append({"tick": now, "how": how, "text": text, "tags": [t for t in tags if t], **({"me": True} if line and me in line.lower().split() else {})})
     del q[:-12]
     if len(q) >= TOGETHER:
         _think(c, world, other["id"])
@@ -324,7 +389,7 @@ def _think(c, world, other_id):
     other = (world.get("characters") or {}).get(other_id)
     if q and other and _room_today(c, world):
         evaluate(c, other, world, "about_me" if any(x.get("me") for x in q) else "witnessed", "\n".join(f"- {_first(c)} {x['text']}" for x in q),
-                 q[-1]["text"])
+                 q[-1]["text"], tags=[t for x in q for t in x.get("tags") or []])
 
 
 def think_over(c, world):
@@ -345,17 +410,6 @@ def view(c, world):
         if r.get("log") and oid in chars:
             out.append({"id": oid, "name": chars[oid].get("name"), "expects": r.get("expects"),
                         "often": [{"name": (t.get(i) or {}).get("name", i), "times": k} for i, k in pattern(c, oid, world)],
-                        "log": [{"tick": e["tick"], "of": e["of"], "why": e.get("why"), "how": e["how"],
+                        "log": [{"tick": e["tick"], "of": e["of"], "why": e.get("why"), "how": e["how"], "beliefs": e.get("beliefs") or [],
                                  "names": [(t.get(i) or {}).get("name", i) for i in e["ids"]]} for e in reversed(r["log"][-6:])]})
     return sorted(out, key=lambda x: -x["log"][0]["tick"])
-
-
-def _on_gone(d, world):
-    """A conversation that ended without being archived: what was overheard of it is dropped."""
-    cid = (d or {}).get("conv_id")
-    if cid and cid not in (world.get("conversations") or {}):
-        for c in (world.get("characters") or {}).values():
-            (c.get("_overheard") or {}).pop(cid, None)
-
-
-subscribe("conversation.ended", _on_gone)

@@ -30,7 +30,7 @@ def _pass(c, w, hours, step=0.25):
 def test_an_event_moves_every_meter_it_lists_and_again_soon_counts_half(wc):
     w, c, _ = wc
     M.happened(c, w, "fired")
-    assert _lv(c, w, "embarrassment") == 25 and _lv(c, w, "anger") == pytest.approx(15, abs=.1) and _lv(c, w, "joy") == 0
+    assert _lv(c, w, "embarrassment") == 25 and _lv(c, w, "anger") == pytest.approx(15, abs=.1) and _lv(c, w, "joy") == 1
     M.happened(c, w, "fired")                                      # the same thing told twice
     assert _lv(c, w, "embarrassment") == 25
     w["tick"] += 600
@@ -73,7 +73,7 @@ def test_stress_added_anywhere_counts_by_their_traits(wc):
 
 def test_a_new_meter_and_event_from_the_definitions_just_work(wc):
     w, c, _ = wc
-    w["definitions"].update(meter_templates={**DEFS["meter_templates"], "pride": {"name": "Pride", "decay_per_hour": 1}},
+    w["definitions"].update(meter_templates={**DEFS["meter_templates"], "pride": {"name": "Pride", "decay_points": 1}},
                             impression_templates={**DEFS["impression_templates"], "proud_of": {"meters": {"pride": 60, "boredom": -10}}},
                             event_templates={**DEFS["event_templates"], "cooked_dinner": {"impressions": {"proud_of": 50}}},
                             state_templates={"proud": {"name": "Proud", "severity": 5, "from": {"pride": 100}, "enter": 25, "leave": 15, "dynamic_traits": []},
@@ -104,7 +104,7 @@ def test_time_alone_and_time_idle(wc):
     M.refresh(c, w)
     lonely = _lv(c, w, "loneliness")
     _pass(c, w, 8)
-    assert _lv(c, w, "loneliness") == lonely and _lv(c, w, "boredom") == 0
+    assert _lv(c, w, "loneliness") == lonely and _lv(c, w, "boredom") == 1
 
 
 def test_only_a_real_talk_with_someone_close_helps_loneliness(wc):
@@ -205,9 +205,29 @@ def test_a_meter_loses_its_points_every_hour(wc):
     w["tick"] += 3 * H
     assert _lv(c, w, "joy") == 45 and M.of(c, "loneliness", w)["level"] == 60
     w["definitions"]["meter_templates"] = copy.deepcopy(DEFS["meter_templates"])
-    w["definitions"]["meter_templates"]["joy"]["decay_per_hour"] = 20
-    w["tick"] += 2 * H
-    assert _lv(c, w, "joy") == 5
+    w["definitions"]["meter_templates"]["joy"].update(decay_points=20, decay_every_hours=6)
+    w["tick"] += 2 * H - w["tick"] % (6 * H) % H
+    joy, left = _lv(c, w, "joy"), 6 * H - w["tick"] % (6 * H)
+    w["tick"] += left - 1                                        # six hours come round by the clock, not before
+    assert _lv(c, w, "joy") == joy
+    w["tick"] += 1
+    assert _lv(c, w, "joy") == joy - 20
+
+
+def test_each_meter_loses_its_points_as_often_as_it_does(wc):
+    w, c, _ = wc
+    w["definitions"]["meter_templates"] = {**DEFS["meter_templates"], **{f"m{h}": {"name": "M", "decay_points": 2, "decay_every_hours": h} for h in (1, 3, 6, 24)}}
+    for h in (1, 3, 6, 24):
+        M.add(c, w, f"m{h}", 90)
+    _pass(c, w, 24)
+    assert [_lv(c, w, f"m{h}") for h in (1, 3, 6, 24)] == [42, 74, 82, 88]
+    from systems.body import sync_stress_decay
+    c["stress"], c["_stress_decay_tick"] = 60, w["tick"]
+    w["definitions"]["meter_templates"]["stress"] = {"decay_points": 10, "decay_every_hours": 3}
+    for _ in range(6 * 60):
+        w["tick"] += 60
+        sync_stress_decay(c, w["tick"], w)
+    assert c["stress"] == 40
 
 
 def test_an_unmet_need_wears_on_them_and_counts_until_it_is_met(wc):
@@ -223,6 +243,7 @@ def test_an_unmet_need_wears_on_them_and_counts_until_it_is_met(wc):
     M.pass_time(c, w)
     c["activity"] = {"type": "wash_dishes"}                       # 4 an hour for being busy, 1.5 for the need, x 1.3
     M.pass_time(c, w)
+    M.add(c, w, "boredom", 10)
     b = _lv(c, w, "boredom")
     w["tick"] += H
     M.pass_time(c, w)

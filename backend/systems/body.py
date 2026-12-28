@@ -504,24 +504,26 @@ def _apply_sleep_debt_effects(c):
 # body meter effectively already has (hunger/fatigue/etc. all move both
 # ways); stress was the one exception.
 def _stress_decay_step():
-    """Per STRESS_DECAY_EVERY_TICKS: definitions.json meter_templates.stress.decay_per_hour (24: 100 -> 0 in about 4 h)."""
+    """Per STRESS_DECAY_EVERY_TICKS, on average (decay_stress; the live path is sync_stress_decay)."""
     from systems.meters import decay
-    return decay("stress") * STRESS_DECAY_EVERY_TICKS / 3600
+    points, hours = decay("stress")
+    return points / hours * STRESS_DECAY_EVERY_TICKS / 3600
 
 
 STRESS_DECAY_EVERY_TICKS = 30
 
 
-def sync_stress_decay(c, tick):
-    """Passive stress recovery as a lazy value (step 5a): _stress_decay_step() for every 30-tick period since
-    the last sync (the grid the 'health' sweep ran on), applied at once in the character's own update."""
+def sync_stress_decay(c, tick, world=None):
+    """Passive stress recovery as a lazy value (step 5a): what the stress meter loses, as often as it does
+    (definitions.json meter_templates.stress), applied in the character's own update."""
     last = c.get("_stress_decay_tick")
     c["_stress_decay_tick"] = tick
     if last is None:
         return
-    n = tick // STRESS_DECAY_EVERY_TICKS - last // STRESS_DECAY_EVERY_TICKS
-    if n > 0 and c.get("stress", 0) > 0:
-        c["stress"] = max(0, c["stress"] - _stress_decay_step() * n)
+    from systems.meters import lost
+    gone = lost("stress", world, last, tick)
+    if gone > 0 and c.get("stress", 0) > 0:
+        c["stress"] = max(0, c["stress"] - gone)
 
 
 def decay_stress(c, world=None):

@@ -37,7 +37,6 @@ import random
 
 # ── Constants ─────────────────────────────────────────────────────────────
 OUTBURST_THRESHOLD    = 0.75    # base boilover point
-ANGER_DECAY_PER_TICK  = 0.00008 # what it is without definitions.json (meter_templates.anger.decay_per_hour)
 HOT_TEMPERED_COOLS    = 2.5     # spikes fast, cools faster
 OUTBURST_COOLDOWN     = 60 * 60 * 6   # 6 game hours between outbursts (ticks)
 SELF_CONTROL_BASE     = 0.50
@@ -87,24 +86,19 @@ def init_impulse_state(c):
 
 
 def sync_anger(c, world):
-    """Anger pressure cools as a lazy value of sim time (core/lazy.py): at the old per-tick rate, only while it is at
-    least 0.05 (it stops just under that, as the per-tick decay did), and not while they are away (off-grid)."""
+    """Anger pressure cools as a lazy value of sim time (core/lazy.py): what the anger meter loses, as often as it does
+    (definitions.json meter_templates.anger); not while they are away (off-grid)."""
     from core.lazy import elapsed_ticks
     imp = c.get("impulse_state")
     if not imp:
         return
     ticks = elapsed_ticks(imp, "anger", world)
-    if not ticks or c.get("is_offscreen") or c.get("off_grid"):
-        return
     p = imp.get("anger_pressure", 0.0)
-    if p < 0.05:
+    if not ticks or c.get("is_offscreen") or c.get("off_grid") or p <= 0:
         return
-    traits = set(c.get("traits", []) + c.get("personality_traits", []))
-    from systems.meters import decay as per_hour
-    decay = (per_hour("anger", world) / 360000 or 1e-9) * (HOT_TEMPERED_COOLS if "hot_tempered" in traits else 1)
-    # the per-tick loop stepped while p >= 0.05: the first step that takes it under (an epsilon for float division)
-    steps = min(int(ticks), int((p - 0.05) / decay + 1e-9) + 1)
-    imp["anger_pressure"] = round(max(0.0, p - steps * decay), 5)
+    from systems.meters import lost
+    now, hot = world.get("tick", 0), "hot_tempered" in (c.get("traits") or []) + (c.get("personality_traits") or [])
+    imp["anger_pressure"] = round(max(0.0, p - lost("anger", world, now - ticks, now) / 100 * (HOT_TEMPERED_COOLS if hot else 1)), 5)
 
 
 def _by_traits(c, world):

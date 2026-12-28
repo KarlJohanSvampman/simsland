@@ -19098,7 +19098,10 @@
         "stress": -2,
         "self_pity": -2
       },
-      "noteworthy": true
+      "noteworthy": true,
+      "tags": [
+        "television"
+      ]
     },
     "use_computer": {
       "name": "Use Computer",
@@ -24354,7 +24357,8 @@
       "category": "private",
       "steps": [],
       "meters": {
-        "stress": -6
+        "stress": -6,
+        "libido": -95
       },
       "noteworthy": false
     },
@@ -24363,7 +24367,8 @@
       "category": "private",
       "steps": [],
       "meters": {
-        "stress": -6
+        "stress": -6,
+        "libido": -95
       },
       "noteworthy": false
     },
@@ -24372,7 +24377,8 @@
       "category": "private",
       "steps": [],
       "meters": {
-        "stress": -6
+        "stress": -6,
+        "libido": -95
       },
       "noteworthy": false
     },
@@ -24381,7 +24387,8 @@
       "category": "private",
       "steps": [],
       "meters": {
-        "stress": -6
+        "stress": -6,
+        "libido": -95
       },
       "noteworthy": false
     },
@@ -24390,7 +24397,8 @@
       "category": "private",
       "steps": [],
       "meters": {
-        "stress": -6
+        "stress": -6,
+        "libido": -95
       },
       "noteworthy": false
     },
@@ -24399,7 +24407,8 @@
       "category": "private",
       "steps": [],
       "meters": {
-        "stress": -6
+        "stress": -6,
+        "libido": -95
       },
       "noteworthy": false
     },
@@ -30966,55 +30975,76 @@
       "name": "Stress",
       "good": false,
       "description": "Pressure, from everything that gets to them.",
-      "decay_per_hour": 24
+      "decay_points": 24,
+      "decay_every_hours": 1
     },
     "tiredness": {
       "name": "Tiredness",
       "good": false,
       "description": "Fatigue and lost sleep, whichever is worse. Sleep brings it down.",
-      "decay_per_hour": 0
+      "decay_points": 0,
+      "decay_every_hours": 1
     },
     "self_pity": {
       "name": "Self-pity",
       "good": false,
       "description": "How sorry they feel for themselves. Fades slower for those prone to it.",
-      "decay_per_hour": 1
+      "decay_points": 3,
+      "decay_every_hours": 3
     },
     "anger": {
       "name": "Anger",
       "good": false,
       "description": "Being wronged, pestered, worn out. Cools over a couple of hours; past boiling point they lash out. (Twice and a half as fast for the hot-tempered.)",
-      "decay_per_hour": 28.8
+      "decay_points": 29,
+      "decay_every_hours": 1
     },
     "joy": {
       "name": "Joy",
       "good": true,
       "description": "Good things that happened.",
-      "decay_per_hour": 5
+      "decay_points": 5,
+      "decay_every_hours": 1
     },
     "embarrassment": {
       "name": "Embarrassment",
       "good": false,
       "description": "Made a fool of, or seen when they shouldn't be.",
-      "decay_per_hour": 20
+      "decay_points": 20,
+      "decay_every_hours": 1
     },
     "grief": {
       "name": "Grief",
       "good": false,
       "description": "Having lost someone, by how close they were.",
-      "decay_per_hour": 0.2
+      "decay_points": 5,
+      "decay_every_hours": 24
     },
     "romance": {
       "name": "Romance",
       "good": true,
       "description": "Flirting, kisses, dates.",
-      "decay_per_hour": 10
+      "decay_points": 10,
+      "decay_every_hours": 1
+    },
+    "libido": {
+      "name": "Libido",
+      "good": false,
+      "grown_ups_only": true,
+      "description": "Sexual tension: builds by the hour, falls when it is released. Past 55 they want something done about it; every day it goes unmet adds more.",
+      "decay_points": 0,
+      "decay_every_hours": 24,
+      "per_hour": {
+        "awake": 2.3,
+        "asleep": 2.3
+      }
     },
     "loneliness": {
       "name": "Loneliness",
       "good": false,
       "description": "Time without a real talk with someone close.",
-      "decay_per_hour": 0,
+      "decay_points": 0,
+      "decay_every_hours": 1,
       "per_hour": {
         "awake": 3,
         "asleep": 0,
@@ -31025,7 +31055,8 @@
       "name": "Boredom",
       "good": false,
       "description": "Nothing to do, or the same thing for too long.",
-      "decay_per_hour": 0,
+      "decay_points": 0,
+      "decay_every_hours": 1,
       "per_hour": {
         "idle": 12,
         "busy": 4,
@@ -31244,7 +31275,8 @@
       "description": "romantic interest, and it is welcome",
       "meters": {
         "romance": 20,
-        "joy": 6
+        "joy": 6,
+        "libido": 6
       },
       "meters_witnessed": {},
       "adult": true
@@ -31254,10 +31286,12 @@
       "description": "sexually charged, and it is welcome",
       "meters": {
         "romance": 30,
-        "joy": 5
+        "joy": 5,
+        "libido": 20
       },
       "meters_witnessed": {
-        "romance": 5
+        "romance": 5,
+        "libido": 8
       },
       "adult": true
     },
@@ -31267,7 +31301,8 @@
       "meters": {
         "anger": 8,
         "stress": 8,
-        "embarrassment": 12
+        "embarrassment": 12,
+        "libido": -5
       },
       "meters_witnessed": {
         "anger": 4
@@ -32482,7 +32517,11 @@
   "trait_templates": {
     "dramatic": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 140, "joy": 125, "embarrassment": 125},
+      "meter_modifiers": {
+        "self_pity": 140,
+        "joy": 125,
+        "embarrassment": 125
+      },
       "name": "Dramatic",
       "polarity": "negative",
       "description": "Makes a big thing of small setbacks and wants others to see how hard it is.",
@@ -32507,7 +32546,10 @@
     },
     "self_ironic": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 60, "embarrassment": 60},
+      "meter_modifiers": {
+        "self_pity": 60,
+        "embarrassment": 60
+      },
       "name": "Self-ironic",
       "polarity": "positive",
       "description": "Laughs at their own misfortunes instead of dwelling on them.",
@@ -32658,7 +32700,9 @@
     },
     "compassionate": {
       "kind": "permanent",
-      "meter_modifiers": {"grief": 130},
+      "meter_modifiers": {
+        "grief": 130
+      },
       "name": "Compassionate",
       "polarity": "positive",
       "description": "Deeply affected by others' suffering; quick to offer help.",
@@ -32731,7 +32775,10 @@
     },
     "patient": {
       "kind": "permanent",
-      "meter_modifiers": {"anger": 70, "boredom": 70},
+      "meter_modifiers": {
+        "anger": 70,
+        "boredom": 70
+      },
       "name": "Patient",
       "polarity": "positive",
       "description": "Tolerates delays and frustration without becoming agitated.",
@@ -32787,7 +32834,9 @@
     },
     "curious": {
       "kind": "permanent",
-      "meter_modifiers": {"boredom": 125},
+      "meter_modifiers": {
+        "boredom": 125
+      },
       "name": "Curious",
       "polarity": "positive",
       "description": "Driven to explore and learn; asks questions and investigates.",
@@ -32822,7 +32871,9 @@
     },
     "creative": {
       "kind": "permanent",
-      "meter_modifiers": {"boredom": 80},
+      "meter_modifiers": {
+        "boredom": 80
+      },
       "name": "Creative",
       "polarity": "positive",
       "description": "Generates novel ideas and finds unconventional solutions.",
@@ -32852,8 +32903,12 @@
     },
     "diligent": {
       "kind": "both",
-      "meter_modifiers": {"boredom": 80},
-      "makes_likelier": {"chores": 1.2},
+      "meter_modifiers": {
+        "boredom": 80
+      },
+      "makes_likelier": {
+        "chores": 1.2
+      },
       "put_to_ai": "gets things done",
       "name": "Diligent",
       "polarity": "positive",
@@ -32889,7 +32944,11 @@
     },
     "optimistic": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 60, "joy": 130, "stress": 85},
+      "meter_modifiers": {
+        "self_pity": 60,
+        "joy": 130,
+        "stress": 85
+      },
       "name": "Optimistic",
       "polarity": "positive",
       "description": "Expects positive outcomes; maintains high spirits in adversity.",
@@ -32927,7 +32986,9 @@
     },
     "humble": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 85},
+      "meter_modifiers": {
+        "self_pity": 85
+      },
       "name": "Humble",
       "polarity": "positive",
       "description": "Does not boast or seek status; acknowledges own limitations.",
@@ -32952,7 +33013,10 @@
     },
     "forgiving": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 85, "anger": 75},
+      "meter_modifiers": {
+        "self_pity": 85,
+        "anger": 75
+      },
       "name": "Forgiving",
       "polarity": "positive",
       "description": "Lets go of grudges and gives others second chances.",
@@ -32979,7 +33043,10 @@
     },
     "disciplined": {
       "kind": "permanent",
-      "meter_modifiers": {"tiredness": 90, "focus": 115},
+      "meter_modifiers": {
+        "tiredness": 90,
+        "focus": 115
+      },
       "name": "Disciplined",
       "polarity": "positive",
       "description": "Follows routines and resists impulses to stay on track.",
@@ -33064,7 +33131,9 @@
     },
     "adaptable": {
       "kind": "permanent",
-      "meter_modifiers": {"stress": 85},
+      "meter_modifiers": {
+        "stress": 85
+      },
       "name": "Adaptable",
       "polarity": "positive",
       "description": "Adjusts quickly to new situations and changing circumstances.",
@@ -33124,7 +33193,9 @@
     },
     "perceptive": {
       "kind": "permanent",
-      "meter_modifiers": {"focus": 115},
+      "meter_modifiers": {
+        "focus": 115
+      },
       "name": "Perceptive",
       "polarity": "positive",
       "description": "Notices details others miss; reads situations and people accurately.",
@@ -33188,7 +33259,11 @@
     },
     "confident": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 80, "embarrassment": 60, "stress": 90},
+      "meter_modifiers": {
+        "self_pity": 80,
+        "embarrassment": 60,
+        "stress": 90
+      },
       "name": "Confident",
       "polarity": "positive",
       "description": "Believes in own abilities; acts decisively without excessive doubt.",
@@ -33357,7 +33432,9 @@
     },
     "independent": {
       "kind": "permanent",
-      "meter_modifiers": {"loneliness": 50},
+      "meter_modifiers": {
+        "loneliness": 50
+      },
       "name": "Independent",
       "polarity": "positive",
       "description": "Prefers self-reliance; does not need others' approval to act.",
@@ -33384,7 +33461,9 @@
     },
     "rational": {
       "kind": "permanent",
-      "meter_modifiers": {"anger": 85},
+      "meter_modifiers": {
+        "anger": 85
+      },
       "name": "Rational",
       "polarity": "positive",
       "description": "Bases decisions on logic and evidence rather than emotion.",
@@ -33443,7 +33522,11 @@
     },
     "calm": {
       "kind": "both",
-      "meter_modifiers": {"self_pity": 80, "anger": 70, "stress": 70},
+      "meter_modifiers": {
+        "self_pity": 80,
+        "anger": 70,
+        "stress": 70
+      },
       "put_to_ai": "calm",
       "name": "Calm",
       "polarity": "positive",
@@ -33476,7 +33559,11 @@
     },
     "resilient": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 60, "stress": 70, "grief": 80},
+      "meter_modifiers": {
+        "self_pity": 60,
+        "stress": 70,
+        "grief": 80
+      },
       "name": "Resilient",
       "polarity": "positive",
       "description": "Bounces back quickly from setbacks and hardship.",
@@ -33599,7 +33686,9 @@
     },
     "organized": {
       "kind": "permanent",
-      "meter_modifiers": {"stress": 85},
+      "meter_modifiers": {
+        "stress": 85
+      },
       "name": "Organized",
       "polarity": "positive",
       "description": "Keeps living spaces tidy and schedules structured.",
@@ -33651,7 +33740,10 @@
     },
     "determined": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 85, "tiredness": 90},
+      "meter_modifiers": {
+        "self_pity": 85,
+        "tiredness": 90
+      },
       "name": "Determined",
       "polarity": "positive",
       "description": "Pursues goals with unwavering focus even when obstacles arise.",
@@ -33707,7 +33799,9 @@
     },
     "thoughtful": {
       "kind": "permanent",
-      "meter_modifiers": {"focus": 110},
+      "meter_modifiers": {
+        "focus": 110
+      },
       "name": "Thoughtful",
       "polarity": "positive",
       "description": "Considers consequences carefully before acting or speaking.",
@@ -33732,8 +33826,14 @@
     },
     "cheerful": {
       "kind": "both",
-      "meter_modifiers": {"self_pity": 70, "joy": 130},
-      "makes_likelier": {"company": 1.2, "fun": 1.1},
+      "meter_modifiers": {
+        "self_pity": 70,
+        "joy": 130
+      },
+      "makes_likelier": {
+        "company": 1.2,
+        "fun": 1.1
+      },
       "put_to_ai": "cheerful",
       "name": "Cheerful",
       "polarity": "positive",
@@ -33764,7 +33864,9 @@
     },
     "empathetic": {
       "kind": "permanent",
-      "meter_modifiers": {"grief": 130},
+      "meter_modifiers": {
+        "grief": 130
+      },
       "name": "Empathetic",
       "polarity": "positive",
       "description": "Accurately senses what others feel and responds with care.",
@@ -33906,8 +34008,12 @@
     },
     "adventurous": {
       "kind": "both",
-      "meter_modifiers": {"boredom": 125},
-      "makes_likelier": {"fun": 1.3},
+      "meter_modifiers": {
+        "boredom": 125
+      },
+      "makes_likelier": {
+        "fun": 1.3
+      },
       "put_to_ai": "up for anything",
       "name": "Adventurous",
       "polarity": "positive",
@@ -33946,8 +34052,14 @@
     },
     "playful": {
       "kind": "both",
-      "meter_modifiers": {"self_pity": 85, "joy": 120},
-      "makes_likelier": {"fun": 1.3, "company": 1.1},
+      "meter_modifiers": {
+        "self_pity": 85,
+        "joy": 120
+      },
+      "makes_likelier": {
+        "fun": 1.3,
+        "company": 1.1
+      },
       "put_to_ai": "playful",
       "name": "Playful",
       "polarity": "positive",
@@ -34003,7 +34115,9 @@
     },
     "observant": {
       "kind": "both",
-      "meter_modifiers": {"focus": 120},
+      "meter_modifiers": {
+        "focus": 120
+      },
       "put_to_ai": "notices things",
       "name": "Observant",
       "polarity": "positive",
@@ -34189,8 +34303,14 @@
     },
     "impulsive": {
       "kind": "both",
-      "meter_modifiers": {"boredom": 120, "anger": 115},
-      "makes_likelier": {"substances": 1.3, "fun": 1.1},
+      "meter_modifiers": {
+        "boredom": 120,
+        "anger": 115
+      },
+      "makes_likelier": {
+        "substances": 1.3,
+        "fun": 1.1
+      },
       "put_to_ai": "acts before thinking",
       "name": "Impulsive",
       "polarity": "negative",
@@ -34218,7 +34338,10 @@
     },
     "lazy": {
       "kind": "permanent",
-      "meter_modifiers": {"tiredness": 80, "boredom": 80},
+      "meter_modifiers": {
+        "tiredness": 80,
+        "boredom": 80
+      },
       "name": "Lazy",
       "polarity": "negative",
       "description": "Avoids effort; skips tasks and prefers rest over responsibility.",
@@ -34279,7 +34402,10 @@
     },
     "jealous": {
       "kind": "permanent",
-      "meter_modifiers": {"anger": 120, "loneliness": 115},
+      "meter_modifiers": {
+        "anger": 120,
+        "loneliness": 115
+      },
       "name": "Jealous",
       "polarity": "negative",
       "description": "Resents others' success or attention; prone to envy-driven conflict.",
@@ -34445,7 +34571,9 @@
     },
     "envious": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 120},
+      "meter_modifiers": {
+        "self_pity": 120
+      },
       "name": "Envious",
       "polarity": "negative",
       "description": "Feels the pull of what others have and struggles to be content without it.",
@@ -34537,7 +34665,10 @@
     },
     "cynical": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 125, "joy": 70},
+      "meter_modifiers": {
+        "self_pity": 125,
+        "joy": 70
+      },
       "name": "Cynical",
       "polarity": "negative",
       "description": "Assumes selfish motives behind every action; distrusts goodwill.",
@@ -34573,7 +34704,9 @@
     },
     "forgetful": {
       "kind": "permanent",
-      "meter_modifiers": {"focus": 80},
+      "meter_modifiers": {
+        "focus": 80
+      },
       "name": "Forgetful",
       "polarity": "negative",
       "description": "Frequently forgets small tasks, plans, or things they meant to do.",
@@ -34598,7 +34731,10 @@
     },
     "disorganized": {
       "kind": "permanent",
-      "meter_modifiers": {"focus": 80, "stress": 115},
+      "meter_modifiers": {
+        "focus": 80,
+        "stress": 115
+      },
       "name": "Disorganized",
       "polarity": "negative",
       "description": "Struggles to keep routines, plans, and belongings in order.",
@@ -34623,7 +34759,11 @@
     },
     "pessimistic": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 140, "joy": 70, "stress": 120},
+      "meter_modifiers": {
+        "self_pity": 140,
+        "joy": 70,
+        "stress": 120
+      },
       "name": "Pessimistic",
       "polarity": "negative",
       "description": "Expects the worst; defaults to negative interpretations of events.",
@@ -34656,7 +34796,9 @@
     },
     "stubborn": {
       "kind": "permanent",
-      "meter_modifiers": {"anger": 115},
+      "meter_modifiers": {
+        "anger": 115
+      },
       "name": "Stubborn",
       "polarity": "negative",
       "description": "Refuses to change position even when evidence demands it.",
@@ -34720,7 +34862,10 @@
     },
     "naive": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 80, "joy": 120},
+      "meter_modifiers": {
+        "self_pity": 80,
+        "joy": 120
+      },
       "name": "Naive",
       "polarity": "negative",
       "description": "Trusts others too easily and misses obvious red flags.",
@@ -34756,7 +34901,9 @@
     },
     "paranoid": {
       "kind": "permanent",
-      "meter_modifiers": {"stress": 140},
+      "meter_modifiers": {
+        "stress": 140
+      },
       "name": "Paranoid",
       "polarity": "negative",
       "description": "Assumes hidden threats and malicious intent without evidence.",
@@ -34789,7 +34936,9 @@
     },
     "suspicious": {
       "kind": "permanent",
-      "meter_modifiers": {"stress": 115},
+      "meter_modifiers": {
+        "stress": 115
+      },
       "name": "Suspicious",
       "polarity": "negative",
       "description": "Slow to trust; questions others' motives before accepting help.",
@@ -34876,8 +35025,12 @@
     },
     "aggressive": {
       "kind": "both",
-      "meter_modifiers": {"anger": 125},
-      "makes_likelier": {"quarrel": 1.4},
+      "meter_modifiers": {
+        "anger": 125
+      },
+      "makes_likelier": {
+        "quarrel": 1.4
+      },
       "put_to_ai": "looking for a fight",
       "name": "Aggressive",
       "polarity": "negative",
@@ -34932,7 +35085,9 @@
     },
     "possessive": {
       "kind": "permanent",
-      "meter_modifiers": {"loneliness": 125},
+      "meter_modifiers": {
+        "loneliness": 125
+      },
       "name": "Possessive",
       "polarity": "negative",
       "description": "Treats relationships as ownership; smothers partners or friends.",
@@ -34987,8 +35142,13 @@
     },
     "impatient": {
       "kind": "both",
-      "meter_modifiers": {"anger": 130, "boredom": 140},
-      "makes_likelier": {"quarrel": 1.2},
+      "meter_modifiers": {
+        "anger": 130,
+        "boredom": 140
+      },
+      "makes_likelier": {
+        "quarrel": 1.2
+      },
       "put_to_ai": "no patience",
       "name": "Impatient",
       "polarity": "negative",
@@ -35018,7 +35178,9 @@
     },
     "indecisive": {
       "kind": "both",
-      "meter_modifiers": {"stress": 120},
+      "meter_modifiers": {
+        "stress": 120
+      },
       "put_to_ai": "can't decide",
       "name": "Indecisive",
       "polarity": "negative",
@@ -35074,7 +35236,9 @@
     "irresponsible": {
       "kind": "both",
       "meter_modifiers": {},
-      "makes_likelier": {"chores": 0.6},
+      "makes_likelier": {
+        "chores": 0.6
+      },
       "put_to_ai": "lets others pick up after them",
       "name": "Irresponsible",
       "polarity": "negative",
@@ -35157,7 +35321,9 @@
     },
     "vain": {
       "kind": "permanent",
-      "meter_modifiers": {"embarrassment": 140},
+      "meter_modifiers": {
+        "embarrassment": 140
+      },
       "name": "Vain",
       "polarity": "negative",
       "description": "Excessively concerned with own appearance and social image.",
@@ -35268,8 +35434,12 @@
     },
     "short_tempered": {
       "kind": "both",
-      "meter_modifiers": {"anger": 140},
-      "makes_likelier": {"quarrel": 1.4},
+      "meter_modifiers": {
+        "anger": 140
+      },
+      "makes_likelier": {
+        "quarrel": 1.4
+      },
       "put_to_ai": "snaps easily",
       "name": "Short-tempered",
       "polarity": "negative",
@@ -35370,7 +35540,9 @@
     },
     "distrustful": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 110},
+      "meter_modifiers": {
+        "self_pity": 110
+      },
       "name": "Distrustful",
       "polarity": "negative",
       "description": "Rarely trusts others' intentions; withholds cooperation.",
@@ -35451,7 +35623,10 @@
     },
     "entitled": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 130, "anger": 120},
+      "meter_modifiers": {
+        "self_pity": 130,
+        "anger": 120
+      },
       "name": "Entitled",
       "polarity": "negative",
       "description": "Expects special treatment and resents being held to normal standards.",
@@ -35565,7 +35740,10 @@
     },
     "passive": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 115, "anger": 75},
+      "meter_modifiers": {
+        "self_pity": 115,
+        "anger": 75
+      },
       "name": "Passive",
       "polarity": "negative",
       "description": "Avoids asserting needs or opinions; lets others dictate outcomes.",
@@ -35592,7 +35770,9 @@
     },
     "egotistical": {
       "kind": "permanent",
-      "meter_modifiers": {"embarrassment": 70},
+      "meter_modifiers": {
+        "embarrassment": 70
+      },
       "name": "Egotistical",
       "polarity": "negative",
       "description": "Everything revolves around self; cannot genuinely consider others.",
@@ -35623,7 +35803,9 @@
     },
     "high_libido": {
       "kind": "permanent",
-      "meter_modifiers": {},
+      "meter_modifiers": {
+        "libido": 120
+      },
       "label": "High Libido",
       "description": "Naturally high sexual drive; lower arousal thresholds and initiates more frequently.",
       "category": "sexuality",
@@ -35648,7 +35830,9 @@
     },
     "low_libido": {
       "kind": "permanent",
-      "meter_modifiers": {},
+      "meter_modifiers": {
+        "libido": 80
+      },
       "label": "Low Libido",
       "description": "Low sexual drive; higher arousal thresholds and rarely initiates.",
       "category": "sexuality",
@@ -35673,7 +35857,9 @@
     },
     "promiscuous": {
       "kind": "permanent",
-      "meter_modifiers": {},
+      "meter_modifiers": {
+        "libido": 110
+      },
       "label": "Promiscuous",
       "description": "Comfortable with casual intimacy; fewer emotional prerequisites, open to multiple partners.",
       "category": "sexuality",
@@ -35698,7 +35884,9 @@
     },
     "flirtatious": {
       "kind": "permanent",
-      "meter_modifiers": {"romance": 130},
+      "meter_modifiers": {
+        "romance": 130
+      },
       "label": "Flirtatious",
       "description": "Enjoys flirting and light sexual tension; doesn't always intend follow-through.",
       "category": "sexuality",
@@ -35747,7 +35935,9 @@
     },
     "sexually_insecure": {
       "kind": "permanent",
-      "meter_modifiers": {"embarrassment": 130},
+      "meter_modifiers": {
+        "embarrassment": 130
+      },
       "label": "Sexually Insecure",
       "description": "Anxious about intimacy; may deflect advances even when interested, fears rejection.",
       "category": "sexuality",
@@ -35797,7 +35987,10 @@
     },
     "romantic": {
       "kind": "permanent",
-      "meter_modifiers": {"romance": 140, "loneliness": 120},
+      "meter_modifiers": {
+        "romance": 140,
+        "loneliness": 120
+      },
       "label": "Romantic",
       "description": "Values emotional intimacy and romantic connection deeply; prefers meaningful encounters.",
       "category": "sexuality",
@@ -35829,7 +36022,7 @@
       "kind": "permanent",
       "meter_modifiers": {},
       "label": "Overdoer",
-      "description": "Goes all-out every session \u2014 rapid gains but high injury risk and long recovery gaps.",
+      "description": "Goes all-out every session — rapid gains but high injury risk and long recovery gaps.",
       "category": "lifestyle",
       "effects": {
         "fitness_gain_mult": 1.4,
@@ -35837,9 +36030,9 @@
         "recovery_gap_mult": 2
       },
       "descriptions": {
-        "positive": "At its best, this is a real asset: Goes all-out every session \u2014 rapid gains but high injury risk and long recovery gaps.",
-        "negative": "It has a cost that's easy to underestimate: Goes all-out every session \u2014 rapid gains but high injury risk and long recovery gaps.",
-        "balanced": "In practice: Goes all-out every session \u2014 rapid gains but high injury risk and long recovery gaps."
+        "positive": "At its best, this is a real asset: Goes all-out every session — rapid gains but high injury risk and long recovery gaps.",
+        "negative": "It has a cost that's easy to underestimate: Goes all-out every session — rapid gains but high injury risk and long recovery gaps.",
+        "balanced": "In practice: Goes all-out every session — rapid gains but high injury risk and long recovery gaps."
       },
       "learn_chance": {
         "balanced": 15,
@@ -35902,7 +36095,9 @@
     },
     "high_self_control": {
       "kind": "permanent",
-      "meter_modifiers": {"anger": 60},
+      "meter_modifiers": {
+        "anger": 60
+      },
       "label": "High Self-Control",
       "description": "Rarely acts on impulse; can endure significant frustration before lashing out.",
       "category": "personality",
@@ -35926,7 +36121,9 @@
     },
     "low_self_control": {
       "kind": "permanent",
-      "meter_modifiers": {"boredom": 125},
+      "meter_modifiers": {
+        "boredom": 125
+      },
       "label": "Low Self-Control",
       "description": "Struggles to suppress impulses; minor provocations can spiral quickly.",
       "category": "personality",
@@ -35950,9 +36147,11 @@
     },
     "hot_tempered": {
       "kind": "permanent",
-      "meter_modifiers": {"anger": 150},
+      "meter_modifiers": {
+        "anger": 150
+      },
       "label": "Hot-Tempered",
-      "description": "Short fuse \u2014 anger spikes fast but may also cool quickly.",
+      "description": "Short fuse — anger spikes fast but may also cool quickly.",
       "category": "personality",
       "effects": {
         "self_control": -0.25,
@@ -35960,9 +36159,9 @@
         "anger_decay_fast": true
       },
       "descriptions": {
-        "positive": "It works in hot_tempered's favor more often than not: Short fuse \u2014 anger spikes fast but may also cool quickly.",
-        "negative": "It has a cost that's easy to underestimate: Short fuse \u2014 anger spikes fast but may also cool quickly.",
-        "balanced": "In practice: Short fuse \u2014 anger spikes fast but may also cool quickly."
+        "positive": "It works in hot_tempered's favor more often than not: Short fuse — anger spikes fast but may also cool quickly.",
+        "negative": "It has a cost that's easy to underestimate: Short fuse — anger spikes fast but may also cool quickly.",
+        "balanced": "In practice: Short fuse — anger spikes fast but may also cool quickly."
       },
       "learn_chance": {
         "balanced": 15,
@@ -36086,7 +36285,10 @@
     },
     "low_self_esteem": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 140, "embarrassment": 140},
+      "meter_modifiers": {
+        "self_pity": 140,
+        "embarrassment": 140
+      },
       "label": "Low Self-Esteem",
       "description": "Prone to self-doubt; more vulnerable to negging and psychological manipulation.",
       "category": "personality",
@@ -36110,7 +36312,9 @@
     },
     "codependent": {
       "kind": "permanent",
-      "meter_modifiers": {"loneliness": 175},
+      "meter_modifiers": {
+        "loneliness": 175
+      },
       "label": "Codependent",
       "description": "Ties self-worth to the relationship; tolerates mistreatment to avoid abandonment.",
       "category": "personality",
@@ -36209,16 +36413,16 @@
       "kind": "permanent",
       "meter_modifiers": {},
       "label": "Emotionally Controlling",
-      "description": "Uses psychological tactics \u2014 emasculation, ridicule, abandonment threats, affair humiliation \u2014 to dominate and diminish a partner.",
+      "description": "Uses psychological tactics — emasculation, ridicule, abandonment threats, affair humiliation — to dominate and diminish a partner.",
       "category": "personality",
       "effects": {
         "emotional_control_tendency": 0.75,
         "dominant_intimate": true
       },
       "descriptions": {
-        "positive": "Seen clearly, it's a strength worth leaning into: Uses psychological tactics \u2014 emasculation, ridicule, abandonment threats, affair humiliation \u2014 to dominate and diminish a partner.",
-        "negative": "There's a sharper edge to it than it first appears: Uses psychological tactics \u2014 emasculation, ridicule, abandonment threats, affair humiliation \u2014 to dominate and diminish a partner.",
-        "balanced": "In practice: Uses psychological tactics \u2014 emasculation, ridicule, abandonment threats, affair humiliation \u2014 to dominate and diminish a partner."
+        "positive": "Seen clearly, it's a strength worth leaning into: Uses psychological tactics — emasculation, ridicule, abandonment threats, affair humiliation — to dominate and diminish a partner.",
+        "negative": "There's a sharper edge to it than it first appears: Uses psychological tactics — emasculation, ridicule, abandonment threats, affair humiliation — to dominate and diminish a partner.",
+        "balanced": "In practice: Uses psychological tactics — emasculation, ridicule, abandonment threats, affair humiliation — to dominate and diminish a partner."
       },
       "learn_chance": {
         "balanced": 15,
@@ -36374,7 +36578,9 @@
     },
     "sexual_shame": {
       "kind": "permanent",
-      "meter_modifiers": {"embarrassment": 150},
+      "meter_modifiers": {
+        "embarrassment": 150
+      },
       "name": "Sexual Shame",
       "polarity": "negative",
       "description": "Experiences intense guilt or shame around sexuality and intimate desires.",
@@ -36443,7 +36649,9 @@
     },
     "sexually_shy": {
       "kind": "permanent",
-      "meter_modifiers": {"embarrassment": 140},
+      "meter_modifiers": {
+        "embarrassment": 140
+      },
       "description": "Becomes flustered and avoidant when sexuality or romance is raised; blushes easily and struggles to reciprocate flirting.",
       "category": "sexuality",
       "effects": {
@@ -36467,7 +36675,9 @@
     },
     "easily_embarrassed": {
       "kind": "both",
-      "meter_modifiers": {"embarrassment": 200},
+      "meter_modifiers": {
+        "embarrassment": 200
+      },
       "put_to_ai": "easily embarrassed",
       "description": "Flushes and becomes visibly flustered at mildly awkward or suggestive topics, even non-sexual ones.",
       "category": "temperament",
@@ -36492,7 +36702,7 @@
     "asexual_tendency": {
       "kind": "permanent",
       "meter_modifiers": {},
-      "description": "Little or no spontaneous sexual attraction; may engage for emotional closeness but rarely initiates. Distinct from low_libido \u2014 the motivation is absent, not just the drive.",
+      "description": "Little or no spontaneous sexual attraction; may engage for emotional closeness but rarely initiates. Distinct from low_libido — the motivation is absent, not just the drive.",
       "category": "sexuality",
       "effects": {
         "libido": -0.4,
@@ -36500,9 +36710,9 @@
         "casual_reluctance": 0.5
       },
       "descriptions": {
-        "positive": "A dependable part of who they are: Little or no spontaneous sexual attraction; may engage for emotional closeness but rarely initiates. Distinct from low_libido \u2014 the motivation is absent, not just the drive.",
-        "negative": "It has a cost that's easy to underestimate: Little or no spontaneous sexual attraction; may engage for emotional closeness but rarely initiates. Distinct from low_libido \u2014 the motivation is absent, not just the drive.",
-        "balanced": "Little or no spontaneous sexual attraction; may engage for emotional closeness but rarely initiates. Distinct from low_libido \u2014 the motivation is absent, not just the drive."
+        "positive": "A dependable part of who they are: Little or no spontaneous sexual attraction; may engage for emotional closeness but rarely initiates. Distinct from low_libido — the motivation is absent, not just the drive.",
+        "negative": "It has a cost that's easy to underestimate: Little or no spontaneous sexual attraction; may engage for emotional closeness but rarely initiates. Distinct from low_libido — the motivation is absent, not just the drive.",
+        "balanced": "Little or no spontaneous sexual attraction; may engage for emotional closeness but rarely initiates. Distinct from low_libido — the motivation is absent, not just the drive."
       },
       "learn_chance": {
         "balanced": 15,
@@ -36515,7 +36725,9 @@
     },
     "sexually_brazen": {
       "kind": "permanent",
-      "meter_modifiers": {"embarrassment": 40},
+      "meter_modifiers": {
+        "embarrassment": 40
+      },
       "description": "Openly discusses and pursues sex without embarrassment; rarely blushes, comfortable making explicit suggestions.",
       "category": "sexuality",
       "effects": {
@@ -36539,7 +36751,10 @@
     },
     "daydreamer": {
       "kind": "permanent",
-      "meter_modifiers": {"boredom": 60, "focus": 80},
+      "meter_modifiers": {
+        "boredom": 60,
+        "focus": 80
+      },
       "description": "Frequently lost in fantasy and imagination; prone to vivid romantic or sexual daydreams about specific people.",
       "category": "temperament",
       "effects": {
@@ -36561,7 +36776,9 @@
     },
     "infatuation_prone": {
       "kind": "permanent",
-      "meter_modifiers": {"romance": 150},
+      "meter_modifiers": {
+        "romance": 150
+      },
       "description": "Develops intense crushes quickly; fixates on a person and fantasizes about them at length, often out of proportion to actual closeness.",
       "category": "sexuality",
       "effects": {
@@ -36660,7 +36877,11 @@
     },
     "validation_seeking": {
       "kind": "permanent",
-      "meter_modifiers": {"self_pity": 120, "loneliness": 130, "joy": 120},
+      "meter_modifiers": {
+        "self_pity": 120,
+        "loneliness": 130,
+        "joy": 120
+      },
       "name": "Validation-seeking",
       "polarity": "negative",
       "description": "Needs praise and appreciation; plans to go beyond what their parents expect, even at the cost of what they want themselves.",
@@ -36688,7 +36909,11 @@
     "self_destructive": {
       "kind": "dynamic",
       "meter_modifiers": {},
-      "makes_likelier": {"substances": 2.0, "quarrel": 1.4, "chores": 0.8},
+      "makes_likelier": {
+        "substances": 2.0,
+        "quarrel": 1.4,
+        "chores": 0.8
+      },
       "put_to_ai": "drawn to what isn't good for them: a drink too many, picking a fight, letting things slide",
       "name": "Self-Destructive",
       "polarity": "negative",
@@ -36704,8 +36929,15 @@
     },
     "apathetic": {
       "kind": "dynamic",
-      "meter_modifiers": {"joy": 50, "focus": 85},
-      "makes_likelier": {"chores": 0.6, "fun": 0.8, "screen": 1.6},
+      "meter_modifiers": {
+        "joy": 50,
+        "focus": 85
+      },
+      "makes_likelier": {
+        "chores": 0.6,
+        "fun": 0.8,
+        "screen": 1.6
+      },
       "put_to_ai": "can't be bothered",
       "name": "Apathetic",
       "polarity": "negative",
@@ -36721,8 +36953,14 @@
     },
     "defeatist": {
       "kind": "dynamic",
-      "meter_modifiers": {"self_pity": 125, "joy": 60},
-      "makes_likelier": {"chores": 0.8, "fun": 0.8},
+      "meter_modifiers": {
+        "self_pity": 125,
+        "joy": 60
+      },
+      "makes_likelier": {
+        "chores": 0.8,
+        "fun": 0.8
+      },
       "put_to_ai": "sure it won't work out anyway",
       "name": "Defeatist",
       "polarity": "negative",
@@ -36738,8 +36976,12 @@
     },
     "moody": {
       "kind": "dynamic",
-      "meter_modifiers": {"anger": 120},
-      "makes_likelier": {"quarrel": 1.2},
+      "meter_modifiers": {
+        "anger": 120
+      },
+      "makes_likelier": {
+        "quarrel": 1.2
+      },
       "put_to_ai": "moody",
       "name": "Moody",
       "polarity": "negative",
@@ -36755,7 +36997,11 @@
     },
     "nervous": {
       "kind": "dynamic",
-      "meter_modifiers": {"stress": 125, "embarrassment": 125, "focus": 90},
+      "meter_modifiers": {
+        "stress": 125,
+        "embarrassment": 125,
+        "focus": 90
+      },
       "put_to_ai": "nervous",
       "name": "Nervous",
       "polarity": "negative",
@@ -36771,8 +37017,13 @@
     },
     "withdrawn": {
       "kind": "both",
-      "meter_modifiers": {"joy": 80},
-      "makes_likelier": {"company": 0.7, "screen": 1.3},
+      "meter_modifiers": {
+        "joy": 80
+      },
+      "makes_likelier": {
+        "company": 0.7,
+        "screen": 1.3
+      },
       "put_to_ai": "keeps to themselves",
       "name": "Withdrawn",
       "polarity": "negative",
@@ -36788,8 +37039,12 @@
     },
     "defensive": {
       "kind": "both",
-      "meter_modifiers": {"anger": 125},
-      "makes_likelier": {"quarrel": 1.6},
+      "meter_modifiers": {
+        "anger": 125
+      },
+      "makes_likelier": {
+        "quarrel": 1.6
+      },
       "put_to_ai": "takes what others say as blame",
       "name": "Defensive",
       "polarity": "negative",
@@ -36805,8 +37060,12 @@
     },
     "clingy": {
       "kind": "both",
-      "meter_modifiers": {"loneliness": 150},
-      "makes_likelier": {"company": 1.4},
+      "meter_modifiers": {
+        "loneliness": 150
+      },
+      "makes_likelier": {
+        "company": 1.4
+      },
       "put_to_ai": "wants company, and doesn't want it to end",
       "name": "Clingy",
       "polarity": "neutral",
@@ -36822,8 +37081,12 @@
     },
     "affectionate": {
       "kind": "both",
-      "meter_modifiers": {"romance": 120},
-      "makes_likelier": {"company": 1.2},
+      "meter_modifiers": {
+        "romance": 120
+      },
+      "makes_likelier": {
+        "company": 1.2
+      },
       "put_to_ai": "affectionate",
       "name": "Affectionate",
       "polarity": "positive",
@@ -58491,6 +58754,7 @@
       "turnover_rate": 0.02
     }
   },
+  "skin_tones": ["very fair", "fair", "olive", "tan", "brown", "dark"],
   "need_templates": {
     "socialize": {
       "name": "Socialise",
@@ -64469,7 +64733,24 @@
           "modifier": -15
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "religion",
+            "god",
+            "faith",
+            "church",
+            "prayer"
+          ],
+          "impressions": {
+            "boring": 35
+          }
+        }
+      ]
     },
     "agnostic": {
       "name": "Agnostic",
@@ -64499,7 +64780,24 @@
           "modifier": 10
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "religion",
+            "god",
+            "faith",
+            "church",
+            "prayer"
+          ],
+          "impressions": {
+            "interesting": 30
+          }
+        }
+      ]
     },
     "christian": {
       "name": "Christian",
@@ -64530,7 +64828,60 @@
           "modifier": 10
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "religion": "same"
+          },
+          "impressions": {
+            "trustworthy": 35
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "religion",
+            "god",
+            "faith",
+            "church",
+            "prayer"
+          ],
+          "impressions": {
+            "interesting": 35
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "blasphemy",
+            "mocking religion"
+          ],
+          "impressions": {
+            "insulting": 50
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "charity",
+            "helping"
+          ],
+          "impressions": {
+            "kindness": 35,
+            "generous": 35
+          }
+        }
+      ]
     },
     "muslim": {
       "name": "Muslim",
@@ -64561,7 +64912,60 @@
           "modifier": 10
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "religion": "same"
+          },
+          "impressions": {
+            "trustworthy": 35
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "religion",
+            "god",
+            "faith",
+            "church",
+            "prayer"
+          ],
+          "impressions": {
+            "interesting": 35
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "blasphemy",
+            "mocking religion"
+          ],
+          "impressions": {
+            "insulting": 50
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "charity",
+            "helping"
+          ],
+          "impressions": {
+            "kindness": 35,
+            "generous": 35
+          }
+        }
+      ]
     },
     "jewish": {
       "name": "Jewish",
@@ -64592,7 +64996,60 @@
           "modifier": 10
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "religion": "same"
+          },
+          "impressions": {
+            "trustworthy": 35
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "religion",
+            "god",
+            "faith",
+            "church",
+            "prayer"
+          ],
+          "impressions": {
+            "interesting": 35
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "blasphemy",
+            "mocking religion"
+          ],
+          "impressions": {
+            "insulting": 50
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "charity",
+            "helping"
+          ],
+          "impressions": {
+            "kindness": 35,
+            "generous": 35
+          }
+        }
+      ]
     },
     "buddhist": {
       "name": "Buddhist",
@@ -64623,7 +65080,60 @@
           "modifier": -15
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "religion": "same"
+          },
+          "impressions": {
+            "trustworthy": 35
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "religion",
+            "god",
+            "faith",
+            "church",
+            "prayer"
+          ],
+          "impressions": {
+            "interesting": 35
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "blasphemy",
+            "mocking religion"
+          ],
+          "impressions": {
+            "insulting": 50
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "charity",
+            "helping"
+          ],
+          "impressions": {
+            "kindness": 35,
+            "generous": 35
+          }
+        }
+      ]
     },
     "hindu": {
       "name": "Hindu",
@@ -64654,7 +65164,60 @@
           "modifier": 12
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "religion": "same"
+          },
+          "impressions": {
+            "trustworthy": 35
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "religion",
+            "god",
+            "faith",
+            "church",
+            "prayer"
+          ],
+          "impressions": {
+            "interesting": 35
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "blasphemy",
+            "mocking religion"
+          ],
+          "impressions": {
+            "insulting": 50
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "charity",
+            "helping"
+          ],
+          "impressions": {
+            "kindness": 35,
+            "generous": 35
+          }
+        }
+      ]
     },
     "freemason": {
       "name": "Freemason",
@@ -64685,7 +65248,20 @@
           "modifier": 15
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "belief": "same"
+          },
+          "impressions": {
+            "trustworthy": 45
+          }
+        }
+      ]
     },
     "cultist": {
       "name": "Cultist",
@@ -64720,7 +65296,35 @@
           "modifier": -25
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "belief": "same"
+          },
+          "impressions": {
+            "trustworthy": 50
+          }
+        },
+        {
+          "about": [
+            "family",
+            "friends"
+          ],
+          "tags": [
+            "religion",
+            "worry",
+            "leaving"
+          ],
+          "impressions": {
+            "worrying": 45,
+            "suspicious": 45
+          }
+        }
+      ]
     },
     "simulation_theory": {
       "name": "Simulation Theory",
@@ -64751,7 +65355,22 @@
           "modifier": 10
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "reality",
+            "technology",
+            "coincidence"
+          ],
+          "impressions": {
+            "interesting": 45
+          }
+        }
+      ]
     },
     "alien_experimentation": {
       "name": "Alien Experimentation",
@@ -64782,7 +65401,23 @@
           "modifier": 15
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "aliens",
+            "space",
+            "abduction"
+          ],
+          "impressions": {
+            "exciting": 50,
+            "worrying": 30
+          }
+        }
+      ]
     },
     "aliens_among_us": {
       "name": "Aliens Among Us",
@@ -64813,7 +65448,17 @@
           "modifier": 20
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "strangers"
+          ],
+          "impressions": {
+            "suspicious": 45
+          }
+        }
+      ]
     },
     "government_conspiracy": {
       "name": "Government Conspiracy",
@@ -64844,7 +65489,35 @@
           "modifier": 20
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "government",
+            "police",
+            "politics",
+            "taxes",
+            "surveillance"
+          ],
+          "impressions": {
+            "suspicious": 55
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "belief": "same"
+          },
+          "impressions": {
+            "trustworthy": 35
+          }
+        }
+      ]
     },
     "chosen_one": {
       "name": "Chosen One",
@@ -64875,7 +65548,21 @@
           "modifier": 10
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "criticism",
+            "advice"
+          ],
+          "impressions": {
+            "dismissive": 40
+          }
+        }
+      ]
     },
     "ingroup_supremacy": {
       "name": "Ingroup Supremacy",
@@ -64910,7 +65597,48 @@
           "modifier": -35
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "skin_tone": "different"
+          },
+          "impressions": {
+            "suspicious": 60,
+            "dismissive": 40,
+            "kindness": -40
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "skin_tone": "same"
+          },
+          "impressions": {
+            "trustworthy": 40
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "racism",
+            "equality",
+            "immigration",
+            "discrimination"
+          ],
+          "impressions": {
+            "aggression": 40,
+            "insulting": 40
+          }
+        }
+      ]
     },
     "traditional_gender_hierarchy": {
       "name": "Traditional Gender Hierarchy",
@@ -64941,7 +65669,93 @@
           "modifier": -25
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "sex": "female"
+          },
+          "tags": [
+            "career",
+            "leadership",
+            "promotion",
+            "independence",
+            "work"
+          ],
+          "impressions": {
+            "arrogant": 45,
+            "controlling": 35
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "sex": "male"
+          },
+          "tags": [
+            "crying",
+            "feelings",
+            "childcare",
+            "cleaning",
+            "chores"
+          ],
+          "impressions": {
+            "awkward": 45
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "sex": "female"
+          },
+          "tags": [
+            "childcare",
+            "cooking",
+            "cleaning",
+            "chores",
+            "culinary"
+          ],
+          "impressions": {
+            "responsible": 45
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "sexual_orientation": [
+              "gay",
+              "lesbian",
+              "bisexual",
+              "pansexual",
+              "queer"
+            ]
+          },
+          "impressions": {
+            "awkward": 40
+          }
+        },
+        {
+          "about": [
+            "spouse"
+          ],
+          "tags": [
+            "obedience",
+            "agreement"
+          ],
+          "impressions": {
+            "respectful": 40
+          }
+        }
+      ]
     },
     "flat_earth": {
       "name": "Flat Earth",
@@ -64976,7 +65790,33 @@
           "modifier": 15
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "science",
+            "space",
+            "school"
+          ],
+          "impressions": {
+            "dishonest": 45
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "belief": "same"
+          },
+          "impressions": {
+            "trustworthy": 45
+          }
+        }
+      ]
     },
     "humans_are_ai": {
       "name": "Humans Are AI",
@@ -65007,7 +65847,22 @@
           "modifier": 10
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "reality",
+            "technology",
+            "ai"
+          ],
+          "impressions": {
+            "interesting": 45
+          }
+        }
+      ]
     },
     "ethnic_conspiracy_theory": {
       "name": "Ethnic Conspiracy Theory",
@@ -65043,7 +65898,37 @@
           "modifier": -35
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "strangers"
+          ],
+          "has": {
+            "skin_tone": "different"
+          },
+          "impressions": {
+            "suspicious": 60,
+            "dishonest": 40
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "politics",
+            "banks",
+            "media",
+            "news",
+            "elections"
+          ],
+          "impressions": {
+            "suspicious": 50,
+            "interesting": 40
+          }
+        }
+      ]
     },
     "robot_uprising": {
       "name": "Robot Uprising",
@@ -65074,7 +65959,23 @@
           "modifier": 10
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "technology",
+            "robots",
+            "computers",
+            "ai"
+          ],
+          "impressions": {
+            "worrying": 55
+          }
+        }
+      ]
     },
     "secret_societies_conspiracy": {
       "name": "Secret Societies Conspiracy",
@@ -65105,7 +66006,23 @@
           "modifier": 20
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "secret",
+            "banks",
+            "elections",
+            "club"
+          ],
+          "impressions": {
+            "suspicious": 55
+          }
+        }
+      ]
     },
     "ancient_medicine": {
       "name": "Ancient Medicine",
@@ -65136,7 +66053,37 @@
           "modifier": 10
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "herbs",
+            "natural",
+            "healing"
+          ],
+          "impressions": {
+            "interesting": 45,
+            "trustworthy": 35
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "medicine",
+            "doctor",
+            "vaccine",
+            "pills"
+          ],
+          "impressions": {
+            "suspicious": 45
+          }
+        }
+      ]
     },
     "phobic_worldview": {
       "name": "Phobic Worldview",
@@ -65167,7 +66114,33 @@
           "modifier": 15
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "strangers"
+          ],
+          "impressions": {
+            "suspicious": 45,
+            "intimidation": 25
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "travel",
+            "danger",
+            "crime",
+            "illness",
+            "accident"
+          ],
+          "impressions": {
+            "worrying": 50
+          }
+        }
+      ]
     },
     "reincarnation": {
       "name": "Reincarnation",
@@ -65198,7 +66171,21 @@
           "modifier": 10
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "death",
+            "soul"
+          ],
+          "impressions": {
+            "interesting": 35
+          }
+        }
+      ]
     },
     "occult_magic": {
       "name": "Occult Magic",
@@ -65229,7 +66216,22 @@
           "modifier": 15
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "magic",
+            "ghosts",
+            "ritual"
+          ],
+          "impressions": {
+            "exciting": 45
+          }
+        }
+      ]
     },
     "communism": {
       "name": "Communism",
@@ -65260,7 +66262,41 @@
           "modifier": 10
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "money",
+            "profit",
+            "rich",
+            "investing",
+            "business",
+            "stocks"
+          ],
+          "impressions": {
+            "greedy": 60,
+            "selfish": 40
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "union",
+            "sharing",
+            "strike",
+            "equality"
+          ],
+          "impressions": {
+            "inspiring": 45,
+            "trustworthy": 30
+          }
+        }
+      ]
     },
     "fascism": {
       "name": "Fascism",
@@ -65295,7 +66331,54 @@
           "modifier": -25
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "strangers"
+          ],
+          "has": {
+            "skin_tone": "different"
+          },
+          "impressions": {
+            "suspicious": 45
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "nation",
+            "army",
+            "order",
+            "leadership",
+            "strength"
+          ],
+          "impressions": {
+            "inspiring": 50,
+            "impressive": 40
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "belief": [
+              "communism",
+              "anarchism",
+              "democracy"
+            ]
+          },
+          "tags": [
+            "politics"
+          ],
+          "impressions": {
+            "insulting": 40
+          }
+        }
+      ]
     },
     "anarchism": {
       "name": "Anarchism",
@@ -65326,7 +66409,36 @@
           "modifier": 15
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "rules",
+            "police",
+            "government",
+            "authority",
+            "law"
+          ],
+          "impressions": {
+            "controlling": 60
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "protest",
+            "freedom"
+          ],
+          "impressions": {
+            "inspiring": 40
+          }
+        }
+      ]
     },
     "oligarchy": {
       "name": "Oligarchy",
@@ -65357,7 +66469,36 @@
           "modifier": 10
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "money",
+            "profit",
+            "business",
+            "success"
+          ],
+          "impressions": {
+            "impressive": 50
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "welfare",
+            "unemployment",
+            "debt"
+          ],
+          "impressions": {
+            "careless": 45
+          }
+        }
+      ]
     },
     "democracy": {
       "name": "Democracy",
@@ -65387,7 +66528,41 @@
           "modifier": 5
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "impressions": [
+        {
+          "about": [
+            "everyone"
+          ],
+          "tags": [
+            "voting",
+            "elections",
+            "debate"
+          ],
+          "impressions": {
+            "inspiring": 35,
+            "responsible": 35
+          }
+        },
+        {
+          "about": [
+            "everyone"
+          ],
+          "has": {
+            "belief": [
+              "fascism",
+              "oligarchy"
+            ]
+          },
+          "tags": [
+            "politics"
+          ],
+          "impressions": {
+            "worrying": 45,
+            "intimidation": 30
+          }
+        }
+      ]
     }
   },
   "principle_concepts": {

@@ -471,9 +471,8 @@ def _awaken_libido(observer, world):
     aroused_react animation -- a real, if minor, spike toward "seeking
     release" rather than just a one-off flavor reaction."""
     try:
-        from systems.libido import ensure_libido_state
-        state = ensure_libido_state(observer)
-        state["current"] = min(1.0, state.get("current", 0.0) + 0.15)
+        from systems.meters import add
+        add(observer, world, "libido", 15, "saw someone undressed")
     except Exception:
         pass
 

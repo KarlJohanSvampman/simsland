@@ -41,26 +41,26 @@ check("... two parts, one running out first", abs(time_until_below([(0.1, 0.01),
 check("... already under: None", time_until_below([(0.1, 0.01)], 0.3) is None)
 
 # ── anger ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-from systems.impulse import sync_anger, ANGER_DECAY_PER_TICK, add_anger_pressure, tick_impulse_for
+from systems.impulse import sync_anger, add_anger_pressure, tick_impulse_for
 
 def angry(p=0.4):
     return {"id": "a", "traits": [], "impulse_state": {"anger_pressure": p, "self_control": 0.9, "last_outburst_tick": 0}}
 
 c1, c2, w1, w2 = angry(), angry(), W(0), W(0)
 sync_anger(c1, w1); sync_anger(c2, w2)
-for t in range(1, 1001):
+for t in range(1, 3701):
     w1["sim_time"] = w1["tick"] = t
     sync_anger(c1, w1)
-w2["sim_time"] = w2["tick"] = 1000
+w2["sim_time"] = w2["tick"] = 3700
 sync_anger(c2, w2)
 a1, a2 = c1["impulse_state"]["anger_pressure"], c2["impulse_state"]["anger_pressure"]
-check("anger cools the same however often it is brought up to date", abs(a1 - a2) < 1e-4 and abs(a1 - (0.4 - 1000 * ANGER_DECAY_PER_TICK)) < 1e-4, (a1, a2))
+check("anger cools the same however often it is brought up to date", abs(a1 - a2) < 1e-4 and abs(a1 - 0.11) < 1e-4, (a1, a2))
 c, w = angry(0.06), W(0)
 sync_anger(c, w)
 w["sim_time"] = w["tick"] = 10 ** 6
 sync_anger(c, w)
 p = c["impulse_state"]["anger_pressure"]
-check("... and stops just under 0.05, as the per-tick decay did", 0.05 - ANGER_DECAY_PER_TICK - 1e-9 <= p < 0.05, p)
+check("... down to nothing", p == 0, p)
 c, w = angry(0.4), W(0)
 c["off_grid"] = True
 sync_anger(c, w)

@@ -1204,6 +1204,21 @@ function renderAssetBrowser(filter) {
 // =====================================================
 
 const DEFAULT_TEMPLATES = {
+  // systems/meters.py: loses decay_points every decay_every_hours (1, 3, 6, 24...)
+  meter_templates: { name: "New Meter", description: "", good: false, decay_points: 5, decay_every_hours: 1 },
+
+  // systems/impressions.py: the AI goes by the description
+  impression_templates: { name: "New Impression", description: "", meters: {}, meters_witnessed: {} },
+  event_templates: { description: "", impressions: {} },
+
+  // systems/belief_bias.py: everything one rule names must fit; for either-or, write two
+  belief_templates: {
+    name: "New Belief", category: "misc", intensity: 0.3, tags: [],
+    descriptions: { positive: "", negative: "", balanced: "" },
+    learn_chance: { balanced: 10, logical: 10, self_aware: 10 }, trait_modifiers: [], conditions: [],
+    impressions: [{ about: ["everyone"], has: {}, tags: [], impressions: {} }]
+  },
+
 
   prop_templates: {
     name: "New Prop",

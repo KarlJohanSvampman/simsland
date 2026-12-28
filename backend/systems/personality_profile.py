@@ -172,6 +172,7 @@ def read(c, world):
         "self_pity": _self_pity(c, world),
         "states": _states(c, world),
         "meters": _meters(c, world), "impressions": _impressions(c, world),
+        **_skin(c, world),
         **_llm_profile_fields(c),
     }
 
@@ -194,6 +195,12 @@ def _inspiration(c):
 def _meters(c, world):
     from systems.meters import view
     return view(c, world)
+
+
+def _skin(c, world):
+    from systems.belief_bias import skin_tone
+    from systems.meters import section
+    return {"skin_tone": skin_tone(c, world), "skin_tones": list(section(world, "skin_tones") or [])}
 
 
 def _impressions(c, world):
@@ -257,6 +264,8 @@ def update(c, world, payload, why="set by hand"):
     for f in TAG_FIELDS:
         if f in payload:
             c[f] = _clean(payload[f])
+    if payload.get("skin_tone"):
+        c["skin_tone"] = str(payload["skin_tone"])[:40]
     if "mood_traits" in payload:
         c["mood_traits"] = {str(m): _clean(v) for m, v in (payload["mood_traits"] or {}).items() if _clean(v)}
     if "llm_profile" in payload:

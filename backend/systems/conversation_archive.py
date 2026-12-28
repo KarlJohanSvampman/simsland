@@ -127,9 +127,11 @@ def archive(world, conv):
         _walkout_note(world, conv, entry)
     except Exception as exc:                   # noqa: BLE001
         print(f"[conversation_archive] walkout: {exc!r}")
-    try:                                       # what impression did it leave? (systems/impressions.py)
-        from systems.impressions import talked as _impressions
-        _impressions(world, conv, lines, participants)
+    try:                                       # what others caught of it, judged once it has been read (_judge)
+        from systems.impressions import take_overheard
+        got = take_overheard(world, entry["id"], participants)
+        if got:
+            entry["overheard"] = got
     except Exception as exc:                   # noqa: BLE001
         print(f"[conversation_archive] impressions: {exc!r}")
     if len(store) > ARCHIVE_CAP:
@@ -173,6 +175,8 @@ def unarchive(world, conv_id):
     entry = store.pop(conv_id, None)
     if not entry:
         return
+    from systems.impressions import give_back
+    give_back(world, conv_id, entry.get("overheard"))
     for pid in entry.get("participants") or []:
         c = (world.get("characters") or {}).get(pid)
         if c:
@@ -239,6 +243,11 @@ def _transcript(entry):
     return "\n".join(f"{entry['names'].get(l['speaker'], l['speaker'])}: {l['utterance']}" for l in entry["lines"])
 
 
+def _tags_that_matter(world):
+    from systems.belief_bias import tags_that_matter
+    return tags_that_matter(world)
+
+
 def _service(world, timer=None):
     from systems import bg_llm
     from llm.conversation_tags import tag
@@ -257,6 +266,7 @@ def _service(world, timer=None):
                 continue
             entry["tag_tries"] = entry.get("tag_tries", 0) + 1
             if entry["tag_tries"] >= TAG_TRIES:
+                _judge(world, entry, None)
                 continue                              # the model couldn't read it; left untagged
         try:                                          # CPL: nothing the structure doesn't already say (cpl/record.py)
             from cpl import record as _cpl_record
@@ -270,7 +280,7 @@ def _service(world, timer=None):
                         "when": e.get("ended_tick")} for e in earlier_between(world, entry)]
             from social.discourse import context_for_reader
             bg_llm.submit(key, tag, _transcript(entry), list(entry["names"].values()), earlier,
-                          context_for_reader(world, entry))
+                          {**(context_for_reader(world, entry) or {}), "tags_that_matter": _tags_that_matter(world)})
         keep.append(cid)
     world["_conv_tag_queue"] = keep[-200:]
 
@@ -294,6 +304,17 @@ def apply_tags(world, entry, tags):
         print(f"[conversation_archive] topics: {exc!r}")
     _rewrite_memories(world, entry, tags)
     _refresh_logs(world, entry)
+    _judge(world, entry, tags)
+
+
+def _judge(world, entry, tags):
+    """What impression did it leave on each of them, and on whoever overheard it? (systems/impressions.py) After the reading,
+    since what someone believes goes by what it was about."""
+    try:
+        from systems.impressions import tags_of, talked
+        talked(world, entry, entry.get("lines") or [], entry.get("participants") or [], tags_of(entry, tags), entry.pop("overheard", None))
+    except Exception as exc:                   # noqa: BLE001
+        print(f"[conversation_archive] impressions: {exc!r}")
 
 
 def _rewrite_memories(world, entry, tags):

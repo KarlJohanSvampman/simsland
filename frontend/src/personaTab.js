@@ -129,6 +129,10 @@ function render() {
     <p class="hint">How they talk -- "says 'like' a lot", "never swears", "trails off mid-sentence".</p>
     ${chipEditor("speech_quirks", d.speech_quirks, "add a quirk…")}
 
+    <h4>Skin colour</h4>
+    <p class="hint">What others' beliefs can go by (the "has" of a belief's impressions in Definitions).</p>
+    <select data-skin aria-label="Skin colour">${(d.skin_tones || []).map((t) => `<option ${t === d.skin_tone ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
+
     <h4>Insecurities</h4>
     <p class="hint">What they are insecure about.</p>
     ${chipEditor("insecurities", d.insecurities, "add an insecurity…")}
@@ -166,7 +170,7 @@ function render() {
 
 function impressionRow(p) {
   const often = p.often.map((o) => `${esc(o.name.toLowerCase())}${o.times > 1 ? ` ×${esc(o.times)}` : ""}`).join(", ");
-  const log = p.log.map((e) => `<li><b>${esc(e.names.join(", "))}</b> · ${esc(e.of)}${e.why ? `: ${esc(e.why)}` : ""}</li>`).join("");
+  const log = p.log.map((e) => `<li><b>${esc(e.names.join(", "))}</b> · ${esc(e.of)}${e.why ? `: ${esc(e.why)}` : ""}${e.beliefs?.length ? ` <span class="hint">(belief: ${esc(e.beliefs.join(", "))})</span>` : ""}</li>`).join("");
   return `<div class="moodrow"><div class="name">${esc(p.name)}${often ? ` <span class="hint">lately ${often}</span>` : ""}</div>
     ${p.expects ? `<p class="hint">Expects: ${esc(p.expects)}</p>` : ""}<ul class="hint" style="margin:4px 0 0 16px;padding:0">${log}</ul></div>`;
 }
@@ -176,7 +180,7 @@ function meterRow(m) {
   const pct = [...list(m.traits, ""), ...list(m.needs, "unmet need: ")].join(", ");
   const log = (m.log || []).map((e) => `${e.by > 0 ? "+" : ""}${esc(e.by)} ${esc(e.why)}`).join("; ");
   return `<div class="moodrow" title="${esc(m.description || "")}">
-    <div class="name">${esc(m.name)}: ${esc(m.level)}${m.decay ? ` <span class="hint">loses ${esc(m.decay)} an hour</span>` : ""}</div>
+    <div class="name">${esc(m.name)}: ${esc(m.level)}${m.decay?.points ? ` <span class="hint">loses ${esc(m.decay.points)} every ${m.decay.hours === 1 ? "hour" : `${esc(m.decay.hours)} hours`}</span>` : ""}</div>
     <div style="height:6px;background:#30363d;border-radius:3px"><div style="height:6px;border-radius:3px;width:${Math.max(0, Math.min(100, Number(m.level) || 0))}%;background:${m.good ? "#3fb950" : "#d29922"}"></div></div>
     ${pct ? `<p class="hint">Counts ${esc(m.modifier)}% for them: ${pct}</p>` : ""}${log ? `<p class="hint">Lately: ${log}</p>` : ""}</div>`;
 }
@@ -208,7 +212,7 @@ async function save() {
   const d = state.data;
   const body = { traits: d.traits, personality_traits: d.personality_traits, trait_notes: d.trait_notes, inspiration_sources: d.inspiration?.sources, speech_quirks: d.speech_quirks, insecurities: d.insecurities,
                  confidence_sources: d.confidence_sources, mood_traits: d.mood_traits,
-                 llm_profile: d.llm_profile || "" };
+                 llm_profile: d.llm_profile || "", skin_tone: d.skin_tone || "" };
   if (state.useSummary || d.summary?.saved) body.summary = state.summary;
   const msg = state.el.querySelector(".msg");
   if (msg) msg.textContent = "saving…";
@@ -287,6 +291,13 @@ function wire(el) {
     if (t.dataset.note) { (state.data.trait_notes ||= {})[t.dataset.note] = t.value; setDirty(); }
   });
   el.addEventListener("change", (e) => {
+    const skin = e.target.closest("select[data-skin]");
+    if (skin) {
+      state.data.skin_tone = skin.value;
+      state.dirty = true;
+      render();
+      return;
+    }
     const sel = e.target.closest("select[data-llm]");
     if (!sel) return;
     state.data.llm_profile = sel.value || null;

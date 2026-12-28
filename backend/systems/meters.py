@@ -1,5 +1,5 @@
 """
-systems/meters.py -- every meter a character has (0-100), what moves them, and what their traits do to that.
+systems/meters.py -- every meter a character has (1-100), what moves them, and what their traits do to that.
 
 The user (2026-12-28): the conditions for a state of mind "need to be based in meters ... I suspect none of these can
 actually kick in as it is"; and traits (permanent and dynamic) should "include modifiers to meters, 50% on loneliness
@@ -10,7 +10,8 @@ namely impressions, this is how anything and everything might be perceived ... a
 sim I would rather be able to define how the various meters are affected, on each activity template".
 
 All of it is in definitions.json (the Definitions page):
-    meter_templates[meter]   name, description, good; decay_per_hour: points it loses every hour; per_hour: points it gets (or
+    meter_templates[meter]   name, description, good; decay_points and decay_every_hours: what it loses, and how
+                             often (every 1, 3, 6, 24... hours; on the hour, by the clock); per_hour: points it gets (or
                              loses) an hour by what they are doing (idle, busy, fun, fun_too_long, talking, asleep, away, or
                              awake for any but the last two); opposite_of: 100 minus another. A new one just works: it is kept, shown, moved by impressions and usable in a state's conditions.
     impression_templates[id] {"meters": {meter: points}} -- added, or taken off when negative. The AI picks them for what others do
@@ -36,14 +37,14 @@ SAME_S counts half.
     impressed(c, world, ids, why)      they were left with these impressions: what each does to their meters
     did(c, world, activity, why)       they finished doing something
     add(c, world, meter, by, why)      points on one meter; what is added counts by their traits, what is taken off doesn't
-    level(c, meter, world)             0-100 now
+    level(c, meter, world)             1-100 now
     modifier(c, meter, world)          1 = as usual
 """
 
 from core.event_bus import subscribe
 
 HOUR = 3600
-MAX = 100.0
+MIN, MAX = 1.0, 100.0                  # every meter reads 1-100
 LEAST, MOST = 0.1, 4.0
 LOG_KEPT = 8
 MIN_AGE = 5
@@ -182,14 +183,29 @@ def of(c, meter, world):
         st = ms[meter] = {"level": 0.0, "tick": now, "log": []}
     gone = now - (st.get("tick") or 0)
     if gone > 0:
-        st["level"] = round(max(0.0, st["level"] - decay(meter, world) * gone / HOUR), 3)
+        st["level"] = round(max(0.0, st["level"] - lost(meter, world, now - gone, now)), 3)
     st["tick"] = now
     return st
 
 
 def decay(meter, world=None):
-    """Points it loses every hour (meter_templates: decay_per_hour)."""
-    return max(0.0, _n((meters(world).get(meter) or {}).get("decay_per_hour")))
+    """(points it loses, every so many hours)."""
+    m = meters(world).get(meter) or {}
+    return max(0.0, _n(m.get("decay_points"))), max(1 / 60, _n(m.get("decay_every_hours")) or 1.0)
+
+
+def lost(meter, world, since, now):
+    """What it loses between two moments: decay_points each time its interval comes round, counted from midnight."""
+    points, hours = decay(meter, world)
+    if not points or now <= since:
+        return 0.0
+    midnight, clock = 0, (world or {}).get("sim_time")    # the tick at which the day began, to the minute
+    if clock is not None:
+        from datetime import datetime
+        d = datetime.fromtimestamp(clock)
+        midnight = 60 * round(((world.get("tick", 0)) - d.hour * HOUR - d.minute * 60 - d.second) / 60)
+    every = hours * HOUR
+    return points * ((now - midnight) // every - (since - midnight) // every)
 
 
 def talking(c, world):
@@ -247,7 +263,7 @@ def pass_time(c, world):
                     add(c, world, meter, _n(rate) * hours)
         for meter, spec in meters(world).items():
             rates = spec.get("per_hour")
-            if not rates:
+            if not rates or meter in OTHERS:              # (libido builds in systems/libido.py)
                 continue
             k = "fun_too_long" if was == "fun" and "fun_too_long" in rates and now - t.get("since", now) > spec.get("too_long_h", 2) * HOUR else was
             rate = rates.get(k, 0 if was in ("asleep", "away") else rates.get("awake", 0))
@@ -313,6 +329,9 @@ def add(c, world, meter, by, why=None):
     elif meter == "anger":
         from systems.impulse import ease_anger, add_anger_pressure
         (add_anger_pressure(c, by / 100, why or "", world) if by > 0 else ease_anger(c, -by / 100, world))
+    elif meter == "libido":
+        from systems.libido import add_points
+        add_points(c, by * modifier(c, "libido", world) if by > 0 else by, world)
     elif meter == "self_pity":
         from systems.self_pity import add as pity
         pity(c, world, by, why or "")
@@ -461,9 +480,19 @@ def _tired(c):
     return max(_n(b.get("fatigue")), _n(b.get("sleep_debt")))
 
 
+def _libido(c):
+    from systems.libido import is_adult, tension
+    return 100 * tension(c) if is_adult(c) else 0.0
+
+
+def _has(c, spec):
+    """Not every meter is for everyone: grown_ups_only."""
+    return not (spec.get("grown_ups_only") and _n(c.get("age") or 0) < 18)
+
+
 def _focus(c, world):
     from systems.worry_cases import focus_available
-    left = focus_available(c, world) - max(0.0, _tired(c) - TIRED_FROM) * TIRED_COSTS - level(c, "anger", world) * ANGER_COSTS
+    left = focus_available(c, world) - max(0.0, _tired(c) - TIRED_FROM) * TIRED_COSTS - _anger(c, world) * ANGER_COSTS
     return left * modifier(c, "focus", world)
 
 
@@ -480,6 +509,7 @@ OTHERS = {
     "illness": _illness,
     "substances": lambda c, w: _using(c, w, False),
     "stimulants": lambda c, w: _using(c, w, True),
+    "libido": lambda c, w: _libido(c),
     "family_pressure": lambda c, w: 100 * _n((c.get("repression_state") or {}).get("repression_score")),
 }
 
@@ -491,10 +521,10 @@ def names(world=None):
 def level(c, meter, world=None):
     opp = (meters(world).get(meter) or {}).get("opposite_of")
     if opp:
-        return MAX - level(c, opp, world)
+        return MIN + MAX - level(c, opp, world)
     if meter in OTHERS:
-        return max(0.0, min(MAX, OTHERS[meter](c, world)))
-    return of(c, meter, world)["level"] if meter in _kept(world) else 0.0
+        return max(MIN, min(MAX, OTHERS[meter](c, world)))
+    return max(MIN, of(c, meter, world)["level"]) if meter in _kept(world) else MIN
 
 
 def refresh(c, world):
@@ -507,7 +537,7 @@ def refresh(c, world):
     look_at_needs(c, world)
     take_in(c, world)
     pass_time(c, world)
-    out = {m: round(level(c, m, world)) for m, spec in meters(world).items() if not spec.get("opposite_of")}
+    out = {m: round(level(c, m, world)) for m, spec in meters(world).items() if not spec.get("opposite_of") and _has(c, spec)}
     if c.get("meter_levels") != out:
         c["meter_levels"] = out
 
@@ -516,10 +546,10 @@ def view(c, world):
     """For the Persona tab."""
     out = []
     for m, spec in meters(world).items():
-        if spec.get("opposite_of"):
+        if spec.get("opposite_of") or not _has(c, spec):
             continue
         out.append({"id": m, "name": spec.get("name", m), "good": bool(spec.get("good")), "description": spec.get("description"),
-                    "level": round(level(c, m, world)), "traits": by_trait(c, m, world), "needs": by_need(c, m, world), "decay": decay(m, world), "modifier": round(100 * modifier(c, m, world)),
+                    "level": round(level(c, m, world)), "traits": by_trait(c, m, world), "needs": by_need(c, m, world), "decay": dict(zip(("points", "hours"), decay(m, world))), "modifier": round(100 * modifier(c, m, world)),
                     "log": [{"tick": e["tick"], "by": e["by"], "why": e["why"]}
                             for e in reversed(((c.get("meters") or {}).get(m) or {}).get("log") or [])][:5]})
     return out

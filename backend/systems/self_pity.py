@@ -11,7 +11,7 @@ depressed. The more of it, the likelier they are to look for help, and the likel
   up       what happened to them (the tags in definitions.json that move the self_pity meter, systems/meters.py), being
            shamed, a new grievance; hours of high stress. x prone(c), less for the same kind of thing again within SAME_S.
   down     good memories, kind words, a real talk about it (talked), a therapist (on_returned); some of it every
-           hour (meter_templates.self_pity.decay_per_hour in definitions.json), slower for the prone.
+           hour (meter_templates.self_pity in definitions.json: decay_points, decay_every_hours), slower for the prone.
   what it does
            systems/states.py          most of what makes someone sad, and part of what makes them depressed: those states
                                       lend them traits (self-destructive, apathetic, defensive...) for as long as they
@@ -115,8 +115,8 @@ def live(c, world):
         c.pop("_memory_tags", None)
         return
     hours = min(tick - since, DAY) / 3600
-    from systems.meters import decay, take_in
-    st["level"] = round(max(0.0, st["level"] - decay("self_pity", world) * hours / math.sqrt(prone(c, world))), 2)
+    from systems.meters import lost, take_in
+    st["level"] = round(max(0.0, st["level"] - lost("self_pity", world, max(since, tick - DAY), tick) / math.sqrt(prone(c, world))), 2)
     if float(c.get("_stress_slow", c.get("stress")) or 0) >= STRESSED:
         st["level"] = round(min(MAX, st["level"] + STRESS_PER_H * hours * prone(c, world)), 2)
     take_in(c, world)

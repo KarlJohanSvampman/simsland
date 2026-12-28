@@ -249,7 +249,7 @@ def update_internal_state(
     from systems.social import generate_social_intentions     # lonely enough: a want to see someone (idempotent)
     generate_social_intentions(c, world)
     from systems.body import sync_stress_decay                # stress eases on its own, lazily (step 5a)
-    sync_stress_decay(c, world.get("tick", 0))
+    sync_stress_decay(c, world.get("tick", 0), world)
     from systems.grievances import social_checks_for          # grievances, goodwill, guilt fade; thresholds (5a)
     social_checks_for(c, world)
     from brain.opinions import sync_polarization              # opinions drift outward, lazily (step 5a)

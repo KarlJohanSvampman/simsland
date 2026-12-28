@@ -126,7 +126,11 @@ def test_what_they_overhear_about_themselves(wc, ai):
             IM.heard(c, w, who, {"utterance": line, "tick": min(i, 2), "target": "x"}, 0.9)
     IM.heard(c, w, r, {"utterance": "too faint", "tick": 9}, 0.2)
     assert len(c["_overheard"]["k2"]["lines"]) == 3
-    IM.talked(w, w["conversations"]["k2"], [{"speaker": "robert", "utterance": "a"}, {"speaker": "ann", "utterance": "b"}], ["robert", "ann"])
+    got = IM.take_overheard(w, "k2", ["robert", "ann"])
+    IM.give_back(w, "k2", got)                                   # picked up again within the minute
+    got = IM.take_overheard(w, "k2", ["robert", "ann"])
+    IM.talked(w, w["conversations"]["k2"], [{"speaker": "robert", "utterance": "a"}, {"speaker": "ann", "utterance": "b"}], ["robert", "ann"],
+              overheard=got)
     assert c["_judging"][0]["how"] == "about_me" and c["_judging"][0]["other"] == "robert" and "_overheard" not in c
 
 
@@ -156,3 +160,121 @@ def test_what_an_activity_does_is_on_its_template(wc):
     assert c["stress"] == 38
     M.did(c, w, "do_hobby", hobby="guitar")
     assert M.level(c, "joy", w) == DEFS["activity_templates"]["hobby_guitar"]["meters"]["joy"]
+
+
+# ── beliefs ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def _believes(w, c, *rules):
+    w["definitions"]["belief_templates"] = {"b": {"name": "Some belief", "category": "religion", "impressions": list(rules)}}
+    c["held_beliefs"] = ["b"]
+
+
+def test_every_belief_rule_names_things_that_exist():
+    for b, t in DEFS["belief_templates"].items():
+        for r in t["impressions"]:
+            assert set(r["impressions"]) <= set(DEFS["impression_templates"]) and set(r) <= {"about", "has", "tags", "impressions"}, b
+            assert all(w in ("everyone", "household", "spouse", "children", "parents", "siblings", "family", "friends", "strangers") for w in r["about"])
+
+
+@pytest.mark.parametrize("rule,ok", [
+    ({}, True), ({"about": "everyone"}, True), ({"about": ["household"]}, True), ({"about": ["spouse", "children"]}, False),
+    ({"has": {"sex": "male"}}, True), ({"has": {"gender": "female"}}, False), ({"has": {"skin_color": ["brown", "dark"]}}, True),
+    ({"has": {"skin_tone": "different"}}, True), ({"has": {"skin_tone": "same"}}, False), ({"has": {"obesity": ["overweight", "obese"]}}, True),
+    ({"has": {"trait": "sloppy"}}, True), ({"has": {"trait": "very_hairy"}}, True), ({"has": {"sexual_orientation": "gay"}}, True),
+    ({"has": {"age": {"min": 60}}}, False), ({"has": {"job.title": "nurse"}}, True), ({"has": {"sex": "male", "trait": "lazy"}}, False),
+    ({"tags": ["marriage"]}, True), ({"tags": ["money", "church"]}, False), ({"about": ["household"], "has": {"sex": "male"}, "tags": ["marriage"]}, True)])
+def test_who_and_what_a_belief_is_about(wc, rule, ok):
+    from systems import belief_bias as BB
+    w, c, r = _two(wc)
+    c["household_id"] = r["household_id"] = "h"
+    c.update(skin_tone="fair")
+    r.update(sex="male", skin_tone="brown", traits=["sloppy"], physical_traits=["very_hairy"], sexual_orientation="gay", job={"title": "Nurse"},
+             body_composition={"body_fat_level": 0.8})
+    _believes(w, c, {**rule, "impressions": {"rude": 50}})
+    assert bool(BB.leanings(c, r, w, ["same-sex marriage", "friendly"])) is ok
+
+
+def test_what_does_not_show_counts_only_once_they_know_them(wc):
+    from systems import belief_bias as BB
+    w, c, r = _two(wc)
+    c["household_id"], r["household_id"], r["sexual_orientation"] = "h1", "h2", "gay"
+    c["relationships"] = {}
+    _believes(w, c, {"has": {"sexual_orientation": "gay"}, "impressions": {"awkward": 50}})
+    assert not BB.leanings(c, r, w)
+    c["relationships"] = {"robert": {"familiarity": 60}}
+    assert BB.leanings(c, r, w)
+
+
+def test_children_and_parents_are_the_right_way_round(wc):
+    from systems import belief_bias as BB
+    w, c, r = _two(wc)
+    c["relationships"] = {"robert": {"kinship": "parent"}}      # c is robert's parent
+    assert BB.is_who(c, r, "children") and not BB.is_who(c, r, "parents") and IM._relation(c, r)[0] == "child"
+
+
+def test_a_belief_is_put_to_the_ai_and_kept_with_the_memory(wc, ai):
+    w, c, r = _two(wc)
+    _believes(w, c, {"tags": ["housework"], "impressions": {"insulting": 80, "flirting": -50}})
+    store = [{"text": "Talked with Robert.", "conv_id": "k1", "tick": 1, "importance": 0.3}]
+    c["memories"] = store
+    IM.talked(w, {"id": "k1"}, TALK, ["joseph", "robert"], tags=["housework"])
+    _serve(w)
+    p = next(p for _, p, cid in ai[0] if cid == "joseph")
+    assert "Some belief: insulting (very likely), flirting (unlikely)" in LI.prompt(p)
+    assert "Some belief" not in LI.prompt(next(p for _, p, cid in ai[0] if cid == "robert"))
+    assert c["impressions"]["robert"]["log"][0]["beliefs"] == ["Some belief"]
+    m = c["memories"][0]
+    assert m["text"].startswith("Talked with Robert.") and "came across as insulting: He put me down." in m["text"]
+    assert m["impressions"][0] == {"about": "robert", "ids": ["insulting"], "why": "He put me down.", "beliefs": ["Some belief"]}
+
+
+def test_something_seen_leaves_a_memory_of_its_own_unless_ordinary(wc, ai):
+    w, c, r = _two(wc)
+    c["memories"] = []
+    IM.evaluate(c, r, w, "witnessed", "- Joseph saw Robert: clean house", "saw Robert: clean house")
+    ai[1].update(impressions=["ordinary"])
+    _serve(w)
+    assert c["memories"] == []
+    w["tick"] += 60
+    IM.evaluate(c, r, w, "witnessed", "- Joseph saw Robert: clean house", "saw Robert: clean house")
+    ai[1].update(impressions=["responsible"], why="He keeps the place nice.")
+    _serve(w)
+    assert c["memories"][-1]["text"].startswith("I saw Robert: clean house. Robert came across as responsible")
+    assert c["memories"][-1]["people"] == ["robert"]
+
+
+def test_a_belief_makes_an_everyday_thing_worth_noticing(wc):
+    w, c, r = _two(wc)
+    r["activity"] = {"type": "eat_snack"}
+    IM.saw(c, w, r)
+    assert not c.get("_to_judge")
+    _believes(w, c, {"tags": ["eat snack"], "has": {"sex": r.get("sex", "male")}, "impressions": {"careless": 60}})
+    r["sex"] = r.get("sex", "male")
+    IM.saw(c, w, r)
+    assert c["_to_judge"]["robert"][0]["tags"][0] == "eat_snack"
+
+
+def test_a_conversation_is_judged_after_it_has_been_read(wc, monkeypatch):
+    from systems import conversation_archive as CA
+    w, c, r = _two(wc)
+    seen = []
+    monkeypatch.setattr(IM, "talked", lambda w_, conv, lines, ps, tags=(), overheard=None: seen.append((conv["id"], list(tags))))
+    CA._judge(w, {"id": "k1", "lines": TALK, "participants": ["joseph", "robert"]}, {"tags": ["housework"], "tone": "tense"})
+    CA._judge(w, {"id": "k2", "lines": TALK, "participants": ["joseph", "robert"]}, None)
+    assert seen[0][0] == "k1" and "housework" in seen[0][1] and "tense" in seen[0][1] and seen[1][0] == "k2"
+
+
+def test_libido_is_a_meter_for_grown_ups_only(wc):
+    from systems import libido as L
+    w, c, r = _two(wc)
+    c["libido_state"], r["libido_state"] = {"tension": 0.3}, {"tension": 0.3}
+    assert M.level(c, "libido", w) == 30
+    M.add(c, w, "libido", 20)
+    assert M.level(c, "libido", w) == 50 and L.tension(c) == 0.5
+    c["traits"] = ["high_libido"]
+    M.add(c, w, "libido", 10)
+    assert M.level(c, "libido", w) == 62 and L.wants_release(c)
+    r["age"] = 16
+    M.add(r, w, "libido", 50)
+    M.refresh(r, w)
+    assert M.level(r, "libido", w) == 1 and "libido" not in r["meter_levels"] and not any(m["id"] == "libido" for m in M.view(r, w))
