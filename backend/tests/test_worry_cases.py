@@ -177,11 +177,14 @@ wn = world(5 * HOUR, n=n)
 wn["news"] = [{"id": "nw1", "tick": 4 * HOUR + 100, "headline": "Wave of burglaries hits the harbor district", "summary": "police advise caution",
                "sentiment": "negative", "intensity": 0.7, "tags": ["local", "crime"], "related_entities": []}]
 n["focus_state"] = {"last_poll": 4 * HOUR}
+from systems.news_habit import saw
+saw(n, wn, wn["news"][0])                                      # they have read it
 check("negative news starts a neighbourhood worry", wc.poll_worries(n, wn)["started"] == ["area:neighbourhood"])
 n2 = person("n2")
 wn2 = world(5 * HOUR, n2=n2)
 wn2["news"] = [dict(wn["news"][0], sentiment="positive")]
 n2["focus_state"] = {"last_poll": 4 * HOUR}
+saw(n2, wn2, wn2["news"][0])
 check("positive news does not", wc.poll_worries(n2, wn2)["started"] == [])
 
 # scheduling: staggered, about once an hour

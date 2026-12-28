@@ -95,6 +95,9 @@ import systems.meters  # noqa: F401 -- every meter, and the tags that move them
 import systems.self_pity  # noqa: F401 -- feeling sorry for themselves: what adds to it, what it does, getting help
 import systems.states  # noqa: F401 -- sad, depressed, cheerful...: what adds up to it, and the traits it lends for a while
 import systems.conviction  # noqa: F401 -- how firmly they believe: the daily look at what to drop and what to adopt
+import systems.topic_lists  # noqa: F401 -- what they like to talk about: the hourly and daily look at the lists
+import systems.pending_choices  # noqa: F401 -- larger decisions: the weekly look, what comes of researching one
+import systems.news_habit  # noqa: F401 -- the news once a day, as an activity
 import systems.making_room  # noqa: F401 -- picking up again what they dropped for a plan
 import systems.household_manager  # noqa: F401 -- the house on record is the one they live in
 import systems.hobby_time  # noqa: F401 -- hobbies meet the weekly needs: someone free goes and does theirs

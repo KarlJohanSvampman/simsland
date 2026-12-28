@@ -86,10 +86,8 @@ def say(world, tv, item, viewers):
         if not consider(c, world, f"news:{item.get('id')}", line, clarity):
             if c in viewers:
                 c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(line)
-        seen = c.setdefault("_news_seen", [])
-        if item.get("id") not in seen:
-            seen.append(item.get("id"))
-            del seen[:-30]
+        from systems.news_habit import saw
+        saw(c, world, item)
     _dirty(world, tv)
     return text
 

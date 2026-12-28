@@ -74,6 +74,8 @@ def _ctx_block(ctx):
         lines.append(f"- rumour {r['id']} going round about {r['about']}: {r['claim']}")
     for pj in ctx.get("projects") or []:
         lines.append(f"- project {pj['id']}: {pj['title']} ({pj['state']})")
+    for x in ctx.get("choices") or []:
+        lines.append(f"- decision {x['id']}: {x['whose']} hasn't decided yet whether to {x['what']}")
     if ctx.get("structured"):
         lines.append("- recorded as it happened (take this as given, don't guess it from the lines):")
         lines += [f"    {l}" for l in ctx["structured"]]
@@ -149,6 +151,13 @@ Describe it. STRICT JSON with exactly these keys:
                  abandoned (dropped without an ending)>,
        "open_question": <if awaiting_response: {{"asked_by": <name>, "question": <a few words>}}, else null>,
        "weight": <0..1: how much it matters to them>}}>,
+  "choices": <larger decisions in the life of one of them that came up: a new job, moving, studying, a big purchase, a
+     family matter, a real change of habits -- suggested by the other or talked over; never small errands or plans for the
+     day; [] if none (the usual case). Each:
+     {{"same_as": <the id of a decision on record if it's that one, else null>, "whose": <whose life it is about (a name)>,
+       "what": <3-9 words starting with a verb: "look for a new job">, "kind": <one of: job, study, home, purchase, travel,
+       family, relationship, health, project, lifestyle>, "by": <the one who gave their opinion on it or suggested it (a name)>,
+       "opinion": <"for", "against" or "mixed">}}>,
   "depth_reached": <how personal it got at its deepest: 1 surface, 2 personal, 3 meaningful>,
   "disclosures": <personal things someone revealed that they'd usually keep to themselves:
      [{{"by": <name>, "to": <name>, "what": <a few words>}}], or []>,
@@ -313,6 +322,12 @@ def _clean(data, earlier_ids, ctx):
                    and (not names or str(d.get("by")).lower() in names)][:3]
     shared = [_s(x, 40) for x in data.get("shared_interests") or [] if _s(x, 40)][:3]
 
+    choice_ids = {x["id"] for x in ctx.get("choices") or []}
+    choices = [{"same_as": x.get("same_as") if x.get("same_as") in choice_ids else None, "whose": _s(x.get("whose"), 60),
+                "what": _s(x.get("what"), 90), "kind": str(x.get("kind") or "").lower(), "by": _s(x.get("by"), 60),
+                "opinion": str(x.get("opinion") or "").lower()}
+               for x in data.get("choices") or [] if isinstance(x, dict) and (x.get("same_as") in choice_ids or _s(x.get("what"), 90))][:3]
+
     proj = data.get("project")
     project_ids = {pj["id"] for pj in ctx.get("projects") or []}
     if isinstance(proj, dict) and (proj.get("same_as") in project_ids or _s(proj.get("title"), 60)):
@@ -331,7 +346,7 @@ def _clean(data, earlier_ids, ctx):
     else:
         proj = None
 
-    return {"project": proj, "threads": threads[:4], "depth_reached": depth, "disclosures": disclosures, "shared_interests": shared,
+    return {"choices": choices, "project": proj, "threads": threads[:4], "depth_reached": depth, "disclosures": disclosures, "shared_interests": shared,
             "subject": subject, "opening": opening if opening in OPENINGS else "small_talk", "tags": tags,
             "interaction_tags": itags, "tone": tone if tone in TONES else "neutral",
             "relates_to": data.get("relates_to") if data.get("relates_to") in earlier_ids else None,

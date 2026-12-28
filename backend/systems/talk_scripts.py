@@ -269,7 +269,7 @@ def _occupy_talk(world, c, other, activity, expected_ticks):
 
 
 def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=True, first_answer=None,
-          opener_act=None, opener_topic=None):
+          opener_act=None, opener_topic=None, talk=None):
     """a started a conversation with b and b will talk: b's first answer, and the rest is written. Returns the entry.
     first_answer: b's own answer to what a said, when there is one (systems/conversation_interest.py::check_and_answer)
     -- otherwise a stock one (ack_line), which only fits a greeting or a call being picked up."""
@@ -311,7 +311,9 @@ def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=T
              "next_seq": 0, "next_due": None, "read_due": None, "last_tick": tick, "total": None, "waits": 0,
              "opener": opener, "ack": ack}
     entry["req"] = build_request(world, a, b, medium, opener, ack, engagement, _place(world, a) if medium == "in_person" else None,
-                                 opener_act=opener_act, opener_topic=opener_topic)
+                                 opener_act=opener_act, opener_topic=opener_topic, talk=talk)
+    if talk:
+        conv["talk"] = talk                               # its category and topic (systems/topic_lists.py)
     _scripts(world)[conv["id"]] = entry
     conv["scripted"] = True
     req = entry["req"]
@@ -384,7 +386,17 @@ def initiate(world, a, b, medium="call"):
         _stats(world)["declined"] += 1
         return None
     conv = get_or_create_conversation(world, [a["id"], b["id"]], topic="general", medium=medium)
-    return start(world, conv, a, b, medium, opener=None, engagement=engagement)
+    talk = None
+    try:                                                  # what they're calling about, from their list
+        from systems import topic_lists as TL
+        talk = TL.for_call(a, b, world)
+        if talk and talk.pop("common", None):
+            TL.common_interest(a, b, world, talk["category"])
+        elif talk and talk.get("declined"):
+            engagement = "engage_briefly"
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[talk_scripts] topic list: {exc!r}")
+    return start(world, conv, a, b, medium, opener=None, engagement=engagement, talk=talk)
 
 
 def _missed(world, a, b, excuse, medium="call"):
@@ -450,6 +462,10 @@ def _collect(world, entry):
         seq += 1
     entry["total"] = seq
     entry["status"] = "playing"
+    pick = next((ln.get("topic_pick") for ln in lines if ln.get("topic_pick")), None)
+    if pick and conv is not None:
+        from systems.topic_lists import picked
+        picked(world, conv, pick)
     mc = next((ln.get("misconception") for ln in lines if ln.get("misconception") is not None), None)
     if mc is not None and (entry.get("req") or {}).get("misunderstanding"):
         try:                                              # what one of them still wrongly believes (misunderstanding.py)

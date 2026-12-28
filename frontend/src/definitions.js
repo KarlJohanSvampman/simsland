@@ -29,6 +29,7 @@ let definitions = {
   state_templates: {},
   trait_templates: {},
   belief_templates: {},
+  conversation_categories: {},
   contact_designations: {},
   job_templates: {},
   company_templates: {},
@@ -43,6 +44,7 @@ const tabs = [
   "character_templates",
   "trait_templates",
   "belief_templates",
+  "conversation_categories",
   "contact_designations",
   "need_templates",
   "mood_templates",
@@ -1215,6 +1217,9 @@ const DEFAULT_TEMPLATES = {
   impression_templates: { name: "New Impression", description: "", meters: {}, meters_witnessed: {} },
   event_templates: { description: "", impressions: {} },
 
+  // systems/topic_lists.py: what they like to talk about; the AI makes up the subject within a topic
+  conversation_categories: { name: "New Category", description: "", topics: { new_topic: { name: "New topic", description: "" } } },
+
   // systems/belief_bias.py: everything one rule names must fit; for either-or, write two
   belief_templates: {
     name: "New Belief", category: "misc", intensity: 0.3, tags: [],
@@ -1485,7 +1490,9 @@ const DEFAULT_TEMPLATES = {
     description: "",
     need_modifiers: {},
     skill_modifiers: {},
-    behavior_flags: []
+    behavior_flags: [],
+    liked_topics: [],
+    excluded_topics: []
   }
 };
 

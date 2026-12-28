@@ -33028,6 +33028,633 @@
       "meter_modifiers": {}
     }
   },
+  "choice_rules": {
+    "most": 3,
+    "score_total": 100,
+    "support": 10,
+    "against": -10,
+    "research_lift": 10,
+    "research_lift_chance": 50,
+    "research_chance": 50
+  },
+  "conversation_rules": {
+    "list_size": 10,
+    "eager_until": 4,
+    "suggest_chance": 50,
+    "common_interest_standing": 1,
+    "need_strength": 0.5,
+    "news_strength": 0.8,
+    "news_lift_chance": 50,
+    "never_interesting": 2,
+    "liked_weight": 4,
+    "belief_shared": 5,
+    "belief_lost": -8,
+    "belief_won_over": 10
+  },
+  "conversation_categories": {
+    "upcoming_calendar_events": {
+      "name": "Upcoming events",
+      "description": "What is coming up in the calendar, outside of work.",
+      "topics": {
+        "my_plans": {
+          "name": "What I have coming up",
+          "description": "Something in your own calendar you look forward to or dread.",
+          "facts": [
+            "my_events"
+          ],
+          "needs_facts": true
+        },
+        "your_plans": {
+          "name": "What you have coming up",
+          "description": "Ask about something the other has coming up.",
+          "facts": [
+            "their_events"
+          ],
+          "needs_facts": true,
+          "act": "inquiry"
+        },
+        "going_together": {
+          "name": "Going together",
+          "description": "An event or an evening the two of you could go to.",
+          "facts": [
+            "my_events",
+            "their_events"
+          ],
+          "act": "suggest"
+        },
+        "birthdays_and_holidays": {
+          "name": "Birthdays and holidays",
+          "description": "The next birthday or holiday and what to do about it."
+        }
+      }
+    },
+    "personal_interest": {
+      "name": "Personal interests",
+      "description": "Hobbies, pastimes, what they are into.",
+      "topics": {
+        "my_hobby": {
+          "name": "My hobby",
+          "description": "What you have been doing or learning in one of your hobbies.",
+          "facts": [
+            "my_hobbies"
+          ],
+          "needs_facts": true
+        },
+        "shared_hobby": {
+          "name": "Something we both like",
+          "description": "A hobby or interest the two of you share.",
+          "facts": [
+            "shared_hobbies"
+          ],
+          "needs_facts": true
+        },
+        "your_hobby": {
+          "name": "Your hobby",
+          "description": "Ask about something the other is into.",
+          "facts": [
+            "their_hobbies"
+          ],
+          "needs_facts": true,
+          "act": "inquiry"
+        },
+        "sports_team": {
+          "name": "My team",
+          "description": "How your team is doing.",
+          "facts": [
+            "my_team"
+          ],
+          "needs_facts": true
+        },
+        "want_to_try": {
+          "name": "Something to try",
+          "description": "Something new you would like to try or learn.",
+          "act": "suggest"
+        }
+      }
+    },
+    "personal_issues": {
+      "name": "Personal issues",
+      "description": "Worries, issues, conflict and resentment.",
+      "closeness": 1,
+      "topics": {
+        "worry": {
+          "name": "A worry",
+          "description": "Something that worries you.",
+          "facts": [
+            "my_worries"
+          ],
+          "needs_facts": true
+        },
+        "conflict_with_someone": {
+          "name": "Trouble with someone else",
+          "description": "A conflict with somebody who isn't here.",
+          "facts": [
+            "my_conflicts"
+          ],
+          "needs_facts": true
+        },
+        "between_us": {
+          "name": "Something between us",
+          "description": "Something the other did that still bothers you, or resentment that has built up.",
+          "facts": [
+            "between_us"
+          ],
+          "needs_facts": true,
+          "act": "criticism"
+        },
+        "feeling_low": {
+          "name": "How I feel lately",
+          "description": "What has been weighing on you.",
+          "facts": [
+            "my_mood"
+          ]
+        }
+      }
+    },
+    "judgement": {
+      "name": "Judgement",
+      "description": "What you think of the other: a compliment, criticism or ridicule.",
+      "topics": {
+        "compliment": {
+          "name": "A compliment",
+          "description": "Something about the other you admire or like.",
+          "facts": [
+            "my_view_of_them"
+          ],
+          "act": "praise"
+        },
+        "criticism": {
+          "name": "Criticism",
+          "description": "Something the other does that could be done better.",
+          "facts": [
+            "my_view_of_them"
+          ],
+          "act": "criticism",
+          "min_age": 13
+        },
+        "ridicule": {
+          "name": "Making fun of them",
+          "description": "Tease or mock the other over something, kindly or not, depending on who you are.",
+          "facts": [
+            "my_view_of_them"
+          ],
+          "act": "criticism",
+          "min_age": 8
+        }
+      }
+    },
+    "inquiry": {
+      "name": "Asking about you",
+      "description": "Asking about the other's experiences and choices.",
+      "topics": {
+        "experience": {
+          "name": "What it was like",
+          "description": "Ask about something the other has been through.",
+          "act": "inquiry"
+        },
+        "choices": {
+          "name": "Why they chose it",
+          "description": "Ask why the other made a choice in life: work, home, people.",
+          "act": "inquiry"
+        },
+        "their_day": {
+          "name": "Their day",
+          "description": "Ask how a part of their day went, and follow up on it.",
+          "act": "inquiry"
+        },
+        "childhood": {
+          "name": "Growing up",
+          "description": "Ask about how the other grew up.",
+          "act": "inquiry",
+          "min_age": 13
+        }
+      }
+    },
+    "agreements": {
+      "name": "Agreements",
+      "description": "What the two of you have agreed, or should.",
+      "topics": {
+        "how_it_goes": {
+          "name": "How it is going",
+          "description": "How an agreement between you is working out.",
+          "facts": [
+            "our_agreements"
+          ],
+          "needs_facts": true
+        },
+        "change_it": {
+          "name": "Changing it",
+          "description": "Something in an agreement that should change.",
+          "facts": [
+            "our_agreements"
+          ],
+          "needs_facts": true,
+          "act": "negotiate"
+        },
+        "new_agreement": {
+          "name": "A new agreement",
+          "description": "Something the two of you ought to agree on.",
+          "act": "suggest"
+        }
+      }
+    },
+    "expectations": {
+      "name": "Expectations",
+      "description": "What you expect of each other and of yourselves.",
+      "topics": {
+        "of_you": {
+          "name": "What I expect of you",
+          "description": "Something you count on the other for.",
+          "facts": [
+            "my_expectations"
+          ],
+          "act": "request"
+        },
+        "of_me": {
+          "name": "What is expected of me",
+          "description": "Something people expect of you, and how you feel about it.",
+          "facts": [
+            "my_expectations"
+          ]
+        },
+        "let_down": {
+          "name": "Being let down",
+          "description": "Someone, or you yourself, not living up to what was expected.",
+          "facts": [
+            "missed_expectations"
+          ],
+          "needs_facts": true
+        }
+      }
+    },
+    "projects": {
+      "name": "Projects",
+      "description": "Something you are making or building, alone or together.",
+      "topics": {
+        "progress": {
+          "name": "How it is going",
+          "description": "Where a project of yours stands.",
+          "facts": [
+            "my_projects"
+          ],
+          "needs_facts": true
+        },
+        "join_in": {
+          "name": "Joining in",
+          "description": "Ask the other to help with or join a project.",
+          "facts": [
+            "my_projects"
+          ],
+          "needs_facts": true,
+          "act": "suggest"
+        },
+        "new_project": {
+          "name": "A new project",
+          "description": "An idea for something to make or do together.",
+          "act": "suggest"
+        }
+      }
+    },
+    "plans": {
+      "name": "Plans",
+      "description": "Plans, short or long term.",
+      "topics": {
+        "short_term": {
+          "name": "The next few days",
+          "description": "What you mean to do in the coming days.",
+          "facts": [
+            "my_events"
+          ]
+        },
+        "long_term": {
+          "name": "The long run",
+          "description": "Where you want to be in some years.",
+          "facts": [
+            "household_plans"
+          ],
+          "min_age": 13
+        },
+        "household_plan": {
+          "name": "What we are saving for",
+          "description": "A plan the household has.",
+          "facts": [
+            "household_plans"
+          ],
+          "needs_facts": true,
+          "together": "household"
+        }
+      }
+    },
+    "household": {
+      "name": "Household",
+      "description": "The home: money, living arrangements, rooms, habits, cleaning, purchases.",
+      "together": "household",
+      "topics": {
+        "economy": {
+          "name": "Money",
+          "description": "Bills, budget and what the household can afford.",
+          "facts": [
+            "household_money"
+          ],
+          "min_age": 16
+        },
+        "living_arrangements": {
+          "name": "Living arrangements",
+          "description": "Who lives here and how it works.",
+          "min_age": 13
+        },
+        "rooms": {
+          "name": "The rooms",
+          "description": "How a room is used or what should be done with it."
+        },
+        "habits": {
+          "name": "Habits at home",
+          "description": "A habit of somebody in the household, good or bad."
+        },
+        "cleaning": {
+          "name": "Cleaning",
+          "description": "What needs cleaning and who does it.",
+          "facts": [
+            "the_mess"
+          ]
+        },
+        "purchases": {
+          "name": "Purchases",
+          "description": "Something the home needs, or that shouldn't have been bought.",
+          "facts": [
+            "my_wants"
+          ]
+        }
+      }
+    },
+    "gossip": {
+      "name": "Gossip",
+      "description": "Other people: suspicion, ridicule, snooping, or confiding a secret.",
+      "topics": {
+        "suspicion": {
+          "name": "A suspicion",
+          "description": "Something you suspect about somebody who isn't here.",
+          "facts": [
+            "rumour",
+            "mutual_people"
+          ],
+          "needs_facts": true
+        },
+        "ridicule": {
+          "name": "Making fun of someone",
+          "description": "Laugh about somebody who isn't here.",
+          "facts": [
+            "mutual_people",
+            "rumour"
+          ],
+          "needs_facts": true,
+          "min_age": 8
+        },
+        "snoop": {
+          "name": "Snooping",
+          "description": "Try to find out something about somebody from the other.",
+          "facts": [
+            "mutual_people"
+          ],
+          "needs_facts": true,
+          "act": "inquiry"
+        },
+        "confide": {
+          "name": "Confiding a secret",
+          "description": "Tell the other a secret of yours.",
+          "facts": [
+            "my_secret"
+          ],
+          "needs_facts": true,
+          "closeness": 2
+        }
+      }
+    },
+    "romance": {
+      "name": "Romance",
+      "description": "Love: encounters, interest, contenders and emotions.",
+      "min_age": 13,
+      "together": "peers",
+      "topics": {
+        "encounters": {
+          "name": "A romantic encounter",
+          "description": "A date or a moment with someone.",
+          "facts": [
+            "my_love_life"
+          ],
+          "needs_facts": true
+        },
+        "interest": {
+          "name": "Someone of interest",
+          "description": "Somebody you like, or whom the other likes.",
+          "facts": [
+            "my_love_life"
+          ]
+        },
+        "contenders": {
+          "name": "Contenders",
+          "description": "Who else is after the same person, or choosing between people.",
+          "facts": [
+            "my_love_life"
+          ],
+          "needs_facts": true
+        },
+        "emotions": {
+          "name": "Being in love",
+          "description": "How love feels or used to feel, or what you miss."
+        },
+        "sex": {
+          "name": "Sex",
+          "description": "Fantasies or experiences. Frank or shy, whichever you are; suggestive at most, never graphic.",
+          "min_age": 18,
+          "closeness": 2,
+          "together": "grown_ups_not_family"
+        }
+      }
+    },
+    "off_grid": {
+      "name": "What happened out there",
+      "description": "Something from a recent trip away from home.",
+      "topics": {
+        "what_happened": {
+          "name": "What happened",
+          "description": "Tell about something that happened while you were out.",
+          "facts": [
+            "my_trip"
+          ],
+          "needs_facts": true
+        },
+        "people_met": {
+          "name": "Who I met",
+          "description": "Tell about somebody you met or saw while you were out.",
+          "facts": [
+            "my_trip"
+          ],
+          "needs_facts": true
+        },
+        "their_trip": {
+          "name": "Their trip",
+          "description": "Ask how it was where the other has been.",
+          "facts": [
+            "their_trip"
+          ],
+          "needs_facts": true,
+          "act": "inquiry"
+        }
+      }
+    },
+    "media": {
+      "name": "News",
+      "description": "What is in the news.",
+      "topics": {
+        "headline": {
+          "name": "A headline",
+          "description": "A news story and what you make of it.",
+          "facts": [
+            "news"
+          ],
+          "needs_facts": true
+        },
+        "local_news": {
+          "name": "Around town",
+          "description": "Something going on in town and what it means for you.",
+          "facts": [
+            "news"
+          ],
+          "needs_facts": true
+        },
+        "politics_news": {
+          "name": "Politics in the news",
+          "description": "A decision or a politician in the news.",
+          "facts": [
+            "politics"
+          ],
+          "act": "debate",
+          "min_age": 16
+        },
+        "trend": {
+          "name": "What everyone talks about",
+          "description": "A trend you keep coming across.",
+          "facts": [
+            "trends"
+          ],
+          "needs_facts": true
+        }
+      }
+    },
+    "art": {
+      "name": "Art and ideas",
+      "description": "Music, movies, politics and ideas.",
+      "topics": {
+        "music": {
+          "name": "Music",
+          "description": "A song, an artist or a style.",
+          "facts": [
+            "my_taste"
+          ]
+        },
+        "movies": {
+          "name": "Movies and shows",
+          "description": "Something you watched or want to see.",
+          "facts": [
+            "my_taste"
+          ]
+        },
+        "politics": {
+          "name": "Political ideas",
+          "description": "How society ought to work.",
+          "facts": [
+            "my_politics"
+          ],
+          "act": "debate",
+          "min_age": 16
+        },
+        "ideas": {
+          "name": "Ideas",
+          "description": "An idea for a project or a long-term goal.",
+          "act": "muse"
+        }
+      }
+    },
+    "validation": {
+      "name": "Validation",
+      "description": "Asking what the other thinks of something you did or chose.",
+      "topics": {
+        "something_i_did": {
+          "name": "Something I did",
+          "description": "Ask what the other thinks of something you have done.",
+          "facts": [
+            "my_deeds"
+          ],
+          "needs_facts": true,
+          "act": "inquiry"
+        },
+        "a_choice_i_made": {
+          "name": "A choice I made",
+          "description": "Ask whether the other thinks you chose right.",
+          "facts": [
+            "my_deeds"
+          ],
+          "act": "inquiry"
+        },
+        "how_i_come_across": {
+          "name": "How I come across",
+          "description": "Ask what kind of person the other thinks you are.",
+          "act": "inquiry",
+          "closeness": 1
+        }
+      }
+    },
+    "seek_input": {
+      "name": "Asking for advice",
+      "description": "Asking the other's opinion on a choice you haven't made yet.",
+      "topics": {
+        "which_one": {
+          "name": "Which to choose",
+          "description": "Ask what the other would choose in your place.",
+          "facts": [
+            "my_choices"
+          ],
+          "act": "inquiry",
+          "needs_facts": true
+        },
+        "whether_at_all": {
+          "name": "Whether to do it at all",
+          "description": "Ask whether you should do something you are thinking of.",
+          "facts": [
+            "my_choices"
+          ],
+          "act": "inquiry",
+          "needs_facts": true
+        }
+      }
+    },
+    "beliefs": {
+      "name": "Beliefs",
+      "description": "What you believe in, the strongest first.",
+      "min_age": 10,
+      "topics": {
+        "convince": {
+          "name": "Convincing them",
+          "description": "Try to win the other over to something you believe and they don't.",
+          "facts": [
+            "belief_they_lack"
+          ],
+          "needs_facts": true,
+          "act": "debate"
+        },
+        "share": {
+          "name": "What we both believe",
+          "description": "Talk about something you both believe, and strengthen each other in it.",
+          "facts": [
+            "belief_shared"
+          ],
+          "needs_facts": true,
+          "act": "share"
+        }
+      }
+    }
+  },
   "trait_templates": {
     "dramatic": {
       "kind": "permanent",
@@ -33056,7 +33683,12 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "romance",
+        "personal_issues",
+        "gossip"
+      ]
     },
     "self_ironic": {
       "kind": "permanent",
@@ -33084,7 +33716,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "judgement"
+      ]
     },
     "fashion_conscious": {
       "kind": "permanent",
@@ -33096,6 +33731,11 @@
       "skill_modifiers": {},
       "behavior_flags": [
         "fashion_conscious"
+      ],
+      "liked_topics": [
+        "judgement/compliment",
+        "household/purchases",
+        "media/trend"
       ]
     },
     "cognition_logical": {
@@ -33111,6 +33751,9 @@
       },
       "behavior_flags": [
         "cognition_logical"
+      ],
+      "excluded_topics": [
+        "beliefs/share"
       ]
     },
     "cognition_balanced": {
@@ -33178,7 +33821,10 @@
           "modifier": 100
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "gossip"
+      ]
     },
     "loyal": {
       "kind": "permanent",
@@ -33210,7 +33856,13 @@
         }
       ],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "agreements"
+      ],
+      "excluded_topics": [
+        "gossip/ridicule"
+      ]
     },
     "compassionate": {
       "kind": "permanent",
@@ -33252,7 +33904,15 @@
           "modifier": 15
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "inquiry",
+        "personal_issues"
+      ],
+      "excluded_topics": [
+        "judgement/ridicule",
+        "gossip/ridicule"
+      ]
     },
     "generous": {
       "kind": "both",
@@ -33381,7 +34041,12 @@
         }
       ],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "inquiry",
+        "media",
+        "off_grid"
+      ]
     },
     "creative": {
       "kind": "permanent",
@@ -33413,7 +34078,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "art",
+        "projects"
+      ]
     },
     "diligent": {
       "kind": "both",
@@ -33454,7 +34123,11 @@
           "modifier": 20
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "projects",
+        "plans"
+      ]
     },
     "optimistic": {
       "kind": "permanent",
@@ -33496,7 +34169,11 @@
           "modifier": 15
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "plans",
+        "upcoming_calendar_events"
+      ]
     },
     "humble": {
       "kind": "permanent",
@@ -33523,7 +34200,13 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "inquiry"
+      ],
+      "excluded_topics": [
+        "validation"
+      ]
     },
     "forgiving": {
       "kind": "permanent",
@@ -33591,7 +34274,11 @@
         }
       ],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "plans",
+        "expectations"
+      ]
     },
     "responsible": {
       "kind": "permanent",
@@ -33616,7 +34303,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "household",
+        "agreements"
+      ]
     },
     "reliable": {
       "kind": "permanent",
@@ -33641,7 +34332,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "agreements"
+      ]
     },
     "adaptable": {
       "kind": "permanent",
@@ -33769,7 +34463,11 @@
           "modifier": 20
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "plans",
+        "projects"
+      ]
     },
     "confident": {
       "kind": "permanent",
@@ -33802,7 +34500,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "validation/how_i_come_across"
+      ]
     },
     "charismatic": {
       "kind": "permanent",
@@ -33831,7 +34532,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "inquiry",
+        "judgement/compliment"
+      ]
     },
     "polite": {
       "kind": "permanent",
@@ -33860,7 +34565,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "judgement/ridicule",
+        "romance/sex"
+      ]
     },
     "tactful": {
       "kind": "permanent",
@@ -33887,7 +34596,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "judgement/criticism",
+        "judgement/ridicule"
+      ]
     },
     "cooperative": {
       "kind": "both",
@@ -33971,7 +34684,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "seek_input"
+      ]
     },
     "rational": {
       "kind": "permanent",
@@ -34007,7 +34723,10 @@
           "modifier": -15
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "media"
+      ]
     },
     "practical": {
       "kind": "permanent",
@@ -34032,7 +34751,14 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "household",
+        "plans"
+      ],
+      "excluded_topics": [
+        "art/ideas"
+      ]
     },
     "calm": {
       "kind": "both",
@@ -34225,7 +34951,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "household",
+        "upcoming_calendar_events"
+      ]
     },
     "decisive": {
       "kind": "permanent",
@@ -34309,7 +35039,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "beliefs",
+        "art/ideas"
+      ]
     },
     "thoughtful": {
       "kind": "permanent",
@@ -34336,7 +35070,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "inquiry",
+        "art"
+      ]
     },
     "cheerful": {
       "kind": "both",
@@ -34406,7 +35144,14 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "inquiry",
+        "personal_issues"
+      ],
+      "excluded_topics": [
+        "gossip/ridicule"
+      ]
     },
     "trustworthy": {
       "kind": "permanent",
@@ -34431,7 +35176,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "gossip/confide"
+      ]
     },
     "supportive": {
       "kind": "permanent",
@@ -34458,7 +35206,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "inquiry"
+      ]
     },
     "innovative": {
       "kind": "permanent",
@@ -34488,7 +35239,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "projects",
+        "art/ideas"
+      ]
     },
     "frugal": {
       "kind": "permanent",
@@ -34518,7 +35273,10 @@
           "modifier": -10
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "household/economy"
+      ]
     },
     "adventurous": {
       "kind": "both",
@@ -34562,7 +35320,11 @@
           "modifier": -15
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "off_grid",
+        "personal_interest/want_to_try"
+      ]
     },
     "playful": {
       "kind": "both",
@@ -34598,7 +35360,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "personal_interest"
+      ]
     },
     "persistent": {
       "kind": "permanent",
@@ -34625,7 +35390,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "projects"
+      ]
     },
     "observant": {
       "kind": "both",
@@ -34813,7 +35581,14 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "validation",
+        "judgement/criticism"
+      ],
+      "excluded_topics": [
+        "seek_input"
+      ]
     },
     "impulsive": {
       "kind": "both",
@@ -34885,7 +35660,11 @@
           "modifier": -25
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "household/cleaning",
+        "projects"
+      ]
     },
     "cowardly": {
       "kind": "permanent",
@@ -34943,7 +35722,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "romance/contenders",
+        "gossip/suspicion"
+      ]
     },
     "greedy": {
       "kind": "permanent",
@@ -35027,7 +35810,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "personal_interest/sports_team"
+      ]
     },
     "fundamentalist": {
       "kind": "permanent",
@@ -35054,7 +35840,13 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "beliefs"
+      ],
+      "excluded_topics": [
+        "romance/sex"
+      ]
     },
     "extremist": {
       "kind": "permanent",
@@ -35081,7 +35873,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "beliefs",
+        "art/politics"
+      ]
     },
     "envious": {
       "kind": "permanent",
@@ -35116,7 +35912,10 @@
         }
       ],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "gossip"
+      ]
     },
     "cruel": {
       "kind": "permanent",
@@ -35148,7 +35947,14 @@
         }
       ],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "judgement/ridicule",
+        "gossip/ridicule"
+      ],
+      "excluded_topics": [
+        "personal_issues"
+      ]
     },
     "manipulative": {
       "kind": "permanent",
@@ -35214,7 +36020,13 @@
           "modifier": -15
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "media"
+      ],
+      "excluded_topics": [
+        "romance/emotions"
+      ]
     },
     "forgetful": {
       "kind": "permanent",
@@ -35269,7 +36081,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "household/cleaning"
+      ]
     },
     "pessimistic": {
       "kind": "permanent",
@@ -35306,7 +36121,10 @@
         }
       ],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "personal_issues"
+      ]
     },
     "stubborn": {
       "kind": "permanent",
@@ -35446,7 +36264,13 @@
           "modifier": 25
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "gossip/suspicion"
+      ],
+      "excluded_topics": [
+        "gossip/confide"
+      ]
     },
     "suspicious": {
       "kind": "permanent",
@@ -35480,7 +36304,13 @@
           "modifier": 20
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "gossip/suspicion"
+      ],
+      "excluded_topics": [
+        "gossip/confide"
+      ]
     },
     "deceitful": {
       "kind": "permanent",
@@ -35535,7 +36365,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "judgement/ridicule"
+      ]
     },
     "aggressive": {
       "kind": "both",
@@ -35595,7 +36428,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "expectations",
+        "agreements"
+      ]
     },
     "possessive": {
       "kind": "permanent",
@@ -35625,7 +36462,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "romance/contenders"
+      ]
     },
     "judgmental": {
       "kind": "permanent",
@@ -35652,7 +36492,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "judgement",
+        "gossip"
+      ]
     },
     "impatient": {
       "kind": "both",
@@ -35688,7 +36532,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "agreements/how_it_goes"
+      ]
     },
     "indecisive": {
       "kind": "both",
@@ -35720,7 +36567,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "seek_input"
+      ]
     },
     "careless": {
       "kind": "permanent",
@@ -35862,7 +36712,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "validation"
+      ]
     },
     "gullible": {
       "kind": "permanent",
@@ -35917,7 +36770,12 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "gossip/confide",
+        "personal_issues",
+        "off_grid"
+      ]
     },
     "overcritical": {
       "kind": "permanent",
@@ -35944,7 +36802,13 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "judgement/criticism"
+      ],
+      "excluded_topics": [
+        "judgement/compliment"
+      ]
     },
     "short_tempered": {
       "kind": "both",
@@ -36012,7 +36876,10 @@
           "modifier": -20
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "household/purchases"
+      ]
     },
     "conforming": {
       "kind": "permanent",
@@ -36050,7 +36917,13 @@
           "modifier": -20
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "media/trend"
+      ],
+      "excluded_topics": [
+        "art/politics"
+      ]
     },
     "distrustful": {
       "kind": "permanent",
@@ -36080,7 +36953,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "gossip/confide"
+      ]
     },
     "fanatical": {
       "kind": "permanent",
@@ -36107,7 +36983,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "beliefs"
+      ]
     },
     "deceptive": {
       "kind": "permanent",
@@ -36166,7 +37045,10 @@
           "modifier": -15
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "expectations"
+      ]
     },
     "ruthless": {
       "kind": "permanent",
@@ -36313,7 +37195,13 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "validation"
+      ],
+      "excluded_topics": [
+        "inquiry"
+      ]
     },
     "high_libido": {
       "kind": "permanent",
@@ -36340,7 +37228,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "romance/sex"
+      ]
     },
     "low_libido": {
       "kind": "permanent",
@@ -36367,7 +37258,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "romance/sex"
+      ]
     },
     "promiscuous": {
       "kind": "permanent",
@@ -36394,7 +37288,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "romance/sex",
+        "romance/encounters"
+      ]
     },
     "flirtatious": {
       "kind": "permanent",
@@ -36420,7 +37318,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "romance"
+      ]
     },
     "sexually_confident": {
       "kind": "permanent",
@@ -36445,7 +37346,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "romance/sex"
+      ]
     },
     "sexually_insecure": {
       "kind": "permanent",
@@ -36472,7 +37376,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "romance/sex"
+      ]
     },
     "demisexual": {
       "kind": "permanent",
@@ -36530,7 +37437,10 @@
           "modifier": 25
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "romance"
+      ]
     },
     "exercise_overdoer": {
       "kind": "permanent",
@@ -36580,7 +37490,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "personal_interest"
+      ]
     },
     "exercise_social_only": {
       "kind": "permanent",
@@ -36822,7 +37735,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "validation"
+      ]
     },
     "codependent": {
       "kind": "permanent",
@@ -36921,7 +37837,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "plans/long_term"
+      ]
     },
     "emotionally_controlling": {
       "kind": "permanent",
@@ -36969,7 +37888,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "household/economy"
+      ]
     },
     "emasculator": {
       "kind": "permanent",
@@ -37016,7 +37938,13 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "beliefs"
+      ],
+      "excluded_topics": [
+        "romance/sex"
+      ]
     },
     "sex_negative": {
       "kind": "permanent",
@@ -37039,7 +37967,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "romance/sex"
+      ]
     },
     "homophobic": {
       "kind": "permanent",
@@ -37062,7 +37993,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "romance/sex"
+      ]
     },
     "sexually_repressed": {
       "kind": "permanent",
@@ -37088,7 +38022,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "romance/sex",
+        "romance/encounters"
+      ]
     },
     "sexual_shame": {
       "kind": "permanent",
@@ -37113,7 +38051,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "romance/sex"
+      ]
     },
     "addiction_prone": {
       "kind": "permanent",
@@ -37185,7 +38126,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "romance/sex"
+      ]
     },
     "easily_embarrassed": {
       "kind": "both",
@@ -37211,7 +38155,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "romance/sex",
+        "judgement/compliment"
+      ]
     },
     "asexual_tendency": {
       "kind": "permanent",
@@ -37235,7 +38183,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "romance/sex"
+      ]
     },
     "sexually_brazen": {
       "kind": "permanent",
@@ -37261,7 +38212,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "romance/sex"
+      ]
     },
     "daydreamer": {
       "kind": "permanent",
@@ -37286,7 +38240,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "art/ideas",
+        "plans/long_term"
+      ]
     },
     "infatuation_prone": {
       "kind": "permanent",
@@ -37311,7 +38269,10 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "romance"
+      ]
     },
     "conformist": {
       "kind": "permanent",
@@ -37351,7 +38312,13 @@
           "modifier": -25
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "media/trend"
+      ],
+      "excluded_topics": [
+        "art/politics"
+      ]
     },
     "nonconformist": {
       "kind": "permanent",
@@ -37387,7 +38354,14 @@
           "modifier": -20
         }
       ],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "art/politics",
+        "beliefs"
+      ],
+      "excluded_topics": [
+        "media/trend"
+      ]
     },
     "validation_seeking": {
       "kind": "permanent",
@@ -37418,7 +38392,11 @@
       },
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "validation",
+        "seek_input"
+      ]
     },
     "self_destructive": {
       "kind": "dynamic",
@@ -37463,7 +38441,11 @@
       "learn_chance": {},
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "media",
+        "projects"
+      ]
     },
     "defeatist": {
       "kind": "dynamic",
@@ -37486,7 +38468,13 @@
       "learn_chance": {},
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "personal_issues"
+      ],
+      "excluded_topics": [
+        "plans/long_term"
+      ]
     },
     "moody": {
       "kind": "dynamic",
@@ -37549,7 +38537,11 @@
       "learn_chance": {},
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "personal_issues",
+        "gossip"
+      ]
     },
     "defensive": {
       "kind": "both",
@@ -37570,7 +38562,11 @@
       "learn_chance": {},
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "excluded_topics": [
+        "expectations/let_down",
+        "judgement/criticism"
+      ]
     },
     "clingy": {
       "kind": "both",
@@ -37591,7 +38587,11 @@
       "learn_chance": {},
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "personal_issues/between_us",
+        "romance"
+      ]
     },
     "affectionate": {
       "kind": "both",
@@ -37612,7 +38612,11 @@
       "learn_chance": {},
       "cognitive_modifiers": [],
       "belief_modifiers": [],
-      "conditions": []
+      "conditions": [],
+      "liked_topics": [
+        "judgement/compliment",
+        "romance"
+      ]
     }
   },
   "recipe_templates": {},

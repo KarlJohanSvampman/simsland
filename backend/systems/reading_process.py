@@ -89,6 +89,8 @@ def _announce_item(c, world, item):
     aloud and ask their opinion; that can further escalate into a real
     debate."""
     headline = item.get("headline") or "something in the news"
+    from systems.news_habit import saw
+    saw(c, world, item)
 
     from systems.incidental_speech import fire_incidental
     fire_incidental(c, "inform", f'"{headline}"', world)
@@ -111,6 +113,7 @@ def _announce_item(c, world, item):
         c, "inform", f'"{headline}" -- what do you think?', world,
         target_id=listener["id"],
     )
+    saw(listener, world, item)                            # read out to them
 
     if random.random() < DEBATE_TRIGGER_PROB:
         _spawn_debate(c, world, item, listeners)

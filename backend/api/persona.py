@@ -4,6 +4,7 @@ api/persona.py -- a live character's persona, for the inspector's Persona tab (a
     GET  /api/characters/{id}/persona   traits, speech quirks, insecurities, confidence sources, the per-mood trait
                                         table (with every mood there is), and the trait change log
     POST /api/characters/{id}/persona/prose   the summary compiled from their traits, written out by the model (not saved)
+    POST /api/characters/{id}/topics    what they never talk about by choice (systems/topic_lists.py)
     POST /api/characters/{id}/persona   change any of those; a change to the traits by hand is logged as such
 
 See systems/personality_profile.py.
@@ -42,6 +43,26 @@ def update_persona(char_id: str, payload: dict, sim_id: str = "default"):
         _mark_dirty(world, char_ids=[char_id])
         save_world(sim_id, world)
     return {"ok": True, **out}
+
+
+@router.post("/characters/{char_id}/topics")
+@command("topics.update", entities=lambda a: [("characters", a["char_id"])])
+def update_topics(char_id: str, payload: dict, sim_id: str = "default"):
+    """What they never talk about by choice (systems/topic_lists.py): {"exclude": "romance/sex"} or {"include": ...}."""
+    from systems import topic_lists as TL
+    with world_lock():
+        world = load_world(sim_id)
+        c = (world.get("characters") or {}).get(char_id)
+        if not c:
+            return {"ok": False, "error": "character not found"}
+        if payload.get("exclude"):
+            TL.exclude(c, world, payload["exclude"])
+        if payload.get("include"):
+            TL.include(c, world, payload["include"])
+        from sim_loop import _mark_dirty
+        _mark_dirty(world, char_ids=[char_id])
+        save_world(sim_id, world)
+        return {"ok": True, "excluded_topics": c.get("excluded_topics")}
 
 
 @router.post("/characters/{char_id}/persona/prose")
