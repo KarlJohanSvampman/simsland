@@ -177,6 +177,7 @@ def apply_speech(c, world, speech):
 
     # A conversation written as a whole (systems/talk_scripts.py): while one runs, the script speaks for both of them --
     # nothing they say to each other on their own is said; just after one ends, not a new one yet.
+    from systems import opening_line as _opening
     from systems import talk_scripts as _talk
     _scripted = _talk.enabled(world) and bool(target_id) and speech.get("medium", "in_person") in _talk.SCRIPTED_MEDIUMS
     _no_script = _script_started = False
@@ -188,6 +189,13 @@ def apply_speech(c, world, speech):
         from brain.conversations import find_conversation as _find_conv
         if not _find_conv(world, [c["id"], target_id]):
             return
+
+    # Whoever starts it doesn't start by putting it off (systems/opening_line.py)
+    if target_id and _opening.starting(world, c["id"], target_id, speech.get("medium", "in_person")):
+        said = _opening.tidy(utterance)
+        if said is None:
+            return                                        # they leave it for later, then: nothing is said
+        utterance = speech["utterance"] = said
 
     # Said once: the same line to the same person again is dropped (systems/speech_repeat.py) -- unless it is an answer.
     # Someone holding the floor of a live conversation with this person is being waited on: "Okay!" or "Yeah!" said twice
