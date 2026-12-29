@@ -124,19 +124,27 @@ HOW = {
 }
 
 
+def _over_their_head(speaker, listener, world):
+    """The words themselves are the trouble, not hearing them."""
+    from systems import voice as V
+    tier = lambda c: V.VOCAB_TIER.get(V.ensure(c, world).get("vocabulary"), 2)                       # noqa: E731
+    return tier(speaker) > tier(listener)
+
+
 def plan(world, a, b, medium="in_person", intention=None, rng=random):
     """For a conversation between a (who started it) and b: None, or {"who": "a"|"b", "listener", "speaker", "kind",
     "style", "brief"} -- the instruction for the writer."""
     pa, pb = chance(a, b, world, medium), chance(b, a, world, medium)       # b gets a wrong / a gets b wrong
-    roll = rng.random()
-    if roll < pa:
+    # no dice (the user, 2026-12-29): it adds up over their talks, the harder they are for each other to follow
+    b_wrong, a_wrong = builds(b, f"gets_wrong:{a.get('id')}", pa), builds(a, f"gets_wrong:{b.get('id')}", pb)
+    if b_wrong and (pa >= pb or not a_wrong):
         listener, speaker, who = b, a, "b"
-    elif roll < pa + pb * (1 - pa):
+    elif a_wrong:
         listener, speaker, who = a, b, "a"
     else:
         return None
     sty, about = style(listener, speaker, world, intention, rng)
-    heard = medium in ("in_person", "call") and (hearing_loss(listener, world, medium) >= 0.3 or rng.random() < 0.5)
+    heard = medium in ("in_person", "call") and (hearing_loss(listener, world, medium) >= 0.1 or not _over_their_head(speaker, listener, world))
     kind = "mishear" if heard else "misunderstand"
     L, S = _first(listener), _first(speaker)
     verb = "mishears" if kind == "mishear" else "misunderstands"

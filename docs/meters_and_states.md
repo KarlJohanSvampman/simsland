@@ -85,6 +85,7 @@ Met or failed, no AI is needed: the definitions say which impressions it leaves.
 `backend/systems/build_up.py`. Dice are for what nobody has a hand in: illness, accidents, luck, how well something succeeds, the weather, the town, people who aren't characters. For characters:
 
 - `builds`: a reason adds up, each time by how strong it is, and at 1 it happens. Without a reason it ebbs away. Falling for someone, starting to drink, being tempted to cheat, turning to crime, getting over a depression, going home after a fight.
+- `systems/contested_checks.py`: a compliment, joke, flirt, argument, guilt trip or threat lands by how the two feel about each other, their mood and their nature.
 - `leans`: a choice made once goes the way they are more inclined to: staying home sick, taking a bribe, agreeing to leave.
 - `pick` / `taste`: the option there is most reason for; with nothing to choose by, always the same for the same person.
 
