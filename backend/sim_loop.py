@@ -57,6 +57,7 @@ import systems.trends   # noqa: F401 -- what society is talking about
 import systems.outfits   # noqa: F401 -- dressing for the occasion, style, compliments and teasing
 import systems.wardrobe  # noqa: F401 -- clothes: dressed awake, pyjamas asleep, laundry (every 10 sim-minutes + activity events)
 import systems.screen_activity  # noqa: F401 -- what's on their phone / computer, and what came of it
+import systems.prop_spots  # noqa: F401 -- people stand at things, not in them (every 3 sim-seconds)
 import systems.personal_space  # noqa: F401 -- nobody stands on top of anybody (every 2 sim-seconds)
 import systems.conversation_motivation  # noqa: F401 -- why characters want to talk to whom (every 10 sim-minutes)
 import systems.conversation_threads  # noqa: F401 -- registers the thread fading job

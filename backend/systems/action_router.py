@@ -1111,21 +1111,22 @@ def _scaffold(c, world, activity_type, target_id=None,
 INTERACT_WALK_RADIUS = 1   # already "here" if within this many tiles
 
 
-def _walk_target_for(prop, interaction):
+def _walk_target_for(prop, interaction, world=None, c=None):
     """A real, walkable point to route to for this prop -- its own anchor for
     the given interaction if it has one (never the prop's own (x, y): that
     tile is usually the prop's own solid footprint, and routing straight onto
     it can never resolve -- confirmed live: a character stuck endlessly
     "trying to get to the fridge"). Falls back to the prop's position only
     when it genuinely has no anchor data at all (better than refusing to
-    move; matches this route's old, pre-existing assumption)."""
-    from systems.anchors import get_world_anchor_position
+    move; matches this route's old, pre-existing assumption). With the world: the floor next to it (systems/prop_spots.py)."""
+    from systems.prop_spots import standing_spot
     for anchor in prop.get("anchors", []):
         if anchor.get("interaction") == interaction:
-            return get_world_anchor_position(prop, anchor)
+            return standing_spot(world, prop, anchor, c)
     if prop.get("anchors"):
-        return get_world_anchor_position(prop, prop["anchors"][0])
-    return prop.get("x", 0), prop.get("y", 0)
+        first = prop["anchors"][0]                        # just going over to it: beside it, whatever it is used for
+        return standing_spot(world, prop, first if interaction else {"dx": first.get("dx", 0), "dy": first.get("dy", 0)}, c)
+    return standing_spot(world, prop, None, c) if prop.get("x") is not None else (0, 0)
 
 
 # Confirmed already built: systems/seating_planner.py's find_free_seats()/
@@ -1185,7 +1186,7 @@ def _sit_on_prop(c, world, prop, anchor, interaction):
         if c.get("posture") != "standing":
             set_posture(c, world, "standing")
         from systems.navigation import plan_character_route
-        wx, wy = _walk_target_for(prop, interaction)
+        wx, wy = _walk_target_for(prop, interaction, world, c)
         if plan_character_route(world, c, wx, wy):
             c["animation_state"] = "walk"
             from systems.movement import start_moving
@@ -1336,7 +1337,7 @@ def _route_interact(c, world, action, definitions):
             from systems.posture import set_posture
             set_posture(c, world, target_posture)
         from systems.navigation import plan_character_route
-        wx, wy = _walk_target_for(seat, "sit") if seat else _walk_target_for(prop, interaction)
+        wx, wy = _walk_target_for(seat, "sit") if seat else _walk_target_for(prop, interaction, world, c)
         if plan_character_route(world, c, wx, wy):
             c["animation_state"] = "walk"
             from systems.movement import start_moving
@@ -1425,7 +1426,7 @@ def _route_eat(c, world, action):
                 from systems.posture import set_posture
                 set_posture(c, world, target_posture)
             from systems.navigation import plan_character_route
-            wx, wy = _walk_target_for(seat, "sit") if seat else _walk_target_for(prop, "eat")
+            wx, wy = _walk_target_for(seat, "sit") if seat else _walk_target_for(prop, "eat", world, c)
             if plan_character_route(world, c, wx, wy):
                 c["animation_state"] = "walk"
                 from systems.movement import start_moving
@@ -5659,7 +5660,7 @@ def _route_watch_tv(c, world, action, movie=False):
             from systems.posture import set_posture
             set_posture(c, world, "standing")
         from systems.navigation import plan_character_route
-        wx, wy = _walk_target_for(destination, seat_how or "watch_tv")
+        wx, wy = _walk_target_for(destination, seat_how or "watch_tv", world, c)
         if plan_character_route(world, c, wx, wy):
             c["animation_state"] = "walk"
             from systems.movement import start_moving
