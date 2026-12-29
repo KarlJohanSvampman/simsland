@@ -30,6 +30,9 @@ test on BOTH sides, not just the actor's:
     resisted      = defender_roll >= defender_difficulty
     landed        = not resisted
 
+WORDS (a compliment, a joke, flirting, an argument, a guilt trip, a threat) have no dice: both rolls are left out, and it lands when what
+speaks for it weighs at least as much as what speaks against it.
+
 CHECK_DEFINITIONS is the "flexible format" this was asked for -- one
 entry per action (or shared action family) declares which
 characteristics feed each side's roll (with a weight/sign -- positive
@@ -57,6 +60,19 @@ def _rel(c, other):
     return c.get("relationships", {}).get(other.get("id"), {})
 
 
+UPSET = {"sad", "depressed", "grieving", "anxious", "irritable", "furious", "lonely", "embarrassed"}
+
+
+def _mind(c):
+    from systems.states import mind
+    return mind(c)
+
+
+def _felt(c, other, what):
+    v = _rel(c, other).get(what) or 0
+    return max(0.0, min(1.0, float(v) / 100.0)) if isinstance(v, (int, float)) else 0.0
+
+
 # Continuous, roughly-0-1 stats a check can weight -- each fn takes
 # (self_char, other_char_or_None, world_or_None) so relationship-scoped
 # characteristics (familiarity, standing hostility, ...) work the same
@@ -66,6 +82,13 @@ CHARACTERISTIC_FNS = {
     "fitness":      lambda c, other, world: c.get("fitness_stats", {}).get("fitness_level", 0.3),
     "familiarity":  lambda c, other, world: _rel(c, other).get("familiarity", 0) / 100.0,
     "trust":        lambda c, other, world: _rel(c, other).get("trust", 0) / 100.0,
+    "friendship":   lambda c, other, world: _felt(c, other, "friendship"),
+    "hostility":    lambda c, other, world: _felt(c, other, "hostility"),
+    "attraction":   lambda c, other, world: _felt(c, other, "attraction"),
+    "fear":         lambda c, other, world: _felt(c, other, "fear"),
+    "upset":        lambda c, other, world: float(_mind(c) in UPSET),
+    "angry":        lambda c, other, world: float(_mind(c) in ("furious", "irritable")),
+    "good_mood":    lambda c, other, world: float(_mind(c) in ("cheerful", "playful", "content", "romantic", "energized")),
     "jealousy":     lambda c, other, world: _rel(c, other).get("jealousy", 0) / 100.0,
 }
 
@@ -95,6 +118,11 @@ def _trait_sum(char, trait_bonuses):
     return sum(bonus for tag, bonus in (trait_bonuses or {}).items() if tag in traits)
 
 
+# What is said lands or doesn't by who the two are to each other, the mood they are in and their nature -- no dice (the user, 2026-12-29).
+# Force stays partly luck.
+WORDS = {"make_argument", "guilt_trip", "compliment", "flirt", "joke", "threaten"}
+EVEN = 0.5
+
 # One entry per checkable action -- see module docstring for the shape.
 # Weights/bonuses deliberately modest (~0.1-0.3) so no single stat or
 # trait dominates the roll; threshold sets the action's own baseline
@@ -115,35 +143,35 @@ CHECK_DEFINITIONS = {
         "threshold": 0.35,
         "actor_characteristics":    {"stress": -0.35},
         "actor_trait_bonuses":      {"confident": 0.15, "charismatic": 0.15, "manipulative": 0.10, "nervous": -0.20},
-        "defender_characteristics": {"trust": 0.15},    # trusting the arguer makes you easier to move
+        "defender_characteristics": {"trust": 0.40, "hostility": -0.50, "angry": -0.20},
         "defender_trait_bonuses":  {"stubborn": -0.20, "confident": -0.15, "suspicious": -0.10},
     },
     "guilt_trip": {
-        "threshold": 0.45,
+        "threshold": 0.55,
         "actor_characteristics":    {"stress": -0.30},
         "actor_trait_bonuses":      {"manipulative": 0.25, "charismatic": 0.10, "nervous": -0.15},
-        "defender_characteristics": {"familiarity": 0.10},  # closer people can guilt you more easily
+        "defender_characteristics": {"friendship": 0.40, "familiarity": 0.10, "hostility": -0.50, "angry": -0.20},
         "defender_trait_bonuses":  {"confident": -0.20, "stubborn": -0.15, "forgiving": -0.10, "suspicious": -0.15},
     },
     "compliment": {
         "threshold": 0.25,
         "actor_characteristics":    {"stress": -0.25},
         "actor_trait_bonuses":      {"confident": 0.15, "charismatic": 0.20, "nervous": -0.20},
-        "defender_characteristics": {},
+        "defender_characteristics": {"friendship": 0.20, "hostility": -0.60, "angry": -0.20, "good_mood": 0.10},
         "defender_trait_bonuses":  {"suspicious": -0.20, "confident": -0.10},
     },
     "flirt": {
-        "threshold": 0.30,
+        "threshold": 0.55,
         "actor_characteristics":    {"stress": -0.30},
         "actor_trait_bonuses":      {"confident": 0.20, "charismatic": 0.20, "nervous": -0.25},
-        "defender_characteristics": {},
+        "defender_characteristics": {"attraction": 0.60, "hostility": -0.60, "upset": -0.20, "good_mood": 0.10},
         "defender_trait_bonuses":  {"suspicious": -0.15},
     },
     "joke": {
-        "threshold": 0.20,
+        "threshold": 0.2,
         "actor_characteristics":    {"stress": -0.20},
         "actor_trait_bonuses":      {"confident": 0.10, "charismatic": 0.15, "nervous": -0.15},
-        "defender_characteristics": {},
+        "defender_characteristics": {"friendship": 0.20, "hostility": -0.60, "upset": -0.35, "good_mood": 0.15},
         "defender_trait_bonuses":  {},
     },
 
@@ -161,10 +189,10 @@ CHECK_DEFINITIONS = {
     "wrestle":     {"threshold": 0.45, "actor_characteristics": {"fitness": 0.30}, "actor_trait_bonuses": {"aggressive": 0.10},
                      "defender_characteristics": {"fitness": -0.30}, "defender_trait_bonuses": {"resilient": -0.15}},
     "threaten": {
-        "threshold": 0.40,
+        "threshold": 0.4,
         "actor_characteristics":    {"stress": -0.15, "fitness": 0.15},
         "actor_trait_bonuses":      {"aggressive": 0.20, "manipulative": 0.10},
-        "defender_characteristics": {},
+        "defender_characteristics": {"fear": 0.40, "angry": -0.20},
         "defender_trait_bonuses":  {"confident": -0.20, "resilient": -0.15, "nervous": 0.25},
     },
 
@@ -192,8 +220,9 @@ def resolve_check(action_type, actor, defender=None, world=None,
     if not cfg:
         return None
 
+    words = action_type in WORDS
     actor_score = (
-        random.random()
+        (EVEN if words else random.random())
         + _weighted_sum(actor, defender, world, cfg.get("actor_characteristics"))
         + _trait_sum(actor, cfg.get("actor_trait_bonuses"))
         + extra_actor_mod
@@ -212,6 +241,9 @@ def resolve_check(action_type, actor, defender=None, world=None,
         + _trait_sum(defender, cfg.get("defender_trait_bonuses"))
         + extra_defender_mod
     )
+    if words:
+        return {"success": defender_difficulty >= 0, "opposed": True, "actor_margin": actor_margin,
+                "defender_difficulty": defender_difficulty, "resisted": defender_difficulty < 0}
     defender_difficulty = max(DIFFICULTY_FLOOR, min(DIFFICULTY_CEIL, defender_difficulty))
 
     defender_roll = random.random()

@@ -17,9 +17,8 @@ fire as urgent interruptions via agent_loop._check_urgent_interruption and
 abort/pause the current activity.
 """
 
-import random
 from datetime import datetime
-from systems.build_up import builds
+from systems.build_up import builds, taste
 
 WEEKDAYS = [
     "monday", "tuesday", "wednesday", "thursday",
@@ -27,11 +26,34 @@ WEEKDAYS = [
 ]
 WORK_DAYS = WEEKDAYS[:5]
 
-# Per-contracted-work-day chance of a real exception replacing that
-# day's work block entirely, re-rolled at every weekly regeneration --
-# documented tunable, not derived from anything real-world.
-SCHEDULE_EXCEPTION_CHANCE = 0.08
-SCHEDULE_EXCEPTIONS = ["doctor_appointment", "holiday", "wfh"]
+WORN_OUT = 60              # stress or tiredness from here on speaks for a day off
+
+
+def _dates(world):
+    """{weekday: date} for the seven days from today."""
+    from datetime import timedelta
+    from systems.dated_plans import today
+    d = today(world)
+    return {WEEKDAYS[(d + timedelta(days=n)).weekday()]: d + timedelta(days=n) for n in range(7)}
+
+
+def _days_off(c, world, work_days, shift_work):
+    """Work days this week they don't work: public holidays (not in shift work), and one when they have been worn out for long enough.
+    No dice (the user, 2026-12-29). A doctor's visit is booked when something is wrong (systems/pattern_concern.py)."""
+    from systems.calendar_events import HOLIDAYS, _resolve_holiday
+    off = set()
+    if not shift_work:
+        for day, d in _dates(world).items():
+            if any(tuple(_resolve_holiday(h, d.year)) == (d.month, d.day) for h in HOLIDAYS if h["id"] in PUBLIC):
+                off.add(day)
+    worn = max(float(c.get("stress") or 0), float((c.get("body") or {}).get("fatigue") or 0))
+    left = [d for d in WEEKDAYS if d in work_days and d not in off]
+    if left and builds(c, "needs_a_day_off", (worn - WORN_OUT + 10) / 100 if worn >= WORN_OUT else 0):
+        off.add(left[-1])                                 # the last one, for a longer weekend
+    return off
+
+
+PUBLIC = {"new_years", "fourth_of_july", "thanksgiving", "christmas"}
 
 
 # =========================================================
@@ -263,13 +285,13 @@ def generate_week_schedule(c, world):
     # registry entry at all until this round, on top of that.
     physical_traits = c.get("physical_traits", [])
     if "deep_sleeper" in physical_traits:
-        preferred_work_start = random.choice([11, 12, 13])
+        preferred_work_start = taste(c, "work_start", [11, 12, 13])
     elif "night_owl" in physical_traits:
-        preferred_work_start = random.choice([10, 11, 12])
+        preferred_work_start = taste(c, "work_start", [10, 11, 12])
     elif "early_bird" in physical_traits:
-        preferred_work_start = random.choice([7, 8])
+        preferred_work_start = taste(c, "work_start", [7, 8])
     else:
-        preferred_work_start = random.choice([8, 9, 10])
+        preferred_work_start = taste(c, "work_start", [8, 9, 10])
 
     # A real contract's own start hour wins over the trait-based guess
     # above -- your employer decided your hours, not your sleep type.
@@ -284,13 +306,15 @@ def generate_week_schedule(c, world):
 
     schedule = {"week": {}, "last_generated": world.get("calendar", {}).get("timestamp", 0)}
 
+    days_off = _days_off(c, world, {d for d, h in day_work_hours.items() if h > 0}, is_shift_work) if employment_contract else set()
+
     for day in WEEKDAYS:
         blocks = []
 
         # 1. Sleep
         if freeform_sleep:
-            start_h = random.randint(21, 26) % 24   # 21:00-01:59, wrapping past midnight
-            duration = random.randint(5, 9)
+            start_h = taste(c, f"bed:{day}", range(21, 27)) % 24   # 21:00-01:59, wrapping past midnight
+            duration = taste(c, f"sleep:{day}", range(5, 10))
             end_h = (start_h + duration) % 24
             blocks.append({"start": f"{start_h:02d}:00", "end": f"{end_h:02d}:00", "activity": "sleep"})
         else:
@@ -308,16 +332,13 @@ def generate_week_schedule(c, world):
 
         # 3. Work block -- a real contract keeps its base hours every
         # week (Confirmed Decision #14) rather than being recomputed
-        # from financial need; the only week-to-week variation is a
-        # small, real chance of a genuine exception replacing that
-        # day's work block entirely, per the user's own "roll/test for
-        # exceptions" ask.
+        # from financial need, except on their days off (_days_off).
         wh = day_work_hours.get(day, 0)
-        if employment_contract and wh > 0 and random.random() < SCHEDULE_EXCEPTION_CHANCE:
+        if wh > 0 and day in days_off:
             blocks.append({
                 "start":    f"{preferred_work_start:02d}:00",
                 "end":      f"{preferred_work_start + int(wh):02d}:00",
-                "activity": random.choice(SCHEDULE_EXCEPTIONS),
+                "activity": "holiday",
                 "source":   "exception",
             })
             wh = 0
@@ -342,7 +363,7 @@ def generate_week_schedule(c, world):
                 # real to fire a proactive take_shower intention from,
                 # instead of hygiene only ever being a reactive interrupt
                 # once the hygiene stat has already dropped too far.
-                lead_min = random.choice([30, 45, 60])
+                lead_min = taste(c, "gets_ready", [30, 45, 60])
                 start_total_min = max(0, ws * 60 - lead_min)
                 hs_h, hs_m = divmod(start_total_min, 60)
                 blocks.append({
@@ -514,7 +535,7 @@ def update_schedule_runtime(c, world):
                 c["_oversleep_until_tick"] = None
         elif was_sleeping and waking_now and builds(c, "oversleeps", OVERSLEEP_CHANCE * (0.5 + ((c.get("body") or {}).get("fatigue") or 0) / 50)):
             lo, hi = OVERSLEEP_EXTRA_TICKS
-            c["_oversleep_until_tick"] = tick + random.randint(lo, hi)
+            c["_oversleep_until_tick"] = tick + int(lo + (hi - lo) * min(1.0, ((c.get("body") or {}).get("fatigue") or 0) / 100))
             current = previous
 
     _arm_next_block(c, world, day_plan, cal)

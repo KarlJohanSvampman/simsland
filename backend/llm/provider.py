@@ -29,7 +29,7 @@ a local server, so raise it there (LLM_MAX_CONCURRENCY is read as the same setti
 SEVERAL AT ONCE -- profiles (backend/llm_profiles.json, or LLM_PROFILES_FILE; see llm_profiles.example.json)
 
     {"default": "local", "background": "local",
-     "profiles": {"local": {"provider": "ollama", "base_url": "http://192.168.10.176:11434", "model": "llama3.1:latest",
+     "profiles": {"local": {"provider": "ollama", "base_url": "http://192.168.10.122:11434", "model": "llama3.1:latest",
                             "max_concurrency": 2},
                   "gpt":   {"provider": "openai", "model": "gpt-4o-mini", "api_key_env": "OPENAI_API_KEY",
                             "max_concurrency": 8}},
