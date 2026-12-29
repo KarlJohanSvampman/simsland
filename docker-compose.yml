@@ -155,7 +155,7 @@ services:
       - OLLAMA_KEEP_ALIVE=10m
       - OLLAMA_MAX_CONCURRENCY=1
       - LLM_CALL_MAX_WAIT_SECONDS=90
-      - BG_LLM_WORKER_THREADS=4
+      - BG_LLM_WORKER_THREADS=12      # enough waiting at the model for a conversation to go first (llm_gate.PRIORITY_TALK)
       - PYTHONPATH=/app
       - PYTHONUNBUFFERED=1
     depends_on:

@@ -234,6 +234,21 @@ HEARD["ok"] = True
 check("C: out of earshot -> the rest dropped, ended 'left'", ended == [(conv["id"], "left")] and not w.get("speech_queue"), (ended, w.get("speech_queue")))
 check("C: ...not everything got said", len(conv["history"]) < 5, said(conv))
 
+# C2: the rest is never written (live 2026-12-29: "Can it wait a sec? ...Okay, go on." -- and not a word more)
+for medium in ("in_person", "call"):
+    ended.clear()
+    w, a, b = mk_world()
+    conv = mk_conv(w, medium)
+    conv["history"].append({"speaker": "a", "utterance": "Hey, what's going on with you?", "tick": w["tick"]})
+    T.start(w, conv, a, b, medium, opener="Hey, what's going on with you?")
+    SCRIPTS[conv["id"]] = None
+    run(w, 60)
+    SCRIPTS.pop(conv["id"])
+    who = [s for s, _ in said(conv)]
+    check(f"C2 ({medium}): whoever started it still answers, and it ends properly", who == ["a", "b", "a", "b"] and
+          ended == [(conv["id"], "finished")], (said(conv), ended))
+    check(f"C2 ({medium}): nothing left behind", not w.get("talk_scripts") and not w.get("speech_queue"), w.get("speech_queue"))
+
 # D
 ended.clear()
 w, a, b = mk_world()
@@ -289,14 +304,14 @@ check("E: awake: answered, and it ends", said(conv)[-1] == ("a", "Yes thanks!") 
 # F
 emitted.clear()
 w, a, b = mk_world()
-conv = mk_conv(w)
+conv = mk_conv(w, "text")
 conv["history"].append({"speaker": "a", "utterance": "Hey.", "tick": w["tick"]})
-e = T.start(w, conv, a, b, "in_person", opener="Hey.")
+e = T.start(w, conv, a, b, "text", opener="Hey.")
 SCRIPTS[conv["id"]] = None
 for _ in range(3):
     w["tick"] += 1
     T.tick(w)
-check("F: no script after three tries -> carried on line by line", not conv.get("scripted") and not w.get("talk_scripts"))
+check("F: no script for a text after three tries -> carried on line by line", not conv.get("scripted") and not w.get("talk_scripts"))
 check("F: ...the next one is woken to answer", any(n == "heard_speech" for n, _ in emitted), emitted)
 
 # G
