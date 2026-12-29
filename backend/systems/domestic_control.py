@@ -33,7 +33,7 @@ Called from sim_loop on a medium cadence (every ~20 ticks).
 import random
 
 from systems.grievances import add_grievance
-from systems.build_up import builds, leans
+from systems.build_up import builds, taste, leans
 
 # ── Constants ──────────────────────────────────────────────────────────────
 NEGGING_CHANCE_PER_TICK     = 0.04   # per medium tick, if conditions met
@@ -556,7 +556,7 @@ def check_victim_revenge(victim, world):
 
     # Decide which covert path to begin planning
     if poison_prone and staged_prone:
-        method = random.choice(["poison", "staged_accident"])
+        method = taste(victim, "how", ["poison", "staged_accident"])
     elif poison_prone:
         method = "poison"
     else:

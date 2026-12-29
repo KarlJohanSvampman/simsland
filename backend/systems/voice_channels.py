@@ -16,6 +16,7 @@ checked, so someone could be on a call and in a conversation in the room at once
 """
 
 import random
+from systems.build_up import leans
 
 LIVE = ("in_person", "call")
 
@@ -105,7 +106,7 @@ def takes_call(world, callee, caller, in_room, rng=random):
     here_kind = caller_kind(callee, here, world) if here else "stranger"
     if here_kind in ("partner", "child") and kind not in ("child", "partner", "boss"):
         p *= 0.7                                          # their partner or child is right there
-    return rng.random() < p, kind
+    return leans(p), kind
 
 
 def incoming_call(world, callee, caller, rng=random):

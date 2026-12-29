@@ -129,16 +129,16 @@ check("H: one that matters lasts longer", t2["state"] == "introduced", t2["state
 # I
 from systems.conversation_moves import target_depth, note_depth, depth_history
 w, k, r, s = fresh()
-base = [target_depth(k, r, w, "confide", "daily_life.the_day", rng=random.Random(i)) for i in range(40)]
+base = [target_depth(k, r, w, "seek_reassurance", "daily_life.the_day", rng=random.Random(i)) for i in range(40)]
 note_depth(k, r, 3, disclosed=1)
 check("I: the depth reached is kept, both ways", depth_history(k, "robert").get("deep") == 1
       and depth_history(r, "kathleen").get("max") == 3)
-after = [target_depth(k, r, w, "confide", "daily_life.the_day", rng=random.Random(i)) for i in range(40)]
+after = [target_depth(k, r, w, "seek_reassurance", "daily_life.the_day", rng=random.Random(i)) for i in range(40)]
 check("I: having been deep before, it goes deeper", sum(after) > sum(base), (sum(base), sum(after)))
 k["perception"] = {"visible_people": [{"id": "robert", "distance": 1}, {"id": "susan", "distance": 3}]}
-crowd = [target_depth(k, r, w, "confide", "daily_life.the_day", rng=random.Random(i)) for i in range(40)]
+crowd = [target_depth(k, r, w, "seek_reassurance", "daily_life.the_day", rng=random.Random(i)) for i in range(40)]
 check("I: with someone else listening, lighter", sum(crowd) < sum(after), (sum(after), sum(crowd)))
-check("I: ... not on a call", sum(target_depth(k, r, w, "confide", "daily_life.the_day", rng=random.Random(i), medium="call")
+check("I: ... not on a call", sum(target_depth(k, r, w, "seek_reassurance", "daily_life.the_day", rng=random.Random(i), medium="call")
                                   for i in range(40)) == sum(after))
 
 # J

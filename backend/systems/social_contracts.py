@@ -289,7 +289,6 @@ def resolve_contract(contract_id, world, outcome="fulfilled"):
 #   - Violation escalation (phone → in-person discipline)
 # ═══════════════════════════════════════════════════════════════════════════
 
-import random
 
 # ── Compliance scoring ────────────────────────────────────────────────────
 
@@ -488,11 +487,9 @@ def ai_authority_decision(contract, authority, subject, world):
         accept_prob -= diff * 0.04  # -4% per hour extension requested
 
     accept_prob = max(0.02, min(0.92, accept_prob))
-    roll = random.random()
-
-    if roll < accept_prob:
+    if accept_prob >= 0.5:
         return "accept"
-    elif roll < accept_prob + 0.20:
+    elif accept_prob >= 0.3:
         return "counter"
     else:
         return "reject"

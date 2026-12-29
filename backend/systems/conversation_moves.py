@@ -11,7 +11,6 @@ conversation -- and labels each line with the move it made (llm/talk_script.py).
 """
 
 from systems.states import mind
-import random
 
 from systems import conversation_registry as REG
 
@@ -62,8 +61,7 @@ def move_plan(c, other, world, intention=None, rng=None):
         score["disclose"] -= 1.0
     if c.get("conversation_preoccupied") or (c.get("stress") or 0) >= 70:
         score["redirect"] += 1.0
-    rng = rng or random.Random(f"{c.get('id')}:{other.get('id')}:{int(world.get('tick', 0)) // 600}")
-    ranked = sorted(MOVES, key=lambda m: (-score[m] - rng.random() * 0.5, m))
+    ranked = sorted(MOVES, key=lambda m: (-score[m], m))
     moves = [m for m in ranked if score[m] > 0][:4] or ranked[:3]
     avoid = [m for m in MOVES if score[m] < -0.5][:3]
     return {"intention": intention, "moves": moves, "avoid": avoid}       # what they keep back: conversation_disclosure.py
@@ -99,8 +97,7 @@ def _company(a, b, world):
 
 def target_depth(a, b, world, intention=None, topic=None, rng=None, medium="in_person"):
     """1 surface, 2 personal, 3 meaningful -- from how close they are, the intention and the topic, how they feel,
-    how deep they've gone before (and what they've told each other), whether they're alone, their personalities, and a
-    small push either way (sometimes people keep it light; sometimes it turns personal)."""
+    how deep they've gone before (and what they've told each other), whether they're alone, and their personalities."""
     spec = REG.intentions().get(intention) or {}
     base = int(spec.get("depth", 1))
     rel = (a.get("relationships") or {}).get(b.get("id")) or {}
@@ -117,14 +114,9 @@ def target_depth(a, b, world, intention=None, topic=None, rng=None, medium="in_p
         d += 1                                            # they've been there before; it's easier the next time
     elif base >= 2 and hist and int(hist.get("max") or 1) == 1 and not close:
         d -= 1                                            # they only ever keep it light
+    d = min(3, d)
     if medium == "in_person" and d >= 2 and _company(a, b, world) >= 1:
         d -= 1                                            # not with other people listening
-    rng = rng or random.Random(f"{a.get('id')}:{b.get('id')}:{int(world.get('tick', 0)) // 600}:depth")
-    r = rng.random()
-    if r < 0.12:
-        d -= 1                                            # they keep it light today
-    elif r > 0.9:
-        d += 1                                            # a casual chat turns personal
     return max(1, min(3, d))
 
 

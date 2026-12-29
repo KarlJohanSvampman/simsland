@@ -31,7 +31,7 @@ Character fields read / written
                                     written by intimacy.py execute_act()
 """
 
-import random
+from systems.build_up import builds
 
 # ── Tunables ──────────────────────────────────────────────────────────────────
 # How often (ticks) the same observer reacts to the same nude character
@@ -105,7 +105,7 @@ def tick_nudity_perception(world, ids=None):
                 # session audible through walls for THIS tick_nudity_
                 # perception() pass (see the hearing check below).
                 chance = INVOLUNTARY_SOUND_CHANCE.get(entry["act_stage"], 0.0)
-                if random.random() < chance:
+                if builds(c, "cannot_keep_quiet", chance):
                     entry["_sound_this_pass"] = True
                     # The person(s) actually making the sound get their own
                     # reaction too -- previously only the OBSERVER's

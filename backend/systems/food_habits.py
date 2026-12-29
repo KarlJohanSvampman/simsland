@@ -15,6 +15,7 @@ import hashlib
 import random
 
 from data.ingredients import INGREDIENTS
+from systems.build_up import leans
 
 LIKE_STEP = 0.06            # how far one meal moves a liking, at most
 EXPOSURE = 0.01             # being served the same thing again, and not hating it
@@ -175,7 +176,7 @@ def dinner_mode(c, world, household, rng=random):
     chance = _clamp(1.0 - (p - 30) / 60.0, 0.15, 1.0)
     # ... and cut by what tonight has added (a late finish, being ill, running on empty), however calm the week has been
     chance = max(0.05, chance * (1.0 - min(0.85, strain(c, world)[0] / STRAIN_SCALE)))
-    return "cook" if rng.random() < chance else "easy"
+    return "cook" if leans(chance) else "easy"
 
 
 def easy_choice(c, world, household):

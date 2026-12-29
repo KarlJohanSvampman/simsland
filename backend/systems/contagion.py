@@ -33,6 +33,7 @@ Contagious runtime state on character
 
 import random
 import math
+from systems.build_up import builds
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -375,15 +376,15 @@ def toilet_visit(char, visit_type, tick, flush=True):
     # Flush compliance
     did_flush = flush
     if visit_type == "urination":
-        did_flush = flush and random.random() < 0.75   # forget to flush 25%
+        did_flush = flush and not builds(char, "forgets_to_flush", 0.25)  # forget to flush 25%
     elif visit_type == "defecation":
-        did_flush = flush and random.random() < 0.95   # forget 5%
+        did_flush = flush and not builds(char, "forgets_to_flush", 0.05)  # forget 5%
 
     # Hand washing compliance
     if visit_type == "defecation":
-        washes = random.random() < HANDWASH_AFTER_DEFECATION_CHANCE
+        washes = not builds(char, "skips_washing_hands", 1 - HANDWASH_AFTER_DEFECATION_CHANCE)
     else:
-        washes = random.random() < HANDWASH_AFTER_URINATION_CHANCE
+        washes = not builds(char, "skips_washing_hands", 1 - HANDWASH_AFTER_URINATION_CHANCE)
 
     if washes:
         wash_hands(char, tick)

@@ -321,12 +321,17 @@ def tick_gang_wars(world):
             _maybe_gang_violence(fac, rival, world)
 
 
+def _hot(c):
+    """How ready they are for a fight."""
+    return float((c.get("impulse_state") or {}).get("anger_pressure") or 0) + float(c.get("stress") or 0) / 100
+
+
 def _maybe_gang_violence(fac_a, fac_b, world):
     chance = GANG_WAR_BASE_CHANCE
     if _faction_has_producer(fac_a, world) or _faction_has_producer(fac_b, world):
         chance += GANG_WAR_PRODUCTION_BONUS
 
-    if random.random() > chance:
+    if not builds(fac_a, f"war:{fac_b.get('id') or fac_b.get('name')}", chance):
         return
 
     characters = world.get("characters", {})
@@ -335,7 +340,7 @@ def _maybe_gang_violence(fac_a, fac_b, world):
     if not members_a or not members_b:
         return
 
-    _escalate_gang_violence(random.choice(members_a), random.choice(members_b), world)
+    _escalate_gang_violence(max(members_a, key=_hot), max(members_b, key=_hot), world)
 
 
 def _escalate_gang_violence(char_a, char_b, world):
@@ -569,12 +574,12 @@ REAL_TARGET_BURGLARY_CHANCE = 0.15
 
 
 def _pick_real_target_household(world, c):
-    if random.random() > REAL_TARGET_BURGLARY_CHANCE:
+    if not builds(c, "breaks_in_here", REAL_TARGET_BURGLARY_CHANCE):
         return None
     households = world.get("households", {})
     candidates = [h for hid, h in households.items()
                   if hid != c.get("household_id") and h.get("members")]
-    return random.choice(candidates) if candidates else None
+    return max(candidates, key=lambda h: h.get("wealth") or 0) if candidates else None       # where there is most to take
 
 
 def _resolve_real_target_burglary(c, world, target_hh, profile):
@@ -649,7 +654,7 @@ def resolve_criminal_shift(c, world):
     profile = CRIME_PROFILES.get(job_tid)
     if not profile:
         return None
-    if random.random() > CRIME_SHIFT_ROLL_CHANCE:
+    if not builds(c, "a_job_worth_doing", CRIME_SHIFT_ROLL_CHANCE):
         return None
 
     if job_tid == "burglar":
@@ -743,7 +748,7 @@ def tick_pi_assignments(world):
         from systems.stealth import has_entry_tool, attempt_sneak_entry
         method, quality = "stakeout", 0.0
 
-        if has_entry_tool(investigator) and random.random() < PI_INFILTRATION_CHANCE:
+        if has_entry_tool(investigator) and builds(investigator, "goes_in", PI_INFILTRATION_CHANCE):
             from systems.persona import generate_persona
             generate_persona(investigator, world, tags=["utility_worker", "delivery_worker", "inspector"])
 
@@ -929,7 +934,7 @@ def apply_arrest_penalty(c, world):
         tiers = FACTION_ROLE_TIERS.get(fac.get("template_id"))
         if not tiers or mem["role"] not in tiers.get("initiate", []):
             continue  # established members/leaders aren't cut loose this easily
-        if c["criminal_standing"] < DEMOTION_STANDING_THRESHOLD and random.random() < DEMOTION_CHANCE:
+        if c["criminal_standing"] < DEMOTION_STANDING_THRESHOLD and builds(c, f"cut_loose:{mem['faction_id']}", DEMOTION_CHANCE):
             from systems.faction_ai import leave_faction
             leave_faction(c, mem["faction_id"], world=world)
 

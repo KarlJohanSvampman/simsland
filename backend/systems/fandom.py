@@ -32,6 +32,7 @@ import zlib
 
 from data.fandom_catalog import (TV_SHOWS, TV_GENRES, ADULT_GENRES, MUSIC_GENRES, ARTISTS, INSPIRATIONS,
                                  MOVIES, MOVIE_GENRES)
+from systems.build_up import builds
 
 VERSION = 2
 FAVOURITE_AFTER = 3
@@ -235,7 +236,7 @@ def pick_show(c, world, words=None, rng=random):
         genre = next((g for g, rx in _GENRE_WORDS.items() if re.search(rx, low)), None)
     else:
         genre = None
-    if genre == "sports" or (not low and "sports" in f["tv"]["genres"] and rng.random() < 0.3):
+    if genre == "sports" or (not low and "sports" in f["tv"]["genres"] and builds(c, "watches_the_game", 0.3)):
         live = _live_game(c, world)
         if live:
             sport, scope, fx = live

@@ -26,8 +26,8 @@ How it's used:
 Spontaneous choices still come from what is seen (the "Things here" list) -- or from being reminded of something.
 """
 
-import random
 import re
+from systems.build_up import builds
 
 MAX_SPOTTED = 80
 NOTICE_CHANCE = 0.04            # per look (every few ticks), for a thing in view they don't know yet...
@@ -84,7 +84,7 @@ def on_perceive(c, world, visible_props, visible_people):
         if not p or p.get("building_id") in home:
             continue                                 # their own home's things are known anyway
         chance = NOTICE_CHANCE_CLOSE if (vp.get("distance") or 99) <= CLOSE_TILES else NOTICE_CHANCE
-        if random.random() < chance:
+        if builds(c.setdefault("_catching_sight", {}), pid, chance):
             known[pid] = _prop_entry(world, p, tick)
     _trim(known)
     last = c.setdefault("last_seen", {})

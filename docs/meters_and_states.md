@@ -90,7 +90,9 @@ Met or failed, no AI is needed: the definitions say which impressions it leaves.
 
 The hourly look at the state of mind (`systems/states.py::hour`) also covers what it leads to: self-pity (wanting help, others seeing it, both from a threshold give or take 5 points) and a new way to cope.
 
-Still by chance, because they were asked for that way: dropping and adopting beliefs, topic lists, and the weekly larger decision.
+Still by chance, because they were asked for that way: dropping and adopting beliefs, topic lists, the weekly larger decision, and which memories fade.
+
+Every roll left in the code is listed by reason in `backend/tests/test_dice_list.py`, which fails when a new one appears.
 
 ## When checks run
 

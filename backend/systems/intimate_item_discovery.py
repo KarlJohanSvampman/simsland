@@ -16,7 +16,7 @@ those are confirmed broken (referenced but never defined) and
 explicitly out of scope from earlier this session.
 """
 
-import random
+from systems.build_up import builds
 
 DISCOVERY_CHANCE_PER_CHECK = 0.02
 CREEPED_OUT_DELTA = 8.0
@@ -64,7 +64,7 @@ def tick_discovery_checks(world):
             for other in members:
                 if other["id"] == owner["id"]:
                     continue
-                if random.random() < DISCOVERY_CHANCE_PER_CHECK:
+                if builds(other, f"comes_across_things_of:{owner['id']}", DISCOVERY_CHANCE_PER_CHECK):
                     apply_creeped_out(other, owner["id"], world)
                     # Real reactive wake -- confirmed gap: apply_creeped_out()
                     # already dents the discoverer's own subjective view of

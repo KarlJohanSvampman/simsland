@@ -23,6 +23,7 @@ items in real storage (systems/home_stock.py):
 """
 
 import random
+from systems.build_up import builds
 
 NEEDS = {
     "brush_teeth":  [("toothbrush",)],
@@ -354,7 +355,7 @@ def on_activity_finished(data, world, rng=random):
         if any(t.get("type") == "return_item" and t.get("status") in ("pending", "active")
                and (t.get("params") or {}).get("item_id") == it["id"] for t in c.get("activity_queue") or []):
             continue                                       # putting it back already
-        if (src.get("container_id") or src.get("kept_here")) and rng.random() >= leave_chance(c):
+        if (src.get("container_id") or src.get("kept_here")) and not builds(c, "leaves_out", leave_chance(c)):
             queue_task(c, "return_item", {"item_id": it["id"], "container_id": src.get("container_id"),
                                           "spot": None if src.get("container_id") else src},
                        tick=world.get("tick", 0))

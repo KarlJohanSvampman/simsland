@@ -23,6 +23,7 @@ Departure protocol:
 """
 
 import random
+from systems.build_up import builds, leans
 
 # How many ticks before the same incidental speech can repeat between same pair
 INCIDENTAL_COOLDOWN = 30
@@ -198,7 +199,7 @@ def tick_incidental_speech(world):
         # B: Spontaneous announcement (responsible adult — no contract needed)
         elif not already_announced and former_cohabitants:
             announce_prob = _spontaneous_announce_probability(c, former_cohabitants)
-            if random.random() < announce_prob:
+            if leans(announce_prob):
                 _perform_departure_announcement(c, former_cohabitants, world)
 
         # C: No announcement made → authorities may inquire
@@ -207,7 +208,7 @@ def tick_incidental_speech(world):
                 rel = c.get("relationships", {}).get(obs["id"], {})
                 labels = rel.get("labels", [])
                 for label, prob in INQUIRY_PROB.items():
-                    if label in labels and random.random() < prob:
+                    if label in labels and builds(obs, f"asks_where:{cid}", prob):
                         if not _on_cooldown(obs, cid, world):
                             text = _get_inquiry_text(obs, c, world)
                             fire_incidental(obs, "inquiry", text, world, target_id=cid)

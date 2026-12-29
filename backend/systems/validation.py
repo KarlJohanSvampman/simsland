@@ -110,6 +110,9 @@ def _post_about_choice(c, world, entry):
     create_post(c, world, _question_text(entry), media=media, tags=[entry["choice_type"]])
 
 
+ASK_AFTER = 330                   # seconds with somebody around before they bring it up
+
+
 def maybe_seek_validation_from_queue(c, world):
     """Called periodically per character (see brain/agent_loop.py). If
     there's a queued choice and someone's nearby, may ask them about it.
@@ -128,16 +131,15 @@ def maybe_seek_validation_from_queue(c, world):
     agent_wake.wake_at(c, world, agent_wake.at_tick(world, max(tick + 1, urgent_at)), "validation_urgent")
     nearby = _nearby_characters(c, world)
     if not nearby:
-        agent_wake.chance_off(c, "ask_validation")
-    # Small per-tick chance, not per-check -- this runs every tick per
-    # character (see brain/agent_loop.py), same order of magnitude as
-    # offgrid.py::maybe_go_offgrid's per-tick rolls (e.g. 0.004), not a
-    # "roll once when conditions align" probability, which at 1 tick =
-    # 1 second would fire almost immediately.
-    # (Drawn ahead by agent_wake.chance: the same per-tick chance, without the update running every tick.)
-    if nearby and agent_wake.chance(c, world, "ask_validation", 0.003):
-        entry = random.choice(queue)
-        _ask_about_choice(c, world, random.choice(nearby), entry)
+        c.pop("_asks_after", None)
+    # They bring up the one that has waited longest, with whoever they like best of those around, after a while together
+    if nearby and tick < c.setdefault("_asks_after", tick + ASK_AFTER):
+        agent_wake.wake_at(c, world, agent_wake.at_tick(world, c["_asks_after"]), "ask_validation")
+    elif nearby:
+        c.pop("_asks_after")
+        entry = min(queue, key=lambda e: e["expires_tick"])
+        near = lambda o: float(((c.get("relationships") or {}).get(o["id"]) or {}).get("friendship") or 0)   # noqa: E731
+        _ask_about_choice(c, world, max(nearby, key=near), entry)
         c["validation_queue"] = [e for e in queue if e["id"] != entry["id"]]
         return
 

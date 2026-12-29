@@ -101,6 +101,7 @@ assert any(i["id"] == held[0]["id"] for i in bc["items"]) and not any(i["id"] ==
 kid["traits"] = ["lazy"]
 kid["inventory"].append({"id": "tb_k", "template_id": "toothbrush", "name": "Toothbrush", "owner_id": "kid",
                          "location": "held", "_fetched": {"for": "brush_teeth", "from": {"container_id": bc["id"]}}})
+kid["_building"] = {"leaves_out": 0.5}
 import systems.litter as LT
 LT._near_surface = lambda c, world: None
 IF.on_activity_finished({"character_id": "kid", "activity_type": "brush_teeth"}, w, rng=random.Random(3))  # 0.24 < 0.7: left out

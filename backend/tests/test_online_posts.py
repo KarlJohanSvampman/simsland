@@ -140,10 +140,10 @@ check("other activities don't", "lia" not in p2["views"])
 # ---- coming across it -----------------------------------------------------------------------------------------------------------------
 sam, zed, lia, w = town()
 p = post(sam, w, "Zed Smith is a fraud", tags=["rumor"])
-with mock.patch("systems.online_posts.random.random", return_value=0.5):
+with mock.patch.object(op, "DISCOVER_CHANCE", 0.4):
     op.tick_post_discovery(w)
 check("usually not found on any one check", not p["remark"]["delivered"])
-with mock.patch("systems.online_posts.random.random", return_value=0.0):
+with mock.patch.object(op, "DISCOVER_CHANCE", 1.0):
     zed["activity"] = {"type": "sleep"}
     op.tick_post_discovery(w)
     check("not while asleep", not p["remark"]["delivered"])
@@ -152,7 +152,7 @@ with mock.patch("systems.online_posts.random.random", return_value=0.0):
 check("but eventually they come across it", p["remark"]["delivered"] == ["zed"] and "zed" in p["views"])
 p_old = post(sam, w, "Zed Smith is a fraud still", tags=["rumor"])
 p_old["tick"] = w["tick"] - op.POST_LIFETIME_TICKS - 5
-with mock.patch("systems.online_posts.random.random", return_value=0.0):
+with mock.patch.object(op, "DISCOVER_CHANCE", 1.0):
     op.tick_post_discovery(w)
 check("old posts are no longer found", not p_old["remark"]["delivered"])
 
@@ -160,7 +160,7 @@ check("old posts are no longer found", not p_old["remark"]["delivered"])
 from systems import rumors
 sam, zed, lia, w = town()
 p = post(sam, w, "Zed Smith is a fraud", tags=["rumor"])
-with mock.patch("systems.online_posts.random.random", return_value=0.0):
+with mock.patch.object(op, "DISCOVER_CHANCE", 1.0):
     rumors.tick_rumors(w)
 check("the rumors job runs the discovery check", p["remark"]["delivered"] == ["zed"])
 

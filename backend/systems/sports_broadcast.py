@@ -17,7 +17,6 @@ the character's own outcome/mood once the activity completes; this
 module only handles the periodic in-progress chatter).
 """
 
-import random
 
 SCORE_PICK_INTERVAL_TICKS = 5 * 60  # 5 sim-minutes, matches reading_process.py
 
@@ -65,7 +64,7 @@ def update_game_broadcast(c, world):
     from systems.reactions import push_reaction
     for listener in _co_present_characters(c, world):
         try:
-            push_reaction(listener, "interested" if random.random() < 0.5 else "nod", tick)
+            push_reaction(listener, "interested" if "sports" in (((listener.get("fandoms") or {}).get("tv") or {}).get("genres") or []) else "nod", tick)
         except Exception:
             pass
 

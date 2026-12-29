@@ -118,3 +118,17 @@ def test_nobody_quarrels_out_of_nothing():
     from core.flow import JOBS
     assert not hasattr(sim_loop, "maybe_generate_shared_event") and not any("coping_habit" in str(j) for j in JOBS)
     assert random and pending_decisions
+
+
+def test_what_they_say_to_the_police_comes_from_how_they_feel():
+    from systems.police_report import _victim_says, _witness_says
+    w = {"characters": {"a": {"id": "a", "name": "A", "household_id": "h"}, "b": {"id": "b", "name": "B", "household_id": "x"}}}
+    a, b = w["characters"]["a"], w["characters"]["b"]
+
+    def says(rel):
+        b["relationships"] = {"a": rel}
+        return {_victim_says(w, b, a, "money", random.Random(i), {"id": "i"})[0] for i in range(20)}
+    assert says({"fear": 80}) == {"frightened"} and says({}) == {"presses"}
+    b["household_id"] = "h"
+    assert says({"friendship": 60}) == {"declines"}
+    assert {_witness_says(w, b, a, b, "money", random.Random(i))[0] for i in range(20)} == {"evasive"}

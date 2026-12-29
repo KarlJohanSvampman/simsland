@@ -1,6 +1,7 @@
 import uuid, random
 from brain.memory import store_memory
 from core.event_bus import emit
+from systems.build_up import builds
 
 
 # Single source of truth for "which service responds to this incident type,
@@ -157,7 +158,7 @@ def report_medical_emergency_incident(world, c):
 def trigger_incident(world, c):
     """Create incidents from character state or random world events."""
     if c is not None:
-        if float((c.get("impulse_state") or {}).get("anger_pressure") or 0) >= 0.9 and random.random() < .02:
+        if float((c.get("impulse_state") or {}).get("anger_pressure") or 0) >= 0.9 and builds(c, "makes_a_scene", .02):
             inc = {
                 "id":           f"inc_{uuid.uuid4().hex[:6]}",
                 "type":         "domestic_disturbance",
@@ -287,7 +288,9 @@ def auto_report_incidents(world):
             inc["_report_attempts"] = attempts
             caller = None
             for witness in _find_incident_witnesses(world, inc):
-                if random.random() < _WITNESS_CALL_CHANCE:
+                rel = (witness.get("relationships") or {}).get(inc.get("offender_id")) or {}
+                torn = float(rel.get("friendship") or 0) > 40 or float(rel.get("fear") or 0) > 40    # fond or afraid of them: they don't
+                if builds(witness, f"calls_911:{inc['id']}", _WITNESS_CALL_CHANCE * (0.5 if torn else 1)):
                     caller = witness
                     break
             if caller is None:
@@ -318,7 +321,7 @@ def auto_report_incidents(world):
         caller = world["characters"].get(participants[0])
         if not caller:
             continue
-        if random.random() < chance:
+        if builds(caller, f"calls_911:{inc['id']}", chance):
             create_911_call(world, caller, service, report, incident_id=inc["id"])
             inc["reported"] = True
 

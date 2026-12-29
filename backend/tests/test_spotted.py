@@ -79,14 +79,11 @@ check("an intention nothing in a house helps with brings nothing to mind", not s
 # ---- somewhere else: only what they happen to notice -----------------------------------------------------------------
 r.update(x=35, y=5, building_id="starter_house_1", activity=None, is_moving=False, route=[])
 refresh_character_room(r, w)
-_orig = random.random
-random.random = lambda: 0.99
 perceive(r, w)
 check("in the Lindqvists' kitchen, a glance doesn't always register the fridge", "lind_fridge" not in r.get("spotted", {}))
-random.random = lambda: 0.0
-perceive(r, w)
+for _ in range(30):
+    perceive(r, w)
 check("... another look, and it does", "lind_fridge" in r.get("spotted", {}))
-random.random = _orig
 check("... now it's something he knows about, with where",
       spotted.known_props(r, w)["lind_fridge"]["room_id"] == "starter_house_1:kitchen_0")
 

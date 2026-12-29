@@ -17,8 +17,8 @@ _FALLBACK_DISAPPROVE_TEXT = "I get it, but I think I'd have handled that differe
 
 
 async def generate_validation_response(confidant, confider, event_summary, world, session):
-    """Returns {"approves": bool, "text": str}. Deterministic fallback
-    (coin-flip approval with a generic but real line) on any LLM failure."""
+    """Returns {"approves": bool, "text": str}. Fallback
+    (whoever likes them backs them, with a generic but real line) on any LLM failure."""
     prompt = f"""
 You are simulating {confidant.get("name")} listening to a friend/family
 member, {confider.get("name")}, describe something that happened to them:
@@ -56,6 +56,6 @@ Schema:
         line = data.get("text") or (_FALLBACK_APPROVE_TEXT if approves else _FALLBACK_DISAPPROVE_TEXT)
         return {"approves": approves, "text": line}
     except Exception:
-        import random
-        approves = random.random() < 0.6
+        rel = (confidant.get("relationships") or {}).get(confider.get("id")) or {}
+        approves = float(rel.get("friendship") or 0) >= float(rel.get("hostility") or 0)       # who likes them backs them
         return {"approves": approves, "text": _FALLBACK_APPROVE_TEXT if approves else _FALLBACK_DISAPPROVE_TEXT}

@@ -275,7 +275,7 @@ def snoop(world, c, owner_id):
                                     + (f": \"{body}\"" if body else ""), with_ids=[other] if other in chars else None)
     for s in owner.get("secrets") or []:
         if s.get("category") in PHONE_SECRET_CATEGORIES and c["id"] not in (s.get("known_by") or []) \
-                and random.random() < SECRET_FIND_CHANCE:
+                and builds(c, f"finds:{s.get('id') or s.get('category')}", SECRET_FIND_CHANCE):
             intel.learn(world, c, "secret", owner_id, s.get("content"), "found on their phone",
                         label=f"{s.get('category', 'secret')} secret", secret_id=s.get("id"), category=s.get("category"))
             intel.log(world, p, "found", f"a {s.get('category', '')} secret: {s.get('content')}")

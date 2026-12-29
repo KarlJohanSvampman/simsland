@@ -10,6 +10,8 @@ and the food is written on the activity (`act["state"]["food_id"]`, `["food_name
 
     resolve_meal(c, world, target_id) -> {"item", "place"} | None     (None: nothing to eat -- the caller uses the hunger strategy)
 """
+from systems.build_up import builds
+
 
 
 def _props(world):
@@ -138,8 +140,7 @@ def stock_item(c, world, groups=("fruit", "bread", "none")):
     if not household:
         return None
     if "bread" in groups:
-        import random
-        if random.random() < SANDWICH_ODDS:
+        if builds(c, "sandwich", SANDWICH_ODDS):
             sandwich = sandwich_item(c, world)
             if sandwich:
                 return sandwich

@@ -28,6 +28,8 @@ from brain.opinions import (
     nudge_opinion,
 )
 
+from systems.build_up import builds
+
 CUED_RECALL_CHANCE = 0.15
 _STOPWORDS = {
     "the", "a", "an", "is", "was", "were", "to", "of", "in", "on", "for",
@@ -46,7 +48,7 @@ def _maybe_cue_recall(listener, utterance, world):
     doesn't always mean saying it out loud right away."""
     words = [w.strip(".,!?;:\"'").lower() for w in (utterance or "").split()]
     words = [w for w in words if len(w) > 3 and w not in _STOPWORDS]
-    if not words or random.random() >= CUED_RECALL_CHANCE:
+    if not words or not builds(listener, "reminded", CUED_RECALL_CHANCE):
         return
 
     word = random.choice(words)
@@ -756,7 +758,7 @@ def apply_speech_act_analysis(
             if candidates:
                 juiciest = max(candidates, key=lambda s: s.get("severity", 0))
                 chance = 0.15 + 0.35 * speaker_curiosity + 0.25 * listener_curiosity
-                if random.random() < chance:
+                if builds(speaker, f"lets_slip:{juiciest.get('id')}", chance):
                     from systems.secrets import reveal_secret
                     reveal_secret(juiciest, listener["id"], world, method="told")
 

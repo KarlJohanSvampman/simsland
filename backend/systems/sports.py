@@ -17,6 +17,7 @@ this module only owns "which team does this character belong to."
 
 import random
 import time
+from systems.build_up import builds
 
 SPORTS = ("football", "basketball", "hockey", "soccer")
 
@@ -250,13 +251,13 @@ def _plan_fixture_attendance(world, sport, scope, fx):
                 attendees[viewer_id] = {"mode": "off_grid_spectator", "team": c[key][sport]}
     else:
         for c in core:
-            mode = "off_grid" if random.random() < OFF_GRID_ATTEND_CHANCE else "on_grid"
+            mode = "off_grid" if builds(c, "goes_to_the_game", OFF_GRID_ATTEND_CHANCE) else "on_grid"
             attendees[c["id"]] = {"mode": mode, "team": c[key][sport]}
         for c in core:
             for viewer_id in _household_and_close_contacts(world, c["id"]):
                 if viewer_id in attendees or viewer_id not in characters:
                     continue
-                mode = "off_grid" if random.random() < SPECTATOR_OFF_GRID_CHANCE_PRO else "on_grid"
+                mode = "off_grid" if builds(characters[viewer_id], "goes_to_the_game", SPECTATOR_OFF_GRID_CHANCE_PRO) else "on_grid"
                 attendees[viewer_id] = {"mode": mode, "team": c[key][sport]}
 
     fx["attendees"] = attendees
@@ -521,7 +522,7 @@ def _maybe_rival_conflict(world, sport, scope, fx):
             a_traits = set(a.get("traits", []) + a.get("personality_traits", []))
             if h_traits & {"aggressive", "hot_tempered"} or a_traits & {"aggressive", "hot_tempered"}:
                 chance += 0.15
-            if random.random() < chance:
+            if builds(h, f"team_quarrel:{aid}", chance):
                 _escalate_team_rivalry(h, a, world)
                 return  # one altercation per fixture is plenty
 
