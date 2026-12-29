@@ -840,7 +840,9 @@ def write(req):
     """Blocking; runs on a bg_llm worker. [{"speaker": "a"|"b", "line", "act"}] -- None when the model gave nothing usable.
     A one-line answer (live: the model often stopped after one) is only taken on the last try."""
     from llm.llm_gate import gate_failed
-    text = run_llm_call(_generate(req), priority=PRIORITY_BACKGROUND)
+    from llm.llm_gate import PRIORITY_TALK
+    spoken = req.get("medium") in ("in_person", "call")
+    text = run_llm_call(_generate(req), priority=PRIORITY_TALK if spoken else PRIORITY_BACKGROUND)
     if not text or gate_failed(text):
         return None
     lines = _drop_hanging(parse(req, text))

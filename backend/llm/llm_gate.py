@@ -56,6 +56,8 @@ OLLAMA_MAX_CONCURRENCY = int(os.getenv("LLM_MAX_CONCURRENCY") or os.getenv("OLLA
 # calls constantly preempting each other over marginal differences. Only a
 # STRICTLY more urgent tier preempts; same-tier arrivals just queue FIFO.
 PRIORITY_URGENT     = 0   # a character in a survival/health situation, or mid-conversation
+PRIORITY_TALK       = 0.5  # two people are standing there waiting for the rest of their conversation: next in line, but it stops
+                          # nobody's call, and nobody stops it halfway (live 2026-12-29: conversations left unanswered)
 PRIORITY_NORMAL     = 1   # the default -- routine character decisions, anything unclassified
 PRIORITY_BACKGROUND = 2   # one-off flavor/content generation (diary entries, item content, ...)
 
@@ -168,7 +170,7 @@ def _enqueue(coro, priority, profile):
     # character decision shows up, rather than making it wait its turn.
     if lane.running:
         worst_priority, worst_task = max(lane.running, key=lambda s: s[0])
-        if priority < worst_priority:
+        if priority < worst_priority and priority != PRIORITY_TALK and worst_priority > PRIORITY_TALK:
             worst_task.cancel()
 
     lane.wakeup.set()

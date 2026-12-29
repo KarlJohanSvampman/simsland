@@ -259,7 +259,12 @@ def _end(world, conv, reason):
     for pid in conv.get("participants", []):
         p = world.get("characters", {}).get(pid)
         if p:
-            p["current_speech"] = None
+            sp = p.get("current_speech")                     # the last line stays up as long as any other (it was cut off at once)
+            if not (reason == "finished" and sp and world.get("tick", 0) < (sp.get("expires_at_tick") or 0)):
+                p["current_speech"] = None
+            else:
+                from systems.action_router import clear_expired_speech
+                clear_expired_speech(p, world)               # wakes when it runs out
             p["floor_status"] = None
 
 

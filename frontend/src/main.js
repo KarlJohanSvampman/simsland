@@ -3257,18 +3257,64 @@ function updatePropSpeech(prop){
   const obj = props[prop.id];
   const text = prop.current_speech?.utterance?.trim();
   const key = "prop:" + prop.id;
-  if(!text && !speechBubbles[key]) return;
-  const { cssObject, div } = getOrCreateBubble(key);
-  if(obj && !obj.getObjectById(cssObject.id)){
-    obj.add(cssObject);
-    cssObject.position.set(0, 1.2, 0);
-  }
-  if(text){
-    div.textContent = "\u{1F4FA} " + text;
-    div.style.maxWidth = "220px";
-    cssObject.visible = true;
-  } else {
-    cssObject.visible = false;
+  if(!text || !obj) return;                        // it fades by itself (_ageSpeechBubbles)
+  const b = getOrCreateBubble(key);
+  b.div.style.maxWidth = "220px";
+  _say(b, "\u{1F4FA} " + text, prop.current_speech.expires_at_tick);
+}
+
+// How long a bubble stays: what the server gives the line (7 s in a conversation, 8 s other remarks, 15 s the news). Fresh for the first
+// 40 %, then it slowly turns grey and thins out, and is gone SPEECH_TAIL_MS after its time -- counted here, so a late or missed update
+// never leaves one hanging (the user, 2026-12-29).
+const SPEECH_DEFAULT_S = 7, SPEECH_FRESH = 0.4, SPEECH_TAIL_MS = 1500;
+
+function _say(b, text, expiresAt){
+  const key = text + "|" + (expiresAt ?? "");
+  if(b.said === key) return;
+  b.said = key;
+  const left = expiresAt != null && _worldState.tick != null ? expiresAt - _worldState.tick : SPEECH_DEFAULT_S;
+  if(left <= 0) return;                            // an old line, still there after a reload
+  b.lifeMs = Math.max(3, Math.min(20, left)) * 1000;
+  b.at = performance.now();
+  b.mode = "speech";
+  b.step = null;
+  b.div.textContent = text;
+}
+
+const _mix = (a, b, t) => Math.round(a + (b - a) * t);
+
+// Every frame: bubbles hang over the sim (or TV) but aren't part of its model, so a wall, a closed house or a rebuilt model doesn't take
+// them away.
+function _ageSpeechBubbles(){
+  const now = performance.now();
+  for(const id in speechBubbles){
+    const b = speechBubbles[id];
+    const prop = id.startsWith("prop:");
+    const model = prop ? props[id.slice(5)] : sims[id];
+    const c = prop ? null : _worldState.characters?.[id];
+    let show = !!model && !!b.mode && !(c && (c.off_grid || c.travel_hidden));
+    if(show && b.mode === "sleep") show = model.visible;       // "Zzz" belongs to the room, not to the street
+    if(show && b.mode === "speech"){
+      const age = (now - b.at) / b.lifeMs;
+      if(now - b.at >= b.lifeMs + SPEECH_TAIL_MS){ b.mode = null; show = false; }
+      else {
+        const g = Math.min(1, Math.max(0, (age - SPEECH_FRESH) / (1 - SPEECH_FRESH)));
+        const tail = Math.max(0, now - b.at - b.lifeMs) / SPEECH_TAIL_MS;
+        const step = Math.round(g * 20) + "|" + Math.round(tail * 20);
+        if(step !== b.step){                                   // only when it changes to look at
+          b.step = step;
+          const bg = _mix(255, 165, g), fg = _mix(17, 60, g);
+          b.div.style.background = `rgba(${bg},${bg},${bg},0.92)`;
+          b.div.style.color = `rgb(${fg},${fg},${fg})`;
+          b.div.style.opacity = String((1 - 0.35 * g) * (1 - tail));
+        }
+      }
+    }
+    if(show){
+      model.updateWorldMatrix(true, false);
+      b.cssObject.position.set(0, prop ? 1.2 : 2.6, 0).applyMatrix4(model.matrixWorld);
+    }
+    b.cssObject.visible = show;
   }
 }
 
@@ -3296,8 +3342,9 @@ function getOrCreateBubble(id){
   `;
 
   const cssObject = new CSS2DObject(div);
-  cssObject.position.set(0, 2.6, 0);   // above head
-  speechBubbles[id] = { cssObject, div };
+  cssObject.visible = false;
+  scene.add(cssObject);
+  speechBubbles[id] = { cssObject, div, mode: null, said: null };
   return speechBubbles[id];
 }
 
@@ -3322,13 +3369,7 @@ function updateSpeechBubbles(state){
     const model = sims[id];
     if(!model) continue;
 
-    const { cssObject, div } =
-      getOrCreateBubble(id);
-
-    // attach if not already attached
-    if(!model.getObjectById(cssObject.id)){
-      model.add(cssObject);
-    }
+    const b = getOrCreateBubble(id);
 
     const speech = c.current_speech;
     // .trim() guards against a whitespace-only utterance slipping through
@@ -3352,40 +3393,29 @@ function updateSpeechBubbles(state){
       }
     }
 
-    // Toggle visibility via cssObject.visible, not div.style.display —
-    // CSS2DRenderer.render() unconditionally overwrites element.style.display
-    // ('' or 'none') every frame based on frustum visibility alone, so a
-    // manually-set "none" here gets clobbered on the very next frame and the
-    // bubble reappears as an empty white box. .visible is the one flag the
-    // renderer actually checks before doing that.
-    const wake = !utterance ? _sleepUntil(c) : null;
-    if(utterance){
-      div.textContent = utterance;
-      div.style.opacity = "";
-      cssObject.visible = true;
-    } else if(wake){
+    // Shown and aged in _ageSpeechBubbles(), which sets cssObject.visible (the CSS2DRenderer overwrites style.display every frame).
+    if(utterance) _say(b, utterance, speech.expires_at_tick);
+    const wake = b.mode !== "speech" ? _sleepUntil(c) : null;
+    if(wake){
       // Asleep: say so above them, with when they'll wake (the Status tab shows the full date).
-      div.textContent = `Zzz… until ${wake}`;
-      div.style.opacity = "0.7";
-      cssObject.visible = true;
-    } else {
-      div.style.opacity = "";
-      cssObject.visible = false;
+      if(b.mode !== "sleep") b.div.style.cssText += "background: rgba(255,255,255,0.92); color: #111; opacity: 0.7;";
+      b.mode = "sleep";
+      b.div.textContent = `Zzz… until ${wake}`;
+    } else if(b.mode === "sleep"){
+      b.mode = null;
     }
   }
 
   // remove bubbles for characters that left
   for(const id in speechBubbles){
-
-    if(active.has(id)) continue;
-
-    const { cssObject } = speechBubbles[id];
-    const model = sims[id];
-
-    if(model) model.remove(cssObject);
-
-    delete speechBubbles[id];
+    if(!id.startsWith("prop:") && !active.has(id)) _dropBubble(id);
   }
+}
+
+function _dropBubble(id){
+  if(!speechBubbles[id]) return;
+  scene.remove(speechBubbles[id].cssObject);
+  delete speechBubbles[id];
 }
 
 // =========================================================
@@ -4638,17 +4668,9 @@ function _dropCharacterMesh(id){
   if(!sims[id]) return;
     const mesh = sims[id];
 
-    // Speech bubbles are CSS2DObject children of the character mesh —
-    // scene.remove(mesh) drops them from the Three.js scene graph but
-    // doesn't tell speechBubbles/CSS2DRenderer to clean up, leaving an
-    // orphaned DOM element behind (visible as a stray empty bubble) if
-    // this character ever comes back (e.g. after going off-grid), since
-    // getOrCreateBubble would otherwise still find the stale entry.
-    if(speechBubbles[id]){
-      mesh.remove(speechBubbles[id].cssObject);
-      delete speechBubbles[id];
-    }
-    // Same orphaned-DOM-node risk applies to the debug overlay registries.
+    // The speech bubble hangs in the scene, not on the mesh: it outlives a rebuilt model (updateSpeechBubbles drops it when the
+    // character is gone).
+    // The debug overlays are children of the mesh: without this their DOM elements would be left behind.
     if(thoughtBubbles[id]){
       mesh.remove(thoughtBubbles[id].cssObject);
       clearTimeout(_thoughtHideTimers[id]);
@@ -5018,20 +5040,60 @@ function updateIK(id) {
   }
 }
 
-renderer.domElement.addEventListener(
+// On a phone or tablet there is no Ctrl: a tap picks a sim, holding a finger still for HOLD_MS picks the thing on that spot. Nothing is
+// picked while dragging or pinching the view (the user, 2026-12-29).
+const HOLD_MS = 450, HOLD_SLOP_PX = 10;
+let _touch = null;                                 // { id, x, y, timer, done }
+let _touches = 0;
 
-  "pointerdown",
+function _touchCancel(){
+  if(!_touch) return;
+  clearTimeout(_touch.timer);
+  if(_touch.done) _ghostCharacters(false);
+  _touch = null;
+}
 
-  (event)=>{
+renderer.domElement.style.webkitTouchCallout = "none";
+renderer.domElement.style.userSelect = renderer.domElement.style.webkitUserSelect = "none";
+renderer.domElement.addEventListener("contextmenu", (e) => { if(e.pointerType === "touch" || _touches) e.preventDefault(); });
+
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  if(e.pointerType !== "touch"){ _pickAt(e.clientX, e.clientY, e.ctrlKey); return; }
+  _touches = e.isPrimary ? 1 : _touches + 1;
+  _touchCancel();
+  if(_touches > 1) return;
+  const t = _touch = { id: e.pointerId, x: e.clientX, y: e.clientY, done: false };
+  t.timer = setTimeout(() => {
+    if(_touch !== t) return;
+    t.done = true;
+    _ghostCharacters(true);                        // as while Ctrl is down: what is under them shows
+    navigator.vibrate?.(20);
+    _pickAt(t.x, t.y, true);
+  }, HOLD_MS);
+});
+window.addEventListener("pointermove", (e) => {
+  if(_touch && !_touch.done && e.pointerId === _touch.id && Math.hypot(e.clientX - _touch.x, e.clientY - _touch.y) > HOLD_SLOP_PX) _touchCancel();
+});
+for(const kind of ["pointerup", "pointercancel"]) window.addEventListener(kind, (e) => {
+  if(e.pointerType !== "touch") return;
+  _touches = Math.max(0, _touches - 1);
+  const t = _touch;
+  if(t && e.pointerId === t.id){
+    _touchCancel();
+    if(kind === "pointerup" && !t.done) _pickAt(t.x, t.y, false);
+  }
+});
+
+function _pickAt(clientX, clientY, things){
 
     // The inspector stays open until its X is clicked (the user, 2026-12-28): a click on nothing changes nothing, a click
     // on another sim (or Ctrl-click on a thing) shows that one instead.
     mouse.x =
-      (event.clientX /
+      (clientX /
       window.innerWidth) * 2 - 1;
 
     mouse.y =
-      -(event.clientY /
+      -(clientY /
       window.innerHeight) * 2 + 1;
 
     raycaster.setFromCamera(
@@ -5062,7 +5124,7 @@ renderer.domElement.addEventListener(
         if(!o || o.userData?.ignoreRaycast || !_shownInScene(o)) continue;
         typed.push({ object: o, point: h.point });
       }
-      if(event.ctrlKey){
+      if(things){
         const rest = typed.filter(x => x.object.userData.type !== "character");
         const chosen = rest.find(x => ["prop", "placed_item", "world_object"].includes(x.object.userData.type))
           || rest.find(x => x.object.userData.type === "tile");
@@ -5160,8 +5222,7 @@ renderer.domElement.addEventListener(
           ${d.type === "placed_item" ? _doorLockHtml(d.id) + _itemPileHtml(d.id) : ""}
         `;
     }
-  }
-);
+}
 
 // Re-centers the orbit camera on a world (x,y) point at a fixed default
 // framing -- same angle every time (the initial-load offset, camera.position
@@ -10518,6 +10579,7 @@ function animate() {
 
   _updateHouseVisibility();
   updateWallOcclusion();
+  _ageSpeechBubbles();
 
   const activeCamera = presenting ? xrCamera : camera;
   renderer.render(scene, activeCamera);

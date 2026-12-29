@@ -50,7 +50,7 @@ MODE = os.getenv("CONVERSATION_MODE", "scripted").lower()
 SCRIPTED_MEDIUMS = ("in_person", "call", "text", "email")
 
 MAX_ATTEMPTS = 3
-WRITE_WAIT_TICKS = {"in_person": 240, "call": 240, "text": 3 * 3600, "email": 6 * 3600}
+WRITE_WAIT_TICKS = {"in_person": 420, "call": 420, "text": 3 * 3600, "email": 6 * 3600}
 # One bubble at a time, BUBBLE_S seconds each (the user, 2026-12-03): spoken lines are this far apart, a bubble lasts
 # exactly this long, and the talk activity (socialize, phone_call) lasts as long as the lines still to say -- it ended
 # minutes after the conversation had (a fixed 15 sim-minutes).
@@ -479,9 +479,45 @@ def _collect(world, entry):
     fit_talk_activity(world, entry)                       # now it's known how long it will take
 
 
-def _fall_back(world, entry, why):
-    """No script: the conversation carries on the old way -- whoever's turn it is is woken to answer for themselves."""
+LET_GO = {"warm": [("Never mind -- it can wait. We'll talk later.", "Okay. Later, then."), ("You know what, let's do this another time.", "Sure."),
+                   ("It's nothing that can't wait. Go on with what you were doing.", "All right. Thanks."),
+                   ("I've lost my thread. I'll find you when I remember.", "Ha -- okay.")],
+          "cool": [("Forget it. Another time.", "Fine."), ("Never mind.", "Okay..."), ("Doesn't matter. Later.", "If you say so.")]}
+
+
+def _let_go(world, entry, why):
+    """The rest was never written, and the other one has answered: the one who started it says so and leaves it, rather than standing
+    there without a word (live 2026-12-29: "Can it wait a sec? ...Okay, go on." -- and nothing). What they wanted is still unsaid, so it
+    can come up again."""
     from systems import speech_queue as Q
+    if entry["medium"] not in ("in_person", "call") or entry["status"] != "writing":
+        return False
+    conv = (world.get("conversations") or {}).get(entry["conv_id"])
+    a, b = ((world.get("characters") or {}).get(entry[k]) for k in ("a", "b"))
+    if not conv or not conv.get("active") or not a or not b:
+        return False
+    print(f"[talk_scripts] {entry['conv_id']}: no script ({why}); they leave it for now")
+    _stats(world)["let_go"] = _stats(world).get("let_go", 0) + 1
+    if isinstance(conv.get("plan"), dict):
+        conv["plan"]["closed"] = True
+    bye, answer = random.choice(LET_GO["warm" if _warmth(a, b["id"]) > -20 else "cool"])
+    seq = entry.get("queued", 0)
+    Q.push(world, a["id"], entry["conv_id"], seq, b["id"], bye, "dismissive", entry["medium"])
+    Q.push(world, b["id"], entry["conv_id"], seq + 1, a["id"], answer, "agree", entry["medium"])
+    entry["queued"] = entry["total"] = seq + 2
+    entry["status"] = "playing"
+    if entry.get("next_due") is None:
+        _schedule_next(world, entry)
+    fit_talk_activity(world, entry)
+    return True
+
+
+def _fall_back(world, entry, why):
+    """No script. Face to face or on the phone, whoever started it lets it go for now; otherwise the conversation carries on the old
+    way -- whoever's turn it is is woken to answer for themselves."""
+    from systems import speech_queue as Q
+    if _let_go(world, entry, why):
+        return
     print(f"[talk_scripts] {entry['conv_id']}: no script ({why}); carrying on line by line")
     _stats(world)["fell_back"] += 1
     conv = (world.get("conversations") or {}).get(entry["conv_id"])
