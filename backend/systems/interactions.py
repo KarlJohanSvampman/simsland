@@ -8,10 +8,6 @@ from systems.occupancy import (
     reserve_anchor
 )
 
-from systems.anchors import (
-    get_world_anchor_position
-)
-
 from systems.navigation import plan_character_route
 
 
@@ -38,7 +34,8 @@ def _auto_unlock_for_prop(c, world, prop):
 def request_route_to_anchor(c, world, prop, anchor):
     # If the target prop is inside the character's home, unlock it first
     _auto_unlock_for_prop(c, world, prop)
-    ax, ay = get_world_anchor_position(prop, anchor)
+    from systems.prop_spots import standing_spot
+    ax, ay = standing_spot(world, prop, anchor, c)
 
     c["move_target"] = {
         "x":           ax,

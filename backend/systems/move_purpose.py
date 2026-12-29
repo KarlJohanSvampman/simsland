@@ -42,8 +42,8 @@ def _walk_point(world, prop, interaction=None):
     from systems.action_router import _walk_target_for
     _, full = _offered(world, prop)
     if interaction:
-        return _walk_target_for(full, interaction)
-    return _walk_target_for(full, None)
+        return _walk_target_for(full, interaction, world)
+    return _walk_target_for(full, None, world)
 
 
 def _near(c, point, prop):

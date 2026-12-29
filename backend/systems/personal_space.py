@@ -85,13 +85,15 @@ def step_aside(c, other, world):
     from systems.navigation import plan_character_route
     from systems.movement import start_moving
     x, y = int(round(c.get("x") or 0)), int(round(c.get("y") or 0))
+    from systems.prop_spots import solid_tiles
+    things = solid_tiles(world)                          # not into a table either
     saved = {k: c.get(k) for k in ("route", "route_segment_index", "path_index")}
     # nearest first; among equals, away from the other person
     ox, oy = other.get("x") or x, other.get("y") or y
     for dx, dy in sorted(_NEAR, key=lambda d: (max(abs(d[0]), abs(d[1])), abs(d[0]) + abs(d[1]),
                                                -math.hypot(x + d[0] - ox, y + d[1] - oy))):
         tx, ty = x + dx, y + dy
-        if _tile_taken(world, tx, ty, but=(c.get("id"),)):
+        if (tx, ty) in things or _tile_taken(world, tx, ty, but=(c.get("id"),)):
             continue
         if not plan_character_route(world, c, tx, ty):
             continue

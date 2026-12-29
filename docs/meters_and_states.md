@@ -98,3 +98,7 @@ Every roll left in the code is listed by reason in `backend/tests/test_dice_list
 ## When checks run
 
 Daily checks that can lead to something run for each person at a random time between 9 and 17, and the hourly state check 1-60 minutes into the hour (`backend/core/spread.py`). A plan waits for sleep, work, meals, the toilet or a conversation; a less important activity is dropped and picked up again afterwards (`backend/systems/making_room.py`).
+
+## Standing at things
+
+A prop can say where it is used from (an anchor with `dx` / `dy`). Without one, `systems/prop_spots.py` works it out: the free tile next to it, in front first, never through a wall; chairs, beds, the shower and the like are used from inside. Every 3 seconds anybody standing in something steps out of it.

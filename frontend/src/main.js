@@ -2818,12 +2818,30 @@ function _itemPlaceholder(item, scale = 1){
   return mesh;
 }
 
+// The model of a thing people carry. Nothing they carry is ITEM_MAX_M across: a file that is, isn't the thing (live 2026-12-29: the makeup
+// kit's file held only a stray 60 m sheet from Blender, and the town was full of giant grey boxes) -- the placeholder is shown instead.
+const ITEM_MAX_M = 2;
+const _badItemModels = new Set();
+const _itemModelBox = new THREE.Box3(), _itemModelSize = new THREE.Vector3();
+async function _loadItemModel(path){
+  if(_badItemModels.has(path)) throw new Error("no usable item model: " + path);
+  const loaded = await loadModelCached(path);
+  loaded.scene.updateMatrixWorld(true);
+  _itemModelBox.setFromObject(loaded.scene).getSize(_itemModelSize);
+  const across = Math.max(_itemModelSize.x, _itemModelSize.y, _itemModelSize.z);
+  if(!(across >= 0.005 && across <= ITEM_MAX_M)){             // too big, or nothing in it to see (the soap)
+    _badItemModels.add(path);
+    throw new Error("no usable item model: " + path);
+  }
+  return loaded;
+}
+
 async function _itemObject(item, scale = 1){
   const resolved = resolveItem(definitions, item);
   const path = resolveModel(resolved?.model);
   if(path){
     try {
-      const loaded = await loadModelCached(path);
+      const loaded = await _loadItemModel(path);
       const m = loaded.scene;
       m.scale.multiplyScalar(scale);
       m.traverse(o => { o.userData.ignoreRaycast = true; });
@@ -3016,7 +3034,7 @@ async function updatePlacedItems(state){
     }
 
     try {
-      const loaded = await loadModelCached(modelPath);
+      const loaded = await _loadItemModel(modelPath);
       const model = loaded.scene;
 
       model.position.set(item.x - 10, _restingHeight(item), item.y - 7);

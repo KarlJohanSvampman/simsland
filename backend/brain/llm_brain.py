@@ -85,7 +85,7 @@ _ENVELOPE_FORMAT = """
 Reply in EXACTLY this shape, one line each. Skip a line entirely if it doesn't apply.
 <what you do, ONLY if it's worth describing -- skip this line for a routine action, don't narrate every single move>
 ACTION: <type> | <target, in your own words> | <extra detail, if needed>
-SAY: <exact words, REQUIRED whenever your action is speak/socialize/phone_call/phone_answer -- never leave this blank if you're talking to someone>
+SAY: <exact words, REQUIRED whenever your action is speak/socialize/phone_call/phone_answer -- never leave this blank if you're talking to someone. If YOU are starting it, say what you came to say: never open by asking to talk about it later -- if now is a bad time, don't start it>
 REMARK: <words said aloud when you are NOT talking with anyone -- an exclaim, mutter, vent, curse or yell that isn't meant to start a conversation; use this instead of SAY>
 INTENT: <hurt | help | deceive | neutral> | <who it is aimed at, in your own words, if anyone> | <how covert 0-10, optional> -- ONLY when you mean to hurt, help or deceive someone with your words or action
 USES: <the [ids] of remembered things about the person you are talking with that your words actually bring up -- ONLY if your SAY draws on one of the memories listed in your context>

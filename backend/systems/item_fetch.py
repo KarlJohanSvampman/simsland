@@ -227,7 +227,7 @@ def _target_point(world, act):
         if prop is not None and "x" in prop:
             try:
                 from systems.action_router import _walk_target_for
-                return _walk_target_for(prop, "grab_item"), prop
+                return _walk_target_for(prop, "grab_item", world), prop
             except Exception:                             # noqa: BLE001
                 return (prop.get("x", 0), prop.get("y", 0)), prop
     it = (world.get("placed_items") or {}).get(act.get("item_id"))
