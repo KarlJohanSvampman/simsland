@@ -19,7 +19,7 @@ from systems.build_up import builds
 # SPEECH BUBBLE DURATION (sim ticks)
 # =========================================================
 
-SPEECH_BUBBLE_TICKS = 8   # how many ticks the bubble stays visible
+SPEECH_BUBBLE_TICKS = 16   # how many ticks the bubble stays visible
 
 
 # =========================================================

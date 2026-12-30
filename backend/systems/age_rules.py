@@ -154,3 +154,52 @@ def problems_pool(registry, age):
 
 def abnormal_pool(registry, age):
     return [a for a in registry if age is None or age >= ADULT_AGE or a not in ADULT_ONLY_ABNORMAL]
+
+
+# ---- what can be asked of them ------------------------------------------------------------------------------------------------
+# The user, 2026-12-30: Marcus to his ten-year-old about the dishes, "You're 10 years old, not 16. I've told you a million times to take care
+# of your responsibilities" -- as if ten were the age with more of them. The model was given the numbers and nothing about what they mean.
+
+FAIR_TO_EXPECT = (                                    # (up to this age, what can be asked, what can't)
+    (4, "nothing but trying to help for fun", "a grown-up does everything for them and keeps them in sight"),
+    (7, "putting toys away and other tiny jobs, with somebody helping", "they forget, and it takes a reminder every time"),
+    (10, "small jobs when reminded: their own room, setting the table, a few dishes",
+     "forgetting is normal at that age; a grown-up still looks after them, and the household isn't theirs to run"),
+    (12, "a few regular jobs and their homework, with a reminder now and then", "not to be left in charge"),
+    (15, "their own room, laundry and homework, and a regular share of the chores", "still a parent's to look after"),
+    (17, "nearly what a grown-up does for themselves: their own things, a real share of the chores, being on time, minding younger ones",
+     "still living under their parents' rules"),
+)
+
+
+def fair_to_expect(age):
+    """What can fairly be asked of somebody this age, in words; None for grown-ups."""
+    if not isinstance(age, (int, float)) or age >= ADULT_AGE:
+        return None
+    return next(f"{can} ({cannot})" for up_to, can, cannot in FAIR_TO_EXPECT if age <= up_to)
+
+
+OLDER_MORE = ("The older a child is, the more is asked of them: a teenager answers for far more than a ten-year-old. Being young is a reason to ask "
+              "for less, never for more")
+
+
+def expectations_between(*people):
+    """Lines for a conversation where one of them is under 18."""
+    out = []
+    for c in people:
+        fair = fair_to_expect(c.get("age"))
+        if fair:
+            out.append(f"At {int(c['age'])}, what can be asked of {(c.get('name') or 'them').split(' ')[0]}: {fair}")
+    return out + [OLDER_MORE] if out else []
+
+
+def expectations_at_home(c, world):
+    """For somebody's own thinking: what is asked of them (a child), or of the children they live with (a grown-up)."""
+    if fair_to_expect(c.get("age")):
+        return f"What can be asked of you at your age: {fair_to_expect(c['age'])}."
+    chars = world.get("characters") or {}
+    home = (world.get("households") or {}).get(c.get("household_id")) or {}
+    kids = [k for k in (chars.get(m) for m in home.get("members") or []) if k and k.get("id") != c.get("id") and fair_to_expect(k.get("age"))]
+    if not kids:
+        return None
+    return " ".join(x + "." for x in expectations_between(*sorted(kids, key=lambda k: k["age"])[:4]))

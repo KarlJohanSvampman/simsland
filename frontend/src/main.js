@@ -1927,10 +1927,12 @@ async function attachItemToBone(
         return null;
     }
 
-    const loaded =
-        await loadModelCached(
-            itemTemplate.model
-        );
+    let loaded;
+    try {
+        loaded = await _loadItemModel(itemTemplate.model);
+    } catch {
+        return null;                                 // no usable model
+    }
 
     const item =
         loaded.scene;
@@ -1949,11 +1951,8 @@ async function attachItemToBone(
         0
     );
 
-    item.scale.set(
-        1,
-        1,
-        1
-    );
+    bone.getWorldScale(_wsTmp);                      // some rigs' bones are in cm
+    item.scale.setScalar(1 / (_wsTmp.x || 1));
 
     return item;
 }
@@ -2151,21 +2150,6 @@ async function updateStackAttachment(id, characterModel, heldStack, itemTemplate
     if (!tpl?.model) { characterAttachments[id].stackItem = null; return; }
     const mesh = await attachItemToBone(characterModel, "mixamorigLeftHand", tpl);
     characterAttachments[id].stackItem = { itemId: top.id, mesh };
-}
-
-async function updateHeldItemAttachment(id, characterModel, inventory, itemTemplates) {
-    const prev = (characterAttachments[id] || {}).heldItem || null;
-    const held = (inventory || []).find(i => i.location === "held") || null;
-    if ((prev?.itemId || null) === (held?.id || null)) return;
-
-    if (prev?.mesh) prev.mesh.parent?.remove(prev.mesh);
-    if (!characterAttachments[id]) characterAttachments[id] = {};
-
-    if (!held) { characterAttachments[id].heldItem = null; return; }
-    const tpl = itemTemplates?.[held.template_id];
-    if (!tpl?.model) { characterAttachments[id].heldItem = null; return; }
-    const mesh = await attachItemToBone(characterModel, "mixamorigRightHand", tpl);
-    characterAttachments[id].heldItem = { itemId: held.id, mesh };
 }
 
 function createFloorMaterial(tileFloor){
@@ -3281,10 +3265,10 @@ function updatePropSpeech(prop){
   _say(b, "\u{1F4FA} " + text, prop.current_speech.expires_at_tick);
 }
 
-// How long a bubble stays: what the server gives the line (7 s in a conversation, 8 s other remarks, 15 s the news). Fresh for the first
+// How long a bubble stays: what the server gives the line (14 s in a conversation, 16 s other remarks, 30 s the news). Fresh for the first
 // 40 %, then it slowly turns grey and thins out, and is gone SPEECH_TAIL_MS after its time -- counted here, so a late or missed update
 // never leaves one hanging (the user, 2026-12-29).
-const SPEECH_DEFAULT_S = 7, SPEECH_FRESH = 0.4, SPEECH_TAIL_MS = 1500;
+const SPEECH_DEFAULT_S = 14, SPEECH_FRESH = 0.4, SPEECH_TAIL_MS = 1500;
 
 function _say(b, text, expiresAt){
   const key = text + "|" + (expiresAt ?? "");
@@ -3292,7 +3276,7 @@ function _say(b, text, expiresAt){
   b.said = key;
   const left = expiresAt != null && _worldState.tick != null ? expiresAt - _worldState.tick : SPEECH_DEFAULT_S;
   if(left <= 0) return;                            // an old line, still there after a reload
-  b.lifeMs = Math.max(3, Math.min(20, left)) * 1000;
+  b.lifeMs = Math.max(3, Math.min(40, left)) * 1000;
   b.at = performance.now();
   b.mode = "speech";
   b.step = null;
@@ -4281,7 +4265,6 @@ async function updateCharacters(state){
         }
 
         updateStackAttachment(id, sims[id], c.held_stack, definitions?.item_templates || {});
-        updateHeldItemAttachment(id, sims[id], c.inventory, definitions?.item_templates || {});
       }
 
       // Sync position from server unless the IK system has already taken
@@ -4618,7 +4601,6 @@ await equipAllClothing(
 );
 
 await updateStackAttachment(id, model, c.held_stack, definitions?.item_templates || {});
-await updateHeldItemAttachment(id, model, c.inventory, definitions?.item_templates || {});
 
   const animData = {
     mixer,
@@ -7142,7 +7124,7 @@ async function openConversationModal(entry){
         return;
       }
     }
-    entry = {...entry, ...full, summary_only: false};
+    entry = {...entry, ...full, with: entry.with?.length ? entry.with : full.with, tags: full.tags || entry.tags, summary_only: false};
   }
   const withNames = entry.with?.map(p => p.name || p.id).join(", ") || "someone";
   if(titleEl) titleEl.textContent = `Conversation with ${withNames}`;
@@ -7160,8 +7142,8 @@ async function openConversationModal(entry){
     ["Interaction", (t.interaction_tags || entry.interaction_tags || []).join(", ").replace(/_/g, " ") || null],
     ["Issues", (t.issues || []).map(i => `${i.subject} (${i.category.replace(/_/g, " ")}, ${i.status})` +
         Object.entries(i.positions || {}).map(([n, p]) => ` -- ${n}: ${p.position}`).join("")).join("; ") || null],
-    ["Confrontation", t.confrontation ? `${t.confrontation.initiator} took up "${t.confrontation.problem_statement || t.confrontation.issue || "?"}" with ${t.confrontation.target} (${t.confrontation.type.replace(/_/g, " ")}) -- ${t.confrontation.outcome.replace(/_/g, " ")}${t.confrontation.summary ? ": " + t.confrontation.summary : ""}` : null],
-    ["Agreement", t.agreement ? `${t.agreement.title || ""}: ` + t.agreement.terms.map(x => `${x.responsible} will ${x.obligation}${x.frequency ? " (" + x.frequency + ")" : ""}`).join("; ") : null],
+    ["Confrontation", t.confrontation?.initiator ? `${t.confrontation.initiator} took up "${t.confrontation.problem_statement || t.confrontation.issue || t.subject || "something"}" with ${t.confrontation.target} (${String(t.confrontation.type || "").replace(/_/g, " ")}) -- ${String(t.confrontation.outcome || "unresolved").replace(/_/g, " ")}${t.confrontation.summary ? ": " + t.confrontation.summary : ""}` : null],
+    ["Agreement", t.agreement ? `${t.agreement.title || ""}: ` + (t.agreement.terms || []).map(x => `${x.responsible} will ${x.obligation}${x.frequency ? " (" + x.frequency + ")" : ""}`).join("; ") : null],
     ["Broken agreements", (t.violations || []).map(v => `${v.responsible}: ${v.what}${v.disputed ? " (disputed)" : ""}`).join("; ") || null],
     ["Opener received", t.initiative_response ? t.initiative_response.replace(/_/g, " ") : null],
     ["Regard", (t.standing_events || []).map(e => `${e.observer} on ${e.subject}: ${e.kind.replace(/_/g, " ")}${e.why ? " (" + e.why + ")" : ""}`).join("; ") || null],

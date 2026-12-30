@@ -412,6 +412,20 @@ def _history(a, b, world, plans=None):
     return out
 
 
+def _ages(a, b, world):
+    """What their ages mean, when one of them is a child or a teenager (systems/age_rules.py)."""
+    from systems.age_rules import expectations_between
+    out = expectations_between(a, b)
+    try:
+        from systems.family_address import parents
+        for kid, par in ((a, b), (b, a)):
+            if any(pid == par.get("id") for pid, _, _ in parents(kid, world)):
+                out.append(f"{_first(par)} is {_first(kid)}'s parent, and speaks of themselves as \"I\" and \"me\"")
+    except Exception:                                     # noqa: BLE001
+        pass
+    return out
+
+
 def _act(c, other, world, replying_to=None):
     """What c is going for with other (systems/conversation_acts.py) -- answering `replying_to`: the best of the ways
     to answer that act."""
@@ -510,7 +524,7 @@ def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, p
         "a_id": a["id"], "a_name": a.get("name") or a["id"], "b_id": b["id"], "b_name": b.get("name") or b["id"],
         "medium": medium, "place": place, "opener": opener, "ack": ack, "brief": brief,
         "a": a_lines, "b": person(b, world, a),
-        "between": [_feelings(a, b, world), _feelings(b, a, world)] + _history(a, b, world, plans),
+        "between": [_feelings(a, b, world), _feelings(b, a, world)] + _ages(a, b, world) + _history(a, b, world, plans),
         "a_aim": a_aim, "b_aim": b_aim, "act": act, "lines": [lo, hi],
         "make_believe": _make_believe(a, b),
         "lessons": _lessons(a, world),

@@ -21,6 +21,10 @@ _STOP = {"the", "and", "with", "about", "that", "this", "have", "been", "from", 
          "when", "your", "some", "more", "just", "talked", "today", "yesterday"}
 
 
+# the game's own notes on how an activity went ("timed out after <1 min of ? planned -- stuck in the walking phase"): nobody remembers that
+_NOTE = re.compile(r"timed out after|stuck in the \w+ phase|min of \S+ planned|no_target|\bprop_[0-9a-f]{6}", re.I)
+
+
 def _words(text):
     return {w for w in re.findall(r"[a-z]{4,}", str(text or "").lower()) if w not in _STOP}
 
@@ -43,7 +47,7 @@ def reminded_of(c, other, world, topic_id=None, subject=None, rng=None):
         if not isinstance(m, dict) or m.get("conv_id"):
             continue                                      # not what they said to each other
         text = m.get("text") or m.get("content")
-        if not text:
+        if not text or _NOTE.search(str(text)):
             continue
         mw = _words(text)
         if subject and len(mw & _words(subject)) >= max(2, len(_words(subject)) - 1):

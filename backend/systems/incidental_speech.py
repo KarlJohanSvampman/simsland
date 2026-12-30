@@ -79,7 +79,7 @@ def fire_incidental(character, speech_type, text, world, target_id=None):
         "speech_act":      speech_type,
         "topic":           "incidental",
         "target":          target_id,
-        "expires_at_tick": tick + 6,
+        "expires_at_tick": tick + 12,
         "incidental":      True,
     }
     character.setdefault("speech_log", []).append({
