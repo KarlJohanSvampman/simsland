@@ -22,7 +22,7 @@ MIN_GAP_S = 300
 CHANCE = 0.35                     # per sweep, once the gap has passed
 LATEST = 10
 REMEMBER = 10
-SHOW_S = 15                       # how long the bubble stays (seconds = ticks)
+SHOW_S = 30                       # how long the bubble stays (seconds = ticks)
 MAX_CHARS = 170
 
 

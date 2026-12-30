@@ -1938,6 +1938,10 @@ def _sec_identity(c, world):
     dev_profile = world.get("definitions", {}).get("developmental_profile_registry", {}).get(c.get("age_group"))
     if dev_profile:
         bits.append(dev_profile["description"])
+    from systems.age_rules import expectations_at_home
+    asked = expectations_at_home(c, world)
+    if asked:
+        bits.append(asked)
 
     feel = mind(c)
     why = ""

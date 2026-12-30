@@ -27,7 +27,7 @@ def summarize_entry(entry):
         tags = {k: t[k] for k in _TAG_KEYS if k in t}
         conf = t.get("confrontation")
         if isinstance(conf, dict):
-            tags["confrontation"] = {"type": conf.get("type"), "outcome": conf.get("outcome")}
+            tags["confrontation"] = {k: conf.get(k) for k in ("type", "initiator", "target", "issue", "problem_statement", "outcome") if conf.get(k)}
         if t.get("agreement"):
             tags["agreement"] = {"title": (t["agreement"] or {}).get("title") if isinstance(t["agreement"], dict) else None}
         out["tags"] = tags

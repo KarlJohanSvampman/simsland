@@ -54,7 +54,7 @@ WRITE_WAIT_TICKS = {"in_person": 420, "call": 420, "text": 3 * 3600, "email": 6 
 # One bubble at a time, BUBBLE_S seconds each (the user, 2026-12-03): spoken lines are this far apart, a bubble lasts
 # exactly this long, and the talk activity (socialize, phone_call) lasts as long as the lines still to say -- it ended
 # minutes after the conversation had (a fixed 15 sim-minutes).
-BUBBLE_S = 7
+BUBBLE_S = 14                      # twice as long as at first (the user, 2026-12-30)
 TALK_ACTIVITIES = ("socialize", "phone_call", "speak")
 LEAVE_GRACE = 2                    # a line due while they're out of earshot waits this many times (3 s each) first
 COOLDOWN_TICKS = 120               # just finished talking: a new line to the same person isn't a new conversation yet

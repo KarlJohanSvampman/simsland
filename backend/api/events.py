@@ -119,6 +119,10 @@ def get_conversation(conv_id: str, sim_id: str = "default", participants: str = 
     chars = world.get("characters", {})
 
     live = world.get("conversations", {}).get(conv_id)
+    # one that is over but not swept away yet: the archive has it whole, with what was read out of it (live 2026-12-30: a
+    # confrontation shown as "undefined took up ? with undefined")
+    if live and not live.get("active") and (world.get("conversation_archive") or {}).get(conv_id):
+        live = None
     if live:
         withs = [
             {"id": pid, "name": chars[pid].get("name", pid)}

@@ -17,13 +17,13 @@ entry = {"id": "conv_1", "with": [{"id": "d", "name": "Daniel"}], "initiator": "
          "started_tick": 1, "ended_tick": 9, "end_reason": "resolved",
          "lines": [{"tick": 2, "speaker": "r", "utterance": "Daniel, we need to talk " * 5}] * 11,
          "tags": {"subject": "dinner", "opening": "complaint", "tags": ["family"], "issues": [{"subject": "x" * 400}],
-                  "confrontation": {"type": "argument", "outcome": "unresolved", "summary": "y" * 300},
+                  "confrontation": {"type": "argument", "initiator": "Marcus", "target": "Theo", "outcome": "unresolved", "summary": "y" * 300},
                   "agreement": {"title": "Dishes", "terms": [{"responsible": "r", "obligation": "z" * 200}]}}}
 s = client_value("conversation_log", [entry])[0]
 check("no lines go to the page, just how many", "lines" not in s and s["line_count"] == 11)
 check("what the list shows is kept (who, when, how it ended, subject, chips)",
       s["id"] == "conv_1" and s["with"][0]["name"] == "Daniel" and s["end_reason"] == "resolved"
-      and s["tags"]["subject"] == "dinner" and s["tags"]["confrontation"] == {"type": "argument", "outcome": "unresolved"}
+      and s["tags"]["subject"] == "dinner" and s["tags"]["confrontation"] == {"type": "argument", "initiator": "Marcus", "target": "Theo", "outcome": "unresolved"}
       and s["tags"]["agreement"] == {"title": "Dishes"}, s)
 check("the heavy readings stay behind", "issues" not in s["tags"] and s["summary_only"] is True)
 check("much smaller", len(json.dumps(s)) * 5 < len(json.dumps(entry)), (len(json.dumps(s)), len(json.dumps(entry))))

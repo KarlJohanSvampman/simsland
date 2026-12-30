@@ -194,7 +194,7 @@ for _ in range(60):
     if not conv["active"]:
         break
 gaps = [y - x for x, y in zip(seen, seen[1:])]
-check("timing: lines 7 s apart (the scheduler's 2-tick step aside)", gaps and all(T.BUBBLE_S <= g <= T.BUBBLE_S + 2 for g in gaps), gaps)
+check("timing: lines a bubble's time apart (the scheduler's 2-tick step aside)", gaps and all(T.BUBBLE_S <= g <= T.BUBBLE_S + 2 for g in gaps), gaps)
 check("timing: when the last line's said, the socialize ends (not 15 minutes later)",
       all(not x.get("activity") or w["tick"] - x["activity"]["phase_started_tick"] >= x["activity"]["duration"] for x in (a, b)),
       [(x.get("activity") or {}).get("duration") for x in (a, b)])

@@ -62,7 +62,7 @@ for t in range(12654, 12670):
 check("asked again and again, the excuse is logged once",
       sum(1 for e in joseph["speech_log"] if e["utterance"] == excuse) == 1, str(joseph["speech_log"]))
 check("the bubble keeps its original expiry instead of being renewed every tick",
-      joseph["current_speech"] is first and first["expires_at_tick"] == 12653 + 6)
+      joseph["current_speech"] is first and first["expires_at_tick"] == 12653 + 12)
 
 world["tick"] = 12670
 fire_incidental(joseph, "decline", excuse, world, target_id="carol")
@@ -71,7 +71,7 @@ check("the same excuse to someone else is still said", joseph["current_speech"][
 world["tick"] = 12653 + REPEAT_WINDOW_TICKS + 1
 fire_incidental(joseph, "decline", excuse, world, target_id="brenda")
 check("once the window has passed it can be said to them again",
-      joseph["current_speech"]["target"] == "brenda" and joseph["current_speech"]["expires_at_tick"] == world["tick"] + 6)
+      joseph["current_speech"]["target"] == "brenda" and joseph["current_speech"]["expires_at_tick"] == world["tick"] + 12)
 
 print()
 if failures:

@@ -158,7 +158,7 @@ def _say(c, world, text, volume="high", target=None):
     """Called out: a speech bubble, loud (not fire_incidental -- the same "Pamela?" twice would be dropped as a repeat)."""
     tick = world.get("tick", 0)
     c["current_speech"] = {"utterance": text, "speech_act": "call_out", "topic": "incidental", "target": target,
-                           "volume": volume, "expires_at_tick": tick + 6, "incidental": True}
+                           "volume": volume, "expires_at_tick": tick + 12, "incidental": True}
     c.setdefault("speech_log", []).append({"tick": tick, "utterance": text, "target": target, "type": "call_out"})
     c["speech_log"] = c["speech_log"][-20:]
 
