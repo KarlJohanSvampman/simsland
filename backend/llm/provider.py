@@ -29,7 +29,7 @@ a local server, so raise it there (LLM_MAX_CONCURRENCY is read as the same setti
 SEVERAL AT ONCE -- profiles (backend/llm_profiles.json, or LLM_PROFILES_FILE; see llm_profiles.example.json)
 
     {"default": "local", "background": "local",
-     "profiles": {"local": {"provider": "ollama", "base_url": "http://192.168.10.122:11434", "model": "llama3.1:latest",
+     "profiles": {"local": {"provider": "ollama", "base_url": "http://192.168.10.189:11434", "model": "llama3.1:latest",
                             "max_concurrency": 2},
                   "gpt":   {"provider": "openai", "model": "gpt-4o-mini", "api_key_env": "OPENAI_API_KEY",
                             "max_concurrency": 8}},
@@ -120,6 +120,38 @@ def _known(profile_name):
     return profile_name in profile_names()
 
 
+# A home router hands the machine Ollama runs on a new address now and then (live 2026-12-30: .189 -> .176 -> .122 -> .189, and the sims
+# stood without a thought for 17 hours). A profile can list the others it is known by ("other_urls"): when one can't be reached, the one that
+# answers is used until it, too, is gone. Kept per process; nothing is written to the file.
+CONNECT_S = 5.0
+_at_url = {}                                            # profile name -> the address in use
+
+
+def _urls(pname):
+    p = ((config() or {}).get("profiles") or {}).get(pname) or {}
+    urls = [p.get("base_url")] + list(p.get("other_urls") or [])
+    return [str(u).rstrip("/") for u in dict.fromkeys(urls) if u]
+
+
+def look_elsewhere(profile=None, failed=None, timeout=3.0):
+    """The profile's address doesn't answer: switch to another of its own that does. True when there is one to try now."""
+    s = settings(profile)
+    if failed and s["base_url"] != failed:
+        return True                                     # somebody else has found it already
+    for url in _urls(s["name"]):
+        if url == s["base_url"]:
+            continue
+        try:
+            with httpx.Client(timeout=timeout) as client:
+                client.get(f"{url}/models" if s["provider"] == "openai" else f"{url}/api/tags", headers=_headers(s)).raise_for_status()
+        except (httpx.HTTPError, ValueError):
+            continue
+        _at_url[s["name"]] = url
+        print(f"[llm] {s['name']}: no contact with {s['base_url']}, using {url}")
+        return True
+    return False
+
+
 def settings(profile_name=None):
     """Everything one call needs, for a profile name (None: the default). Read fresh each time -- env and file both."""
     cfg = config()
@@ -153,6 +185,8 @@ def settings(profile_name=None):
         base = (p.get("base_url") or os.getenv("OLLAMA_BASE_URL", "http://ollama:11434")).rstrip("/")
         mdl = p.get("model") or os.getenv("OLLAMA_MODEL", "llama3")
         key = os.getenv(p["api_key_env"]) if p.get("api_key_env") else None
+    if _at_url.get(pname) in _urls(pname):
+        base = _at_url[pname]
     return {"name": pname, "provider": prov, "base_url": base, "model": mdl, "api_key": key,
             "max_tokens": str(p.get("max_tokens") or "keep").lower(),
             "reasoning_effort": p.get("reasoning_effort") or None,
@@ -329,8 +363,16 @@ def usage_meta(data, profile=None, max_tokens=None):
 
 async def chat(messages, timeout=60.0, max_tokens=None, profile=None):
     url, body, headers = chat_request(messages, max_tokens, profile)
-    async with httpx.AsyncClient(timeout=timeout) as client:
-        response = await client.post(url, json=body, headers=headers)
+    at = base_url(profile)
+    async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=min(CONNECT_S, timeout))) as client:
+        try:
+            response = await client.post(url, json=body, headers=headers)
+        except (httpx.ConnectError, httpx.ConnectTimeout):      # nothing was sent: the same again to where it does answer
+            import asyncio
+            if not await asyncio.to_thread(look_elsewhere, profile, at):
+                raise
+            url, body, headers = chat_request(messages, max_tokens, profile)
+            response = await client.post(url, json=body, headers=headers)
         response.raise_for_status()
         data = response.json()
         try:
@@ -341,6 +383,13 @@ async def chat(messages, timeout=60.0, max_tokens=None, profile=None):
 
 
 def status(timeout=3.0, profile=None):
+    out = _status(timeout, profile)
+    if out["state"] == "down" and len(_urls(out["profile"])) > 1 and look_elsewhere(profile, out["base_url"], timeout):
+        out = _status(timeout, profile)
+    return out
+
+
+def _status(timeout=3.0, profile=None):
     """Is the model service up, and does it have the configured model? For the status light (api/debug.py).
     state: "up" (answered, model available) / "degraded" (answered, model not listed) / "down" (no answer, or refused)."""
     s = settings(profile)

@@ -11,7 +11,8 @@
     },
     "local": {
       "provider": "ollama",
-      "base_url": "http://192.168.10.122:11434",
+      "base_url": "http://192.168.10.189:11434",
+      "other_urls": ["http://192.168.10.122:11434", "http://192.168.10.176:11434"],
       "model": "llama3.1:latest",
       "max_concurrency": 2
     },
