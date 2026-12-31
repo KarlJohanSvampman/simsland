@@ -151,6 +151,9 @@ def purchase_from_catalog(c, household, world, catalog_id, method="in_person"):
                 status="ordered" if new else "bought", delivery_id=new[-1]["id"] if new else None)
         except Exception as exc:                          # noqa: BLE001
             print(f"[procurement] purchase log: {exc!r}")
+    if ok:                                                # off the shopping list, however it was bought
+        from systems.wants import got
+        got(c, [catalog_id])
     return ok
 
 
@@ -295,6 +298,10 @@ def _deliver_item(household, catalog_id, world, buyer_id=None, price=None):
         record_item_history(item, world, "purchased", by=buyer_id or recipient["id"],
                              from_source="market_online", price=price)
         add_item(recipient, item)
+        from systems.item_fetch import HOUSEHOLD_THINGS
+        if catalog_id in HOUSEHOLD_THINGS:                 # for the whole house
+            from systems.wants import _bring_home
+            _bring_home(recipient, recipient, household, world, catalog_id)
 
 
 def _deliver_prop(household, catalog_id, world):

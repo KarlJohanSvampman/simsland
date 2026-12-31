@@ -7133,6 +7133,14 @@ def _route_computer_order_item(c, world, action):
     quantity    = int(action.get("quantity", 1))
     c["activity"] = _occupy(c, world, _scaffold(c, world, "computer_order_item",
                                interaction="computer_order_item"))
+    if "list" in str(template_id).lower().replace("_", " ").split():      # everything on their shopping list (systems/wants.py)
+        from systems.purchases import refuse_minor
+        household = (world.get("households") or {}).get(c.get("household_id"))
+        if household and not refuse_minor(c, world):
+            from systems.wants import buy_wants
+            got = buy_wants(c, household, world, method="online")
+            c["activity"]["order_result"] = {"success": bool(got), "items": [n for n, _ in got]}
+        return
     if template_id:
         # Paid for (wallet, card, credit) and shipped (systems/procurement.py, method "online") -- it used to be delivered
         # without anyone paying a cent

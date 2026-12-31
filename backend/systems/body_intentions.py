@@ -224,7 +224,8 @@ def generate_body_intentions(c, world=None):
 
     # ── TEETH BRUSHING ───────────────────────────────────────────────────────
     mouth = b.get("mouth_hygiene", 100)
-    if mouth < 40:
+    from systems.item_fetch import without
+    if mouth < 40 and not (world and without(c, world, "brush_teeth")):   # no toothbrush: it's on the shopping list
         add_intention(c, {
             "type":     "brush_teeth",
             "category": "health",

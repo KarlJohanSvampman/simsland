@@ -1173,6 +1173,20 @@ def needs_groceries(c, world):
     return bool(hungry_adults) and hungry_adults[0]["id"] == c["id"]
 
 
+def _list_is_due(c, world):
+    """Their shopping list sends them out: once a day at most, nobody else from home at the shops already, and awake with nothing on."""
+    household = (world.get("households") or {}).get(c.get("household_id")) or {}
+    if (household.get("_shopping_until") or 0) > world.get("tick", 0) or not c.get("building_id"):
+        return False
+    act = c.get("activity") or {}
+    if act and not act.get("filler"):                     # in the middle of something
+        return False
+    if same_as_last_trip_today(c, world, "shopping") or repeat_blocked(c, world, "shopping"):
+        return False
+    from systems.wants import due
+    return due(c, world)
+
+
 def _leisure_fatigue_multiplier(c):
     """0-1 multiplier on leisure-trip likelihood -- replaces the old flat
     MAX_OFFGRID_TRIPS_PER_DAY counter (removed from send_offgrid()) with
@@ -1345,14 +1359,15 @@ def maybe_go_offgrid(c, world):
     # No dice. Leisure outings, a coffee, the gym and "a bit of shopping" used to be rolled every tick (0.4-0.8% a tick: every few
     # minutes for everybody), which had characters leaving the house for nothing while their intentions and expectations went
     # unmet. Characters are creatures of habit: a trip happens because the schedule (work, school), an expectation or appointment's
-    # own pipeline, or a real need calls for it. The one need that sends a grown-up out of the house is an empty larder.
+    # own pipeline, or a real need calls for it. What sends a grown-up out of the house is an empty larder, or their shopping list
+    # (systems/wants.py).
     if _work_block_active_or_imminent(c, world):
         return
     if school_run_pending(c, world):          # the kids still have to get to school
         return
     if _fatigue_too_high_to_go_out(c):
         return
-    if needs_groceries(c, world) and _errand_hours_ok("shopping", world):
+    if _errand_hours_ok("shopping", world) and (needs_groceries(c, world) or _list_is_due(c, world)):
         household = (world.get("households") or {}).get(c.get("household_id")) or {}
         if send_offgrid(c, world, "shopping", GROCERY_TRIP_MINUTES):
             household["_shopping_until"] = c.get("return_tick")
