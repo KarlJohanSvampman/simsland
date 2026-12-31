@@ -168,6 +168,7 @@ def settings(profile_name=None):
                 "api_key": os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY"),
                 "max_tokens": (os.getenv("LLM_MAX_TOKENS") or "keep").lower(),
                 "reasoning_effort": os.getenv("LLM_REASONING_EFFORT") or None,
+                "think": (os.getenv("OLLAMA_THINK") or "").lower() in ("1", "true", "on"),
                 "num_ctx": int(os.getenv("OLLAMA_NUM_CTX", "8192")),
                 "keep_alive": os.getenv("OLLAMA_KEEP_ALIVE", "10m"),
                 "max_concurrency": int(os.getenv("LLM_MAX_CONCURRENCY") or os.getenv("OLLAMA_MAX_CONCURRENCY", "2"))}
@@ -190,6 +191,7 @@ def settings(profile_name=None):
     return {"name": pname, "provider": prov, "base_url": base, "model": mdl, "api_key": key,
             "max_tokens": str(p.get("max_tokens") or "keep").lower(),
             "reasoning_effort": p.get("reasoning_effort") or None,
+            "think": bool(p.get("think")),
             "num_ctx": int(p.get("num_ctx") or os.getenv("OLLAMA_NUM_CTX", "8192")),
             "keep_alive": str(p.get("keep_alive") or os.getenv("OLLAMA_KEEP_ALIVE", "10m")),
             "max_concurrency": max(1, int(p.get("max_concurrency") or 2))}
@@ -292,6 +294,9 @@ def chat_request(messages, max_tokens=None, profile=None):
     # can cold-reload the model (~20-40s) between ticks on a quiet character. Both are explicit and tunable.
     body = {"model": s["model"], "messages": messages, "stream": False,
             "keep_alive": s["keep_alive"],
+            # A model that can think aloud first (qwen3) would spend the whole reply cap, and most of a minute, on that: off, unless the
+            # profile says "think": true. A model that can't think takes no notice.
+            "think": s["think"],
             "options": {"num_ctx": s["num_ctx"],
                         # a cap on the reply, when the caller wants one (the decision reply is a few short lines; on a
                         # slow server every token it is left to ramble on for is seconds of waiting)

@@ -425,6 +425,9 @@ def _maybe_resync_clock_to_real_time(world):
     already chosen to diverge from real time on purpose."""
     global _resynced_clock_this_process
     if _resynced_clock_this_process:
+        from core.real_clock import keep_up
+        if keep_up(world):
+            _wake_sleepers_after_clock_jump(world)
         return
     _resynced_clock_this_process = True
     if max(1, min(50, world.get("time_scale", 1))) == 1:
@@ -435,7 +438,7 @@ def _maybe_resync_clock_to_real_time(world):
             _wake_sleepers_after_clock_jump(world)
 
 
-CLOCK_JUMP_WAKES_SLEEPERS_AFTER = 3600      # seconds the resync may move the clock forward before mid-sleep characters are woken
+from core.real_clock import JUMP as CLOCK_JUMP_WAKES_SLEEPERS_AFTER   # seconds the clock may jump before mid-sleep characters are woken
 
 
 def _wake_sleepers_after_clock_jump(world):

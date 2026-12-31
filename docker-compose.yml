@@ -26,7 +26,7 @@ services:
       - LLM_MODEL=${LLM_MODEL:-}
       - LLM_API_KEY=${LLM_API_KEY:-}
       - OLLAMA_BASE_URL=http://192.168.10.189:11434  # 👈 your remote Ollama
-      - OLLAMA_MODEL=llama3.1:latest
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen3:8b}
       - OLLAMA_NUM_CTX=8192          # 👈 explicit context window (was implicit 4096)
       - OLLAMA_KEEP_ALIVE=10m        # 👈 reduce cold-start reloads between ticks
       - OLLAMA_MAX_CONCURRENCY=2     # 👈 raised back from 1 -- the priority queue (llm/llm_gate.py) now protects urgent calls with preemption even at concurrency>1, so strict single-flight is no longer needed to keep decisions responsive, and it was directly bottlenecking tick throughput with 4 characters all needing decisions
@@ -71,7 +71,7 @@ services:
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       OLLAMA_BASE_URL: http://192.168.10.189:11434
-      OLLAMA_MODEL: llama3.1:latest
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
       OLLAMA_NUM_CTX: "8192"
       OLLAMA_KEEP_ALIVE: 10m
       OLLAMA_MAX_CONCURRENCY: "2"
@@ -115,7 +115,7 @@ services:
       - LLM_MODEL=${LLM_MODEL:-}
       - LLM_API_KEY=${LLM_API_KEY:-}
       - OLLAMA_BASE_URL=http://192.168.10.189:11434
-      - OLLAMA_MODEL=llama3.1:latest
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen3:8b}
       - OLLAMA_NUM_CTX=8192
       - OLLAMA_KEEP_ALIVE=10m
       - OLLAMA_MAX_CONCURRENCY=2
@@ -150,7 +150,7 @@ services:
       - LLM_MODEL=${LLM_MODEL:-}
       - LLM_API_KEY=${LLM_API_KEY:-}
       - OLLAMA_BASE_URL=http://192.168.10.189:11434
-      - OLLAMA_MODEL=llama3.1:latest
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen3:8b}
       - OLLAMA_NUM_CTX=8192
       - OLLAMA_KEEP_ALIVE=10m
       - OLLAMA_MAX_CONCURRENCY=1
