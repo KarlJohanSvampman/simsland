@@ -732,7 +732,8 @@ def _prompt(req):
                      f"someone leaving, or it trailing off). Carry on from exactly where it is: the next line answers the "
                      f"last thing said, and it's between these two only -- don't repeat what's already said.")
         if req.get("opener") and not req.get("ack"):
-            parts.append(f"{bf} speaks first now: their answer to what {af} said, in their own words, from what they are doing right now.")
+            parts.append(f"The first of these lines is {bf}'s: their answer to what {af} said, in their own words. Then {af} answers that, and so on: "
+                         f"never stop after one line.")
     else:
         parts.append(f"Write the whole conversation from {af}'s first line: about {lo} to {hi} lines, until it ends "
                      f"naturally.")

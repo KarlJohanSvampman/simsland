@@ -31,11 +31,11 @@ What it was like there, in the summary of it:
 {leans}
 What impression did it leave on {me['name']}: what happened to them, how others treated them, what they did themselves?
 
-Choose 1 to {MOST} of these, the strongest first, by id. Only ones that really fit; "ordinary" when nothing stands out:
+Choose 1 to {MOST} of these, the strongest first, by its word. Only ones that really fit; "ordinary" when nothing stands out:
 {choices}
 
 STRICT JSON with exactly these keys:
-{{"impressions": [<1-{MOST} ids from the list>],
+{{"impressions": [<1 to {MOST} of the words before the colon in the list, in quotes, never numbers: "kindness", or "rude", "dismissive">],
   "why": <one short sentence, in {me['name']}'s own words, "I ...">}}
 """
 
@@ -73,13 +73,13 @@ What happened:
 {leans}
 What impression does what {them['name']} said or did here leave on {me['name']}? Go by this alone.
 
-Choose 1 to {MOST} of these, the strongest first, by id. Only ones that really fit; "ordinary" when nothing stands out:
+Choose 1 to {MOST} of these, the strongest first, by its word. Only ones that really fit; "ordinary" when nothing stands out:
 {choices}
 {ask_pol}
 STRICT JSON with exactly these keys:
 {{"shown_by": <the words {them['name']} said, or the thing they did, that gives this impression: copied exactly from "What happened" above; null if
                 nothing stands out>,
-  "impressions": [<1-{MOST} ids from the list>],
+  "impressions": [<1 to {MOST} of the words before the colon in the list, in quotes, never numbers: "kindness", or "rude", "dismissive">],
   "why": <one short sentence, in {me['name']}'s own words, "I ...">{key_pol}}}
 """
 
