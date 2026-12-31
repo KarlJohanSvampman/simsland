@@ -490,6 +490,28 @@ def _topic_fits(topic, opener, names=()):
     return bool(words(topic) & words(opener))
 
 
+_SURE_OF = {"school": "at school", "work": "at work"}
+
+
+def _now(world, a, b):
+    """The time, and who of the household is out: they don't put children to bed who are at school (live 2026-12-31, at half past two in the
+    afternoon: "I'm going to go get the kids ready for bed, it's getting late")."""
+    cal = world.get("calendar") or {}
+    if cal.get("hour") is None:
+        return None
+    h = int(cal["hour"])
+    part = "night" if h < 5 or h >= 23 else "early morning" if h < 8 else "morning" if h < 12 else "afternoon" if h < 18 else "evening"
+    out = f"It is {cal.get('weekday') or 'today'}, {h:02d}:{int(cal.get('minute') or 0):02d}, {part}."
+    if a.get("household_id") and a.get("household_id") == b.get("household_id"):
+        chars = world.get("characters") or {}
+        members = ((world.get("households") or {}).get(a["household_id"]) or {}).get("members") or []
+        away = [f"{_first(chars[m])} ({_SURE_OF.get(chars[m].get('off_grid_reason'), 'out')})" for m in members
+                if m in chars and m not in (a["id"], b["id"]) and chars[m].get("off_grid")]
+        if away:
+            out += f" Not home now: {', '.join(away)}."
+    return out
+
+
 def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, place=None, opener_act=None,
                   opener_topic=None, talk=None):
     """Plain data (JSON-safe) for write(): it runs on a worker and must not touch the world.
@@ -522,7 +544,7 @@ def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, p
     listed = _listed(world, a, b, talk, plans)
     return {
         "a_id": a["id"], "a_name": a.get("name") or a["id"], "b_id": b["id"], "b_name": b.get("name") or b["id"],
-        "medium": medium, "place": place, "opener": opener, "ack": ack, "brief": brief,
+        "now": _now(world, a, b), "medium": medium, "place": place, "opener": opener, "ack": ack, "brief": brief,
         "a": a_lines, "b": person(b, world, a),
         "between": [_feelings(a, b, world), _feelings(b, a, world)] + _ages(a, b, world) + _history(a, b, world, plans),
         "a_aim": a_aim, "b_aim": b_aim, "act": act, "lines": [lo, hi],
@@ -647,6 +669,7 @@ def _prompt(req):
     where = f" ({req['place']})" if req.get("place") and req["medium"] == "in_person" else ""
     parts = [
         f"A conversation between {a} and {b}, {_MEDIUM.get(req['medium'], 'face to face')}{where}. {af} started it.",
+        *([req["now"]] if req.get("now") else []),
         "",
         f"{a}:", *["  " + x for x in req["a"]],
         "",

@@ -105,6 +105,14 @@ def active_for(world, char_id):
     return [e for e in (world.get("talk_scripts") or {}).values() if char_id in (e.get("participants") or [])]
 
 
+def talking(world, a_id, b_id):
+    """Is there a conversation between them, aloud, right now (or being written)? Only then is anybody "socializing"."""
+    if active_between(world, a_id, b_id, LIVE_MEDIUMS):
+        return True
+    from brain.conversations import find_conversation
+    return bool(find_conversation(world, [a_id, b_id], "in_person"))
+
+
 def just_finished(world, a_id, b_id):
     t = ((world.get("_talk_recent") or {}).get("|".join(sorted([a_id, b_id]))))
     return t is not None and world.get("tick", 0) - t < COOLDOWN_TICKS
@@ -669,9 +677,24 @@ def _finish(world, entry, reason):
     if conv is not None:
         conv["script_end"] = {"reason": reason, "lines": entry.get("next_seq", 0), "dropped": dropped}
         _close_plan(world, conv, entry, chars)
+        if reason == "finished" and entry["medium"] in LIVE_MEDIUMS:
+            _after_it(conv, entry, chars)
         if conv.get("active"):
             from systems.conversation_outcome import end
             end(world, conv, reason)
+
+
+def _after_it(conv, entry, chars):
+    """What they said last is what they go by next (live 2026-12-31: "I'm going to go get the kids ready", "I'll clean up in here" -- and
+    then neither did, and he tried to talk to her again)."""
+    lines = conv.get("history") or []
+    for pid, oid in ((entry["a"], entry["b"]), (entry["b"], entry["a"])):
+        c, other = chars.get(pid), chars.get(oid)
+        last = next((h.get("utterance") for h in reversed(lines) if h.get("speaker") == pid and h.get("utterance")), None)
+        if c and other and last:
+            c.setdefault("cognition", {}).setdefault("staged_knowledge", []).append(
+                f"You and {str(other.get('name') or 'they').split(' ')[0]} have just finished talking. The last thing you said was: "
+                f"\"{last[:200]}\" If that was something you were going to do, do it now; otherwise get on with something of your own.")
 
 
 def _close_plan(world, conv, entry, chars):
