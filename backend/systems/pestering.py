@@ -14,7 +14,7 @@ question asked over and over -- and nobody minded.
                               (reach_out.reach_out). to["_pestered"][by] = recent ticks (WINDOW_S kept).
   in WINDOW_S, from the 3rd time on their anger goes up, and what they say or do about it is up to the AI (systems/outburst.py; there
   were ready-made lines here -- the user, 2026-12-31: "sounds like we dont want those"):
-     4  a grievance against them ("pestering")
+     4  resentment towards them
      6+ their anger jumps, and it may come to more than words
   Each step: a memory, a debug line, and staged knowledge for both ("Daniel's had enough of you calling for him").
 """
@@ -58,14 +58,9 @@ def _react(world, by, to, step, kind):
     who = by.get("first_name") or (by.get("name") or "they").split(" ")[0]
     felt(to, world, "pestered", step, f"pestered by {who}")
     if step >= 4:
-        try:
-            from systems.grievances import add_grievance
-            add_grievance(to, by["id"], "pestering", world, severity=2.0 + step,
-                          details={"how": kind, "times": step})
-        except Exception:                                # noqa: BLE001
-            pass
+        # Being pestered makes no insult or threat, and no grievance: those need words actually said (systems/outburst.py).
         rel = to.setdefault("relationships", {}).setdefault(by["id"], {})
-        rel["resentment"] = min(100.0, float(rel.get("resentment", 0) or 0) + 3 * step)
+        rel["resentment"] = min(100.0, float(rel.get("resentment", 0) or 0) + 2 * step)
     if step >= 6:
         felt(to, world, "had_enough", 1, f"had it with {who}")
     from systems.outburst import ask

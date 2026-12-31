@@ -28,7 +28,7 @@ def test_escalates_and_the_ai_decides(monkeypatch):
     assert steps == [0, 0, 3, 4, 5, 6, 6]
     assert asked == [("b", False, "a")] * 3 + [("b", True, "a")] * 2      # words first; it may come to more after that
     assert not b.get("current_speech")                                   # nothing said for them
-    assert ("a", "pestering") in grievances
+    assert not grievances                                                # it takes words for that
     assert b["impulse_state"]["anger_pressure"] > 0.7
 
 

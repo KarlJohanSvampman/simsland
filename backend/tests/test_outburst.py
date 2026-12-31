@@ -147,3 +147,11 @@ def test_the_old_ones_are_tidied_once(two, monkeypatch):
     assert [e["ids"][0] for e in c["impressions"]["robert"]["log"]] == ["interesting", "mean", "rude"] and "expects" not in c["impressions"]["robert"]
     assert [m["text"] for m in c["memories"]] == ["I had soup"]
     assert len(aside) == 1 and len(aside[0]["joseph"]["memories"]) == 1      # kept, so it can be put back
+
+
+def test_a_threat_takes_words(two):
+    w, c, r, *_ = two
+    q = {"now": "x", "anger": True, "about": "robert"}
+    assert O.carry_out(c, w, {"does": "threaten", "who": "robert", "says": None, "why": ""}, q) == "keep_it_in" and not _kinds(r)
+    assert O.carry_out(c, w, {"does": "threaten", "who": "robert", "says": "Touch it again and see.", "why": ""}, q) == "threaten"
+    assert _kinds(r) == ["threat"]

@@ -144,6 +144,8 @@ def carry_out(c, world, got, q):
     other = chars.get(got.get("who") or q.get("about")) if does in AT_SOMEONE else None
     if does in AT_SOMEONE and (not other or not within_reach(c, other, world)):
         does, other = "keep_it_in", None                  # they are gone by now
+    if does in ("insult", "threaten") and not got.get("says"):      # it takes words
+        does, other = "keep_it_in", None
     if other and _only_words(c, other) and does in ("insult", "threaten", "shove", "hit"):
         does = "shout"
     imp = c.setdefault("impulse_state", {})
