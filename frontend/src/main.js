@@ -3270,8 +3270,11 @@ function updatePropSpeech(prop){
 // never leaves one hanging (the user, 2026-12-29).
 const SPEECH_DEFAULT_S = 14, SPEECH_FRESH = 0.4, SPEECH_TAIL_MS = 1500;
 
-function _say(b, text, expiresAt){
-  const key = text + "|" + (expiresAt ?? "");
+// A line said aloud is white. A text or an email, which nobody around them hears, is green with its icon (the user, 2026-12-31).
+const SPEECH_LOOK = { text: { icon: "\u{1F4AC} ", bg: [176, 236, 182] }, email: { icon: "\u2709\uFE0F ", bg: [176, 236, 182] } };
+
+function _say(b, text, expiresAt, medium){
+  const key = text + "|" + (expiresAt ?? "") + "|" + (medium ?? "");
   if(b.said === key) return;
   b.said = key;
   const left = expiresAt != null && _worldState.tick != null ? expiresAt - _worldState.tick : SPEECH_DEFAULT_S;
@@ -3280,7 +3283,8 @@ function _say(b, text, expiresAt){
   b.at = performance.now();
   b.mode = "speech";
   b.step = null;
-  b.div.textContent = text;
+  b.look = SPEECH_LOOK[medium];
+  b.div.textContent = (b.look?.icon || "") + text;
 }
 
 const _mix = (a, b, t) => Math.round(a + (b - a) * t);
@@ -3305,8 +3309,8 @@ function _ageSpeechBubbles(){
         const step = Math.round(g * 20) + "|" + Math.round(tail * 20);
         if(step !== b.step){                                   // only when it changes to look at
           b.step = step;
-          const bg = _mix(255, 165, g), fg = _mix(17, 60, g);
-          b.div.style.background = `rgba(${bg},${bg},${bg},0.92)`;
+          const bg = (b.look?.bg || [255, 255, 255]).map(v => _mix(v, 165, g)), fg = _mix(17, 60, g);
+          b.div.style.background = `rgba(${bg.join(",")},0.92)`;
           b.div.style.color = `rgb(${fg},${fg},${fg})`;
           b.div.style.opacity = String((1 - 0.35 * g) * (1 - tail));
         }
@@ -3396,7 +3400,7 @@ function updateSpeechBubbles(state){
     }
 
     // Shown and aged in _ageSpeechBubbles(), which sets cssObject.visible (the CSS2DRenderer overwrites style.display every frame).
-    if(utterance) _say(b, utterance, speech.expires_at_tick);
+    if(utterance) _say(b, utterance, speech.expires_at_tick, speech.medium);
     const wake = b.mode !== "speech" ? _sleepUntil(c) : null;
     if(wake){
       // Asleep: say so above them, with when they'll wake (the Status tab shows the full date).

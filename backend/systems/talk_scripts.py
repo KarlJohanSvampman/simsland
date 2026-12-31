@@ -614,6 +614,10 @@ def say(world, entry, item, conv, speaker, listener):
         speaker["current_speech"] = {"utterance": text, "speech_act": act, "topic": topic, "target": listener["id"],
                                      "volume": "medium", "medium": medium,
                                      "expires_at_tick": tick + BUBBLE_S}          # gone as the next one appears
+    elif not (speaker.get("current_speech") or {}).get("expires_at_tick", 0) > tick:
+        # a text or an email: shown above the sender in its own colour (frontend _say), heard by nobody (brain/perception.py spoken)
+        speaker["current_speech"] = {"utterance": text, "speech_act": act, "topic": topic, "target": listener["id"], "medium": medium,
+                                     "expires_at_tick": tick + BUBBLE_S}
     log = speaker.setdefault("speech_log", [])
     log.append({"tick": tick, "utterance": text, "target": listener["id"]})
     del log[:-20]
