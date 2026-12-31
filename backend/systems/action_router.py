@@ -3021,7 +3021,19 @@ def route_action(c, world, action, speech, definitions=None, available_actions=N
             # away, unconscious): otherwise no activity -- and they are told why, so the next decision is about that.
             from systems.social import why_cant_talk
             why = why_cant_talk(target_char)
-            if not why:
+            # Only while they are talking: the line above started a conversation (systems/talk_scripts.py, which has them both stand and
+            # talk), or it didn't -- and then there is nothing to be busy with. Live 2026-12-31: Marcus and Elena said goodbye, his next
+            # line to her was dropped (they had just talked), and he "socialized" on his own for a quarter of an hour.
+            from systems.talk_scripts import just_finished, talking
+            if not why and not talking(world, c["id"], target_id):
+                if just_finished(world, c["id"], target_id):
+                    from brain.cognition_scheduler import wake_character
+                    wake_character(c, world, "cant_talk", {"line": (
+                        f"You and {str(target_char.get('name') or 'they').split(' ')[0]} have only just finished talking. Leave it for now "
+                        "and do something else.")})
+            elif not why and (c.get("activity") or {}).get("type") == "socialize" and c["activity"].get("target_id") == target_id:
+                pass                                      # already standing and talking
+            elif not why:
                 c["activity"] = _occupy(c, world, _scaffold(
                     c, world, "socialize", target_id=target_id, interaction="talk",
                     duration=_INTERACTION_DURATIONS.get("socialize", 900),

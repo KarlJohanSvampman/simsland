@@ -1804,6 +1804,19 @@ def _socialize_partner_gone(c, world, act):
     return t - since >= SOCIALIZE_AWAY_GRACE_TICKS
 
 
+TALKLESS_S = 60
+
+
+def _nobody_talking(c, world, act):
+    """Socializing, but the conversation is over or never came about."""
+    from systems.talk_scripts import talking
+    t = world.get("tick", 0)
+    if talking(world, c.get("id"), act.get("target_id")):
+        act.pop("_talkless_since", None)
+        return False
+    return t - act.setdefault("_talkless_since", t) >= TALKLESS_S
+
+
 def execute_activity(
 
     c,
@@ -1829,6 +1842,12 @@ def execute_activity(
     # Socializing with someone who has gone (left the house, out of earshot, off the map) is over: live (2026-11-21)
     # Patrick kept "socializing" with Margaret for its full 15 minutes while she stood at the bus stop.
     if activity_type == "socialize" and act.get("phase") == "using" and act.get("target_id"):
+        if _nobody_talking(c, world, act):
+            from systems.occupancy import interrupt_activity
+            interrupt_activity(c, world, reason="nobody was talking")
+            from brain.cognition_scheduler import wake_character
+            wake_character(c, world, "activity_finished", {"activity": "socialize"})
+            return
         if _socialize_partner_gone(c, world, act):
             from systems.occupancy import interrupt_activity
             other = ((world.get("characters") or {}).get(act["target_id"]) or {}).get("name") or "they"

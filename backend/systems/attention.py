@@ -219,7 +219,7 @@ def room_loudness(world, c, exclude=None):
         if not same and o.get("building_id") != c.get("building_id"):
             continue
         sp = o.get("current_speech")
-        if sp and sp.get("utterance"):
+        if sp and sp.get("utterance") and sp.get("medium") not in ("text", "email"):
             quiet *= 1 - _contribution(c, o["x"], o["y"], sp.get("volume") or "medium", same)
         snd = o.get("active_sound")
         if snd:

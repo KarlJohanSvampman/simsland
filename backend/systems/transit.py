@@ -180,12 +180,15 @@ def _force_resolve_stalled_bus(world, bus):
     for c in world.get("characters", {}).values():
         if c.get("riding_bus_id") != bus["id"]:
             continue
+        returning = c.get("travel_state") == "on_bus_returning"
         c["riding_bus_id"] = None
         c["travel_state"] = None
         c["travel_hidden"] = False
         pending = c.pop("_pending_offgrid", None)
         if pending:
             _send_offgrid_immediate(c, world, pending["reason"], pending["duration"])
+        elif returning:                                   # live 2026-12-31: Marcus stood at the stop for an hour
+            _begin_walking_home(c, world)
         _mark_dirty(world, char_ids={c["id"]})
 
     world["_bus"] = {"phase": None}

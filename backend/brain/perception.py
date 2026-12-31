@@ -680,9 +680,7 @@ def visibility_score(
     rng = visual_range(c, world)
     base = max(0, 1 - (d / rng)) if rng > 0 else 0
 
-    if other.get(
-        "current_speech"
-    ):
+    if spoken(other.get("current_speech")):
 
         base += 0.2
 
@@ -864,11 +862,7 @@ def perceive_people(
                 ),
 
             "speaking":
-                bool(
-                    other.get(
-                        "current_speech"
-                    )
-                ),
+                bool(spoken(other.get("current_speech"))),
 
             # asleep / in the bathroom / on a work call (systems/privacy.py::do_not_disturb)
             "do_not_disturb":
@@ -893,6 +887,11 @@ def perceive_people(
 # =========================================================
 # AUDIBLE EVENTS
 # =========================================================
+
+def spoken(speech):
+    """What is being said out loud. A text or an email shows above the sender too, but nobody hears it (live 2026-12-31)."""
+    return speech if speech and speech.get("medium") not in ("text", "email") else None
+
 
 def perceive_audio(
 
@@ -925,9 +924,7 @@ def perceive_audio(
         if other["id"] == c["id"]:
             continue
 
-        speech = other.get(
-            "current_speech"
-        )
+        speech = spoken(other.get("current_speech"))
 
         if not speech:
             continue
