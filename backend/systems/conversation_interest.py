@@ -220,6 +220,9 @@ def _ask(listener, world, prompt):
     if choice is None:                                    # a bare id, as the old prompt asked for
         low = raw.lower()
         choice = next((c for c in _CHOICES if c in low), None)
+    if choice and reason is None:                         # their words without the label (live 2026-12-31): the line in quotes
+        said = [l.strip() for l in raw.splitlines() if l.strip().startswith('"')]
+        reason = said[0].strip('" ,')[:200] if said and len(said[0]) > 4 else None
     return choice, reason
 
 

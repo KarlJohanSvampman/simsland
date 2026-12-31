@@ -155,3 +155,17 @@ def test_a_threat_takes_words(two):
     assert O.carry_out(c, w, {"does": "threaten", "who": "robert", "says": None, "why": ""}, q) == "keep_it_in" and not _kinds(r)
     assert O.carry_out(c, w, {"does": "threaten", "who": "robert", "says": "Touch it again and see.", "why": ""}, q) == "threaten"
     assert _kinds(r) == ["threat"]
+
+
+def test_the_ai_is_asked_for_words_not_numbers(two):
+    w, c, r, *_ = two
+    assert "never numbers" in LI.prompt(IM.question(c, r, w, {"how": "conversation", "what": "Robert: Hi", "of": "talk"}))
+
+
+def test_their_own_answer_is_read_without_its_label(two, monkeypatch):
+    from systems import conversation_interest as CI
+    w, c, *_ = two
+    said = 'I choose: engage_fully\n\n"I would love to go for a walk."'
+    monkeypatch.setattr("llm.llm_gate.run_llm_call", lambda coro, **k: (coro.close(), said)[1])
+    monkeypatch.setattr("llm.llm_gate.gate_failed", lambda raw: False)
+    assert CI._ask(c, w, "x") == ("engage_fully", "I would love to go for a walk.")
