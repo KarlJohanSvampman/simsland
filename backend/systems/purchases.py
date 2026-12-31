@@ -46,7 +46,8 @@ def view(c, world):
              "payout_max": s.get("payout_max"),
              "name": (((world.get("definitions") or {}).get("service_templates") or {}).get(s.get("service_id")) or {}).get("name")
              or s.get("service_id")} for s in (hh.get("subscriptions") or {}).values()]
-    return {"tick": now, "purchases": rows, "subscriptions": subs,
+    from systems.wants import view as shopping_list
+    return {"tick": now, "shopping_list": shopping_list(c, world), "purchases": rows, "subscriptions": subs,
             "weekly_total": round(sum(s.get("weekly_cost") or 0 for s in subs), 2),
             "claims": list(reversed(hh.get("insurance_claims") or []))[:20]}
 

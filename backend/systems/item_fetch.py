@@ -14,8 +14,8 @@ items in real storage (systems/home_stock.py):
     "ok"        everything's on them already (in a pocket or a hand)
     "fetching"  some of it is at home: a queue of fetches (walk to the cabinet / where it's lying, take it out -- it's in
                 their hand, drawn there), then the activity itself (task "begin_activity")
-    "missing"   not to be had: not theirs, not the household's, nowhere at home -- they're told, it's remembered, and they
-                want to buy one
+    "missing"   not to be had: not theirs, not the household's, nowhere at home -- it goes on their shopping list
+                (systems/wants.py), they're told once, and it is left at that until there is one
     Only their own things or the household's common things are taken -- not someone else's toothbrush.
   after the activity (event activity_finished): whatever was fetched for it is put back where it came from (a return
     trip, queued) by the tidy -- or left where they are, lying out (systems/litter.py's leave_chance), theirs or the
@@ -35,6 +35,9 @@ NEEDS = {
     "water_plants": [("watering_can",)],
     "clean_floors": [("vacuum_cleaner",)],     # carried there (both hands); the mop and bucket stay abstract
 }
+DAILY = {"toothbrush", "razor", "electric_razor", "school_books"}      # needed, not just nice to have (systems/wants.py "essential")
+HOUSEHOLD_THINGS = {"vacuum_cleaner", "watering_can"}     # for everyone in the house, whoever paid (live 2026-12-31: Sofia had bought the
+                                                          # vacuum cleaner, so Leo and Viktor found "none at home")
 REACH = 1.6
 FETCH_GIVE_UP_S = 5 * 60
 FETCH_STALE_S = 30 * 60       # a fetch (and what it was for) not got to by now is dropped: they'd decide on it again
@@ -43,6 +46,8 @@ SWEEP_S = 10
 
 def _mine_or_ours(c, item):
     oid = item.get("owner_id")
+    if item.get("template_id") in HOUSEHOLD_THINGS:
+        return True                                        # only looked for in their own home
     return oid in (None, c.get("id")) and (item.get("shared") or oid == c.get("id") or
                                           item.get("household_id") in (None, c.get("household_id")))
 
@@ -161,6 +166,33 @@ def sweep(world, entry=None):
                 print(f"[item_fetch] {c.get('id')}: {exc!r}")
 
 
+def _on_its_way(c, world, group):
+    return any(d.get("catalog_id") in group and d.get("household_id") == c.get("household_id") and d.get("status") == "in_transit"
+               for d in world.get("deliveries") or [])
+
+
+def _to_list(c, world, activity, group):
+    """On the shopping list. False when it already was (theirs, or a housemate's for a thing the whole house uses), or is ordered."""
+    from systems.wants import add_want, listed
+    if any(listed(c, t) for t in group) or _on_its_way(c, world, group):
+        return False
+    if group[0] in HOUSEHOLD_THINGS:
+        chars = world.get("characters") or {}
+        hh = (world.get("households") or {}).get(c.get("household_id")) or {}
+        if any(listed(chars.get(m) or {}, group[0]) for m in hh.get("members") or []):
+            return False
+    add_want(c, world, _tname(world, group[0]), f"to {activity.replace('_', ' ')}", source=f"missing:{group[0]}",
+             essential=group[0] in DAILY, item=group[0])
+    return True
+
+
+def without(c, world, activity):
+    """They can't do it for now: what it takes is on the shopping list, or on its way (systems/body_intentions.py leaves it then)."""
+    from systems.wants import listed
+    return any(not _on_them(c, g) and (any(listed(c, t) for t in g) or _on_its_way(c, world, g)) and _find_at_home(c, world, g)[0] is None
+               for g in NEEDS.get(activity) or [])
+
+
 def prepare(c, world, activity, resume_action=None):
     """resume_action: an action to route once the things are in hand (an "interact" with the sink), instead of
     start_activity(activity)."""
@@ -187,19 +219,17 @@ def prepare(c, world, activity, resume_action=None):
         else:
             fetch.append((it, src))
     if missing:
-        what = " and ".join(" or ".join(_tname(world, t) for t in g) for g in missing)
-        tick = world.get("tick", 0)
-        from brain.memory import store_memory
-        store_memory(c, f"I wanted to {activity.replace('_', ' ')} but there's no {what} -- none of mine, none at home.",
-                     importance=0.35, tags=["missing_item"], tick=tick, source="internal")
-        try:
-            from systems.persistent_desires import add_desire
-            add_desire(c, "buy_item", target=missing[0][0], importance=0.5)
-        except Exception:                                 # noqa: BLE001
-            pass
-        from brain.cognition_scheduler import wake_character
-        wake_character(c, world, "cant_talk", {"line": f"You can't {activity.replace('_', ' ')}: there's no {what} at "
-                                                       f"home -- not yours, and no one's for everyone to use."})
+        new = [g for g in missing if _to_list(c, world, activity, g)]
+        if new:                                            # once: after that it's on the list, and no use trying
+            what = " and ".join(" or ".join(_tname(world, t) for t in g) for g in new)
+            doing = activity.replace("_", " ")
+            c["active_intentions"] = [i for i in c.get("active_intentions") or [] if i.get("type") != activity]
+            from brain.memory import store_memory
+            store_memory(c, f"I wanted to {doing} but there's no {what} at home, so I put it on my shopping list.",
+                         importance=0.35, tags=["missing_item"], tick=world.get("tick", 0), source="internal")
+            from brain.cognition_scheduler import wake_character
+            wake_character(c, world, "cant_talk", {"line": f"You can't {doing}: there's no {what} at home. It's on your shopping list now -- "
+                                                           f"leave it until it's been bought, and do something else."})
         return "missing"
     if not fetch:
         return "ok"
@@ -407,7 +437,8 @@ def resolve_missing(c, world, template_ids):
         before = len(des)
         c["persistent_desires"] = [d for d in des if not (d.get("type") == "buy_item" and d.get("target") in tids)]
         n += before - len(c["persistent_desires"])
-    return n
+    from systems.wants import got
+    return n + got(c, tids)
 
 
 def resolve_all_missing(world):
@@ -420,3 +451,26 @@ def resolve_all_missing(world):
                     if _on_them(c, [t]) or _find_at_home(c, world, [t])[0] is not None:
                         tids.add(t)
         resolve_missing(c, world, tids)
+        _tidy_missing(c, world)
+
+
+def _tidy_missing(c, world):
+    """From before the shopping list: the wish to buy one goes on it, and "there's no toothbrush" is remembered once, not 127 times."""
+    what_for = {g[0]: (a, g) for a, groups in NEEDS.items() for g in groups}
+    keep = []
+    for d in c.get("persistent_desires") or []:
+        if d.get("type") == "buy_item" and d.get("target") in what_for:
+            _to_list(c, world, *what_for[d["target"]])
+        else:
+            keep.append(d)
+    if c.get("persistent_desires"):
+        c["persistent_desires"] = keep
+    seen, mems = set(), []
+    for m in reversed(c.get("memories") or []):
+        text = m.get("text") if isinstance(m, dict) and "missing_item" in (m.get("tags") or []) else None
+        if text and text in seen:
+            continue
+        seen.add(text)
+        mems.append(m)
+    if len(mems) < len(c.get("memories") or []):
+        c["memories"] = mems[::-1]
