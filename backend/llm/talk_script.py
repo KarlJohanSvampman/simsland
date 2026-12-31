@@ -832,9 +832,8 @@ def parse(req, text):
     said = [x for x in (req.get("opener"), req.get("ack")) if x]
     while out and said and any(_same(out[0]["line"], s) for s in said):
         out.pop(0)
-    if req.get("opener") and not req.get("ack"):          # it is the other one's turn
-        while out and out[0]["speaker"] == "a":
-            out.pop(0)
+    # The one who opened going on for a line first stays in: what comes next answers THAT (live 2026-12-31: Nora's "...play some games
+    # before dinner" was cut, and Marcus answered her walk with "What games were you thinking of playing?")
     out = out[:MAX_LINES]
     if out and topic_pick:
         out[0]["topic_pick"] = topic_pick

@@ -136,7 +136,8 @@ conv["history"].append({"speaker": "a", "utterance": "Chris, can you come here a
 e = T.start(w, conv, a, b, "in_person", opener="Chris, can you come here a sec?", engagement="engage_fully")
 check("B: no ready-made first answer: his own words come with the script", not Q.items(w, "b") and e["ack"] is None, Q.items(w, "b"))
 check("B: the writer is told he speaks first", "The first of these lines is Christopher's" in LT._prompt(e["req"]))
-check("B: ...and a script that lets her go on first is put right", [x["speaker"] for x in LT.parse(e["req"], "Rebecca: And another thing.\nChristopher: Coming, I am just saving my game!\nRebecca: Good.")] == ["b", "a"])
+check("B: ...but if she goes on first, that line stays: the next one answers it",
+      [x["line"] for x in LT.parse(e["req"], "Rebecca: We could play some games.\nChristopher: What games?\nRebecca: Tag!")] == ["We could play some games.", "What games?", "Tag!"])
 check("B: they stand and talk", (a.get("activity") or {}).get("type") == "socialize" and (b.get("activity") or {}).get("type") == "socialize")
 check("B: the conversation is held by the script", T.holds(conv, w) and conv.get("scripted"))
 run(w, 4)
