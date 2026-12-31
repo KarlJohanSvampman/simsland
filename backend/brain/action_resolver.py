@@ -189,6 +189,39 @@ def _room_target(c, world, description):
         return None
 
 
+def _person_named(c, world, description):
+    """Someone they know (housemates first) named in the description, when that person isn't in view."""
+    norm = f" {_normalize(description)} "
+    chars, hh = world.get("characters") or {}, c.get("household_id")
+    known = [o for i, o in chars.items() if i != c.get("id") and o.get("alive") is not False
+             and ((hh and o.get("household_id") == hh) or i in (c.get("relationships") or {}))]
+    hits = []
+    for o in known:
+        full = _normalize(o.get("name") or "")
+        at = [norm.find(f" {n} ") for n in (full, full.split(" ")[0] if full else "") if n and f" {n} " in norm]
+        if at:
+            hits.append((min(at), o.get("household_id") != hh, o["id"]))
+    return chars[min(hits)[2]] if hits else None
+
+
+def go_to_person(c, world, description):
+    """Walking to someone who isn't here: to where they live, which is the place to look for them. (target, None), or (None, what to
+    know) when that is no use. Live 2026-12-31: Marcus, off the bus, wanted to go to Elena at home two dozen times and was told there was
+    nothing here matching that."""
+    who = _person_named(c, world, description)
+    if not who:
+        return None, None
+    from systems.room_targets import BUILDING_TARGET_PREFIX
+    first = str(who.get("name") or "They").split(" ")[0]
+    hh = (world.get("households") or {}).get(who.get("household_id")) or {}
+    home = hh.get("home_id") or next(iter(hh.get("building_ids") or []), None)
+    if home and c.get("building_id") != home:
+        return f"{BUILDING_TARGET_PREFIX}{home}", None
+    if who.get("building_id") == c.get("building_id") and c.get("building_id") and not who.get("off_grid"):
+        return who["id"], None                            # somewhere in this house: they look for them (systems/house_search.py)
+    return None, f"{first} isn't here, and you don't know where they are right now. Call or text them, or wait until they're back."
+
+
 def resolve_target(c, world, action_type, description, available_actions):
     """resolve_in_view(), then -- for a prop nothing in view matches -- the things the character knows are around but
     can't see right now (systems/spotted.py: their home, what they've noticed elsewhere), nearest first."""
@@ -351,8 +384,17 @@ def resolve_and_apply(c, world, action, available_actions):
     if result["kind"] in ("none",):
         return True
 
+    away = None
+    if not result["ambiguous"] and action.get("type") in _ROOM_MOVE_TYPES:
+        target, away = go_to_person(c, world, description)
+        if target:
+            action["target"] = target
+            return True
+
     from brain.cognition_scheduler import wake_character
-    if result["ambiguous"]:
+    if away:
+        text = away
+    elif result["ambiguous"]:
         entries = _entries_by_id(available_actions)    # the things by what they are, not their ids
         options = ", ".join(f'"{_label(entries.get(cid) or {}) or cid}"' for cid, _ in result["ranked"][:3])
         text = (
