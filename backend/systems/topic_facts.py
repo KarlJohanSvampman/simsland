@@ -69,8 +69,7 @@ def _grievances(c, world, keep):
 
 
 def _view_of_them(c, other, world):
-    from systems.impressions import says
-    out = [f"{_first(other)} {says(c, other, world)}"] if says(c, other, world) else []
+    out = []
     for rec in reversed((((c.get("impressions") or {}).get(other.get("id"))) or {}).get("log") or []):
         if rec.get("why") and rec.get("ids") != ["ordinary"]:
             out.append(_short(rec["why"]))
@@ -123,10 +122,8 @@ def _mutual(c, other, world):
     know = lambda x: {i for i, r in (x.get("relationships") or {}).items() if i in chars and (r.get("familiarity") or r.get("friendship"))}
     both = [i for i in know(c) & know(other) if i not in (c["id"], other["id"]) and not chars[i].get("is_workplace_npc")]
     out = []
-    from systems.impressions import says
     for i in sorted(both, key=lambda i: -len((((c.get("impressions") or {}).get(i)) or {}).get("log") or [])):
-        s = says(c, chars[i], world)
-        out.append(f"{_first(chars[i])}" + (f", who {s}" if s else ""))
+        out.append(_first(chars[i]))
     return out
 
 

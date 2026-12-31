@@ -696,7 +696,7 @@ def _prompt(req):
     if topic.get("opener") and req.get("opener"):
         parts.append(f"What it's about: what {af} opened with -- \"{req['opener']}\""
                      + (f" ({topic['subject']})" if topic.get("subject") and not str(topic["subject"]).startswith("what ") else "")
-                     + f". {af} raised it, so {af} follows it up: the next lines are about THAT -- what's going on, "
+                     + f". {af} raised it, so {af} follows it up: the next lines are about THAT -- "
                      f"what {af} means by it, how {bf} takes it. Other subjects come up only once it's been dealt with "
                       f"or dropped, and never as a sudden change of subject.")
         if "?" in str(req.get("opener")):
@@ -713,6 +713,8 @@ def _prompt(req):
         from systems.conversation_moves import DEPTH_WORDS
         parts.append(f"How deep it goes: {DEPTH_WORDS.get(req['depth'], '')} -- it can shift, lighter or deeper, "
                      f"as it goes.")
+    if req.get("was_looking"):
+        parts.append(f"{bf} was just looking for {af}, and is glad to have found them.")
     if req.get("brief"):
         parts.append(f"{bf} only has a minute -- it stays short.")
     for line in req.get("make_believe") or []:
@@ -729,14 +731,16 @@ def _prompt(req):
         parts.append(f"Write ALL the rest of it -- at least {lo} more lines, up to {hi}, both of them speaking -- until it ends naturally (a goodbye, a decision, "
                      f"someone leaving, or it trailing off). Carry on from exactly where it is: the next line answers the "
                      f"last thing said, and it's between these two only -- don't repeat what's already said.")
+        if req.get("opener") and not req.get("ack"):
+            parts.append(f"{bf} speaks first now: their answer to what {af} said, in their own words, from what they are doing right now.")
     else:
         parts.append(f"Write the whole conversation from {af}'s first line: about {lo} to {hi} lines, until it ends "
                      f"naturally.")
     parts += [
         f"Keep their voices clearly apart: {af} and {bf} must never sound alike -- each line in its speaker's own "
         "vocabulary, length, style, swearing and overused words as described above. Avoid stock lines nobody really "
-        "says (\"I'm here for you\", \"I really appreciate it\", \"I understand\", \"what's going on\", "
-        "\"we need to talk\", \"let's take a step back\", \"calm down\") unless one of them truly talks like that.",
+        "says unless one of them truly talks like that: name the actual thing instead."
+        "",
         "Make it coherent and specific to these two people: each speaks in their own voice, from how they feel right now "
         "and what they are to each other; they talk about the actual thing, answer what was said, and the conversation "
         "goes somewhere -- no one restates or confirms the same point twice. If they agree on something concrete "
@@ -827,6 +831,9 @@ def parse(req, text):
     said = [x for x in (req.get("opener"), req.get("ack")) if x]
     while out and said and any(_same(out[0]["line"], s) for s in said):
         out.pop(0)
+    if req.get("opener") and not req.get("ack"):          # it is the other one's turn
+        while out and out[0]["speaker"] == "a":
+            out.pop(0)
     out = out[:MAX_LINES]
     if out and topic_pick:
         out[0]["topic_pick"] = topic_pick

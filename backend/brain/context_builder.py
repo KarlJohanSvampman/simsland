@@ -137,13 +137,6 @@ def build_relationship_context(c, world, limit=10):
             extras.append(f"You don't fully trust {name}.")
         if hostility > 30 and state not in ("enemy", "conflicted"):
             extras.append(f"There's tension between you.")
-        try:                                              # how they come across lately (systems/impressions.py)
-            from systems.impressions import says
-            line = says(c, other, world) if other else None
-            if line:
-                extras.append(f"{name.split(' ')[0]} {line}.")
-        except Exception as exc:                          # noqa: BLE001
-            print(f"[context] impressions: {exc!r}")
         if extras:
             summary += " " + " ".join(extras)
 

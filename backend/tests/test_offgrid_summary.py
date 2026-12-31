@@ -142,13 +142,12 @@ def scene(distance=60, victim_off=False, actor_off=False):
 
 
 consequences = []
-with mock.patch.object(impulse, "_apply_outburst_consequences", lambda actor, target, act, world: consequences.append((actor["id"], target["id"], act))), \
+with mock.patch("systems.outburst.ask", lambda c, w, now, anger=False, about=None: consequences.append((c["id"], about))), \
         mock.patch("systems.grievances.get_grievance_score", lambda c, oid: 50):
     random.seed(1)
     w, a, b = scene(distance=60)
     impulse.tick_impulse(w)
-    check("someone across town is not assaulted from a distance", not consequences, str(consequences))
-    check("the anger is spent on the surroundings instead (an outburst with no target)", a["impulse_state"]["last_outburst_tick"] == w["tick"] or a["impulse_state"]["anger_pressure"] < 0.99)
+    check("someone across town is not who it is about: the AI is asked what they do with nobody there", consequences == [("a", None)], str(consequences))
     consequences.clear()
     w, a, b = scene(distance=60, actor_off=True)
     impulse.tick_impulse(w)
@@ -157,12 +156,12 @@ with mock.patch.object(impulse, "_apply_outburst_consequences", lambda actor, ta
     b["building_id"] = a["building_id"] = "b1"
     b["room_id"] = a["room_id"] = "b1:dining"
     impulse.tick_impulse(w)
-    check("but someone standing next to them can be", [(x[0], x[1]) for x in consequences] == [("a", "b")], str(consequences))
+    check("but someone standing next to them can be", consequences == [("a", "b")], str(consequences))
     consequences.clear()
     w, a, b = scene(distance=3, victim_off=True)
     b["building_id"] = a["building_id"] = "b1"
     impulse.tick_impulse(w)
-    check("not someone who is away", not consequences)
+    check("not someone who is away", consequences == [("a", None)], str(consequences))
 reach_world = world()
 check("reach: same room counts, a few tiles in the same building counts, a different building does not",
       impulse.within_reach({"room_id": "r", "x": 0, "y": 0}, {"room_id": "r", "x": 30, "y": 0}, reach_world)

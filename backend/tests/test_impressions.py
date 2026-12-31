@@ -62,7 +62,7 @@ def test_each_of_them_judges_the_whole_conversation(wc, ai):
     assert "You call that cooking?" in text and "I cooked yesterday." in text and "- insulting:" in text and "- triumph:" not in text
     assert M.level(c, "anger", w) == pytest.approx(12, abs=.1) and M.level(c, "embarrassment", w) == 14
     assert c["impressions"]["robert"]["log"][0]["ids"] == ["insulting"] and "_judging" not in c
-    assert "insulting" in IM.says(c, r, w) and IM.view(c, w)[0]["log"][0]["why"] == "He put me down."
+    assert IM.view(c, w)[0]["log"][0]["why"] == "He put me down."
 
 
 def test_a_conversation_carried_on_is_judged_once(wc, ai):
@@ -136,7 +136,7 @@ def test_what_they_overhear_about_themselves(wc, ai):
 
 def test_the_answer_must_be_from_the_list():
     ch = {"mean": "", "ordinary": "", "fun": "", "rude": "", "kindness": ""}
-    assert LI.clean({"impressions": ["Mean", "nonsense", "ordinary"], "why": "null"}, ch) == {"impressions": ["mean"], "why": None, "pattern": None}
+    assert LI.clean({"impressions": ["Mean", "nonsense", "ordinary"], "why": "null"}, ch) == {"impressions": ["mean"], "why": None}
     assert LI.clean({"impressions": "fun"}, ch)["impressions"] == ["fun"]
     assert LI.clean({"impressions": ["nonsense"]}, ch) is None and LI.clean([], ch) is None
     assert len(LI.clean({"impressions": ["mean", "fun", "rude", "kindness"]}, ch)["impressions"]) == 3

@@ -20,8 +20,8 @@ On 2026-12-27 the user had the "feeling" word (c["emotion"]) and the worked-up t
 why we have a stress meter already ... show only state of mind". What used to heat someone up adds stress (strain), and
 Furious comes from anger pressure (systems/impulse.py) and what they were just provoked by.
 
-The conditions are meters, nothing else (the user, 2026-12-28: "all of these need to be based in meters"). To start a state a
-meter counts at the highest it has been since the last look, so what flared up in between is seen; to stay in it, as it is now.
+The conditions are meters, nothing else (the user, 2026-12-28: "all of these need to be based in meters"). They count as
+they are at that moment (the user, 2026-12-31: not at the highest since the last look, which kept people furious who had long cooled down).
 
 Whether a trait can come from a state, belong to the personality, or both is "kind" in definitions.json trait_templates:
 "permanent" | "dynamic" | "both". A dynamic one is taken out of the personality of anyone who has it (the trait log says so),
@@ -117,15 +117,14 @@ def _tired(c, world):
     return max(_n(b.get("fatigue")), _n(b.get("sleep_debt"))) / 100
 
 
-def score(c, world, spec, seen=None, peaks=False):
+def score(c, world, spec, seen=None):
     from systems import meters as M
     seen = {} if seen is None else seen
     total = 0.0
     for name, points in (spec.get("from") or {}).items():
         if name not in seen:
             seen[name] = M.level(c, name, world)
-        v = max(seen[name], M.peak(c, name)) if peaks and _n(points) > 0 else seen[name]
-        total += _n(points) * v / 100
+        total += _n(points) * seen[name] / 100
     return round(total, 1)
 
 
@@ -169,7 +168,7 @@ def update(c, world):
             theirs = None
     for sid in look:
         if age >= specs[sid].get("min_age", 0):
-            p = score(c, world, specs[sid], seen, peaks=True)
+            p = score(c, world, specs[sid], seen)
             if p >= specs[sid]["enter"]:
                 theirs, pts = sid, p
                 break
@@ -179,8 +178,6 @@ def update(c, world):
     c["states"] = now
     c["dynamic_traits"] = [t for sid in now for t in _lent(c, sid, specs[sid], world)]
     _show(c, world, theirs, specs)
-    from systems.meters import forget_peaks
-    forget_peaks(c)
     return now
 
 

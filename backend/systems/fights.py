@@ -21,7 +21,7 @@ FIGHT_LOG_CAP = 300
 ISSUE_PHRASES = {
     "partner_avoidance": "never making time for romance or intimacy", "partner_selfish": "always pushing for what they want",
     "misunderstood_remark": "what they (supposedly) said",
-    "insulted": "being insulted", "threatened": "a threat", "betrayed": "a betrayal", "contract_violated": "a broken agreement",
+    "insulted": "being insulted", "threatened": "a threat", "threat": "a threat", "shoved": "being shoved", "assault": "being hit", "pestering": "never leaving them in peace", "betrayed": "a betrayal", "contract_violated": "a broken agreement",
     "ate_my_food": "food being eaten that wasn't theirs", "stole": "something being taken", "loud_at_night": "the noise at night",
     "left_mess": "the mess left lying around", "neglected_plants": "the neglected plants", "flirting_with_partner": "flirting with their partner",
     "excluded": "being left out", "lied": "a lie", "broke_promise": "a broken promise", "disrespected": "feeling disrespected",

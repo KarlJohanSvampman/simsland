@@ -311,23 +311,7 @@ def _shift(c, world, meter, by, why=None):
     moved = st["level"] - was
     if why and abs(moved) >= 1:
         st["log"] = (st.get("log") or [])[-(LOG_KEPT - 1):] + [{"tick": st["tick"], "by": round(moved), "why": str(why)[:120]}]
-    if by > 0:
-        peak(c, meter, st["level"])
     return moved
-
-
-# ── the most it has been since their state of mind was last looked at (once an hour): what boiled over in between counts ─
-
-def peak(c, meter, value=None):
-    p = c.setdefault("meters", {}).setdefault("peak", {})
-    if value is not None:
-        p[meter] = max(p.get(meter, 0.0), round(value, 1))
-    return p.get(meter, 0.0)
-
-
-def forget_peaks(c):
-    if (c.get("meters") or {}).get("peak"):
-        c["meters"]["peak"] = {}
 
 
 # ── moving them ───────────────────────────────────────────────────────────────────────────────────────────────────────
