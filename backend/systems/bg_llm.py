@@ -65,6 +65,7 @@ REMOTE_TASKS = {
     "llm.conversation_tags:tag": None,
     "llm.personal_rules:propose": 2,
     "llm.impressions:judge": 1,
+    "llm.outburst:decide": 1,
     "llm.topic_reader:better_arguments": None,
     "llm.politics_reader:arguments": None,
     "llm.promise_writer:write": None,

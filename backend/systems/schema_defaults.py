@@ -123,6 +123,12 @@ def ensure_world_defaults(world, defs=None):
     except Exception as exc:                              # noqa: BLE001
         print(f"[schema_defaults] trait conflicts: {exc!r}")
 
+    try:                                                  # once: what was held against people for next to nothing
+        from systems.impressions import tidy
+        tidy(world)
+    except Exception as exc:                              # noqa: BLE001
+        print(f"[schema_defaults] impressions: {exc!r}")
+
     # (home stock, phone numbers, implied kinship: the core's first tick -- sim_loop._once_per_process)
 
     # Active intercourse scenes (systems/intercourse_session.py)

@@ -16,7 +16,10 @@ conversation), and the result being that the AI must choose one or more impressi
     definitions.json belief_templates[b]["impressions"]    what a belief makes likelier, about whom and in what (systems/belief_bias.py)
     definitions.json activity_templates[a]["noteworthy"]   false: seeing someone do it is nothing to have an impression of
 
-    c["impressions"][other id] = {"log": [{"tick", "how", "ids", "why", "of"}], "expects": what they expect of them from here on}
+    c["impressions"][other id] = {"log": [{"tick", "how", "ids", "why", "of"}]}    each on its own: nothing is counted and nothing is
+                                                expected of them because of it (the user, 2026-12-31: "what is this thing that
+                                                counts manipulative, can we remove that stuff"). A tally put to the AI made it find
+                                                the same again in "Hello? Elena?"
     c["_to_judge"]             what they have seen and overheard and not thought about yet, by whom
     c["_judging"]              what the AI has been asked (kept, so a restart asks again)
 
@@ -39,8 +42,8 @@ OVERHEARD_LINES = 3              # this much of a conversation, to have an impre
 A_DAY = 25                       # judged per person and day, besides their own conversations
 TRIES = 2
 MIN_AGE = 5
-PATTERN_DAYS = 14
-VERBS = {"conversation": "has just talked with {o}", "about_me": "has overheard {o}", "witnessed": "has seen or overheard {o}"}
+CALLS = {"call_out", "summon", "announce"}      # a name called through the house, "Dinner's ready!": nothing to judge anyone by
+VERBS = {"conversation": "has just talked with {o}", "about_me": "has overheard {o}", "aimed": "has just had this from {o}", "witnessed": "has seen or overheard {o}"}
 
 
 def _n(v):
@@ -73,30 +76,7 @@ def choices(world, me, them):
 # ── what they already make of them ────────────────────────────────────────────────────────────────────────────────────
 
 def of(c, other_id):
-    return c.setdefault("impressions", {}).setdefault(other_id, {"log": [], "expects": None})
-
-
-def pattern(c, other_id, world, most=4):
-    """[(id, times)] over the last PATTERN_DAYS, the most frequent first."""
-    now, n = world.get("tick", 0), {}
-    for e in ((c.get("impressions") or {}).get(other_id) or {}).get("log") or []:
-        if now - e["tick"] <= PATTERN_DAYS * DAY:
-            for i in e["ids"]:
-                if i != "ordinary":
-                    n[i] = n.get(i, 0) + 1
-    return sorted(n.items(), key=lambda kv: -kv[1])[:most]
-
-
-def says(c, other, world):
-    """For prompts: "often humorous, once rude. You expect her to ..." or None."""
-    t = templates(world)
-    pat = pattern(c, other["id"], world)
-    if not pat:
-        return None
-    line = "lately came across as " + ", ".join(
-        f"{str((t.get(i) or {}).get('name') or i).lower()}{f' ({k} times)' if k > 1 else ''}" for i, k in pat)
-    exp = ((c.get("impressions") or {}).get(other["id"]) or {}).get("expects")
-    return line + (f"; you expect: {str(exp).rstrip('.')}" if exp else "")
+    return c.setdefault("impressions", {}).setdefault(other_id, {"log": []})
 
 
 def _relation(me, them):
@@ -128,9 +108,6 @@ def _known(world, me, them):
     for p in sorted((me.get("behavior_patterns") or {}).get(them["id"]) or [], key=lambda p: -p.get("count", 0))[:2]:
         if p.get("count", 0) >= 3:
             out.append(f"often seen: {str(p['activity']).replace('_', ' ')}")
-    s = says(me, them, world)
-    if s:
-        out.append(f"{_first(them)} {s}")
     return out
 
 
@@ -138,7 +115,7 @@ def _known(world, me, them):
 
 def evaluate(c, other, world, how, what, of_=None, conv_id=None, tags=(), talk=None):
     """Ask the AI what impression `what` (plain text: a conversation, or what was seen and overheard) leaves on c about `other`.
-    how: "conversation" | "about_me" | "witnessed". The answer comes later (service)."""
+    how: "conversation" | "about_me" | "aimed" (said or done to them) | "witnessed". The answer comes later (service)."""
     if not _able(c) or not other or other is c or not str(what or "").strip():
         return None
     ask = {"id": f"{c['id']}:{other['id']}:{world.get('tick', 0)}:{how}", "other": other["id"], "how": how, "what": str(what)[:3500],
@@ -168,6 +145,7 @@ def question(c, other, world, ask):
     return {**({"political": political} if political and political["areas"] else {}), "me": {"name": _first(c), "about": f"{_about(c)}; {traits}", "mood": f"in this state of mind: {mood.lower()}"},
             "them": {"name": _first(other), "about": _about(other)} if other else None, "known": _known(world, c, other) if other else [],
             "how": ask["how"], "verb": VERBS[ask["how"]].format(o=_first(other)) if other else f"is back ({ask['of']})", "what": ask["what"], "choices": can,
+            "harsh": [i for i, t in templates(world).items() if _n((t.get("meters") or {}).get("anger")) > 0] if other else [],
             "leans": lines(leanings(c, other, world, ask.get("tags"), can))}
 
 
@@ -335,8 +313,6 @@ def apply(c, other, world, got, ask):
     r = of(c, other["id"])
     r["log"] = (r["log"] + [{"tick": ask["tick"], "how": ask["how"], "ids": ids, "why": got.get("why"), "of": ask["of"],
                           **({"beliefs": beliefs} if beliefs else {})}])[-LOG_KEPT:]
-    if got.get("pattern"):
-        r["expects"] = got["pattern"]
     if got.get("political"):
         try:
             from systems.politics_personal import made_a_point
@@ -430,6 +406,8 @@ def talked(world, conv, lines, participants, tags=(), overheard=None):
 def heard(c, world, speaker, speech, clarity):
     """brain/perception.py: a line that wasn't said to them, heard this clearly."""
     line = str(speech.get("utterance") or "").strip()
+    if speech.get("speech_act") in CALLS:
+        return
     last, at = c.setdefault("_heard_line", {}), [speech.get("tick") or speech.get("expires_at_tick"), line[:40]]
     if last.get(speaker["id"]) == at:                     # the same words, still in the air
         return
@@ -542,13 +520,58 @@ def think_over(c, world):
 
 
 def view(c, world):
-    """For the Persona tab: the latest, about whom, and what they expect."""
+    """For the Persona tab: the latest, and about whom."""
     chars, t = world.get("characters") or {}, templates(world)
     out = []
     for oid, r in (c.get("impressions") or {}).items():
         if r.get("log") and oid in chars:
-            out.append({"id": oid, "name": chars[oid].get("name"), "expects": r.get("expects"),
-                        "often": [{"name": (t.get(i) or {}).get("name", i), "times": k} for i, k in pattern(c, oid, world)],
+            out.append({"id": oid, "name": chars[oid].get("name"),
                         "log": [{"tick": e["tick"], "of": e["of"], "why": e.get("why"), "how": e["how"], "beliefs": e.get("beliefs") or [],
                                  "names": [(t.get(i) or {}).get("name", i) for i in e["ids"]]} for e in reversed(r["log"][-6:])]})
     return sorted(out, key=lambda x: -x["log"][0]["tick"])
+
+
+# ── once, for a world from before 2026-12-31 ──────────────────────────────────────────────────────────────────────────
+
+def _keep_aside(dropped):
+    """What tidy() took out, in a file beside the code, so it can be put back."""
+    import json
+    import os
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tidied_impressions.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(dropped, f, ensure_ascii=False, indent=1, default=str)
+
+
+def tidy(world):
+    """What was held against people for calling a name or doing the dishes goes, with the tally's "expects": the impressions of merely
+    seen or overheard things that move anger, and the memories made of them. What was said between two people stays. Returns how many."""
+    if world.get("_impressions_tidied"):
+        return 0
+    t, n = templates(world), 0
+    if not t:
+        return 0
+    harsh = {i for i, s in t.items() if _n((s.get("meters") or {}).get("anger")) > 0}
+
+    def unfair(e):
+        return (e.get("how") in ("witnessed", "about_me") and harsh & set(e.get("ids") or []) and not str(e.get("of") or "").startswith("overheard"))
+
+    def made_of_it(m):
+        return ("impression" in (m.get("tags") or []) and str(m.get("text") or "").startswith(("I heard ", "I saw "))
+                and any(harsh & set(x.get("ids") or []) for x in m.get("impressions") or []))
+    dropped = {cid: {"impressions": {o: dict(r, log=[e for e in r.get("log") or [] if unfair(e)]) for o, r in (c.get("impressions") or {}).items()},
+                     "memories": [m for m in c.get("memories") or [] if made_of_it(m)]} for cid, c in (world.get("characters") or {}).items()}
+    if any(d["memories"] or any(r["log"] or r.get("expects") for r in d["impressions"].values()) for d in dropped.values()):
+        _keep_aside(dropped)
+    for c in (world.get("characters") or {}).values():
+        for r in (c.get("impressions") or {}).values():
+            r.pop("expects", None)
+            keep = [e for e in r.get("log") or [] if not unfair(e)]
+            n += len(r.get("log") or []) - len(keep)
+            r["log"] = keep
+        if c.get("memories"):
+            c["memories"] = [m for m in c["memories"] if not made_of_it(m)]
+        for k in ("_to_judge", "_judging"):
+            c.pop(k, None)
+    world["_impressions_tidied"] = True
+    print(f"[impressions] tidied: {n} of merely seen or heard things dropped")
+    return n

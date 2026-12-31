@@ -12,7 +12,7 @@ the entity here; the services look only at the noted ones, and the "background_s
     active(world)                   DUTY check
 """
 
-KINDS = ("loop", "theory", "rules", "hhsum", "impressions")
+KINDS = ("loop", "theory", "rules", "hhsum", "impressions", "outburst")
 
 
 def _reg(world):
@@ -29,6 +29,8 @@ def _rebuild(world, reg):
             reg["loop"].append(cid)
         if c.get("_judging"):
             reg["impressions"].append(cid)
+        if c.get("_boiling"):
+            reg.setdefault("outburst", []).append(cid)
         if c.get("_rules_due") or c.get("_rules_ask"):
             reg["rules"].append(cid)
         if any(p.get("theory_pending") for ps in (c.get("behavior_patterns") or {}).values() for p in ps):

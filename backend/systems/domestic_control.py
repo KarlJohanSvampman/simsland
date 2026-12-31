@@ -19,7 +19,7 @@ The model captures:
 
   5. Physical escalation — when anger boilover selects target, domestic_abuser
      trait biases selection toward intimate partner regardless of grievance score.
-     Wire: impulse._trigger_outburst() checks intimate_target_bias.
+     Wire: impulse._boil_over() asks get_domestic_target().
 
 Victim effects accumulate via trauma system:
   - self_confidence degradation
@@ -98,7 +98,7 @@ def domestic_control_for(c, world):
 
 def get_domestic_target(abuser, chars):
     """
-    Called by impulse._trigger_outburst() to override target selection.
+    Called by impulse._boil_over() to override target selection.
     If abuser has domestic_abuser/controlling_partner trait, returns the
     intimate partner as priority target (if present and power diff is high).
     Returns partner_id or None.

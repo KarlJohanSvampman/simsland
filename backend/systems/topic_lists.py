@@ -436,12 +436,6 @@ def said_to_listener(world, talk, st, who):
     return out + "."
 
 
-def polite_no(world, talk, st):
-    about = name(world, talk["category"]).lower()
-    return (f"Sorry, {about} isn't really my thing. Can we talk about {name(world, st['instead']).lower()} instead?" if st.get("instead") else
-            f"Sorry, {about} isn't really my thing.")
-
-
 def common_interest(a, b, world, cat):
     """They both like talking about it: they think a little more of each other, once a day for each category."""
     from core.clock import DAY

@@ -417,8 +417,7 @@ def apply_speech(c, world, speech):
                     topic = topic_for_interest = _list.get("subject") or _TL.name(world, _list["category"], _list.get("topic")).lower()
                     if not _list.get("need"):
                         _st = _TL.stance(listener, c, world, _list)
-                        _about = dict(_st, line=_TL.said_to_listener(world, _list, _st, (c.get("name") or "them").split(" ")[0]),
-                                      otherwise=_TL.polite_no(world, _list, _st))
+                        _about = dict(_st, line=_TL.said_to_listener(world, _list, _st, (c.get("name") or "them").split(" ")[0]))
             except Exception as exc:                      # noqa: BLE001
                 print(f"[action_router] topic list: {exc!r}")
                 _about = None

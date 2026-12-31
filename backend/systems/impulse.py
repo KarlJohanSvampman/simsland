@@ -24,13 +24,8 @@ Tick:
 
 Boilover:
   When anger_pressure > OUTBURST_THRESHOLD (adjusted by self_control):
-    → _trigger_outburst(c, world)
-    Selects the highest-grievance target and emits one of:
-      - "threat"          (verbal threat — low escalation)
-      - "shove"           (physical — mild, public humiliation)
-      - "assault"         (attack — serious, legal + reputation consequences)
-    Severity escalates with pressure overage and aggression traits.
-    Outburst resets anger_pressure partially (doesn't fully clear — resentment lingers).
+    the AI is asked what they do (systems/outburst.py): keep it in, walk away, say it, shout, insult, threaten, slam something,
+    shove or hit -- and it lets some of the anger out (never all of it).
 """
 
 import random
@@ -107,11 +102,6 @@ def _by_traits(c, world):
     return modifier(c, "anger", world)
 
 
-def _flared(c, imp):
-    from systems.meters import peak
-    peak(c, "anger", 100 * imp["anger_pressure"])
-
-
 def ease_anger(c, amount, world):
     """Something took the edge off (an apology)."""
     sync_anger(c, world)
@@ -126,7 +116,6 @@ def bump_anger(c, world, amount):
     imp = c.setdefault("impulse_state", {})
     sync_anger(c, world)
     imp["anger_pressure"] = min(1.0, imp.get("anger_pressure", 0) + amount * _by_traits(c, world))
-    _flared(c, imp)
     from brain import agent_wake
     agent_wake.wake(c, world, "anger")
 
@@ -143,7 +132,6 @@ def add_anger_pressure(c, amount, source, world):
         "last_outburst_tick": 0,
     })
     imp["anger_pressure"] = round(min(1.0, imp.get("anger_pressure", 0.0) + amount * _by_traits(c, world)), 4)
-    _flared(c, imp)
     from brain import agent_wake          # a boilover is checked in their own update, which runs next
     agent_wake.wake(c, world, "anger")
 
@@ -184,7 +172,7 @@ def tick_impulse_for(c, world):
         from brain import agent_wake          # still that angry when the cooldown is over? looked at then
         agent_wake.wake_at(c, world, agent_wake.at_tick(world, cooldown_end), "outburst_cooldown")
         return
-    _trigger_outburst(c, imp, threshold, world)
+    _boil_over(c, world)
 
 
 def within_reach(actor, other, world):
@@ -208,117 +196,32 @@ def within_reach(actor, other, world):
 
 # ── Internal ──────────────────────────────────────────────────────────────
 
-def _trigger_outburst(c, imp, threshold, world):
-    """Select target and act type; emit outburst event."""
-    cid   = c["id"]
-    tick  = world.get("tick", 0)
-    traits = set(c.get("traits", []) + c.get("personality_traits", []))
-
-    # Pick highest-grievance target who is present in the world
-    chars = world.get("characters", {})
-    if isinstance(chars, list):
-        chars = {ch["id"]: ch for ch in chars}
-
-    # Domestic abuser: preferentially target intimate partner
-    try:
-        from systems.domestic_control import get_domestic_target
-        override = get_domestic_target(c, chars)
-        if override and override in chars and within_reach(c, chars[override], world):
-            target = chars[override]
-            _apply_outburst_consequences(c, target, "assault", world)
-            imp["anger_pressure"] = round(imp["anger_pressure"] * 0.45, 4)
-            imp["last_outburst_tick"] = tick
-            try:
-                from core.event_bus import emit
-                emit("impulsive_outburst", {"actor_id": cid, "target_id": override,
-                     "act_type": "domestic_assault", "pressure": imp["anger_pressure"], "tick": tick})
-            except Exception:
-                pass
-            return
-    except Exception:
-        pass
-
+def _boil_over(c, world):
+    """It boils over. What they do about it is the AI's to decide (systems/outburst.py), not the game's."""
+    about, chars = None, world.get("characters") or {}
+    from systems.domestic_control import get_domestic_target
     from systems.grievances import get_grievance_score
-    best_target_id = None
-    best_score     = 0.0
-    for oid, rel in c.get("relationships", {}).items():
-        if oid not in chars or not within_reach(c, chars[oid], world):
-            continue
-        score = get_grievance_score(c, oid)
-        # Weight by resentment too
-        score += rel.get("resentment", 0) * 0.3
-        if score > best_score:
-            best_score     = score
-            best_target_id = oid
-
-    if not best_target_id:
-        # No clear target — spill into environment (property damage / general aggression)
-        imp["anger_pressure"] *= 0.5
-        imp["last_outburst_tick"] = tick
-        try:
-            from core.event_bus import emit
-            emit("impulsive_outburst", {
-                "actor_id":  cid,
-                "target_id": None,
-                "act_type":  "general_aggression",
-                "pressure":  imp["anger_pressure"],
-                "tick":      tick,
-            })
-        except Exception:
-            pass
-        return
-
-    target = chars[best_target_id]
-    pressure_over  = imp["anger_pressure"] - threshold
-    aggression_mod = 0.20 if "aggressive" in traits else 0.0
-
-    # Determine act severity
-    # Sexism modifier — male actor targeting female raises aggression
-    sexism_mod = 0.0
-    if c.get("sex") == "male" and target.get("sex") in ("female", "intersex"):
-        sl = imp.get("sexism_level", 0.0)
-        sexism_mod = sl * 0.30   # up to +0.30 on severity roll
-
-    severity_roll = pressure_over + aggression_mod + sexism_mod
-    if severity_roll < 0.15:
-        act_type = "threat"          # verbal
-    elif severity_roll < 0.40:
-        act_type = "shove"           # physical minor
+    partner = get_domestic_target(c, chars)               # an abuser turns on their partner first
+    if partner and partner in chars and within_reach(c, chars[partner], world):
+        about = partner
     else:
-        act_type = "assault"         # serious
-
-    # Apply consequences
-    _apply_outburst_consequences(c, target, act_type, world)
-
-    # Partial reset — anger lingers but not at peak
-    imp["anger_pressure"] = round(imp["anger_pressure"] * 0.45, 4)
-    imp["last_outburst_tick"] = tick
-
-    try:
-        from core.event_bus import emit
-        emit("impulsive_outburst", {
-            "actor_id":   cid,
-            "target_id":  best_target_id,
-            "act_type":   act_type,
-            "pressure":   imp["anger_pressure"],
-            "tick":       tick,
-        })
-    except Exception:
-        pass
+        scores = {o: get_grievance_score(c, o) + float((r or {}).get("resentment") or 0) * 0.3
+                  for o, r in (c.get("relationships") or {}).items() if o in chars and within_reach(c, chars[o], world)}
+        about = max(scores, key=scores.get) if scores and max(scores.values()) > 0 else None
+    from systems.outburst import ask
+    ask(c, world, f"{str(c.get('name') or 'They').split(' ')[0]} is so angry that it is about to come out.", anger=True, about=about)
 
 
-def _apply_outburst_consequences(actor, target, act_type, world):
-    """Apply relationship, reputation, and legal consequences."""
+def consequences(actor, target, act_type, world):
+    """What a threat, a shove or a blow does besides the grievance (systems/outburst.py): reputation, bruises, the law."""
     from systems.grievances  import add_grievance
     from systems.reputation  import apply_reputation_event
 
     aid = actor["id"]
     tid = target["id"]
 
-    # Target gets a grievance against actor
-    sev_map = {"threat": 12.0, "shove": 16.0, "assault": 22.0}
-    add_grievance(target, aid, act_type if act_type != "shove" else "threatened",
-                  world, severity=sev_map[act_type])
+    if act_type == "assault":
+        add_grievance(target, aid, "assault", world, severity=22.0)
 
     # Actor reputation hit (public acts visible to bystanders)
     rep_hit = {"threat": 0.05, "shove": 0.08, "assault": 0.15}

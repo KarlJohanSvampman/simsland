@@ -132,13 +132,18 @@ def _check(listener, world, topic, initiator_id, said=None, medium="in_person", 
     (it used to carry the last answers along -- a run of "decline_uninterested" fed the next one), no reply cache, and
     no answer from the model is a brief yes, never a dice roll.
 
-    about: {"line", "position", "engagement", "otherwise"} -- where the topic is on the listener's own list
+    about: {"line", "position", "engagement"} -- where the topic is on the listener's own list
     (systems/topic_lists.py). That decides whether they want to; the model finds the words, and can still say they're
     too busy."""
     busy = _busy_description(listener)
     protected = protected_busy_reason(listener, world, besides=initiator_id)
     if medium == "in_person" and protected:
-        return False, "decline_busy", f"I'm in the middle of {protected} -- catch me when I'm done."
+        _, words = _ask(listener, world, (
+            f"You are {listener.get('name', 'someone')}, in the middle of {protected}. "
+            f"{((world.get('characters') or {}).get(initiator_id) or {}).get('name') or 'Someone'} comes up to you"
+            + (f" and says: \"{str(said).strip()[:300]}\"" if said else "") + ". You can't talk to them now.\n\n"
+            "Reply with exactly two lines:\nCHOICE: decline_busy\nREASON: what you say to them, one short sentence in your own words"))
+        return False, "decline_busy", words
     initiator = (world.get("characters") or {}).get(initiator_id) or {}
     who = (initiator.get("name") or "Someone")
     try:                                                  # they were looking for this very person: glad, not busy
@@ -171,7 +176,7 @@ def _check(listener, world, topic, initiator_id, said=None, medium="in_person", 
     )
     choice, reason = _ask(listener, world, prompt)
     if about and not about["position"]:
-        return False, "decline_uninterested", (reason or about["otherwise"])
+        return False, "decline_uninterested", reason
     if about and choice != "decline_busy":
         return True, about["engagement"], (reason if said and choice != "decline_uninterested" else None)
     if choice is None:
@@ -179,11 +184,11 @@ def _check(listener, world, topic, initiator_id, said=None, medium="in_person", 
     if choice == "decline_busy" and medium == "in_person":
         # Ordinary activities are interruptible. The model may still refuse
         # deliberately via decline_uninterested.
-        return True, "engage_briefly", reason or f"Hang on -- I was {busy}, but go on."
+        return True, "engage_briefly", reason
     if choice == "decline_busy":
-        return False, choice, reason or f"Sorry, I'm right in the middle of {busy} -- can we talk later?"
+        return False, choice, reason
     if choice == "decline_uninterested":
-        return False, choice, reason or "I'd rather not get into that right now, honestly."
+        return False, choice, reason
     return True, choice, (reason if said else None)
 
 

@@ -60,11 +60,8 @@ CF._end = _end
 from systems import talk_scripts as T
 w, k, r = fresh()
 r["activity"] = {"type": "cook_recipe"}
-lines = [T.ack_line(w, k, r, "in_person", engagement="engage_briefly") for _ in range(12)]
-check("B: no answer repeats within six", all(lines[i].lower() not in [x.lower() for x in lines[max(0, i - 6):i]]
-                                             for i in range(len(lines))), lines)
-check("B: a busy answer can say what they're busy with", any("cooking" in x for x in lines), lines)
-check("B: plenty of different ones", len(set(lines)) >= 7, set(lines))
+check("B: no ready-made first answers any more", not hasattr(T, "ack_line") and not hasattr(T, "LET_GO"))
+check("B: the phone is just picked up", T.pick_up(w, k, r).startswith(("Hello?", "Hi ")))
 
 # C
 from llm import talk_script as TS

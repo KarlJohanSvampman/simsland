@@ -50,7 +50,7 @@ MODE = os.getenv("CONVERSATION_MODE", "scripted").lower()
 SCRIPTED_MEDIUMS = ("in_person", "call", "text", "email")
 
 MAX_ATTEMPTS = 3
-WRITE_WAIT_TICKS = {"in_person": 420, "call": 420, "text": 3 * 3600, "email": 6 * 3600}
+WRITE_WAIT_TICKS = {"in_person": 180, "call": 180, "text": 3 * 3600, "email": 6 * 3600}
 # One bubble at a time, BUBBLE_S seconds each (the user, 2026-12-03): spoken lines are this far apart, a bubble lasts
 # exactly this long, and the talk activity (socialize, phone_call) lasts as long as the lines still to say -- it ended
 # minutes after the conversation had (a fixed 15 sim-minutes).
@@ -176,74 +176,29 @@ def _calls_them(world, b, a):
     return _first(a)
 
 
-_DOING = [(r"cook|bak|prepare_food|heat_meal", "cooking"), (r"eat|meal|snack", "eating"), (r"wash_dishes|dishwasher", "doing the dishes"),
-          (r"clean|dust|vacuum|mop|tidy", "cleaning"), (r"laundry", "doing the laundry"), (r"homework", "doing my homework"),
-          (r"work", "working"), (r"watch_tv|tv", "watching something"), (r"read", "reading"), (r"computer|laptop", "on the computer"),
-          (r"phone|call|text", "on the phone"), (r"shower|bath", "in the bathroom"), (r"garden|plant", "in the garden"),
-          (r"play|game|toy", "playing"), (r"exercise|workout|yoga", "working out"), (r"brush_teeth|wash_up|hygiene", "getting ready")]
-
-ACK_REMEMBER = 6
+def pick_up(world, a, b):
+    """Answering the phone, before anyone has said what it's about. Everything else in a conversation is the AI's own words (the user,
+    2026-12-31, about the ready-made first answers -- "What is it?", "Yes? I'm in the middle of something": "we dont want those")."""
+    return f"Hi {_calls_them(world, b, a)}." if _warmth(b, a.get("id")) >= 30 else "Hello?"
 
 
-def _doing(c):
-    t = str((c.get("activity") or {}).get("type") or "")
-    for pat, words in _DOING:
-        if t and re.search(pat, t):
-            return words
-    return None
-
-
-def ack_line(world, a, b, medium, engagement=None):
-    """b's first answer to a, at once -- what the script is then written to follow. Picked from a broad set and never
-    one of the last ACK_REMEMBER this person said (live 2026-12-04: "Mm? Go on, I'm a bit busy." nine times between
-    the same two people); the busy ones say what they're busy with."""
-    name = _calls_them(world, b, a)
-    w = _warmth(b, a.get("id"))
-    doing = _doing(b)
-    busy = f"I'm {doing}" if doing else "I'm in the middle of something"
-    if b.get("age_group") in ("child", "toddler"):        # a kid answers like a kid, busy or not
-        options = ([f"Yeah, {name}?", "What?", f"{name}?", "Yeah?", "Huh?", "What is it?", "Mm?", f"What, {name}?"]
-                   if medium != "call" else [f"Hi {name}!", "Hello?", f"{name}!"])
-        if engagement == "engage_briefly" and medium != "call":
-            options += ["I'm busy!", f"Wha-at? {busy}!", "Not now -- okay, what?"]
-    elif engagement == "engage_briefly":                  # will talk, but not for long
-        options = ([f"Hi {name} -- I can't talk long.", "Hello? I've only got a minute.", f"{name}, hi -- quickly, what's up?",
-                    "Hey -- can it be quick?", f"Hi. {busy} -- what is it?"] if medium == "call" else
-                   [f"Yeah? Make it quick -- {busy}.", f"{name}, I've only got a minute -- what is it?",
-                    "Mm? Go on.", f"Hang on -- {busy}. What is it?", "Quickly, what's up?", f"Yes? {busy}.",
-                    "Can it wait a sec? ...Okay, go on.", f"Mm-hm? {busy}, but go on.", "What is it? I'm a bit busy.",
-                    f"Oh -- {name}. Make it quick?"])
-    elif medium == "call":
-        options = ([f"Hey {name}!", f"Hi {name}, what's up?", f"{name}! Hi!", "Hey, you!", f"Oh hi, {name} -- how are you?"]
-                   if w >= 30 else [f"{name}. What is it?", "Yeah?", "What do you want?", f"...{name}."] if w <= -20 else
-                   ["Hello?", f"Hi {name}.", f"Hi, {name} -- what's up?", "Hello, yes?"])
-    else:
-        options = ([f"Hey! What's up?", f"Oh, hi {name}!", f"Yeah, {name}?", "Hey you.", "Mm-hm? What's going on?",
-                    "Oh -- hey. What's up?", "Hi! Everything okay?", f"{name}! What's up?"] if w >= 30 else
-                   ["What?", "What is it?", "Yes?", "What now?", "Mm. What?", "Can I help you?", "...Yes?"] if w <= -20 else
-                   ["Yeah?", f"Hi {name}.", "Hm?", "Oh, hey.", "What's up?", "Yes?", "Hey -- what's going on?", f"Oh -- hi, {name}."])
-    try:                                                  # b was looking for a: glad they turned up / called
+def _was_looking(world, b, a):
+    """b was looking for a: found."""
+    try:
         from systems.house_search import looking_for
         if looking_for(b, world, a.get("id")):
-            options = ([f"Oh good, {name} -- I was just trying to reach you!", f"{name}! I was trying to get hold of you.",
-                        f"Hey {name}, finally!"] if medium == "call" else
-                       [f"There you are, {name}!", f"Oh good -- {name}, I was looking for you.", "Finally! There you are.",
-                        f"{name}! I've been looking all over for you.", "Ah, there you are."])
             b.pop("_house_search", None)
+            return True
     except Exception:                                     # noqa: BLE001
         pass
-    recent = b.get("_recent_acks") or []
-    fresh = [o for o in options if o.lower() not in recent] or options
-    line = random.choice(fresh)
-    b["_recent_acks"] = (recent + [line.lower()])[-ACK_REMEMBER:]
-    return line
+    return False
 
 
 # ── starting ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def _clean_answer(text):
     t = re.sub(r"^\s*(REASON|ANSWER|REPLY)\s*:\s*", "", str(text or ""), flags=re.I).strip().strip('"').strip()
-    return t[:300] or "Yeah?"
+    return t[:300] or None
 
 
 def _place(world, a):
@@ -272,7 +227,7 @@ def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=T
           opener_act=None, opener_topic=None, talk=None):
     """a started a conversation with b and b will talk: b's first answer, and the rest is written. Returns the entry.
     first_answer: b's own answer to what a said, when there is one (systems/conversation_interest.py::check_and_answer)
-    -- otherwise a stock one (ack_line), which only fits a greeting or a call being picked up."""
+    -- otherwise the script begins with it: it takes the AI about as long as the first bubble stays up."""
     have = active_between(world, a["id"], b["id"], LIVE_MEDIUMS if medium in LIVE_MEDIUMS else (medium,))
     if have:
         return have
@@ -301,17 +256,16 @@ def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=T
     tick = world.get("tick", 0)
     ack = None
     if medium == "call":
-        ack = ack_line(world, a, b, medium, engagement)                # picking up: "Hello?"
+        ack = pick_up(world, a, b)                                     # "Hello?"
     elif first_answer:
         ack = _clean_answer(first_answer)                              # their own answer to what was said
-    elif medium == "in_person":
-        ack = ack_line(world, a, b, medium, engagement)
     entry = {"conv_id": conv["id"], "medium": medium, "participants": [a["id"], b["id"]], "a": a["id"], "b": b["id"],
              "status": "writing", "attempt": 0, "requested_tick": tick, "engagement": engagement,
              "next_seq": 0, "next_due": None, "read_due": None, "last_tick": tick, "total": None, "waits": 0,
              "opener": opener, "ack": ack}
     entry["req"] = build_request(world, a, b, medium, opener, ack, engagement, _place(world, a) if medium == "in_person" else None,
                                  opener_act=opener_act, opener_topic=opener_topic, talk=talk)
+    entry["req"]["was_looking"] = _was_looking(world, b, a)
     if talk:
         conv["talk"] = talk                               # its category and topic (systems/topic_lists.py)
     _scripts(world)[conv["id"]] = entry
@@ -335,9 +289,10 @@ def start(world, conv, a, b, medium, opener=None, engagement=None, opener_said=T
             seq += 1
         _occupy_talk(world, a, b, "phone_call", 900)
     elif medium == "in_person":
-        Q.push(world, b["id"], conv["id"], seq, a["id"], ack, "greet", medium, kind="ack")
-        entry["next_due"] = tick + random.randint(1, 3)
-        seq += 1
+        if ack:
+            Q.push(world, b["id"], conv["id"], seq, a["id"], ack, "answer", medium, kind="ack")
+            entry["next_due"] = tick + random.randint(1, 3)
+            seq += 1
         _occupy_talk(world, a, b, "socialize", 900)
         _occupy_talk(world, b, a, "socialize", 900)
     else:                                                              # a text / email: waits until they look
@@ -479,36 +434,19 @@ def _collect(world, entry):
     fit_talk_activity(world, entry)                       # now it's known how long it will take
 
 
-LET_GO = {"warm": [("Never mind -- it can wait. We'll talk later.", "Okay. Later, then."), ("You know what, let's do this another time.", "Sure."),
-                   ("It's nothing that can't wait. Go on with what you were doing.", "All right. Thanks."),
-                   ("I've lost my thread. I'll find you when I remember.", "Ha -- okay.")],
-          "cool": [("Forget it. Another time.", "Fine."), ("Never mind.", "Okay..."), ("Doesn't matter. Later.", "If you say so.")]}
-
-
 def _let_go(world, entry, why):
-    """The rest was never written, and the other one has answered: the one who started it says so and leaves it, rather than standing
-    there without a word (live 2026-12-29: "Can it wait a sec? ...Okay, go on." -- and nothing). What they wanted is still unsaid, so it
-    can come up again."""
-    from systems import speech_queue as Q
+    """Nothing was written: they leave it, without a made-up line. What the one who started it wanted is still unsaid, so it can come up
+    again."""
     if entry["medium"] not in ("in_person", "call") or entry["status"] != "writing":
         return False
     conv = (world.get("conversations") or {}).get(entry["conv_id"])
-    a, b = ((world.get("characters") or {}).get(entry[k]) for k in ("a", "b"))
-    if not conv or not conv.get("active") or not a or not b:
+    if not conv or not conv.get("active"):
         return False
     print(f"[talk_scripts] {entry['conv_id']}: no script ({why}); they leave it for now")
     _stats(world)["let_go"] = _stats(world).get("let_go", 0) + 1
     if isinstance(conv.get("plan"), dict):
         conv["plan"]["closed"] = True
-    bye, answer = random.choice(LET_GO["warm" if _warmth(a, b["id"]) > -20 else "cool"])
-    seq = entry.get("queued", 0)
-    Q.push(world, a["id"], entry["conv_id"], seq, b["id"], bye, "dismissive", entry["medium"])
-    Q.push(world, b["id"], entry["conv_id"], seq + 1, a["id"], answer, "agree", entry["medium"])
-    entry["queued"] = entry["total"] = seq + 2
-    entry["status"] = "playing"
-    if entry.get("next_due") is None:
-        _schedule_next(world, entry)
-    fit_talk_activity(world, entry)
+    _finish(world, entry, "let_go")
     return True
 
 
@@ -593,8 +531,8 @@ def _schedule_next(world, entry):
         else:                                             # another one straight after their own
             entry["read_due"] = None
             entry["next_due"] = tick + type_delay(item["text"], medium) // 2
-    else:
-        entry["next_due"] = tick + BUBBLE_S
+    else:                                                 # a bubble's time after the line before it (at once, if writing took longer)
+        entry["next_due"] = max(tick + 1, int(prev.get("tick") or tick) + BUBBLE_S)
 
 
 def _talk_activities(world, entry):

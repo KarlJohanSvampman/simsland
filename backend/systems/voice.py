@@ -339,11 +339,6 @@ def _first_name(c):
     return str(c.get("first_name") or c.get("name") or "they").split(" ")[0]
 
 
-# lines nobody should reach for by default
-STOCK_PHRASES = ("what's going on", "we need to talk", "I understand", "calm down",
-                 "let's take a step back", "I'm here for you", "I appreciate")
-
-
 def _weighted(rng, weights):
     total = sum(weights)
     r = rng.random() * total

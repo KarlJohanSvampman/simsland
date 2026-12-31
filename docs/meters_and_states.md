@@ -27,14 +27,14 @@ impressions, activities, needs, time passing → **meters** → **states of mind
 ## Rules
 
 - One state at a time, looked at once an hour. While it holds, only a more severe one can take over. When it ends, all are looked at, the most severe first. None applies: the `default` one.
-- To start a state, a meter counts at its highest since the last look. To stay in it, as it is now.
+- Meters count as they are at that moment, both to start a state and to stay in it.
 - Percentages count on points **added**, never on points taken off. Several multiply (limits: 10% and 400%).
 - The same impression or activity again within six hours counts half, then a quarter.
 - Food and sleep can't be made less important by a state once hunger or fatigue reaches 90.
 
 ## When the AI is asked for an impression
 
-It gets who they are, their state of mind, what they know of the other, earlier impressions, and what their beliefs lean towards. It must choose one to three from `impression_templates`, `ordinary` included.
+It gets who they are, their state of mind, what they know of the other, and what their beliefs lean towards. Earlier impressions are not told to it, nor counted. It has to copy the words or the deed that gives the impression; an unkind one that rests on nothing said or done becomes `ordinary`. Names called through the house are not judged. It must choose one to three from `impression_templates`, `ordinary` included.
 
 - **A conversation is over**: each participant judges the whole of it, once it has been read and tagged.
 - **They overheard one** (three lines or more, clearly enough): one judgement of who said most, or most about them.
@@ -42,7 +42,7 @@ It gets who they are, their state of mind, what they know of the other, earlier 
 - **They are back from off the grid**: the summary of the trip, for how it was for them. Shown with the trip in the Off-Grid tab.
 - At most 25 a day per character besides their own conversations.
 
-The answer moves their meters, is logged under `c["impressions"][other]`, is told to them in later prompts ("lately came across as rude (3 times)"), and is kept with the memory: the one of that conversation, or a new one for something seen (not for `ordinary`). Without an answer there is no impression.
+The answer moves their meters, is logged under `c["impressions"][other]` and is kept with the memory: the one of that conversation, or a new one for something seen (not for `ordinary`). Without an answer there is no impression.
 
 ## Belief rules
 
@@ -102,3 +102,7 @@ Daily checks that can lead to something run for each person at a random time bet
 ## Standing at things
 
 A prop can say where it is used from (an anchor with `dx` / `dy`). Without one, `systems/prop_spots.py` works it out: the free tile next to it, in front first, never through a wall; chairs, beds, the shower and the like are used from inside. Every 3 seconds anybody standing in something steps out of it.
+
+## When it boils over
+
+Anger against self-control decides that it boils over (`systems/impulse.py`); being pestered asks too (`systems/pestering.py`). What they do is the AI's answer (`systems/outburst.py`): keep it in, walk away, say it, shout, insult, threaten, slam something, shove or hit. No answer: nothing happens. A child under 13 only ever gets words from someone older.

@@ -138,6 +138,8 @@ def _background_services(world, entry):
     personal_rules_service(world)
     from systems.impressions import service as impressions_service            # how they take what others do and say
     impressions_service(world)
+    from systems.outburst import service as outburst_service                  # what they do when it boils over
+    outburst_service(world)
 
 
 # (scheduled from core/flow.py)

@@ -134,19 +134,21 @@ w, a, b = mk_world()
 conv = mk_conv(w)
 conv["history"].append({"speaker": "a", "utterance": "Chris, can you come here a sec?", "tick": w["tick"], "speech_act": "request"})
 e = T.start(w, conv, a, b, "in_person", opener="Chris, can you come here a sec?", engagement="engage_fully")
-check("B: the first answer is on Christopher's queue", [i["kind"] for i in Q.items(w, "b")] == ["ack"], Q.items(w, "b"))
+check("B: no ready-made first answer: his own words come with the script", not Q.items(w, "b") and e["ack"] is None, Q.items(w, "b"))
+check("B: the writer is told he speaks first", "Christopher speaks first now" in LT._prompt(e["req"]))
+check("B: ...and a script that lets her go on first is put right", [x["speaker"] for x in LT.parse(e["req"], "Rebecca: And another thing.\nChristopher: Coming, I am just saving my game!\nRebecca: Good.")] == ["b", "a"])
 check("B: they stand and talk", (a.get("activity") or {}).get("type") == "socialize" and (b.get("activity") or {}).get("type") == "socialize")
 check("B: the conversation is held by the script", T.holds(conv, w) and conv.get("scripted"))
 run(w, 4)
-check("B: the first answer comes at once", said(conv)[-1][0] == "b" and said(conv)[-1][1] == e["ack"], said(conv))
-check("B: ...shown above him", (b.get("current_speech") or {}).get("utterance") == e["ack"])
-SCRIPTS[conv["id"]] = [{"speaker": "a", "line": "Your room is a disaster. Clean it before dinner, please.", "act": "request"},
+check("B: nothing said while it is written", len(said(conv)) == 1, said(conv))
+SCRIPTS[conv["id"]] = [{"speaker": "b", "line": "Coming, just saving my game!", "act": "answer"},
+                      {"speaker": "a", "line": "Your room is a disaster. Clean it before dinner, please.", "act": "request"},
                       {"speaker": "b", "line": "But I'm in the middle of my game!", "act": "refuse"},
                       {"speaker": "a", "line": "Ten more minutes, then clean. Deal?", "act": "suggest"},
                       {"speaker": "b", "line": "Deal. Thanks, Mom.", "act": "agree"}]
 w["tick"] += 1
 T.tick(w)
-check("B: each line on its speaker's queue", len(Q.items(w, "a", conv["id"])) == 2 and len(Q.items(w, "b", conv["id"])) == 2,
+check("B: each line on its speaker's queue", len(Q.items(w, "a", conv["id"])) == 2 and len(Q.items(w, "b", conv["id"])) == 3,
       (Q.items(w, "a"), Q.items(w, "b")))
 ticks_seen = []
 for _ in range(80):
@@ -172,8 +174,8 @@ conv["history"].append({"speaker": "a", "utterance": "Got a sec?", "tick": w["ti
 e = T.start(w, conv, a, b, "in_person", opener="Got a sec?", engagement="engage_fully")
 check("timing: socialize starts at its usual 15 minutes while the script is written", a["activity"]["duration"] == 900)
 run(w, 3)
-SCRIPTS[conv["id"]] = [{"speaker": "a", "line": "Dinner at six?", "act": "question"},
-                      {"speaker": "b", "line": "Sure.", "act": "agree"},
+SCRIPTS[conv["id"]] = [{"speaker": "b", "line": "Dinner at six?", "act": "question"},
+                      {"speaker": "a", "line": "Sure.", "act": "agree"},
                       {"speaker": "a", "line": "Great, see you then.", "act": "goodbye"}]
 w["tick"] += 1
 T.tick(w)
@@ -243,10 +245,9 @@ for medium in ("in_person", "call"):
     T.start(w, conv, a, b, medium, opener="Hey, what's going on with you?")
     SCRIPTS[conv["id"]] = None
     run(w, 60)
-    SCRIPTS.pop(conv["id"])
+    SCRIPTS.pop(conv["id"], None)
     who = [s for s, _ in said(conv)]
-    check(f"C2 ({medium}): whoever started it still answers, and it ends properly", who == ["a", "b", "a", "b"] and
-          ended == [(conv["id"], "finished")], (said(conv), ended))
+    check(f"C2 ({medium}): no made-up lines; it just ends", who[:1] == ["a"] and len(who) <= 2 and ended == [(conv["id"], "let_go")], (said(conv), ended))
     check(f"C2 ({medium}): nothing left behind", not w.get("talk_scripts") and not w.get("speech_queue"), w.get("speech_queue"))
 
 # D

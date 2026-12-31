@@ -169,10 +169,9 @@ function render() {
 }
 
 function impressionRow(p) {
-  const often = p.often.map((o) => `${esc(o.name.toLowerCase())}${o.times > 1 ? ` ×${esc(o.times)}` : ""}`).join(", ");
   const log = p.log.map((e) => `<li><b>${esc(e.names.join(", "))}</b> · ${esc(e.of)}${e.why ? `: ${esc(e.why)}` : ""}${e.beliefs?.length ? ` <span class="hint">(belief: ${esc(e.beliefs.join(", "))})</span>` : ""}</li>`).join("");
-  return `<div class="moodrow"><div class="name">${esc(p.name)}${often ? ` <span class="hint">lately ${often}</span>` : ""}</div>
-    ${p.expects ? `<p class="hint">Expects: ${esc(p.expects)}</p>` : ""}<ul class="hint" style="margin:4px 0 0 16px;padding:0">${log}</ul></div>`;
+  return `<div class="moodrow"><div class="name">${esc(p.name)}</div>
+    <ul class="hint" style="margin:4px 0 0 16px;padding:0">${log}</ul></div>`;
 }
 
 function meterRow(m) {
