@@ -31,6 +31,7 @@ services:
       - OLLAMA_KEEP_ALIVE=10m        # 👈 reduce cold-start reloads between ticks
       - OLLAMA_MAX_CONCURRENCY=2     # 👈 raised back from 1 -- the priority queue (llm/llm_gate.py) now protects urgent calls with preemption even at concurrency>1, so strict single-flight is no longer needed to keep decisions responsive, and it was directly bottlenecking tick throughput with 4 characters all needing decisions
       - LLM_CALL_MAX_WAIT_SECONDS=90   # hard cap on any thread blocked on the LLM (llm/llm_gate.py)
+      - TZ=${SIM_TZ:-CET-1CEST,M3.5.0,M10.5.0/3}   # the sims live by this clock; without it, UTC (SIM_TZ in .env for elsewhere)
       - PYTHONPATH=/app
       - PYTHONUNBUFFERED=1
     depends_on:
@@ -76,6 +77,7 @@ services:
       OLLAMA_KEEP_ALIVE: 10m
       OLLAMA_MAX_CONCURRENCY: "2"
       LLM_CALL_MAX_WAIT_SECONDS: "90"
+      TZ: "${SIM_TZ:-CET-1CEST,M3.5.0,M10.5.0/3}"
       PYTHONPATH: /app
       PYTHONUNBUFFERED: "1"
     depends_on:
@@ -121,6 +123,7 @@ services:
       - OLLAMA_MAX_CONCURRENCY=2
       - LLM_CALL_MAX_WAIT_SECONDS=90
       - COGNITION_WORKER_THREADS=8
+      - TZ=${SIM_TZ:-CET-1CEST,M3.5.0,M10.5.0/3}   # the sims live by this clock; without it, UTC (SIM_TZ in .env for elsewhere)
       - PYTHONPATH=/app
       - PYTHONUNBUFFERED=1
     depends_on:
@@ -156,6 +159,7 @@ services:
       - OLLAMA_MAX_CONCURRENCY=1
       - LLM_CALL_MAX_WAIT_SECONDS=90
       - BG_LLM_WORKER_THREADS=12      # enough waiting at the model for a conversation to go first (llm_gate.PRIORITY_TALK)
+      - TZ=${SIM_TZ:-CET-1CEST,M3.5.0,M10.5.0/3}   # the sims live by this clock; without it, UTC (SIM_TZ in .env for elsewhere)
       - PYTHONPATH=/app
       - PYTHONUNBUFFERED=1
     depends_on:
@@ -187,6 +191,7 @@ services:
       - CORE_URL=http://backend:8000   # where @core_only routes are relayed
       - DATABASE_URL=postgresql://postgres:postgres@db:5432/sim
       - REDIS_HOST=redis
+      - TZ=${SIM_TZ:-CET-1CEST,M3.5.0,M10.5.0/3}   # the sims live by this clock; without it, UTC (SIM_TZ in .env for elsewhere)
       - PYTHONPATH=/app
       - PYTHONUNBUFFERED=1
     depends_on:

@@ -77,3 +77,16 @@ def test_the_clock_catches_up():
     w = {"sim_time": time.time() - 9000, "time_scale": 1, "characters": {}}
     keep_up(w)
     assert abs(time.time() - w["sim_time"]) < 2
+
+
+def test_a_clock_that_is_ahead_slows_down_and_never_steps_back():
+    from core.real_clock import keep_up
+    w = {"sim_time": time.time() + 30, "time_scale": 1, "characters": {}}
+    for _ in range(200):
+        at = w["sim_time"]
+        keep_up(w)
+        w["sim_time"] += 0.5 if w["sim_time"] < at else 0      # what is left of the tick's second, with real time standing still
+        assert w["sim_time"] >= at
+    w = {"sim_time": time.time() + 30, "time_scale": 1, "characters": {}}
+    keep_up(w)
+    assert 29.3 < w["sim_time"] - time.time() < 29.6

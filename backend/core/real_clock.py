@@ -3,7 +3,7 @@ core/real_clock.py -- at 1x the simulation's clock is the real one, also after t
 
 It used to be set right only on the first tick after a start (main.py), and stayed behind from then on (live 2026-12-31: half an hour by the
 evening). Now it catches up by itself: a little per tick, so no time of day is skipped; more than an hour behind is a jump, like after a
-restart.
+restart. Ahead, it runs at half speed until it is right: it never steps back, since everyone's next thought is scheduled on it.
 """
 
 import time
@@ -11,6 +11,7 @@ import time
 CATCH_UP = 10           # seconds the clock may gain per tick while it is behind
 BEHIND = 5              # it is behind when it is this many seconds after real time
 JUMP = 3600
+SLOW = 0.5
 
 
 def keep_up(world):
@@ -24,4 +25,6 @@ def keep_up(world):
         return True
     if behind > BEHIND:
         world["sim_time"] += min(CATCH_UP, behind - 1)
+    elif -JUMP < behind < -BEHIND:             # further ahead (the sim ran fast for a while): left alone until a restart
+        world["sim_time"] -= SLOW               # the tick adds its second: half a second forward
     return False

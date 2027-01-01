@@ -433,7 +433,9 @@ def _maybe_resync_clock_to_real_time(world):
     if max(1, min(50, world.get("time_scale", 1))) == 1:
         before = world.get("sim_time", time.time())
         # real time, plus the offset POST /admin/set_clock keeps (a sim set to daytime at night stays in daytime)
-        world["sim_time"] = time.time() + float(world.get("clock_offset_s") or 0.0)
+        # -- a clock that is a little ahead doesn't step back: it is slowed down instead (core/real_clock.py)
+        real = time.time() + float(world.get("clock_offset_s") or 0.0)
+        world["sim_time"] = before if 0 < before - real < CLOCK_JUMP_WAKES_SLEEPERS_AFTER else real
         if world["sim_time"] - before > CLOCK_JUMP_WAKES_SLEEPERS_AFTER:
             _wake_sleepers_after_clock_jump(world)
 
