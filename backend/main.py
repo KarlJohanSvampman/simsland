@@ -425,17 +425,22 @@ def _maybe_resync_clock_to_real_time(world):
     already chosen to diverge from real time on purpose."""
     global _resynced_clock_this_process
     if _resynced_clock_this_process:
+        from core.real_clock import keep_up
+        if keep_up(world):
+            _wake_sleepers_after_clock_jump(world)
         return
     _resynced_clock_this_process = True
     if max(1, min(50, world.get("time_scale", 1))) == 1:
         before = world.get("sim_time", time.time())
         # real time, plus the offset POST /admin/set_clock keeps (a sim set to daytime at night stays in daytime)
-        world["sim_time"] = time.time() + float(world.get("clock_offset_s") or 0.0)
+        # -- a clock that is a little ahead doesn't step back: it is slowed down instead (core/real_clock.py)
+        real = time.time() + float(world.get("clock_offset_s") or 0.0)
+        world["sim_time"] = before if 0 < before - real < CLOCK_JUMP_WAKES_SLEEPERS_AFTER else real
         if world["sim_time"] - before > CLOCK_JUMP_WAKES_SLEEPERS_AFTER:
             _wake_sleepers_after_clock_jump(world)
 
 
-CLOCK_JUMP_WAKES_SLEEPERS_AFTER = 3600      # seconds the resync may move the clock forward before mid-sleep characters are woken
+from core.real_clock import JUMP as CLOCK_JUMP_WAKES_SLEEPERS_AFTER   # seconds the clock may jump before mid-sleep characters are woken
 
 
 def _wake_sleepers_after_clock_jump(world):

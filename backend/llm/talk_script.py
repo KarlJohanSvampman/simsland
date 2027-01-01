@@ -256,9 +256,18 @@ def person(c, world, other):
             g = {"female": "Grandma", "male": "Grandpa"}.get(other.get("sex"))
             if g:
                 lines.append(f"{_first(other)} is their {g.lower()}: calls them '{g}'.")
+        if is_parent_of(world, c, other):                 # and the other way round (live 2026-12-31: Marcus called his son "Dad")
+            lines.append(f"{_first(c)} is {_first(other)}'s parent, {_first(other)} is the child: {_first(c)} calls them '{_first(other)}', "
+                         f"never 'Dad' or 'Mom'.")
     except Exception:                                     # noqa: BLE001
         pass
     return lines
+
+
+def is_parent_of(world, c, other):
+    """Is c the parent of other?"""
+    from systems.family_address import parents
+    return any(pid == c.get("id") for pid, _t, _k in parents(other, world)) or kin(world, c, other) in ("parent", "step_parent", "adoptive_parent")
 
 
 def _label(world, a_id, b_id):
@@ -553,6 +562,7 @@ def build_request(world, a, b, medium, opener=None, ack=None, engagement=None, p
         "authority": [x for x in (_authority(a, b, world), _authority(b, a, world)) if x],
         "misunderstanding": _misunderstanding(world, a, b, medium, (plans.get("a_plan") or {}).get("intention")),
         "roles": _roles(world, a, b),
+        "parent": "a" if is_parent_of(world, a, b) else "b" if is_parent_of(world, b, a) else None,
         "listed": listed,
         **plans,
     }
@@ -815,6 +825,34 @@ def guess_act(line):
         if pat.search(line or ""):
             return act
     return "smalltalk"
+# The labels belong in the brackets after the name; the model also puts them after the line -- "... my notes. Smalltalk | acknowledge",
+# "... the living room [complain, challenge]." -- and they were spoken (live 2026-12-31).
+_TAIL = re.compile(r"[\s\"*_]*(?:\[\s*([a-z_ ]{3,20}(?:\s*[|/,]\s*[a-z_ ]{3,20})*)\s*\]|\(\s*([a-z_ ]{3,20}\s*\|\s*[a-z_ ]{3,20})\s*\)"
+                   r"|(?<![a-z'])([a-z_]{3,20}\s*\|\s*[a-z_]{3,20}))[\s.\"*_]*$", re.I)
+
+
+def _split_tail(line):
+    """(the line without labels at its end, those labels)"""
+    m = _TAIL.search(line)
+    if not m:
+        return line, ""
+    tags = m.group(1) or m.group(2) or m.group(3)
+    known = {x.strip().lower().replace(" ", "_") for x in re.split(r"[|/,]", tags)}
+    if m.group(1) and not known & {*ACTS, *MOVES, "act", "move"}:
+        return line, ""                                   # something else in brackets
+    return line[:m.start()].rstrip(), tags
+
+
+_TO_A_PARENT = re.compile(r"^(?:(?:hey|hi|hello|look|listen|sorry|no|yeah|yes|okay|ok|well|but|and|so|oh)[\s,]+)*(?:dad|daddy|mom|mum|mommy)\s*[,!?.]"
+                          r"|,\s*(?:dad|daddy|mom|mum|mommy)\s*[.!?]*$|,\s*(?:dad|daddy|mom|mum|mommy)\s*,", re.I)
+
+
+def mixed_up(req, lines):
+    """The number of the first line where the parent calls their own child "Dad" or "Mom": the model has taken them for each other."""
+    who = req.get("parent")
+    return next((n for n, x in enumerate(lines) if who and x["speaker"] == who and _TO_A_PARENT.search(x["line"])), None)
+
+
 _STAGE = re.compile(r"^\s*[\(\[\*][^)\]*]*[\)\]\*]\s*")
 
 
@@ -842,8 +880,9 @@ def parse(req, text):
         if not m:
             continue
         who = names.get(m.group(1).strip().strip("*_\"'").lower())
-        line = _STAGE.sub("", m.group(3).strip().strip("*_")).strip().strip('"').strip()
-        tags = [x.strip().lower().replace(" ", "_") for x in re.split(r"[|/,]", m.group(2) or "") if x.strip()]
+        body, tail = _split_tail(m.group(3).strip())
+        line = _STAGE.sub("", body.strip().strip("*_")).strip().strip('"').strip()
+        tags = [x.strip().lower().replace(" ", "_") for x in re.split(r"[|/,]", f"{m.group(2) or ''}|{tail}") if x.strip()]
         act = next((x for x in tags if x in ACTS), None)
         move = next((x for x in tags if x in MOVES), None)
         if who and line and len(line) > 1:
@@ -889,7 +928,13 @@ def write(req):
     text = run_llm_call(_generate(req), priority=PRIORITY_TALK if spoken else PRIORITY_BACKGROUND)
     if not text or gate_failed(text):
         return None
-    lines = _drop_hanging(parse(req, text))
+    lines = parse(req, text)
+    wrong = mixed_up(req, lines)
+    if wrong is not None:
+        if req.get("attempt", 0) < 2:
+            return None                                   # written again
+        lines = lines[:wrong]
+    lines = _drop_hanging(lines)
     if len(lines) < 2 and req.get("attempt", 0) < 2:
         return None
     return lines if len(lines) >= MIN_LINES else None

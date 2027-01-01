@@ -167,14 +167,15 @@ def set_clock(payload: dict, sim_id: str = DEFAULT_SIM_ID):
     """Move the simulation clock to a time of day (today, in the sim's own calendar): {"hour": 9, "minute": 0}.
     The difference from real time is kept as world["clock_offset_s"], so a restart at 1x (main.py resyncs the clock to
     real time) lands on real time plus that offset -- a sim set to daytime at 4 a.m. stays in daytime. {"reset": true}
-    clears the offset (the clock follows real time again)."""
+    clears the offset: the clock finds its own way back to real time (core/real_clock.py), without ever stepping backwards."""
     import time as _time
     from datetime import datetime
     with world_lock():
         world = load_world(sim_id)
         if payload.get("reset"):
             world["clock_offset_s"] = 0.0
-            target = _time.time()
+            save_world(sim_id, world)
+            return {"ok": True, "sim_time": world.get("sim_time"), "clock_offset_s": 0.0}
         else:
             hour = max(0, min(23, int(payload.get("hour", 9))))
             minute = max(0, min(59, int(payload.get("minute", 0))))
