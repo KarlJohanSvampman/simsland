@@ -206,7 +206,8 @@ def _was_looking(world, b, a):
 
 def _clean_answer(text):
     t = re.sub(r"^\s*(REASON|ANSWER|REPLY)\s*:\s*", "", str(text or ""), flags=re.I).strip().strip('"').strip()
-    return t[:300] or None
+    from systems.text_clean import without_labels
+    return without_labels(t)[:300] or None
 
 
 def _place(world, a):

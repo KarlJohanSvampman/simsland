@@ -109,8 +109,8 @@ def apply_speech(c, world, speech):
     if not speech:
         return
 
-    from systems.text_clean import clean_utterance
-    utterance = clean_utterance(speech.get("utterance", ""))
+    from systems.text_clean import clean_utterance, without_labels
+    utterance = clean_utterance(without_labels(clean_utterance(speech.get("utterance", "")), c.get("name")))
     if not utterance:
         return
     speech["utterance"] = utterance
@@ -196,6 +196,17 @@ def apply_speech(c, world, speech):
         if said is None:
             return                                        # they leave it for later, then: nothing is said
         utterance = speech["utterance"] = said
+        # ... nor by asking where they are, when they're standing right there
+        if speech.get("medium", "in_person") == "in_person" and not speech.get("scripted") and _opening.in_front(c, target_id):
+            said = _opening.they_are_here(utterance)
+            if said is None:
+                who = str(((world.get("characters") or {}).get(target_id) or {}).get("name") or "They").split(" ")[0]
+                from brain.cognition_scheduler import wake_character
+                wake_character(c, world, "cant_talk", {"line": (
+                    f"{who} is right here in front of you: there's no need to ask where {who} is or call {who} over, and no time was "
+                    f"agreed for being here. If you want something from {who}, say what it is; otherwise get on with something else.")})
+                return
+            utterance = speech["utterance"] = said
 
     # Said once: the same line to the same person again is dropped (systems/speech_repeat.py) -- unless it is an answer.
     # Someone holding the floor of a live conversation with this person is being waited on: "Okay!" or "Yeah!" said twice

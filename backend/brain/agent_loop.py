@@ -1594,3 +1594,8 @@ def _direct_speech(c, world, speech):
     speech["target"] = meant_for
     if meant_for not in in_view:
         speech["mode"] = "remark"                  # called out to them, not a conversation with a bystander
+        first = str(((world.get("characters") or {}).get(meant_for) or {}).get("name") or "They").split(" ")[0]
+        line = f"{first} isn't here with you: you called out to {first}, and whoever is here is somebody else."
+        known = c.setdefault("cognition", {}).setdefault("staged_knowledge", [])
+        if line not in known:
+            known.append(line)
