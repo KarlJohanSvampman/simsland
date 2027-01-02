@@ -781,6 +781,10 @@ def _prompt(req):
         "(who does what, when), say it plainly once.",
         "Every line must make sense as a reply to the line just before it: nobody answers something that wasn't said, "
         "and nobody knows what they haven't been told.",
+        "What isn't written above didn't happen: no made-up appointments, promises or \"you said you'd...\".",
+        *([f"{af} and {bf} are right in front of each other, and both know it: it is never about where somebody is, or about them being "
+           "there."] if req["medium"] == "in_person" else []),
+        "It doesn't go in circles: nobody repeats a line of their own, or hands the other's words back as an answer.",
         f"Within {hi} lines it has to come to an end: the last line closes it (a decision, a goodbye, someone getting "
         "back to what they were doing). Never stop on a question or in the middle of a subject.",
         "",
@@ -853,6 +857,22 @@ def mixed_up(req, lines):
     return next((n for n, x in enumerate(lines) if who and x["speaker"] == who and _TO_A_PARENT.search(x["line"])), None)
 
 
+def _words(line):
+    return set(re.findall(r"[a-z']{2,}", str(line or "").lower().replace("\u2019", "'")))
+
+
+def goes_round(req, lines):
+    """The number of the first line that says what has been said already (live 2027-01-01: "You're supposed to be here by now!" -- "You said
+    I was supposed to be here by now."). Short lines may come again."""
+    before = [_words(x) for x in (req.get("opener"), req.get("ack")) if x]
+    for n, x in enumerate(lines):
+        mine = _words(x["line"])
+        if len(mine) >= 5 and any(len(b) >= 5 and len(mine & b) >= 0.75 * len(mine) for b in before):
+            return n
+        before.append(mine)
+    return None
+
+
 _STAGE = re.compile(r"^\s*[\(\[\*][^)\]*]*[\)\]\*]\s*")
 
 
@@ -880,7 +900,12 @@ def parse(req, text):
         if not m:
             continue
         who = names.get(m.group(1).strip().strip("*_\"'").lower())
-        body, tail = _split_tail(m.group(3).strip())
+        from systems.text_clean import without_labels
+        said_as = m.group(3).strip()
+        plain = without_labels(said_as, req["a_name"] if who == "a" else req["b_name"])
+        body, tail = _split_tail(plain)
+        if plain != said_as:                              # labels in front of the line count like those in the brackets
+            tail += "|" + said_as[:len(said_as) - len(plain)].rstrip(" :")
         line = _STAGE.sub("", body.strip().strip("*_")).strip().strip('"').strip()
         tags = [x.strip().lower().replace(" ", "_") for x in re.split(r"[|/,]", f"{m.group(2) or ''}|{tail}") if x.strip()]
         act = next((x for x in tags if x in ACTS), None)
@@ -929,7 +954,7 @@ def write(req):
     if not text or gate_failed(text):
         return None
     lines = parse(req, text)
-    wrong = mixed_up(req, lines)
+    wrong = min((n for n in (mixed_up(req, lines), goes_round(req, lines)) if n is not None), default=None)
     if wrong is not None:
         if req.get("attempt", 0) < 2:
             return None                                   # written again

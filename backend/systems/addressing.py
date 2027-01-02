@@ -88,6 +88,26 @@ def _by_kinship(world, speaker, term):
     return None
 
 
+_CALLS_LAST = re.compile(r",\s*([A-Za-z][\w'-]+)\s*[.!?]*\W*$")
+
+
+def _called_by_name(world, speaker, text):
+    """Whoever the line calls by first name: "Marcus! You're supposed to be in bed", "Hey Theo, ...", "..., Nora?". Live 2027-01-01: only
+    full names were known, so Elena's "Marcus!" was nobody's, and went to whichever of the children stood nearest, four times over. Someone
+    of their own household first, then someone they know. Only a name set apart as one ("Will you come?" calls nobody)."""
+    words = text or ""
+    lead = re.match(r"^\W*(?:(?:" + "|".join(sorted(FILLERS)) + r")\b[\s,]*)*([A-Za-z][\w'-]+)\s*[,!?.:]", words, re.I)
+    for m in (lead, _CALLS_LAST.search(words)):
+        if not m:
+            continue
+        hits = [(cid, o) for cid, o in (world.get("characters") or {}).items()
+                if cid != speaker.get("id") and o.get("alive") is not False and _first_name(o) == m.group(1).lower()]
+        if hits:
+            home, known = speaker.get("household_id"), speaker.get("relationships") or {}
+            return min(hits, key=lambda h: (not (home and h[1].get("household_id") == home), h[0] not in known))[0]
+    return None
+
+
 def addressee(world, speaker, text=None, description=None):
     """The character id `text` is spoken to, or None when it doesn't say. `description` (the listener as the model
     named it) is tried first, then the line's own vocative ("Dad, ...", "Hey Kathleen!", "..., Daddy?")."""
@@ -103,4 +123,4 @@ def addressee(world, speaker, text=None, description=None):
         found = _named_person(speaker, world, source)        # names; for a child also "Dad"/"Mom" in their household
         if found:
             return found
-    return None
+    return _called_by_name(world, speaker, text)
